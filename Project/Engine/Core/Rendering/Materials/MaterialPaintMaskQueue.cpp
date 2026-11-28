@@ -7,19 +7,20 @@
 #include <Engine/Core/Assets/Async/AssetWorkerPool.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
-#include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
 #include <Engine/Core/Assets/Database/AssetMetaStorage.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Serialization/ContentHash.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Foundation/Serialization/StoragePreparationDirectory.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
-#include <Engine/Core/Rendering/Textures/TextureImportSettings.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 
+#include <Windows.h>
 #include <deque>
 #include <future>
+#include <map>
 #include <unordered_set>
 
 namespace {
@@ -29,25 +30,72 @@ namespace {
 	struct MaskSnapshot {
 		AssetMeta meta;
 		std::filesystem::path path;
-		std::filesystem::path staging;
 		std::weak_ptr<const uint8_t> database;
 		const AssetDatabase* owner = nullptr;
 		std::shared_ptr<const MaterialPaintAtlas> atlas;
 		std::vector<uint8_t> pixels;
 		std::vector<uint8_t> preparedPixels;
 		uint32_t resolution = 0;
-		JsonFileJournal::Scope scope;
 		std::future<std::string> written;
 		bool failed = false;
 	};
 
+	struct StrokeSession {
+		std::filesystem::path directory;
+		HANDLE lock = INVALID_HANDLE_VALUE;
+
+		~StrokeSession() {
+			if (lock == INVALID_HANDLE_VALUE) return;
+			CloseHandle(lock);
+			Clean(directory);
+		}
+
+		static void Clean(const std::filesystem::path& path) {
+			// 他のエディターが使用中の履歴には触れない
+			const HANDLE file = CreateFileW((path / L"session.lock").c_str(), DELETE, 0, nullptr,
+				OPEN_EXISTING, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+			if (file == INVALID_HANDLE_VALUE) return;
+			std::error_code ec;
+			for (std::filesystem::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+				const auto& dir = it->path();
+				const auto attrs = GetFileAttributesW(dir.c_str());
+				if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT) ||
+					!(attrs & FILE_ATTRIBUTE_DIRECTORY) || !TryParseAssetGUID32Hex(Algorithm::PathToUTF8(dir.filename()))) continue;
+				std::error_code ignored;
+				std::filesystem::remove(dir / "mask.png", ignored);
+				std::filesystem::remove(dir / "mask.png.meta", ignored);
+				std::filesystem::remove(dir, ignored);
+			}
+			CloseHandle(file);
+			std::filesystem::remove(path, ec);
+		}
+
+		bool Open(const std::filesystem::path& root) {
+			std::error_code ec;
+			std::filesystem::create_directories(root, ec);
+			if (ec) return false;
+			for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+				const auto& dir = it->path();
+				const auto attrs = GetFileAttributesW(dir.c_str());
+				if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) &&
+					!(attrs & FILE_ATTRIBUTE_REPARSE_POINT) && TryParseAssetGUID32Hex(Algorithm::PathToUTF8(dir.filename()))) Clean(dir);
+			}
+			directory = root / ToString(AssetID::New());
+			if (!std::filesystem::create_directory(directory, ec)) return false;
+			lock = CreateFileW((directory / L"session.lock").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (lock != INVALID_HANDLE_VALUE) return true;
+			std::filesystem::remove(directory, ec);
+			return false;
+		}
+	};
+
 	struct MaskQueue {
+		std::map<std::filesystem::path, StrokeSession> sessions;
 		std::deque<std::shared_ptr<MaskSnapshot>> pending, recent;
 		AssetWorkerPool<std::packaged_task<std::string()>> worker;
 		std::weak_ptr<const uint8_t> database;
 		std::filesystem::path directory;
-		std::filesystem::path staging;
-		JsonFileJournal::Scope scope;
+		std::string relative;
 		bool writable = false, started = false;
 	};
 
@@ -56,14 +104,10 @@ namespace {
 		return queue;
 	}
 
-	std::string PublishFiles(const MaskSnapshot& snapshot, std::vector<JsonFileChange>& files) {
+	std::string PublishFiles(const MaskSnapshot& snapshot, const std::string& png) {
 		using namespace StorageFileUtility;
-		if (!snapshot.scope.isWritable(snapshot.path) || !snapshot.scope.isWritable(files[0].path))
-			return "マスクの保存先に書き込めません";
 		const auto final = snapshot.path.parent_path();
-		std::filesystem::create_directories(final.parent_path());
-		std::filesystem::create_directories(snapshot.staging);
-		const auto stage = snapshot.staging / ToString(AssetID::New());
+		const auto stage = final.parent_path() / ToString(AssetID::New());
 		if (!std::filesystem::create_directory(stage)) return "マスクの保存準備先を作成できません";
 		StoragePreparationDirectory preparation(stage);
 		const auto write = [&](const Path& path, const std::string& bytes) {
@@ -73,20 +117,16 @@ namespace {
 			preparation.Capture(path, identity);
 			return true;
 		};
-		if (!write(stage / files[0].path.filename(), JsonAdapter::SerializeCanonical(files[0].data)) ||
-			!write(stage / files[1].path.filename(), *files[1].bytes)) return "マスクのファイルを作成できません";
+		nlohmann::json meta;
+		if (!AssetMetaStorage::BuildMetaDocument(snapshot.meta, nlohmann::json::object(), meta))
+			return "マスクのメタデータを作成できません";
+		const auto path = stage / snapshot.path.filename();
+		if (!write(AssetMetaStorage::MetaPathOf(path), JsonAdapter::SerializeCanonical(meta)) ||
+			!write(path, png)) return "マスクのファイルを作成できません";
 		std::error_code ec;
-		// PNGとmetaの両方が揃ってからGameAssetsに公開する
+		// PNGとmetaが揃ってから履歴へ公開する
 		if (MoveWithoutReplacement(stage, final, ec)) { preparation.Publish(); return {}; }
-		if (ec != std::errc::cross_device_link) return ec.message();
-		// SavedとGameAssetsが異なるドライブにある場合は通常の複数文書保存を使う
-		std::string error;
-		const auto recover = [&](const Path& directory, std::string& reason) {
-			return JsonFileJournal::Recover(snapshot.scope, directory, reason, {});
-		};
-		if (!JsonFileJournal::Commit(snapshot.scope, files, "ペイントマスクの保存", error, recover))
-			return error.empty() ? std::string("マスクの保存に失敗しました") : error;
-		return {};
+		return ec.message();
 	}
 
 	bool Schedule(MaskSnapshot& snapshot) {
@@ -97,19 +137,8 @@ namespace {
 			std::string png;
 			if (!EncodeMaterialPaintMask(snapshot.resolution, pixels, png)) return std::string("PNGの変換に失敗しました");
 			snapshot.meta.importer = AssetMetaStorage::ResolveImporterName(AssetType::Texture);
-			snapshot.meta.importerVersion = kTextureImporterVersion;
-			auto settings = MakeTextureImportSettings(TextureImportPreset::Data);
-			settings.addressU = settings.addressV = TextureAddressMode::Clamp;
-			settings.alphaColorBleed = false;
-			snapshot.meta.importerSettings = ToJson(settings);
-			std::vector<JsonFileChange> files(2);
-			files[0].path = AssetMetaStorage::MetaPathOf(snapshot.path);
-			files[0].createOnly = files[1].createOnly = true;
-			if (!AssetMetaStorage::BuildMetaDocument(snapshot.meta, nlohmann::json::object(), files[0].data))
-				return std::string("マスクのメタデータを作成できません");
-			files[1].path = snapshot.path;
-			files[1].bytes.emplace(std::move(png));
-			auto error = PublishFiles(snapshot, files);
+			SetMaterialPaintMaskImportSettings(snapshot.meta);
+			auto error = PublishFiles(snapshot, png);
 			if (!error.empty()) return error;
 			snapshot.preparedPixels = std::move(pixels);
 			return std::string{};
@@ -137,17 +166,16 @@ Engine::AssetID Engine::QueueMaterialPaintMask(AssetDatabase& database, uint32_t
 	const auto life = database.GetCacheLifetime().lock();
 	if (queue.database.lock() != life) {
 		queue.database = life;
-		queue.directory = database.ResolveAssetPath("GameAssets/PaintData/Masks");
-		queue.staging = RuntimePaths::GetSavedRoot() / "MaterialPaintMaskStaging";
-		queue.scope = AssetDocumentRecovery::MakeScope(AssetDocumentSaveKind::GeneratedRender);
-		queue.writable = !queue.directory.empty() && queue.scope.isWritable(queue.directory / "mask.png");
+		const auto root = RuntimePaths::GetLibraryPath("PaintData/Sessions");
+		auto& session = queue.sessions[root];
+		queue.writable = RuntimePaths::CanWritePath(root) && (session.lock != INVALID_HANDLE_VALUE || session.Open(root));
+		queue.directory = session.directory;
+		queue.relative = "Library/PaintData/Sessions/" + session.directory.filename().string() + "/";
 	}
 	if (!queue.writable) return {};
 	const auto folder = ToString(item->meta.guid);
-	item->meta.assetPath = "GameAssets/PaintData/Masks/" + folder + "/mask.png";
+	item->meta.assetPath = queue.relative + folder + "/mask.png";
 	item->path = queue.directory / folder / "mask.png";
-	item->staging = queue.staging;
-	item->scope = queue.scope;
 	item->resolution = resolution;
 	item->database = database.GetCacheLifetime();
 	item->owner = &database;
@@ -246,4 +274,15 @@ bool Engine::MaterialPaintSaveQueueFull() {
 		if (!item->failed) bytes += item->pixels.size();
 	}
 	return maxQueuedBytes <= bytes;
+}
+
+void Engine::CloseMaterialPaintSessions() {
+
+	auto& queue = GetQueue();
+	queue.worker.Stop();
+	queue.pending.clear();
+	queue.recent.clear();
+	queue.database.reset();
+	queue.sessions.clear();
+	queue.writable = queue.started = false;
 }

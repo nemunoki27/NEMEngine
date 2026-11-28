@@ -1,5 +1,6 @@
 #include "SceneSnapshotBuilder.h"
 #include <Engine/Core/Rendering/Materials/MaterialPaintMask.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 
 //============================================================================
 //	include
@@ -242,6 +243,7 @@ bool Engine::SceneSnapshotBuilder::CaptureSaveSnapshot(
 		return false;
 	}
 
+	if (!CaptureMaterialPaintSources(database, root)) return false;
 	outSnapshot.scenePath = scenePath;
 	outSnapshot.sceneAsset = header.guid;
 	outSnapshot.root = std::move(root);

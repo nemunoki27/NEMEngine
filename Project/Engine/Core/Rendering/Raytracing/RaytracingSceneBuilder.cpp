@@ -88,6 +88,7 @@ void Engine::RaytracingSceneBuilder::Finalize() {
 	state.cachedGeometryContentHash = 0;
 	state.cachedBLASGeometryCount = 0;
 	state.cachedTLASInstanceCount = 0;
+	foliageUploads_.Release();
 	blasCache_.Clear();
 	initialized_ = false;
 }
@@ -99,6 +100,7 @@ void Engine::RaytracingSceneBuilder::BeginFrame(GraphicsCore& graphicsCore) {
 	scene_.builtWorld = nullptr;
 	scene_.builtWorldLifetime.reset();
 	scene_.builtSceneInstanceID = {};
+	foliageUploads_.BeginFrame();
 	blasCache_.CollectExpired();
 	if (blasCache_.ProcessCompactions(graphicsCore)) {
 		// 圧縮後のGPUアドレスでTLASを作り直す
@@ -107,7 +109,7 @@ void Engine::RaytracingSceneBuilder::BeginFrame(GraphicsCore& graphicsCore) {
 }
 
 void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase,
-	RenderAssetLibrary& assetLibrary, MaterialResolver& materialResolver, MeshRenderBackend* meshBackend,
+	RenderAssetLibrary& assetLibrary, MaterialResolver& materialResolver, PipelineStateCache& pipelines, MeshRenderBackend* meshBackend,
 	PrimitiveGeometryManager* primitiveGeometryManager, const RenderSceneBatch& renderBatch, SceneExecutionContext& context) {
 
 	const auto& featureController = graphicsCore.GetDXObject().GetFeatureController();
@@ -282,7 +284,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 	// シーン内の可視メッシュインスタンスを収集する
 	std::vector<CollectedMeshInstance> sceneMeshes;
 	if (meshBackend) {
-		CollectSceneMeshInstances(renderBatch, *context.sceneInstance, context.view, sceneMeshes);
+		CollectSceneMeshInstances(renderBatch, assetDatabase, *context.sceneInstance, context.view, sceneMeshes);
 	}
 	std::vector<CollectedPrimitiveInstance> scenePrimitives;
 	if (primitiveGeometryManager) {
@@ -351,6 +353,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		.assetDatabase = assetDatabase,
 		.assetLibrary = assetLibrary,
 		.materialResolver = materialResolver,
+		.pipelines = pipelines,
 		.meshBackend = meshBackend,
 		.primitiveGeometryManager = primitiveGeometryManager,
 		.device = device,

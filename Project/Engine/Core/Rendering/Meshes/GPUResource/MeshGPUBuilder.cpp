@@ -70,6 +70,12 @@ Engine::MeshGPUResource Engine::MeshGPUBuilder::Create(const ImportedMeshAsset& 
 	mesh.probeSurface = upload.probeSurface;
 	mesh.vertexCount = static_cast<uint32_t>(imported.vertices.size());
 	mesh.hasVertexColors = upload.hasVertexColors;
+	if (!imported.vertices.empty()) {
+		const auto heights = std::minmax_element(imported.vertices.begin(), imported.vertices.end(),
+			[](const auto& lhs, const auto& rhs) { return lhs.position.y < rhs.position.y; });
+		mesh.minHeight = heights.first->position.y;
+		mesh.maxHeight = heights.second->position.y;
+	}
 	mesh.indexCount = static_cast<uint32_t>(imported.indices.size());
 	mesh.meshletCount = static_cast<uint32_t>(imported.meshlets.size());
 	mesh.isSkinned = imported.isSkinned;

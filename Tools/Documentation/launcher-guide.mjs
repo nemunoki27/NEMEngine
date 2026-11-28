@@ -34,7 +34,7 @@ Scriptをダブルクリックしても開けない場合は、Visual Studio Ins
 3. 「作成」を押すとEditorが起動します。
 4. 3DではMain.scene.jsonにCamera3DとDirectionalLight、2DではCamera2Dが配置されます。
 
-MSDF Fontの文字集合はGameAssets/Fonts/Charsetに配置します。既定のdefault_charset.txtを編集するか、同じフォルダーにgame_charset.txtを作成するとそちらを優先します。既存プロジェクトもEditor起動時に不足ファイルだけをコピーし、編集済みの文字集合は上書きしません。FontとAtlasは取り込んだFontソースの隣に生成します。共有エンジン側のFontsを編集する必要はありません。
+TextRendererに文章を入力すると、元フォントに含まれる文字をエディターが自動でMSDFフォントに追加します。C#で実行時に表示する文章は、ProjectPanelで元フォントを選び、Inspectorの「追加文字」欄に入力して「適用」を押します。製品ビルドでは対象シーンとPrefabの文章も収集し、必要な文字を生成してから梱包します。
 
 骨付きモデルに剣などの通常メッシュが含まれる場合も、元のノード階層に従って配置・追従します。SkinnedAnimationの編集時再生が有効な場合はAnimationの姿勢になるため、モデリングソフトと比較するときは同じClip・同じ時刻を使用してください。
 

@@ -376,14 +376,15 @@ Engine::ValueEditResult Engine::MyGUI::InputText(const char* label, std::string&
 		if (inputSize.y <= 0.0f) {
 			inputSize.y = ImGui::GetFrameHeightWithSpacing() * 4.0f;
 		}
-		ImGui::InputTextMultiline("##Value", &text, inputSize, setting.flags);
+		result.valueChanged = ImGui::InputTextMultiline("##Value", &text, inputSize, setting.flags);
 	} else {
 
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		submittedByEnter = ImGui::InputText("##Value", &text, setting.flags | ImGuiInputTextFlags_EnterReturnsTrue);
 	}
 
-	result.valueChanged = ImGui::IsItemEdited();
+	result.valueChanged |= ImGui::IsItemEdited();
+	result.itemActivated = ImGui::IsItemActivated();
 	result.anyItemActive = ImGui::IsItemActive();
 	result.editFinished = submittedByEnter || ImGui::IsItemDeactivatedAfterEdit();
 

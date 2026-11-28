@@ -80,7 +80,7 @@ namespace Engine {
 		void DrawPalette(const EditorPanelContext& context, AssetDatabase& database);
 		void SavePalette();
 		const char* HoverDiagnostic(const EditorPanelContext& context, Entity object, uint32_t subMesh);
-		void UpdateHover(const EditorPanelContext& context, Vector2 pixel);
+		void UpdateHover(const EditorPanelContext& context, Vector2 pixel, std::span<const Entity> surfaces);
 		void BeginStroke(const EditorPanelContext& context, bool erase);
 		void FinishStroke(const EditorPanelContext& context);
 		void UpdatePreviews(const EditorPanelContext& context);

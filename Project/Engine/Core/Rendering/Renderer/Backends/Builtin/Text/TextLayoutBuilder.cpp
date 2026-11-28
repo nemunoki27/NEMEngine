@@ -165,7 +165,6 @@ namespace Engine::TextLayoutBuilder {
 			glyph.rectMax -= origin;
 		}
 		cache->valid = true;
-		world.MarkComponentModified<Engine::TextLayoutGlyph>(entity);
 		return true;
 	}
 }

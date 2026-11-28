@@ -33,5 +33,6 @@ namespace Engine::ClothWind {
 
 	std::vector<WindField> CollectWind(ECSWorld& world, const AssetDatabase* database,
 		std::unique_ptr<ParticleFieldAssetCache>& assets);
+	Vector3 SampleVelocity(const WindField& field, Vector3 position);
 	Vector3 SampleForce(const WindField& field, Vector3 position, Vector3 velocity, float deltaTime);
 }

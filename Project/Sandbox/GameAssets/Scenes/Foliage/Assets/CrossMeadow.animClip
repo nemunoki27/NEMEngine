@@ -1,0 +1,94 @@
+{
+  "name": "Cross Meadow",
+  "duration": 8,
+  "autoDuration": false,
+  "loop": true,
+  "relativeTransform": false,
+  "curveTracks": [
+    {
+      "component": "Transform",
+      "property": "localPos",
+      "type": "Vector3",
+      "channels": [
+        {
+          "name": "X",
+          "defaultValue": -5,
+          "keys": [
+            {
+              "time": 0,
+              "value": -5
+            },
+            {
+              "time": 3,
+              "value": 5
+            },
+            {
+              "time": 4,
+              "value": 5
+            },
+            {
+              "time": 7,
+              "value": -5
+            },
+            {
+              "time": 8,
+              "value": -5
+            }
+          ]
+        },
+        {
+          "name": "Y",
+          "defaultValue": 0.45,
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.45
+            },
+            {
+              "time": 3,
+              "value": 0.45
+            },
+            {
+              "time": 4,
+              "value": 0.45
+            },
+            {
+              "time": 7,
+              "value": 0.45
+            },
+            {
+              "time": 8,
+              "value": 0.45
+            }
+          ]
+        },
+        {
+          "name": "Z",
+          "defaultValue": -5,
+          "keys": [
+            {
+              "time": 0,
+              "value": -5
+            },
+            {
+              "time": 3,
+              "value": -5
+            },
+            {
+              "time": 4,
+              "value": -5
+            },
+            {
+              "time": 7,
+              "value": -5
+            },
+            {
+              "time": 8,
+              "value": -5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

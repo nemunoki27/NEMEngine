@@ -27,7 +27,7 @@ namespace {
 using namespace Engine::GameBuildUtility;
 using BuildFileEntry = Engine::GameBuildFileEntry;
 
-bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, const AssetDatabase& database,
+bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDatabase& database,
 	std::filesystem::path& manifestPath, std::filesystem::path& outputDirectory,
 	std::filesystem::path& outScriptPath, std::string& outError, SceneAssetStorage* sceneStorage,
 	std::vector<GameBuildWarning>& warnings) {

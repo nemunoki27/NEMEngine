@@ -38,6 +38,7 @@ namespace Engine {
 			case AssetType::RenderPipeline:   return ".pipeline";
 			case AssetType::Script:           return ".cs";
 			case AssetType::RenderPasses:    return ".renderpasses";
+			case AssetType::Foliage:           return ".foliage";
 			case AssetType::RenderTexture:     return ".renderTexture";
 			default:                          return "";
 			}
@@ -324,7 +325,7 @@ namespace Engine {
 			for (AssetType type : acceptedTypes) {
 				if (!ImGui::BeginMenu(EnumAdapter<AssetType>::ToString(type))) continue;
 				if (database) for (const auto& [id, meta] : database->GetAssets()) {
-					if (meta.type != type || (validateAsset && validateAsset(id))) continue;
+					if (meta.type != type || meta.assetPath.starts_with("Library/") || (validateAsset && validateAsset(id))) continue;
 					ImGui::PushID(ToString(id).c_str());
 					if (ImGui::Selectable(meta.assetPath.c_str(), asset == id)) select({}, id);
 					ImGui::PopID();

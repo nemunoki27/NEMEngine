@@ -1,0 +1,18 @@
+{
+    "damping": 0.699999988079071,
+    "flutterStrength": 0.0,
+    "kind": "Grass",
+    "model": "6d91e1362c50e2312d40bb2e0071c1b7",
+    "recoverySpeed": 8.0,
+    "rootFraction": 0.07999999821186066,
+    "stiffness": 0.550000011920929,
+    "subMeshes": [
+        {
+            "index": 0,
+            "role": "Leaf"
+        }
+    ],
+    "useVertexMask": false,
+    "version": 1,
+    "windStrength": 0.5199999809265137
+}

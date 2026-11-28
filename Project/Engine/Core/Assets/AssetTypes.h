@@ -44,6 +44,7 @@ namespace Engine {
 		Timeline,
 		PaintMaterial,
 		PaintAtlas,
+		Foliage,
 	};
 
 	// アセット参照の診断種別

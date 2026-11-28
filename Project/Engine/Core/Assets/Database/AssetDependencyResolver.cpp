@@ -137,7 +137,18 @@ std::vector<Engine::AssetID> AssetDependencyResolver::ExtractDependencies(const 
 		const AssetMeta* referenced = database.Find(referencedID);
 		AssetType actualType = referenced ? referenced->type : AssetType::Unknown;
 		// 製品の派生Shaderは元ファイルを必要としない
-		const bool resolved = referenced ||
+		const auto sources = data.find("paintSources");
+		bool embedded = false;
+		if (!referenced && (meta.type == AssetType::Scene || meta.type == AssetType::Prefab) &&
+			sources != data.end() && sources->is_object()) {
+			const auto source = sources->find(ToString(referencedID));
+			if (source != sources->end() && source->is_object() && source->contains("type")) {
+				if ((*source)["type"] == "Texture") actualType = AssetType::Texture;
+				if ((*source)["type"] == "PaintAtlas") actualType = AssetType::PaintAtlas;
+				embedded = actualType != AssetType::Unknown;
+			}
+		}
+		const bool resolved = referenced || embedded ||
 			(RuntimePaths::IsProductBuild() && ShaderCook::TryGetAssetType(referencedID, actualType));
 		if (!resolved) {
 

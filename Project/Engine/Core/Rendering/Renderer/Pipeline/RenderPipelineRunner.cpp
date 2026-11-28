@@ -271,7 +271,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		particleMeshSources_.Prepare(graphicsCore, *request.world, *request.assetDatabase,
 			*meshBackend, renderAssetLibrary_, pipelineStateCache_);
 	}
-	materialPaint_.Prepare(graphicsCore, request.world, request.assetDatabase, renderAssetLibrary_, {}, request.systemContext);
+	materialPaint_.Prepare(graphicsCore, request.world, request.assetDatabase, renderAssetLibrary_, {}, request.systemContext, meshBackend);
 	// 粒子のGPU更新を全Viewより前に1回だけ記録する
 	if (particleBackend_) {
 		auto& profiler = GPUFrameProfiler::GetInstance();
@@ -354,7 +354,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 			PrimitiveGeometryManager* primitiveGeometryManager =
 				primitiveBackend_ ? &primitiveBackend_->GetGeometryManager() : nullptr;
 			GPUFrameProfiler::GetInstance().BeginPass(commandList, viewName + "/RaytracingSceneBuild");
-			raytracingSceneBuilder_.BuildForScene(graphicsCore, *request.assetDatabase, renderAssetLibrary_, materialResolver_,
+			raytracingSceneBuilder_.BuildForScene(graphicsCore, *request.assetDatabase, renderAssetLibrary_, materialResolver_, pipelineStateCache_,
 				meshBackend, primitiveGeometryManager, scenePreparation_.renderBatch_, context);
 			GPUFrameProfiler::GetInstance().EndPass(commandList);
 

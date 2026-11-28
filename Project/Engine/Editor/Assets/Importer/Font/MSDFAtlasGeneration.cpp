@@ -8,6 +8,8 @@
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
 
 // c++
+#include <fstream>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -28,7 +30,7 @@ namespace Engine::MSDFAtlasGeneration {
 	constexpr double kMaxCornerAngle = 3.0;
 	constexpr double kMiterLimit = 1.0;
 	constexpr int kAtlasWidth = 2048;
-	constexpr int kAtlasHeight = 2048;
+	constexpr int kMaximumAtlasSize = 4096;
 	constexpr int kThreadCount = 4;
 
 #if defined(NEM_USE_MSDF_ATLAS_GEN)
@@ -81,18 +83,9 @@ namespace Engine::MSDFAtlasGeneration {
 		return true;
 	}
 
-	bool Generate(const std::filesystem::path& fontPath, const std::filesystem::path& charsetPath, Result& out) {
+	static bool GenerateAtlas(const std::filesystem::path& fontPath, const msdf_atlas::Charset& charset, Result& out) {
 
 		using namespace msdf_atlas;
-
-		// include先も含めて文字集合の読込成功を確認する
-		Charset charset;
-		if (!charset.load(charsetPath.string().c_str()) || charset.empty()) {
-			Logger::Output(LogType::Engine, spdlog::level::warn, "[MSDFFontGenerator] 文字集合を読み込めません path={}",
-				charsetPath.string());
-			return false;
-		}
-
 		// 途中失敗でもFontとFreeTypeを解放する
 		msdfgen::FreetypeHandle* freetype = msdfgen::initializeFreetype();
 		if (!freetype) {
@@ -100,7 +93,13 @@ namespace Engine::MSDFAtlasGeneration {
 			return false;
 		}
 		ScopedCleanup freetypeCleanup([freetype]() noexcept { msdfgen::deinitializeFreetype(freetype); });
-		msdfgen::FontHandle* font = msdfgen::loadFont(freetype, fontPath.string().c_str());
+		std::ifstream stream(fontPath, std::ios::binary | std::ios::ate);
+		const std::streamoff sizeOnDisk = stream.tellg();
+		if (sizeOnDisk <= 0 || (std::numeric_limits<int>::max)() < sizeOnDisk) return false;
+		std::vector<msdfgen::byte> fontBytes(static_cast<size_t>(sizeOnDisk));
+		stream.seekg(0);
+		if (!stream.read(reinterpret_cast<char*>(fontBytes.data()), sizeOnDisk)) return false;
+		msdfgen::FontHandle* font = msdfgen::loadFontData(freetype, fontBytes.data(), static_cast<int>(sizeOnDisk));
 		if (!font) {
 			Logger::Output(
 				LogType::Engine, spdlog::level::warn, "[MSDFFontGenerator] Fontを読み込めません path={}", fontPath.string());
@@ -122,14 +121,20 @@ namespace Engine::MSDFAtlasGeneration {
 
 		// 配置できなかった文字を含むAtlasを公開しない
 		TightAtlasPacker packer;
-		packer.setDimensions(kAtlasWidth, kAtlasHeight);
 		packer.setSpacing(0);
 		packer.setScale(kFontSize);
 		packer.setPixelRange(msdfgen::Range(kPixelRange));
 		packer.setUnitRange(msdfgen::Range(0.0));
 		packer.setMiterLimit(kMiterLimit);
 		packer.setOriginPixelAlignment(false, false);
-		if (packer.pack(glyphs.data(), static_cast<int>(glyphs.size())) != 0) {
+		int size = kAtlasWidth;
+		packer.setDimensions(size, size);
+		while (packer.pack(glyphs.data(), static_cast<int>(glyphs.size())) != 0) {
+			if (size < kMaximumAtlasSize) {
+				size *= 2;
+				packer.setDimensions(size, size);
+				continue;
+			}
 			Logger::Output(LogType::Engine, spdlog::level::warn, "[MSDFFontGenerator] 指定文字をAtlasへ配置できません");
 			return false;
 		}
@@ -150,6 +155,9 @@ namespace Engine::MSDFAtlasGeneration {
 		bitmap.reorient(msdfgen::Y_DOWNWARD);
 		Result next;
 		next.document = MSDFAtlasDocument::Build(fontGeometry, packer);
+		for (const auto character : charset) {
+			if (!fontGeometry.getGlyph(character)) next.missing.push_back(character);
+		}
 		if (!EncodeAtlasPNG(bitmap, next.atlasPNG)) {
 			return false;
 		}
@@ -157,13 +165,16 @@ namespace Engine::MSDFAtlasGeneration {
 		return true;
 	}
 
+	bool GenerateCharacters(const std::filesystem::path& fontPath, const std::u32string& characters, Result& out) {
+
+		auto charset = msdf_atlas::Charset::ASCII;
+		for (char32_t character : characters) charset.add(character);
+		return GenerateAtlas(fontPath, charset, out);
+	}
+
 #else
 
-	bool Generate(const std::filesystem::path&, const std::filesystem::path&, Result&) {
-
-		Logger::Output(LogType::Engine, spdlog::level::warn, "[MSDFFontGenerator] msdf-atlas-genが未統合です");
-		return false;
-	}
+	bool GenerateCharacters(const std::filesystem::path&, const std::u32string&, Result&) { return false; }
 
 #endif
 }

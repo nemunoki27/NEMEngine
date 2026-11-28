@@ -48,6 +48,8 @@ namespace NEMTests {
 	bool TestCollisionSettingsPersistence();
 	bool TestEditCollisionState();
 	bool TestCapsuleCollisions();
+	bool TestFoliage();
+	bool TestFoliageManaged();
 	bool TestCloth();
 	bool TestPhysicsQueryTriggers();
 	bool TestBeamSegmentQueries();

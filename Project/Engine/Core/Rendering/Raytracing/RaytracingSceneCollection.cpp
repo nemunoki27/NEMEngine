@@ -1,4 +1,5 @@
 #include "RaytracingSceneBuilder.h"
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 
 //============================================================================
 //	include
@@ -15,7 +16,7 @@
 //============================================================================
 //	RaytracingSceneBuilder classMethods
 //============================================================================
-void Engine::RaytracingSceneBuilder::CollectSceneMeshInstances(const RenderSceneBatch& renderBatch,
+void Engine::RaytracingSceneBuilder::CollectSceneMeshInstances(const RenderSceneBatch& renderBatch, AssetDatabase& database,
 	const SceneInstance& scene, const ResolvedRenderView* view, std::vector<CollectedMeshInstance>& outInstances) {
 
 	outInstances.clear();
@@ -40,13 +41,20 @@ void Engine::RaytracingSceneBuilder::CollectSceneMeshInstances(const RenderScene
 			.world = item.world,
 			.entity = item.entity,
 		};
-		if (!collectedEntities.emplace(entityKey).second) {
+		const bool placed = item.foliageInstance != UINT32_MAX;
+		if (placed) {
+			if (payload->subMeshGroupIndex != UINT32_MAX && payload->subMeshGroupIndex != 0) continue;
+			const auto* profile = foliageAssets_.Find(database, item.foliageProfile);
+			if (!profile || profile->kind == FoliageKind::Grass) continue;
+		} else if (!collectedEntities.emplace(entityKey).second) {
 			continue;
 		}
 
 		// 収集したメッシュインスタンスの情報を追加する
 		CollectedMeshInstance instance{};
 		instance.meshAssetID = payload->mesh;
+		instance.placed = placed;
+		instance.foliageProfile = item.foliageProfile;
 		instance.entity = item.entity;
 		instance.world = item.world;
 		instance.worldMatrix = item.worldMatrix;
@@ -56,7 +64,9 @@ void Engine::RaytracingSceneBuilder::CollectSceneMeshInstances(const RenderScene
 		instance.renderer = nullptr;
 		instance.castShadows = item.castShadows;
 		instance.viewDependent = RenderBillboard::HasBillboard(item);
-		if (item.world && item.world->IsAlive(item.entity)) {
+		if (!placed && item.world && item.world->IsAlive(item.entity)) {
+			const auto* motion = item.world->TryGetComponent<FoliageMotionComponent>(item.entity);
+			instance.deformFoliage = motion && motion->enabled && motion->deformRaytracing && item.foliageProfile;
 			if (item.world->HasComponent<MeshRendererComponent>(item.entity)) {
 
 				instance.renderer = &item.world->GetComponent<MeshRendererComponent>(item.entity);

@@ -94,7 +94,7 @@ internal static class VisualStudioDebuggerChecks {
                 editorError = editor.StandardError.ReadToEndAsync();
                 await WaitAsync(() => File.Exists(gate + ".ready") || editor.HasExited);
                 check(!editor.HasExited, "接続前にEditorが終了しました");
-                check(File.ReadAllText(Path.Combine(game, "GameAssets/Fonts/Charset/default_charset.txt")).Contains("0x7e"), "Editor起動時にFontの文字集合をGameAssetsへ補完していません");
+                check(!Directory.Exists(Path.Combine(game, "GameAssets/Fonts")), "Editor起動時に空のプロジェクトへFontを生成しました");
             }
             string solution = Path.ChangeExtension(project.Descriptor, ".slnx");
             // ProjectPanelと同じ配布ツールの入口から開く

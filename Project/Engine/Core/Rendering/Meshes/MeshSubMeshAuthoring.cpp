@@ -234,6 +234,32 @@ bool Engine::MeshSubMeshAuthoring::SyncEntity(AssetDatabase* assetDatabase,
 	return true;
 }
 
+std::span<const Engine::SubMeshMaterial> Engine::MeshSubMeshAuthoring::GetImportedMaterials(
+	AssetDatabase& database, const MeshGPUResource& mesh) {
+
+	if (!mesh.importedMaterials) {
+		std::vector<MeshSubMeshLayoutItem> layout;
+		TryBuildLayout(&database, mesh.assetID, layout);
+		if (layout.size() != mesh.subMeshes.size()) {
+			layout.resize(mesh.subMeshes.size());
+			for (uint32_t i = 0; i < layout.size(); ++i) {
+				const auto& imported = mesh.subMeshes[i];
+				auto& item = layout[i];
+				item.sourceSubMeshIndex = i;
+				item.defaultTextureAssets = imported.defaultTextureAssets;
+				item.hasBaseColorFactor = true;
+				item.baseColorFactor = imported.baseColor;
+				item.sourceSurfaceMode = imported.surfaceMode;
+				item.alphaCutoff = imported.alphaCutoff;
+			}
+		}
+		auto materials = std::make_shared<std::vector<SubMeshMaterial>>();
+		SyncComponentToLayout(layout, *materials, false);
+		mesh.importedMaterials = std::move(materials);
+	}
+	return *mesh.importedMaterials;
+}
+
 void Engine::MeshSubMeshAuthoring::ApplyModelMaterialParameters(
 	const std::vector<MeshSubMeshLayoutItem>& layout,
 	std::span<SubMeshMaterial> subMeshes) {

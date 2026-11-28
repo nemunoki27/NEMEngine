@@ -4,6 +4,7 @@
 #include "ViewportMotionGizmo.h"
 #include <Engine/Editor/Utility/LogicPlacementPreview.h>
 #include <Engine/Editor/Tools/Builtin/MaterialPaint/MaterialPaintTool.h>
+#include <Engine/Editor/Tools/Builtin/Foliage/FoliagePlacementTool.h>
 #include <Engine/Core/Tools/Registry/ToolRegistry.h>
 
 //============================================================================
@@ -320,7 +321,10 @@ void Engine::ViewportPanel::DrawViewportContent(const EditorPanelContext& contex
 		const bool imageHovered = ImGui::IsItemHovered(imageHoverFlags) && !blockOrientation;
 		auto* paintTool = kind_ == ViewportPanelKind::Scene ?
 			static_cast<MaterialPaintTool*>(ToolRegistry::GetInstance().Find("engine.material_paint")) : nullptr;
-		const bool paintGesture = paintTool && paintTool->DrawScene(context, imagePos, viewSize_, imageHovered);
+		auto* foliageTool = kind_ == ViewportPanelKind::Scene ?
+			static_cast<FoliagePlacementTool*>(ToolRegistry::GetInstance().Find("engine.foliage")) : nullptr;
+		const bool paintGesture = (foliageTool && foliageTool->DrawScene(context, imagePos, viewSize_, imageHovered)) ||
+			(paintTool && paintTool->DrawScene(context, imagePos, viewSize_, imageHovered));
 		if (kind_ == ViewportPanelKind::Scene) {
 			context.editorState->sceneOrientationHovered = overOrientation && !objectEditing;
 			context.editorState->sceneOrientationActive = orientationGizmo_.IsActive();

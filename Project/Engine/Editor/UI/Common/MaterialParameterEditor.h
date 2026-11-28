@@ -12,7 +12,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include <unordered_set>
 
 //============================================================================
 //	MaterialParameterEditor
@@ -88,9 +87,6 @@ namespace Engine::MaterialParameterEditor {
 	ValueEditResult DrawValueEdit(const ShaderConstantBufferVariable& var, MaterialParameterValue& value,
 		const FloatEditSetting& floatSetting = FloatEditSetting{});
 
-	// 未登録値を補完して指定定数Bufferの編集結果を返す
-	ValueEditResult DrawReflectedCBufferParameters(const ShaderReflectionInfo& reflection, const std::string& cbufferName,
-		MaterialParameterSet& parameters, std::unordered_set<uint64_t>& drawn);
 
 	ValueEditResult DrawGraphOverrides(MaterialParameterSet& instance, const MaterialParameterSet& defaults,
 		std::span<const MaterialParameterID> exposed, const AssetDatabase* database);

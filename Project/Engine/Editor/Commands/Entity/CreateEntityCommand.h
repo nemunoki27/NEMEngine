@@ -42,6 +42,7 @@ namespace Engine {
 		PointLight,
 		SpotLight,
 		RectLight,
+		Foliage,
 	};
 
 	//============================================================================

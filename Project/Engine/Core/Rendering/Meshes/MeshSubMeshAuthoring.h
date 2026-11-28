@@ -58,6 +58,8 @@ namespace Engine {
 } // Engine
 namespace Engine::MeshSubMeshAuthoring {
 
+	std::span<const SubMeshMaterial> GetImportedMaterials(AssetDatabase& database, const MeshGPUResource& mesh);
+
 	// Worldと索引へ触れずモデルの編集用情報を準備する
 	bool PrepareSourceLayout(std::weak_ptr<const uint8_t> databaseLifetime, AssetID meshAssetID,
 		const std::filesystem::path& path, uint64_t contentRevision);

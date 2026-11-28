@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Engine {
 
@@ -62,10 +63,6 @@ namespace Engine {
 
 		// フォント
 		AssetID font{};
-		std::string_view text = "Text";
-
-		float fontSize = 32.0f;
-		float charSpacing = 0.0f;
 		Matrix4x4 uvMatrix = Matrix4x4::Identity();
 
 		// エンティティ固有のマテリアル値を同フレーム内だけ参照する
@@ -81,6 +78,9 @@ namespace Engine {
 		uint32_t subMeshIndex = kAllMeshSubMeshes;
 		// 混在モデルを描画状態でまとめたグループ、UINT32_MAXは全グループ
 		uint32_t subMeshGroupIndex = UINT32_MAX;
+		uint32_t foliageLayer = UINT32_MAX;
+		Vector3 chunkCenter{};
+		float chunkRadius = 0.0f, maxScale = 0.0f;
 
 		// 深度前描画を有効にするか
 		bool enableZPrepass = true;
@@ -119,6 +119,8 @@ namespace Engine {
 		uint32_t backendID = 0;
 		// 独自の追従行列を持つ描画は再抽出で更新する
 		bool canRefreshTransform = true;
+		AssetID foliageProfile{};
+		uint32_t foliageInstance = UINT32_MAX;
 		// 描画フェーズ
 		RenderPhase renderPhase = RenderPhase::Opaque;
 
@@ -230,7 +232,9 @@ namespace Engine {
 		bool MatchesExtractors(const std::shared_ptr<const RegistryRevision>& revision) const { return extractorRevision_ == revision; }
 		const std::shared_ptr<const RegistryRevision>& GetExtractorRevision() const { return extractorRevision_; }
 		bool MatchesExtractorContents(std::span<const uint64_t> revisions) const;
-		bool CanRefreshTransforms() const { return canRefreshTransforms_; }
+		void RequireExtractionOnTransform(Entity entity);
+		bool CanRefreshTransforms() const { return extractionTransforms_.empty(); }
+		bool CanRefreshTransforms(std::span<const Entity> changedEntities) const;
 		bool MatchesTransforms(uint64_t transformRevision) const { return sourceTransformRevision_ == transformRevision; }
 
 		template<class T>
@@ -265,7 +269,7 @@ namespace Engine {
 		std::shared_ptr<const ECSWorldLifetime> sourceWorldLifetime_;
 		std::shared_ptr<const RegistryRevision> extractorRevision_;
 		std::vector<uint64_t> extractorContentRevisions_;
-		bool canRefreshTransforms_ = true;
+		std::unordered_set<uint64_t> extractionTransforms_;
 		uint64_t sourceRenderRevision_ = 0;
 		uint64_t sourceMaterialRevision_ = 0;
 		uint64_t sourceTransformRevision_ = 0;

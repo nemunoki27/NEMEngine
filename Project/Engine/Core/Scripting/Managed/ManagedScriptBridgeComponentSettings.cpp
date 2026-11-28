@@ -20,6 +20,7 @@
 #include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/HexTilingComponent.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Rendering/FlipbookAnimationComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
@@ -250,6 +251,26 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 		const auto target = ResolveEntity(entity);
 		if (!world || !world->IsAlive(target)) return 0;
 		const auto data = nlohmann::json::parse(buffer, buffer + size);
+		if ((type == 84 || type == 85) && data.contains("push")) {
+			const auto& push = data.at("push");
+			FoliageImpulse impulse;
+			impulse.position = Vector3::FromJson(push.at("position"));
+			impulse.direction = Vector3::FromJson(push.at("direction"));
+			impulse.radius = push.at("radius").get<float>();
+			impulse.strength = push.at("strength").get<float>();
+			if (!std::isfinite(impulse.position.Length()) || !std::isfinite(impulse.direction.Length()) ||
+				!std::isfinite(impulse.radius) || !std::isfinite(impulse.strength) || impulse.radius <= 0.0f) return 0;
+			if (type == 84) {
+				auto* motion = world->TryGetComponentForBinding<FoliageMotionComponent>(target);
+				if (!motion) return 0;
+				motion->impulses.push_back(impulse);
+			} else {
+				auto* renderer = world->TryGetComponentForBinding<FoliageRendererComponent>(target);
+				if (!renderer) return 0;
+				renderer->impulses.push_back(impulse);
+			}
+			return 1;
+		}
 		if (type == 81 && data.contains("sourceSlot")) {
 			if (!SetTextSource(*world, target, GetCurrentContext(), data)) return 0;
 			world->MarkComponentModified(target, type);

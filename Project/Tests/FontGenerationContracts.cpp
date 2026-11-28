@@ -6,6 +6,10 @@
 //	include
 //============================================================================
 #include <Engine/Editor/Assets/Importer/Font/MSDFAtlasGeneration.h>
+#include <Engine/Editor/Assets/Importer/Font/FontCharacterUpdates.h>
+#include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
+#include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
+#include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Editor/Assets/Importer/Font/MSDFAtlasDocument.h>
 #include <Engine/Editor/Assets/Importer/Font/MSDFFontGenerator.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
@@ -13,11 +17,13 @@
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
+#include <Engine/Core/Rendering/Assets/MSDFFontAsset.h>
 
 // c++
 #include <array>
 #include <fstream>
 #include <iostream>
+#include <thread>
 #include <vector>
 
 // msdf-atlas-gen
@@ -135,21 +141,15 @@ namespace {
 	bool CheckGenerationFailure(const std::filesystem::path& source, const std::filesystem::path& root) {
 
 		using namespace Engine;
-		const auto charset = root / "charset.txt";
 		MSDFAtlasGeneration::Result output{{{"retained", 17}}, "previous"};
 		const auto previous = output.document;
-		for (const std::string contents : {"", "\"A\" @include \"missing.txt\"", "\"A\" @include \"charset.txt\"", "\"A", "0x10ffff"}) {
-			std::ofstream(charset, std::ios::trunc) << contents;
-			if (MSDFAtlasGeneration::Generate(source, charset, output) || output.document != previous ||
-				output.atlasPNG != "previous") {
-				return false;
-			}
-		}
-		std::ofstream(charset, std::ios::trunc) << "\"AV?\"";
-		if (MSDFAtlasGeneration::Generate(root / "missing.ttf", charset, output) || output.document != previous ||
-			output.atlasPNG != "previous" || !MSDFAtlasGeneration::Generate(source, charset, output)) {
+		if (MSDFAtlasGeneration::GenerateCharacters(root / "missing.ttf", {}, output) || output.document != previous ||
+			output.atlasPNG != "previous" || !MSDFAtlasGeneration::GenerateCharacters(source, U"\u0416\U0010FFFF", output)) {
 			return false;
 		}
+		MSDFFontAsset font;
+		if (!FromJson(output.document, font) || !font.glyphMap.contains(U'\u0416') || !font.glyphMap.contains(U'A') ||
+			output.missing.find(U'\U0010FFFF') == std::u32string::npos) return false;
 		const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 		ScopedCleanup cleanup([initialized]() noexcept {
 			if (SUCCEEDED(initialized)) {
@@ -158,8 +158,7 @@ namespace {
 		});
 		DirectX::TexMetadata metadata;
 		DirectX::ScratchImage image;
-		return output.document["glyphs"].size() == 3 &&
-			   SUCCEEDED(DirectX::LoadFromWICMemory(
+		return SUCCEEDED(DirectX::LoadFromWICMemory(
 				   output.atlasPNG.data(), output.atlasPNG.size(), DirectX::WIC_FLAGS_NONE, &metadata, image)) &&
 			   metadata.width == 2048 && metadata.height == 2048;
 	}
@@ -224,6 +223,46 @@ namespace {
 			return false;
 		}
 
+		std::u32string required;
+		if (!MSDFFontGenerator::GetRequiredCharacters(database, copied, U"\u0416", required)) return false;
+		MSDFAtlasGeneration::Result expanded;
+		if (!MSDFAtlasGeneration::GenerateCharacters(copied, required, expanded)) return false;
+		const auto updated = MSDFFontGenerator::PublishGenerated(database, copied, std::move(expanded));
+		if (!updated.success || updated.fontAssetID != created.fontAssetID || updated.atlasAssetID != created.atlasAssetID ||
+			MSDFFontGenerator::GetRequiredCharacters(database, copied, U"\u0416", required)) return false;
+
+		using namespace std::chrono_literals;
+		ECSWorld world;
+		const auto entity = world.CreateEntity();
+		auto& renderer = world.AddComponent<TextRendererComponent>(entity);
+		renderer.font = updated.fontAssetID;
+		FontCharacterUpdates updates;
+		const auto start = FontCharacterUpdates::Clock::now();
+		const auto beforeEdits = database.GetContentRevision();
+		const auto preview = [&](const std::string& text, std::chrono::milliseconds offset) {
+			renderer.text = text;
+			world.MarkComponentModified<TextRendererComponent>(entity);
+			updates.Tick(database, &world, start + offset);
+		};
+		preview("ABC", 0ms);
+		preview("ABC\n", 200ms);
+		preview("ABC\nD", 400ms);
+		preview("\xD0\x92", 600ms);
+		preview("ABC\nD", 800ms);
+		updates.Tick(database, &world, start + 1200ms);
+		if (database.GetContentRevision() != beforeEdits) return false;
+		preview("\xD0\x91", 1400ms);
+		updates.Tick(database, &world, start + 1800ms);
+		const auto deadline = FontCharacterUpdates::Clock::now() + 5s;
+		while (database.GetContentRevision() == beforeEdits && FontCharacterUpdates::Clock::now() < deadline) {
+			updates.Tick(database, &world, start + 2000ms);
+			std::this_thread::sleep_for(10ms);
+		}
+		if (database.GetContentRevision() == beforeEdits ||
+			MSDFFontGenerator::GetRequiredCharacters(database, copied, U"\u0411", required) ||
+			!MSDFFontGenerator::GetRequiredCharacters(database, copied, U"\u0412", required) ||
+			!PublishedAssetChanges::Matches(database, paths[2]) || !PublishedAssetChanges::Matches(database, paths[3])) return false;
+
 		// 既存の未登録生成物をGUID付きで登録し直す
 		AssetDatabase unindexed;
 		unindexed.Init();
@@ -255,7 +294,7 @@ bool NEMTests::TestFontGenerationContracts() {
 		   RunTest("FontPublication", [&] { return CheckFontPublication(source); });
 #else
 	Engine::MSDFAtlasGeneration::Result output{{{"retained", 17}}, "previous"};
-	return !Engine::MSDFAtlasGeneration::Generate({}, {}, output) && output.document["retained"] == 17 &&
+	return !Engine::MSDFAtlasGeneration::GenerateCharacters({}, {}, output) && output.document["retained"] == 17 &&
 		   output.atlasPNG == "previous";
 #endif
 }

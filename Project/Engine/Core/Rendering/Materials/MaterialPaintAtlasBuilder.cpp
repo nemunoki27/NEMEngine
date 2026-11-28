@@ -219,7 +219,7 @@ std::shared_ptr<const Engine::MaterialPaintAtlas> Engine::ResolveMaterialPaintAt
 	if (!atlasID && !cached.empty()) {
 		uint64_t hash;
 		if (std::from_chars(cached.data(), cached.data() + cached.size(), hash).ec == std::errc{}) {
-			const auto* meta = database.FindByPath(std::format("GameAssets/PaintData/Atlases/{:016x}.paintatlas", hash));
+			const auto* meta = database.FindByPath(std::format("Library/PaintData/Atlases/{:016x}.paintatlas", hash));
 			if (meta && meta->type == AssetType::PaintAtlas) atlasID = meta->guid;
 		}
 	}
@@ -233,7 +233,7 @@ std::shared_ptr<const Engine::MaterialPaintAtlas> Engine::ResolveMaterialPaintAt
 		return atlas;
 	}
 	static AtlasRequests requests;
-	const auto folder = database.ResolveAssetPath("GameAssets/PaintData/Atlases");
+	const auto folder = database.ResolveAssetPath("Library/PaintData/Atlases");
 	const auto key = std::make_tuple(folder, mesh, primitive ? PrimitiveMeshGenerator::ComputeHash(*primitive) :
 		database.GetContentRevision(mesh), atlasID);
 	auto [it, added] = requests.jobs.try_emplace(key);
@@ -250,7 +250,7 @@ std::shared_ptr<const Engine::MaterialPaintAtlas> Engine::ResolveMaterialPaintAt
 			}
 			result.key = GeometryHash(geometry);
 			const auto filename = std::format("{:016x}.paintatlas", result.key);
-			result.relative = "GameAssets/PaintData/Atlases/" + filename;
+			result.relative = "Library/PaintData/Atlases/" + filename;
 			const auto path = folder / filename;
 			std::error_code ec;
 			if (!atlasID && !std::filesystem::is_regular_file(path, ec)) {

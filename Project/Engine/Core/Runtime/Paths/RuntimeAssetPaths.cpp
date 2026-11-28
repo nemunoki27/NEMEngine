@@ -123,6 +123,9 @@ namespace Engine::RuntimePathDetail {
 		if (StartsWith(generic, "GameAssets/")) {
 			return (state.gameRoot / assetPath).lexically_normal();
 		}
+		if (StartsWith(generic, "Library/PaintData/")) {
+			return ResolveVirtualPath(state, "library://" + generic.substr(8));
+		}
 
 		const std::filesystem::path projectPath = (state.projectRoot / assetPath).lexically_normal();
 		if (std::filesystem::exists(projectPath)) {

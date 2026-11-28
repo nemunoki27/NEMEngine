@@ -7,14 +7,17 @@
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Database/AssetDocumentPublication.h>
 #include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
+#include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/UTFConversion.h>
 #include <Engine/Core/Rendering/Assets/MSDFFontAsset.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonCanonical.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 
 // c++
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <exception>
@@ -23,15 +26,8 @@
 namespace {
 
 	// 既存生成物と同じ名前を使う
-	constexpr const char* kFontJsonSuffix = "_msdf.font.json";
-	constexpr const char* kAtlasSuffix = "_msdf.png";
-
-	// Project内の既定文字集合より個別指定を優先する
-	std::filesystem::path GameCharsetPath() {
-
-		const auto project = Engine::RuntimePaths::GetGameAssetsRoot() / "Fonts" / "Charset" / "game_charset.txt";
-		return std::filesystem::exists(project) ? project : project.parent_path() / "default_charset.txt";
-	}
+	constexpr std::wstring_view kFontJsonSuffix = L"_msdf.font.json";
+	constexpr std::wstring_view kAtlasSuffix = L"_msdf.png";
 
 	// 区切りを除き単語の先頭を大文字にする
 	std::string MakeFontName(const std::string& stem) {
@@ -53,34 +49,17 @@ namespace {
 //============================================================================
 //	MSDFFontGenerator namespaceMethods
 //============================================================================
-bool Engine::MSDFFontGenerator::EnsureProjectFiles(std::string& message) {
-
-	// 既存Projectにも不足したファイルだけを配置する
-	const auto engine = RuntimePaths::GetEngineProjectRoot();
-	const auto source = RuntimePaths::IsInstalledEngine() ? engine / "ProjectTemplates/Common/GameAssets/Fonts" :
-		engine.parent_path() / "Templates/ManagedProject/Common/GameAssets/Fonts";
-	const auto target = RuntimePaths::GetGameAssetsRoot() / "Fonts";
-	std::error_code error;
-	std::filesystem::create_directories(target, error);
-	if (!error) {
-		std::filesystem::copy(source, target,
-			std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, error);
-	}
-	if (error) {
-		message = "Fontの文字集合をGameAssetsへ配置できません: " + error.message();
-		return false;
-	}
-	return true;
-}
-
 bool Engine::MSDFFontGenerator::IsFontSourceExtension(const std::filesystem::path& path) {
 
 	const std::string extension = Algorithm::ToLower(path.extension().string());
 	return extension == ".ttf" || extension == ".otf";
 }
 
-Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::EnsureGenerated(
-	AssetDatabase& database, const std::filesystem::path& fontSourcePath, bool forceRegenerate) {
+static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& database,
+	const std::filesystem::path& fontSourcePath, bool forceRegenerate, Engine::MSDFAtlasGeneration::Result* prepared) {
+
+	using namespace Engine;
+	using namespace Engine::MSDFFontGenerator;
 
 	Result result{};
 	try {
@@ -95,9 +74,9 @@ Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::EnsureGenerated(
 
 		// ソースと同じ階層にFontとAtlasを置く
 		const std::filesystem::path directory = fontSourcePath.parent_path();
-		const std::string stem = fontSourcePath.stem().string();
-		const std::filesystem::path fontJsonPath = directory / (stem + kFontJsonSuffix);
-		const std::filesystem::path atlasPath = directory / (stem + kAtlasSuffix);
+		const auto stem = fontSourcePath.stem();
+		const auto fontJsonPath = GetFontDocumentPath(fontSourcePath);
+		const std::filesystem::path atlasPath = directory / (stem.wstring() + kAtlasSuffix.data());
 		const std::string fontAssetPath = RuntimePaths::ToAssetPath(fontJsonPath);
 		const std::string atlasAssetPath = RuntimePaths::ToAssetPath(atlasPath);
 		result.fontAssetPath = fontAssetPath;
@@ -134,12 +113,18 @@ Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::EnsureGenerated(
 		// 生成途中の画像や文書をファイルへ出さない
 		if (forceRegenerate || !alreadyGenerated) {
 			MSDFAtlasGeneration::Result generated;
-			if (!MSDFAtlasGeneration::Generate(fontSourcePath, GameCharsetPath(), generated)) {
-				result.message = "MSDF生成に失敗しました";
-				return result;
+			if (prepared) {
+				generated = std::move(*prepared);
+			} else {
+				std::u32string characters;
+				GetRequiredCharacters(database, fontSourcePath, {}, characters);
+				if (!MSDFAtlasGeneration::GenerateCharacters(fontSourcePath, characters, generated)) {
+					result.message = "MSDF生成に失敗しました";
+					return result;
+				}
 			}
 			fontChange.document = std::move(generated.document);
-			fontChange.document["name"] = MakeFontName(stem);
+			fontChange.document["name"] = MakeFontName(Algorithm::PathToUTF8(stem));
 			atlasChange.bytes = std::move(generated.atlasPNG);
 		} else {
 			// 未登録の既存生成物も同じ保存窓口で登録する
@@ -173,10 +158,80 @@ Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::EnsureGenerated(
 		}
 		result.fontAssetID = fontChange.metadata.guid;
 		result.atlasAssetID = atlasChange.metadata.guid;
+		PublishedAssetChanges::RecordMetadataWrite(database, result.fontAssetID);
+		PublishedAssetChanges::RecordMetadataWrite(database, result.atlasAssetID);
 		result.success = true;
 		return result;
 	} catch (const std::exception& error) {
 		result.message = error.what();
 		return result;
 	}
+}
+
+Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::EnsureGenerated(
+	AssetDatabase& database, const std::filesystem::path& source, bool forceRegenerate) {
+
+	return EnsureFont(database, source, forceRegenerate, nullptr);
+}
+
+Engine::MSDFFontGenerator::Result Engine::MSDFFontGenerator::PublishGenerated(
+	AssetDatabase& database, const std::filesystem::path& source, MSDFAtlasGeneration::Result&& generated) {
+
+	return EnsureFont(database, source, true, &generated);
+}
+
+std::filesystem::path Engine::MSDFFontGenerator::GetFontDocumentPath(const std::filesystem::path& source) {
+
+	return source.parent_path() / (source.stem().wstring() + kFontJsonSuffix.data());
+}
+
+std::filesystem::path Engine::MSDFFontGenerator::ResolveSource(const AssetDatabase& database, AssetID font) {
+
+	const auto path = database.ResolveFullPath(font);
+	if (IsFontSourceExtension(path)) return path;
+	const std::wstring name = path.filename().wstring();
+	if (!name.ends_with(kFontJsonSuffix)) return {};
+	const auto stem = name.substr(0, name.size() - kFontJsonSuffix.size());
+	for (const auto* extension : {L".ttf", L".otf"}) {
+		const auto candidate = path.parent_path() / (stem + extension);
+		if (std::filesystem::is_regular_file(candidate)) return candidate;
+	}
+	return {};
+}
+
+void Engine::MSDFFontGenerator::AppendCharacters(std::u32string& characters, const std::string& text) {
+
+	for (char32_t character : Algorithm::UTF8ToCodepoints(text)) {
+		if (character >= U' ' && character != 0x7f) characters.push_back(character);
+	}
+}
+
+std::string Engine::MSDFFontGenerator::FormatCharacters(const std::u32string& characters) {
+
+	std::string text;
+	for (char32_t character : characters) text += Algorithm::CodepointToUTF8(character);
+	return text;
+}
+
+bool Engine::MSDFFontGenerator::GetRequiredCharacters(const AssetDatabase& database,
+	const std::filesystem::path& source, const std::u32string& requested, std::u32string& characters) {
+
+	characters = requested;
+	if (const auto* meta = database.FindByPath(RuntimePaths::ToAssetPath(source))) {
+		AppendCharacters(characters, meta->importerSettings.value("additionalCharacters", std::string{}));
+	}
+	const auto atlasDocument = GetFontDocumentPath(source);
+	nlohmann::json document;
+	MSDFFontAsset font;
+	const bool loaded = JsonFile::TryLoad(atlasDocument, document) && FromJson(document, font);
+	const auto unavailable = loaded ? document.value("missingCodepoints", std::vector<uint32_t>{}) : std::vector<uint32_t>{};
+	bool missing = !loaded;
+	for (char32_t character : characters) {
+		if (!font.glyphMap.contains(character) && std::find(unavailable.begin(), unavailable.end(), character) == unavailable.end()) missing = true;
+	}
+	for (const auto& [character, glyph] : font.glyphMap) characters.push_back(character);
+	characters.append(unavailable.begin(), unavailable.end());
+	std::sort(characters.begin(), characters.end());
+	characters.erase(std::unique(characters.begin(), characters.end()), characters.end());
+	return missing;
 }

@@ -1,16 +1,17 @@
 //============================================================================
 //	include
 //============================================================================
+#include "../Common/brushPicking.hlsli"
 #include "primitive.hlsli"
 
 //============================================================================
 //	main
 //============================================================================
-uint4 main(VSOutput input) : SV_Target0 {
+BrushPickingOutput main(VSOutput input) {
 
-	return uint4(
+	return BuildBrushPickingOutput(uint4(
 		input.entityIndex,
 		input.entityGeneration,
 		0u,
-		1u);
+		1u), input.worldPos);
 }

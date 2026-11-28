@@ -440,22 +440,4 @@ namespace Engine::MaterialParameterEditor {
 		return result;
 	}
 
-	ValueEditResult DrawReflectedCBufferParameters(const ShaderReflectionInfo& reflection,
-		const std::string& cbufferName, MaterialParameterSet& parameters, std::unordered_set<uint64_t>& drawn) {
-
-		ValueEditResult result{};
-		if (const auto* buffer = FindConstantBuffer(reflection, cbufferName)) {
-			for (const auto& var : buffer->variables) {
-				if (!IsExposedParameter(var) || IsReflectedTextureParam(var, reflection) ||
-					!drawn.insert(var.parameterID.value).second) continue;
-
-				const auto* stored = parameters.Find(var.parameterID);
-				auto value = stored ? *stored : DefaultValueForVariable(var);
-				const auto edit = DrawValueEdit(var, value);
-				if (edit.valueChanged) parameters.Set(var.parameterID, var.name, var.semantic, value);
-				result.Merge(edit);
-			}
-		}
-		return result;
-	}
 }

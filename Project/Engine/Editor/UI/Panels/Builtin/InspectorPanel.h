@@ -74,6 +74,8 @@ namespace Engine {
 		AssetInspectorRegistry assetInspectorRegistry_{};
 		// Asset編集の確認セッション
 		InspectorAssetEditSession assetEditSession_;
+		AssetID fontSettingsAsset_{};
+		std::string additionalFontCharacters_;
 
 		// Prefab差分の編集セッション
 		InspectorPrefabSession prefabSession_;

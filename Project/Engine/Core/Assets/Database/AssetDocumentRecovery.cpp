@@ -16,7 +16,7 @@ namespace {
 
 	constexpr std::array kSaveKinds{Engine::AssetDocumentSaveKind::Material, Engine::AssetDocumentSaveKind::ShaderGraph,
 		Engine::AssetDocumentSaveKind::GeneratedRender, Engine::AssetDocumentSaveKind::Prefab,
-		Engine::AssetDocumentSaveKind::Font};
+		Engine::AssetDocumentSaveKind::Font, Engine::AssetDocumentSaveKind::Foliage};
 }
 
 //============================================================================
@@ -31,17 +31,20 @@ Engine::JsonFileJournal::Scope Engine::AssetDocumentRecovery::MakeScope(AssetDoc
 
 	const auto gameRoot = RuntimePaths::GetGameAssetsRoot();
 	const auto engineRoot = RuntimePaths::GetEngineAssetsRoot();
+	const auto paintRoot = kind == AssetDocumentSaveKind::GeneratedRender ? RuntimePaths::GetLibraryPath("PaintData") : std::filesystem::path{};
 	const char* folder = "ShaderGraphAssetRecovery";
 	switch (kind) {
 	case AssetDocumentSaveKind::Material: folder = "MaterialAssetRecovery"; break;
 	case AssetDocumentSaveKind::Prefab: folder = "PrefabAssetRecovery"; break;
+	case AssetDocumentSaveKind::Foliage: folder = "FoliageAssetRecovery"; break;
 	case AssetDocumentSaveKind::Font: folder = "FontAssetRecovery"; break;
 	case AssetDocumentSaveKind::GeneratedRender: folder = "GeneratedRenderAssetRecovery"; break;
 	case AssetDocumentSaveKind::ShaderGraph: break;
 	}
 	return {RuntimePaths::GetSavedRoot() / folder,
-		[gameRoot, engineRoot](const std::filesystem::path& path) {
-			return RuntimePaths::CanWritePath(path) && (StorageFileUtility::IsInside(path, gameRoot) || StorageFileUtility::IsInside(path, engineRoot));
+		[gameRoot, engineRoot, paintRoot](const std::filesystem::path& path) {
+			return RuntimePaths::CanWritePath(path) && (StorageFileUtility::IsInside(path, gameRoot) ||
+				StorageFileUtility::IsInside(path, engineRoot) || (!paintRoot.empty() && StorageFileUtility::IsInside(path, paintRoot)));
 		}};
 }
 

@@ -21,6 +21,7 @@
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/SpriteRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/TrailRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/ClothInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Builtin/Render/FoliageInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/BeamRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/LineRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/DecalProjectorInspectorDrawer.h>
@@ -137,6 +138,10 @@ void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
 		registry.Register(MakeComponentEditorDescriptor<PrimitiveRendererInspectorDrawer>(
 			"Primitive Renderer", "PrimitiveRenderer", "Rendering",
 			"UI/Inspectors/Builtin/Render/PrimitiveRendererInspectorDrawer.cpp"));
+		registry.Register(MakeComponentEditorDescriptor<FoliageMotionInspectorDrawer>(
+			"Foliage Motion", "FoliageMotion", "Rendering", "UI/Inspectors/Builtin/Render/FoliageInspectorDrawer.cpp"));
+		registry.Register(MakeComponentEditorDescriptor<FoliageRendererInspectorDrawer>(
+			"Foliage Renderer", "FoliageRenderer", "Rendering", "UI/Inspectors/Builtin/Render/FoliageInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<ClothInspectorDrawer>(
 			"Cloth", "Cloth", "Physics", "UI/Inspectors/Builtin/ClothInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<ParticleSystemInspectorDrawer>(

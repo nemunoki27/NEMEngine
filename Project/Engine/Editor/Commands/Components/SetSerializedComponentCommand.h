@@ -28,6 +28,8 @@ namespace Engine {
 
 		SetSerializedComponentCommand(const Entity& targetEntity, const std::string_view& typeName,
 			const nlohmann::json& beforeData, const nlohmann::json& afterData);
+		SetSerializedComponentCommand(const Entity& entity, std::string_view beforeText,
+			std::string_view afterText, UUID editGroup);
 		~SetSerializedComponentCommand() = default;
 
 		// コマンドの実行
@@ -36,6 +38,8 @@ namespace Engine {
 		// Undo / Redoを実行
 		void Undo(EditorCommandContext& context) override;
 		bool Redo(EditorCommandContext& context) override;
+		bool CanCoalesce(const IEditorCommand& next) const override;
+		bool ExecuteCoalesced(IEditorCommand& next, EditorCommandContext& context) override;
 
 		//--------- accessor -----------------------------------------------------
 
@@ -56,6 +60,8 @@ namespace Engine {
 		std::string displayName_{};
 		nlohmann::json beforeData_{};
 		nlohmann::json afterData_{};
+		bool textOnly_ = false;
+		UUID textEditGroup_{};
 
 		//--------- functions ----------------------------------------------------
 

@@ -6,6 +6,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Core/IRenderItemExtractor.h>
 
 namespace Engine {
+	class RenderAssetLibrary;
 
 	//============================================================================
 	//	MeshRenderItemExtractor class
@@ -18,9 +19,11 @@ namespace Engine {
 		//	public Methods
 		//============================================================================
 
-		MeshRenderItemExtractor() = default;
+		explicit MeshRenderItemExtractor(RenderAssetLibrary* assets = nullptr) : assets_(assets) {}
 		~MeshRenderItemExtractor() = default;
 
 		void Extract(ECSWorld& world, RenderSceneBatch& batch) override;
+	private:
+		RenderAssetLibrary* assets_ = nullptr;
 	};
 } // Engine

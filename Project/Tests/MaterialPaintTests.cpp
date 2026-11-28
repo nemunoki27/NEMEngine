@@ -10,6 +10,7 @@
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/Prefab/Runtime/PrefabSystem.h>
 #include <Engine/Core/World/Scene/Authoring/SceneAuthoring.h>
+#include <Engine/Core/World/Scene/Runtime/SceneSystem.h>
 #include <Engine/Core/World/Systems/Hierarchy/HierarchySystem.h>
 #include <Engine/Core/Assets/Utility/AssetTypeResolver.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
@@ -17,6 +18,7 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
 #include <Engine/Core/Rendering/Materials/MaterialPaintAtlas.h>
 #include <Engine/Core/Rendering/Materials/MaterialPaintMask.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
@@ -54,7 +56,7 @@ namespace {
 		std::filesystem::create_directories(root / "GameAssets");
 		if (!JsonFile::Save(root / "Paint.nemproject", {{"schemaVersion", 1}, {"projectGuid", ToString(AssetID::New())},
 			{"name", "Paint"}, {"assetsDirectory", "GameAssets"}, {"packagesDirectory", "Packages"},
-			{"projectSettingsDirectory", "ProjectSettings"}, {"sceneStorage", "Monolithic"}})) return false;
+			{"projectSettingsDirectory", "ProjectSettings"}, {"sceneStorage", "ExternalActors"}})) return false;
 		const auto previous = std::filesystem::current_path();
 		ScopedCleanup restore([&]() noexcept {
 			std::error_code error;
@@ -72,6 +74,7 @@ namespace {
 		if (RuntimePaths::GetGameAssetsRoot() != root / "GameAssets") return false;
 		AssetDatabase database;
 		if (!database.Init()) return false;
+		ScopedCleanup closePaint([]() noexcept { CloseMaterialPaintSessions(); });
 		std::vector<uint8_t> pixels(512 * 512 * 4);
 		pixels[0] = 255;
 		pixels[1] = 127;
@@ -87,8 +90,12 @@ namespace {
 		originalPaint.baseColor = Color4(0.6f, 0.3f, 0.1f, 1.0f);
 		originalPaint.tiling = 0.16f;
 		originalPaint.normalStrength = 0.7f;
-		originalPaint.heightTexture = mask;
-		originalPaint.normalTexture = mask;
+		const auto texturePath = root / "GameAssets/Stone.png";
+		if (!std::filesystem::copy_file(database.ResolveFullPath(mask), texturePath)) return false;
+		const auto texture = database.ImportOrGet("GameAssets/Stone.png", AssetType::Texture);
+		if (!texture) return false;
+		originalPaint.heightTexture = texture;
+		originalPaint.normalTexture = texture;
 		if (!JsonFile::SaveCanonical(materialPath, ToJson(originalPaint), 2)) return false;
 		const AssetID material = database.ImportOrGet(RuntimePaths::ToAssetPath(materialPath), AssetType::PaintMaterial);
 		if (!material) return false;
@@ -109,14 +116,17 @@ namespace {
 		const auto queuedMask = QueueMaterialPaintMask(database, 512, std::move(editedPixels), atlas);
 		if (!queuedMask || !LoadMaterialPaintMask(database, queuedMask, 512, readback) || readback[7] != 97) return false;
 		original.mask = queuedMask;
+		const AssetID atlasID = AssetID::New();
+		std::string atlasBytes("NEMPUV01", 8);
+		atlasBytes.resize(24 + sizeof(MaterialPaintTriangle));
+		atlasBytes[16] = 1;
+		if (!RestoreMaterialPaintSource(database, atlasID, AssetType::PaintAtlas, atlasBytes)) return false;
+		original.atlas = atlasID;
 		original.layers.push_back({material, 0});
 		const std::string prefabPath = "GameAssets/Stone.prefab.json";
 		PrefabSystem prefabs;
 		if (!prefabs.SavePrefab(database, source, object, prefabPath) || !database.Find(queuedMask)) return false;
 
-		AssetDatabase reopened;
-		if (!reopened.Init() || !reopened.RebuildMeta({root / "GameAssets"}) ||
-			!LoadMaterialPaintMask(reopened, queuedMask, 512, readback) || readback[7] != 97) return false;
 		HierarchySystem hierarchy;
 		ECSWorld scene;
 		PrefabInstantiateResult first{}, second{};
@@ -137,7 +147,48 @@ namespace {
 		paint.layers.front().visible = false;
 		scene.MarkComponentModified<MaterialPaintComponent>(first.root);
 		const auto& other = scene.GetComponent<MaterialPaintComponent>(second.root);
-		return other.mask == queuedMask && original.mask == queuedMask && other.layers.size() == 1 && other.layers.front().visible && original.layers.front().visible;
+		if (other.mask != queuedMask || original.mask != queuedMask || other.layers.size() != 1 ||
+			!other.layers.front().visible || !original.layers.front().visible) return false;
+
+		const auto scenePath = root / "GameAssets/Stone.scene.json";
+		SceneHeader header{};
+		if (!JsonFile::Save(scenePath, {{"SchemaVersion", 3}, {"Header", ToJson(header)},
+			{"Entities", nlohmann::json::array()}, {"PrefabInstances", nlohmann::json::array()}})) return false;
+		const auto sceneID = database.ImportOrGet("GameAssets/Stone.scene.json", AssetType::Scene);
+		SceneSystem scenes;
+		ECSWorld authored;
+		if (!sceneID || !scenes.LoadScene(scenePath, authored, &database, sceneID, Engine::UUID::New(), &header)) return false;
+		const auto stone = SceneAuthoring::CreateGameObject(authored, "Stone");
+		authored.AddComponent<MaterialPaintComponent>(stone) = paint;
+		if (!scenes.SaveScene(scenePath, authored, header, database)) return false;
+		nlohmann::json manifest;
+		if (!JsonFile::TryLoad(scenePath, manifest) || manifest["ExternalActors"].size() != 1 ||
+			manifest["paintSources"].size() != 2) return false;
+
+		CloseMaterialPaintSessions();
+		if (std::filesystem::exists(maskPath) || std::filesystem::exists(root / "GameAssets/PaintData")) return false;
+		std::filesystem::remove_all(root / "Library/PaintData");
+		AssetDatabase reopened;
+		if (!reopened.Init() || !reopened.RebuildMeta({root / "GameAssets"})) return false;
+		ECSWorld restored;
+		PrefabInstantiateResult instance{};
+		if (!prefabs.InstantiatePrefabFromPath(reopened, hierarchy, restored, prefabPath, instance) ||
+			!LoadMaterialPaintMask(reopened, queuedMask, 512, readback) || readback[7] != 97 ||
+			!LoadMaterialPaintAtlas(reopened, atlasID)) return false;
+		nlohmann::json invalid;
+		if (!JsonFile::TryLoad(root / prefabPath, invalid) || invalid["paintSources"].size() != 2) return false;
+		invalid["paintSources"][ToString(queuedMask)]["data"] = "AAAA";
+		if (RestoreMaterialPaintSources(reopened, invalid)) return false;
+		std::filesystem::remove_all(root / "Library/PaintData");
+		AssetDatabase sceneDatabase;
+		ECSWorld sceneCopy;
+		std::vector<Entity> objects;
+		if (!sceneDatabase.Init() || !sceneDatabase.RebuildMeta({root / "GameAssets"}) ||
+			!scenes.LoadScene(scenePath, sceneCopy, &sceneDatabase, sceneID, Engine::UUID::New(), nullptr, &objects) ||
+			objects.size() != 1) return false;
+		const auto* copy = sceneCopy.TryGetComponent<MaterialPaintComponent>(objects.front());
+		return copy && copy->mask == paint.mask && copy->atlas == atlasID && LoadMaterialPaintAtlas(sceneDatabase, atlasID) &&
+			LoadMaterialPaintMask(sceneDatabase, copy->mask, 512, readback) && readback[0] == 0 && readback[7] == 241;
 	}
 }
 

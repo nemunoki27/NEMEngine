@@ -55,12 +55,13 @@ namespace Engine::ClothWind {
 		return fields;
 	}
 
-	Vector3 SampleForce(const WindField& f, Vector3 position, Vector3 velocity, float deltaTime) {
+	static Vector3 SampleField(const WindField& f, Vector3 position, bool& inside) {
 
 		const auto local = Vector3::Transform(position, f.inverse);
 		const float distance = f.shape == ParticleFieldShape::Sphere ? local.Length() :
 			(std::max)({std::abs(local.x), std::abs(local.y), std::abs(local.z)});
-		if (1.0f < distance) return {};
+		inside = distance <= 1.0f;
+		if (!inside) return {};
 		if (f.vector) {
 			Vector3 v(0, 0, 1);
 			if (f.grid) {
@@ -70,9 +71,7 @@ namespace Engine::ClothWind {
 			} else if (f.preset == ParticleVectorFieldPreset::Vortex) {
 				v = Vector3::NormalizeOr(Vector3::Cross(Vector3(0, 1, 0), local), {});
 			}
-			const auto target = Vector3::NormalizeOr(Vector3::TransferNormal(v, f.world), {}) * (v.Length() * f.strength);
-			const float follow = 1.0f - std::pow(1.0f - f.tightness, deltaTime * 60.0f);
-			return target * (1.0f - follow) + (target - velocity) * (follow / deltaTime);
+			return Vector3::NormalizeOr(Vector3::TransferNormal(v, f.world), {}) * (v.Length() * f.strength);
 		}
 		if (1.0f <= distance) return {};
 		const auto radial = position - f.center;
@@ -84,5 +83,20 @@ namespace Engine::ClothWind {
 		default: break;
 		}
 		return dir * (f.strength * std::pow(1.0f - distance, (std::max)(0.0f, f.falloff)));
+	}
+
+	Vector3 SampleVelocity(const WindField& field, Vector3 position) {
+
+		bool inside = false;
+		return SampleField(field, position, inside);
+	}
+
+	Vector3 SampleForce(const WindField& field, Vector3 position, Vector3 velocity, float deltaTime) {
+
+		bool inside = false;
+		const auto target = SampleField(field, position, inside);
+		if (!inside || !field.vector || deltaTime <= 0.0f) return target;
+		const float follow = 1.0f - std::pow(1.0f - field.tightness, deltaTime * 60.0f);
+		return target * (1.0f - follow) + (target - velocity) * (follow / deltaTime);
 	}
 }

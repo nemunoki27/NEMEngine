@@ -17,8 +17,9 @@ namespace Engine::MSDFAtlasGeneration {
 
 		nlohmann::json document; // 文字配置情報
 		std::string atlasPNG;	 // Atlas画像
+		std::u32string missing;
 	};
 
 	// 指定文字の画像と配置情報をメモリ上で生成する
-	bool Generate(const std::filesystem::path& fontPath, const std::filesystem::path& charsetPath, Result& out);
+	bool GenerateCharacters(const std::filesystem::path& fontPath, const std::u32string& characters, Result& out);
 }

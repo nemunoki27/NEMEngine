@@ -1,9 +1,16 @@
 #include "RaytracingSceneBuilder.h"
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 
 //============================================================================
 //	include
 //============================================================================
 #include "RaytracingSceneGeometryUtility.h"
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
+#include <Engine/Core/Rendering/DxObject/Buffers/DxRWStructuredBuffer.h>
+#include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
+#include <Engine/Core/Rendering/Pipelines/PipelineStateCache.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshBatchTypes.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 #include <Engine/Core/World/Components/Rendering/HexTilingComponent.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
 #include <Engine/Core/Rendering/Materials/MaterialRenderPolicy.h>
@@ -41,6 +48,83 @@ namespace {
 	constexpr uint32_t kMaxConsecutiveBLASRefits = 240;
 }
 
+struct Engine::FoliageVertexBuffer {
+	StructuredRWBuffer<MeshVertex> vertices{"gBentVertices"};
+	uint64_t lastFrame = UINT64_MAX;
+};
+
+bool Engine::RaytracingSceneBuilder::DeformFoliage(const CollectedMeshInstance& src, const MeshGPUResource& mesh,
+	SceneBuildWork& work, SkinnedVertexSource& source) {
+
+	const auto* profile = foliageAssets_.Find(work.assetDatabase, src.foliageProfile);
+	const auto* motion = std::as_const(*src.world).TryGetComponent<FoliageMotionComponent>(src.entity);
+	if (!profile || !motion || mesh.maxHeight <= mesh.minHeight) return false;
+	auto& platform = work.graphicsCore.GetDXObject();
+	const auto* pipeline = work.pipelines.GetORCreate(platform, work.assetLibrary, BuiltinAssets::Pipelines::FoliageDeform,
+		PipelineVariantKind::Compute, {}, DXGI_FORMAT_UNKNOWN);
+	if (!pipeline || !pipeline->GetComputePipeline()) return false;
+	DynamicBLASKey key{};
+	key.world = src.world;
+	key.worldLifetime = src.world->GetLifetime();
+	key.entity = src.entity;
+	key.meshAssetID = src.meshAssetID;
+	key.reloadGeneration = mesh.reloadGeneration;
+	auto& output = blasCache_.dynamicBlases_[key].foliage;
+	if (!output) {
+		output = std::make_shared<FoliageVertexBuffer>();
+		output->vertices.Init(work.device, &work.graphicsCore.GetSRVDescriptor());
+		output->vertices.EnsureCapacity(mesh.vertexCount);
+	}
+	const auto frame = GraphicsFrameState::GetFrameSerial();
+	if (output->lastFrame != frame) {
+		MeshInstanceData instance{};
+		instance.worldMatrix = src.worldMatrix;
+		instance.normalMatrix = BuildSafeMeshNormalMatrix(src.worldMatrix).matrix;
+		SetFoliageShape(instance, *profile, mesh);
+		const auto& bend = motion->bend;
+		instance.foliageWind = Vector4(bend.wind.x, bend.wind.y, bend.wind.z, bend.time);
+		instance.foliageContact = Vector4(bend.contact.x, bend.contact.y, bend.contact.z, 0.0f);
+		const auto subMeshes = GetMeshSubMeshes(std::as_const(*src.world), src.entity);
+		std::vector<MeshSubMeshShaderData> data(mesh.subMeshes.size());
+		for (uint32_t i = 0; i < data.size(); ++i) {
+			data[i]._materialPad = static_cast<uint32_t>(ResolveFoliageRole(*profile, i));
+			if (i < subMeshes.size()) {
+				data[i].localMatrix = MeshSubMeshRuntime::BuildRenderLocalMatrix(subMeshes[i]);
+				data[i].localNormalMatrix = BuildSafeMeshNormalMatrix(data[i].localMatrix).matrix;
+			}
+		}
+		auto& commands = *platform.GetDxCommand();
+		auto& retirement = platform.GetResourceRetirement();
+		auto* list = work.commandList;
+		list->SetComputeRootSignature(pipeline->GetRootSignature());
+		list->SetPipelineState(pipeline->GetComputePipeline());
+		const auto srv = [&](const char* name, D3D12_GPU_VIRTUAL_ADDRESS address) {
+			RootBindingCommand::SetComputeSRV(list, pipeline->FindBindingByName(name, ShaderBindingKind::SRV), address);
+		};
+		RootBindingCommand::SetComputeCBV(list, pipeline->FindBindingByName("FoliageDispatch", ShaderBindingKind::CBV),
+			foliageUploads_.AllocateAndUpload(retirement, work.device, mesh.vertexCount).gpuAddress);
+		srv("gFoliageInstance", foliageUploads_.AllocateAndUpload(retirement, work.device, instance).gpuAddress);
+		srv("gRestVertices", mesh.vertexSRV.buffer->GetResource()->GetGPUVirtualAddress());
+		srv("gVertexSubMeshes", mesh.vertexSubMeshIndexSRV.buffer->GetResource()->GetGPUVirtualAddress());
+		srv("gFoliageMasks", mesh.vertexColorSRV.buffer->GetResource()->GetGPUVirtualAddress());
+		srv("gFoliageSubMeshes", foliageUploads_.AllocateAndUploadBytes(retirement, work.device,
+			{reinterpret_cast<const uint8_t*>(data.data()), data.size() * sizeof(data.front())}).gpuAddress);
+		auto& vertices = output->vertices;
+		vertices.Transition(commands, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		RootBindingCommand::SetComputeUAV(list, pipeline->FindBindingByName("gBentVertices", ShaderBindingKind::UAV),
+			vertices.GetGPUAddress(), vertices.GetUAVGPUHandle());
+		list->Dispatch((mesh.vertexCount + 63) / 64, 1, 1);
+		vertices.Transition(commands, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		output->lastFrame = frame;
+	}
+	source.resource = output->vertices.GetResource();
+	source.gpuAddress = output->vertices.GetGPUAddress();
+	source.srvIndex = output->vertices.GetSRVIndex();
+	source.poseGeneration = frame;
+	source.bufferGeneration = mesh.reloadGeneration;
+	return true;
+}
+
 void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 	std::span<const CollectedMeshInstance> sceneMeshes, SceneBuildWork& work) {
 
@@ -59,8 +143,12 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 		}
 		// TLASが参照する頂点とIndexの所有を保持する
 		work.scene.buildingMeshOwnerships.push_back(meshResource->ownership);
-		const std::span<const SubMeshMaterial> subMeshes =
-			src.world ? GetMeshSubMeshes(*src.world, src.entity) : std::span<const SubMeshMaterial>{};
+		const auto* profile = src.foliageProfile ? foliageAssets_.Find(work.assetDatabase, src.foliageProfile) : nullptr;
+		std::span<const SubMeshMaterial> subMeshes = !src.placed && src.world ?
+			GetMeshSubMeshes(std::as_const(*src.world), src.entity) : std::span<const SubMeshMaterial>{};
+		if (subMeshes.empty() && (src.placed || profile)) {
+			subMeshes = MeshSubMeshAuthoring::GetImportedMaterials(work.assetDatabase, *meshResource);
+		}
 		uint32_t visibleSubMeshCount = 0;
 		for (uint32_t index = 0; index < static_cast<uint32_t>(meshResource->subMeshes.size()); ++index) {
 
@@ -88,6 +176,10 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 															   src.world, src.entity, src.meshAssetID, skinnedSource);
 
 		// ホットリロードで世代が変わったら、このメッシュの旧世代BLASを破棄してから作り直す
+		if (src.deformFoliage && !meshResource->isSkinned) {
+			work.staticScene = false;
+			hasSkinnedSource = DeformFoliage(src, *meshResource, work, skinnedSource);
+		}
 		const uint32_t reloadGeneration = meshResource->reloadGeneration;
 		auto generationIt = blasCache_.meshBLASGeneration_.find(src.meshAssetID);
 		if (generationIt != blasCache_.meshBLASGeneration_.end() && generationIt->second != reloadGeneration) {
@@ -152,11 +244,13 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			const uint32_t subMeshDataIndex = static_cast<uint32_t>(work.scene.result.sceneSubMeshScratch_.size());
 
 			MeshSubMeshRenderState renderState{};
+			if (profile) renderState.material = ResolveFoliageMaterial(*profile, subMeshIndex);
+			if (src.placed && hasMesh) renderState.surfaceMode = subMeshes[subMeshIndex].sourceSurfaceMode;
 			if (src.renderer) {
-				renderState.material = src.renderer->material;
+				if (src.renderer->material) renderState.material = src.renderer->material;
 				renderState.surfaceMode = src.renderer->queue == RenderPhase::Transparent ?
 					MaterialSurfaceMode::Transparent : MaterialSurfaceMode::Opaque;
-				if (hasMesh) renderState = MeshDrawPathCommon::ResolveSubMeshRenderState(*src.renderer, subMeshes[subMeshIndex]);
+				if (hasMesh) renderState = MeshDrawPathCommon::ResolveSubMeshRenderState(*src.renderer, subMeshes[subMeshIndex], profile);
 			}
 			const auto* material = work.assetLibrary.LoadMaterial(work.materialResolver.ResolveORDefault(
 				work.assetDatabase, renderState.material, DefaultMaterialSlot::Mesh));
@@ -167,6 +261,16 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			}
 			// 描画と同じMaterial既定値とサブメッシュ上書きを使用する
 			const auto* overrides = hasMesh ? &subMeshes[subMeshIndex].materialInstance : nullptr;
+			MaterialParameterSet filtered;
+			const bool usesFoliageMaterial = hasMesh && MeshDrawPathCommon::UsesFoliageMaterial(profile, src.renderer, subMeshes[subMeshIndex]);
+			if (usesFoliageMaterial) {
+				if (src.renderer) {
+					const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(work.assetDatabase, *meshResource);
+					filtered = MeshDrawPathCommon::ResolveFoliageOverrides(subMeshes[subMeshIndex],
+						subMeshIndex < imported.size() ? &imported[subMeshIndex] : nullptr);
+				}
+				overrides = &filtered;
+			}
 			const auto uvMatrix = hasMesh ? MeshSubMeshRuntime::BuildUVMatrix(subMeshes[subMeshIndex]) : Matrix4x4::Identity();
 			MeshSubMeshShaderData subMeshData{};
 			if (material) {
@@ -185,7 +289,12 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				material->renderState.blendMode : (src.renderer ? src.renderer->blendMode : BlendMode::Normal));
 			subMeshData.useRasterHitMaterial = material && !FindPass(*material, MaterialPassKind::RayTracing) &&
 				!MaterialRenderPolicy::IsStandardSurface(*material) && renderState.surfaceMode != MaterialSurfaceMode::Transparent;
-			const float alphaCutoff = hasMesh ? subMeshes[subMeshIndex].alphaCutoff : 0.5f;
+			float alphaCutoff = hasMesh ? subMeshes[subMeshIndex].alphaCutoff : 0.5f;
+			if (usesFoliageMaterial && material && !renderState.surfaceModeOverridden) {
+				const auto* cutoff = overrides->Find(MaterialParameterIDs::AlphaClip);
+				if (!cutoff) cutoff = material->parameters.Find(MaterialParameterIDs::AlphaClip);
+				if (cutoff && std::holds_alternative<float>(cutoff->value)) alphaCutoff = std::get<float>(cutoff->value);
+			}
 			subMeshData._materialPad = (static_cast<uint32_t>(renderState.surfaceMode) << 16u) |
 				static_cast<uint32_t>(std::clamp(alphaCutoff, 0.0f, 1.0f) * 65535.0f);
 			// 確実に不透明な標準MaterialだけをHWで確定する

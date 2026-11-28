@@ -51,8 +51,8 @@ namespace Engine {
 		Logger() = default;
 		~Logger() = default;
 
-		// ログ出力対象ファイルの作成
-		static void CreateLogFiles(const std::filesystem::path& logDir = "./Log", bool truncate = true);
+		// 保存先が未指定の間はコンソールと履歴に出力する
+		static void CreateLogFiles(const std::filesystem::path& logDir = {}, bool truncate = true);
 		static void Finalize();
 
 		// 既に整形済み文字列を出力
@@ -133,12 +133,12 @@ namespace Engine {
 		static void CreateLogFilesLocked(const std::filesystem::path& logDir, bool truncate);
 		static std::string_view TypeToFileName(LogType type);
 		static std::string_view TypeToLoggerName(LogType type);
-		static void AppendRecentLog(LogType type, spdlog::level::level_enum level, std::string&& message);
+		static std::shared_ptr<spdlog::logger> AppendRecentLog(LogType type, spdlog::level::level_enum level, std::string_view message);
 
 		static inline std::vector<std::shared_ptr<spdlog::logger>> loggers_;
 		// 明示的に開始するまで終了後の自動生成を止める
 		static inline bool finalized_ = false;
-		static inline std::filesystem::path logDir_ = "./Log";
+		static inline std::filesystem::path logDir_;
 		static inline std::mutex mutex_;
 		static inline bool initialized_{ false };
 		static inline std::size_t recentLogLimit_ = 100;
@@ -153,13 +153,7 @@ namespace Engine {
 		fmt::format_string<Args...> fmtStr,
 		Args&&... args) {
 
-		EnsureInitialized();
-		auto lg = Get(type);
-		if (!lg) return;
-
-		std::string text = fmt::format(fmtStr, std::forward<Args>(args)...);
-		AppendRecentLog(type, level, std::string(text));
-		lg->log(level, "{}", text);
+		Output(type, std::string_view{ fmt::format(fmtStr, std::forward<Args>(args)...) }, level);
 	}
 
 	template <typename... Args>

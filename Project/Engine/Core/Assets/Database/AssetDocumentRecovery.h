@@ -19,6 +19,7 @@ namespace Engine {
 		GeneratedRender,
 		Prefab,
 		Font,
+		Foliage,
 	};
 
 	//============================================================================

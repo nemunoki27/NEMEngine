@@ -182,6 +182,12 @@ Engine::MeshUploadData Engine::MeshUploadPreparation::Build(const ImportedMeshAs
 		data.subMeshBounds.emplace_back(center.x, center.y, center.z, radius);
 	}
 	data.packedVertices = BuildPackedVertices(imported.vertices);
+	if (data.hasVertexColors) {
+		// 同次座標のWに植生の頂点マスクを格納し、頂点の展開時に1へ戻す
+		for (size_t index = 0; index < data.packedVertices.size(); ++index) {
+			data.packedVertices[index].position.w = imported.vertexColors[index].x;
+		}
+	}
 	data.useIndex16 = CanPackMeshletVertexIndices(imported.indices);
 	if (data.useIndex16) { data.indices16 = BuildIndex16(imported.indices); }
 	data.primitiveSubMeshIndices = BuildPrimitiveSubMeshTable(imported.subMeshes, static_cast<uint32_t>(imported.indices.size()));

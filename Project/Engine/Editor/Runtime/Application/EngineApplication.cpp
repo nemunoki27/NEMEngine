@@ -199,6 +199,11 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 		systemContext_.deltaTime = 0.0f;
 	}
 
+	if constexpr (BuildConfig::kEditorEnabled) {
+		fontCharacterUpdates_.Tick(assetDatabase_, worldManager_.IsPlaying() ? nullptr : GetActiveWorld(),
+			FontCharacterUpdates::Clock::now());
+	}
+
 	// C++ツールの更新、ECSシステム更新の後に行うことで衝突判定可視化等が更新後のワールド行列を参照する
 	if constexpr (BuildConfig::kEditorEnabled) {
 		if (!editorManager_.GetLayoutState().hidePanels) {

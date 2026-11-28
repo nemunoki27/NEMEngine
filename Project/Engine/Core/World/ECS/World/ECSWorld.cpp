@@ -182,6 +182,13 @@ void Engine::ECSWorld::MarkComponentModified(const Entity& entity, uint32_t type
 	NotifyComponentMutation(entity, typeID, ComponentMutationKind::Modified);
 }
 
+void Engine::ECSWorld::MarkComponentDataModified(const Entity& entity, uint32_t typeID) {
+
+	if (!HasComponent(entity, typeID)) return;
+	MarkDataModified();
+	changes_.Notify(*this, entity, typeID, ComponentMutationKind::Modified, ComponentChangeChannel::None);
+}
+
 void Engine::ECSWorld::MarkDataModified() {
 
 	changes_.MarkDataModified();

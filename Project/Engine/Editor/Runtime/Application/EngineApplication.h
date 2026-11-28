@@ -20,6 +20,7 @@
 #include <Engine/Core/Runtime/Framework/EngineFramework.h>
 #include <Engine/Editor/Core/EditorManager.h>
 #include <Engine/Editor/Core/EditorContext.h>
+#include <Engine/Editor/Assets/Importer/Font/FontCharacterUpdates.h>
 
 // c++
 #include <optional>
@@ -133,6 +134,7 @@ namespace Engine {
 
 		// エディタ管理
 		EditorManager editorManager_;
+		FontCharacterUpdates fontCharacterUpdates_;
 		EditorContext editorContext_{};
 		// Editモードの非同期build/reloadを管理する
 		ManagedScriptBuildService scriptBuildService_;

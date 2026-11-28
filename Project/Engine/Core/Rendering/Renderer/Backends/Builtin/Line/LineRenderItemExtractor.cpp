@@ -45,6 +45,7 @@ void Engine::LineRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 				const Entity found = SceneObjectUtility::FindByLocalFileID(world, renderer.parentLocalFileID);
 				if (world.IsAlive(found)) {
 					parentEntity = found;
+					batch.RequireExtractionOnTransform(found);
 				}
 			}
 			Matrix4x4 follow = BuildParentFollowMatrix(RenderItemExtract::GetWorldMatrix(world, parentEntity),

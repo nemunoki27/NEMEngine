@@ -85,6 +85,11 @@ public sealed class AudioClip : Asset {
     internal AudioClip(AssetGUID id) : base(id) { }
 }
 
+[NativeAssetType("Foliage")]
+public sealed class Foliage : Asset {
+    internal Foliage(AssetGUID id) : base(id) { }
+}
+
 [NativeAssetType("Font")]
 public sealed class Font : Asset {
     internal Font(AssetGUID id) : base(id) { }

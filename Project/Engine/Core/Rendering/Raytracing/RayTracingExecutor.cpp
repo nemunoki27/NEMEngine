@@ -5,6 +5,8 @@
 //============================================================================
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
@@ -148,10 +150,22 @@ bool Engine::RayTracingExecutor::Execute(
 		std::unordered_set<AssetID> materialIDs;
 		const MaterialResolver resolver{};
 		context.world->ForEach<MeshRendererComponent>([&](Entity entity, const MeshRendererComponent& renderer) {
-			materialIDs.insert(resolver.ResolveORDefault(*context.assetDatabase, renderer.material, DefaultMaterialSlot::Mesh));
+			const auto* profile = MeshDrawPathCommon::FindFoliageProfile(context.assetDatabase, *context.world, entity);
+			materialIDs.insert(resolver.ResolveORDefault(*context.assetDatabase,
+				renderer.material || !profile ? renderer.material : profile->material, DefaultMaterialSlot::Mesh));
 			for (const auto& subMesh : GetMeshSubMeshes(std::as_const(*context.world), entity)) {
-				const auto state = MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, subMesh);
+				const auto state = MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, subMesh, profile);
 				materialIDs.insert(resolver.ResolveORDefault(*context.assetDatabase, state.material, DefaultMaterialSlot::Mesh));
+			}
+		});
+		context.world->ForEach<FoliageRendererComponent>([&](Entity, const FoliageRendererComponent& renderer) {
+			for (const auto& layer : renderer.layers) {
+				const auto* profile = MeshDrawPathCommon::FindFoliageProfile(context.assetDatabase, layer.foliage);
+				if (!profile || profile->kind != FoliageKind::Tree) continue;
+				materialIDs.insert(resolver.ResolveORDefault(*context.assetDatabase, profile->material, DefaultMaterialSlot::Mesh));
+				for (const auto& part : profile->subMeshes) {
+					if (part.material) materialIDs.insert(part.material);
+				}
 			}
 		});
 		context.world->ForEach<PrimitiveRendererComponent>([&](Entity, const PrimitiveRendererComponent& renderer) {

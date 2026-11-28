@@ -7,6 +7,8 @@
 #include <Engine/Editor/UI/Panels/Core/IEditorPanel.h>
 #include <Engine/Editor/Commands/Entity/EditorEntitySnapshot.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintMask.h>
 #include <Engine/Core/World/Components/Prefab/PrefabLinkComponent.h>
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
@@ -327,7 +329,8 @@ bool Engine::InspectorPrefabSession::ApplySelection(const EditorPanelContext& co
 			// 正規化と保存が完了するまでライブリンクを確定しない
 			PrefabReferenceRemapper::NormalizePrefabFileHierarchy(prefabFileJson);
 			PrefabReferenceRemapper::NormalizePrefabFileJointAttachments(prefabFileJson);
-			applySucceeded = JsonAdapter::SaveCanonical(prefabPath, prefabFileJson);
+			applySucceeded = PublishMaterialPaintMasks(database, true) && CaptureMaterialPaintSources(database, prefabFileJson) &&
+				JsonAdapter::SaveCanonical(prefabPath, prefabFileJson);
 			if (applySucceeded) {
 				database.NotifyContentChanged(link.prefabAsset);
 				prefabBaseCache_.Clear();

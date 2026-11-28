@@ -62,7 +62,7 @@ void Logger::CreateLogFiles(const std::filesystem::path& logDir, bool truncate) 
 
 void Logger::CreateLogFilesLocked(const std::filesystem::path& logDir, bool truncate) {
 
-	if (initialized_) return;
+	if (initialized_ && (!logDir_.empty() || logDir.empty())) return;
 
 #if defined(_MSC_VER)
 	// Windowsコンソール側もUTF-8に揃え、stdoutログの文字化けを避ける
@@ -71,16 +71,13 @@ void Logger::CreateLogFilesLocked(const std::filesystem::path& logDir, bool trun
 #endif
 
 	logDir_ = logDir;
-	if (logDir_.empty()) logDir_ = "./Log";
-
-	std::error_code ec;
-	std::filesystem::create_directories(logDir_, ec);
+	if (!logDir_.empty()) {
+		std::error_code ec;
+		std::filesystem::create_directories(logDir_, ec);
+	}
 
 	loggers_.clear();
 	loggers_.resize(static_cast<std::size_t>(LogType::Count));
-	recentLogs_.clear();
-	nextLogSequence_ = 0;
-	++recentLogRevision_;
 
 	for (std::size_t i = 0; i < loggers_.size(); ++i) {
 		const auto type = static_cast<LogType>(i);
@@ -99,7 +96,17 @@ void Logger::CreateLogFilesLocked(const std::filesystem::path& logDir, bool trun
 				sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
 			}
 
-			sinks.push_back(std::make_shared<spdlog::sinks::basic_file_sink_mt>(filePath, truncate));
+			// プロジェクトの保存先が確定する前は作業フォルダーにファイルを作らない
+			if (!logDir_.empty()) {
+				auto file = std::make_shared<spdlog::sinks::basic_file_sink_mt>(filePath, truncate);
+				file->set_pattern("[%H:%M:%S.%e] [%n] %v");
+				for (const auto& entry : recentLogs_) {
+					if (entry.type == type) {
+						file->log(spdlog::details::log_msg(loggerName, entry.level, entry.message));
+					}
+				}
+				sinks.push_back(std::move(file));
+			}
 
 #if defined(_MSC_VER)
 			if (withConsole) {
@@ -145,13 +152,14 @@ void Logger::Finalize() {
 	nextLogSequence_ = 0;
 	++recentLogRevision_;
 	initialized_ = false;
+	logDir_.clear();
 }
 
 void Logger::EnsureInitialized() {
 	// 終了後の出力要求ではファイルを作り直さない
 	std::scoped_lock lock(mutex_);
-	if (!finalized_) {
-		CreateLogFilesLocked(logDir_, true);
+	if (!initialized_ && !finalized_) {
+		CreateLogFilesLocked({}, true);
 	}
 }
 
@@ -166,9 +174,8 @@ std::string_view Logger::TypeToLoggerName(LogType type) {
 
 void Logger::Output(LogType type, std::string_view message, spdlog::level::level_enum level) {
 	EnsureInitialized();
-	auto lg = Get(type);
+	auto lg = AppendRecentLog(type, level, message);
 	if (!lg) return;
-	AppendRecentLog(type, level, std::string(message));
 	lg->log(level, "{}", message);
 }
 
@@ -181,13 +188,14 @@ void Logger::BlankLine(LogType type, std::uint32_t lines) {
 	if (!initialized_ || !lg) return;
 
 	// ファイル側へ「何も付かない空行」を直接追記
-	const auto filePath = (logDir_ / std::string(TypeToFileName(type))).string();
-	std::ofstream ofs(filePath, std::ios::out | std::ios::app);
-	if (ofs.is_open()) {
-		for (std::uint32_t i = 0; i < lines; ++i) {
-			ofs << '\n';
+	if (!logDir_.empty()) {
+		std::ofstream ofs(logDir_ / std::string(TypeToFileName(type)), std::ios::out | std::ios::app);
+		if (ofs.is_open()) {
+			for (std::uint32_t i = 0; i < lines; ++i) {
+				ofs << '\n';
+			}
+			ofs.flush();
 		}
-		ofs.flush();
 	}
 
 #if defined(_MSC_VER)
@@ -281,15 +289,17 @@ std::size_t Logger::GetRecentLogLimit() {
 	return recentLogLimit_;
 }
 
-void Logger::AppendRecentLog(LogType type, spdlog::level::level_enum level, std::string&& message) {
+std::shared_ptr<spdlog::logger> Logger::AppendRecentLog(LogType type, spdlog::level::level_enum level, std::string_view message) {
 
 	std::scoped_lock lock(mutex_);
-	if (!initialized_ || static_cast<std::size_t>(type) >= static_cast<std::size_t>(LogType::Count)) return;
-	recentLogs_.push_back(LogEntry{ level, std::move(message), type, nextLogSequence_++ });
+	const auto index = static_cast<std::size_t>(type);
+	if (index >= loggers_.size() || !loggers_[index]) return nullptr;
+	recentLogs_.push_back(LogEntry{ level, std::string(message), type, nextLogSequence_++ });
 	++recentLogRevision_;
 	while (recentLogLimit_ < recentLogs_.size()) {
 		recentLogs_.pop_front();
 	}
+	return loggers_[index];
 }
 
 //==================== ScopedOutput ====================

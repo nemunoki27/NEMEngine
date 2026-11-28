@@ -3,7 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
-#include <Engine/Core/Foundation/Identity/AssetGUID.h>
+#include "ProjectAssetPath.h"
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
 #include <Engine/Core/Foundation/Utility/ScopedValue.h>
@@ -77,8 +77,8 @@ bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 	}
 
 	// 既存の作業先を使用しない
-	auto staging = targetDirectory_ / Algorithm::PathFromUTF8(".nem-copy-" + ToString(AssetGUID::New()));
-	if (!std::filesystem::create_directory(staging, error) || error) {
+	auto staging = ProjectAssetPath::CreateCopyStaging(targetDirectory_, error);
+	if (staging.empty()) {
 		diagnostic = "Assetのコピー作業先を作成できません";
 		return false;
 	}

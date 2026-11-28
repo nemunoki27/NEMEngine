@@ -52,6 +52,8 @@ namespace Engine {
 		RenderPassItemCollector() = default;
 		~RenderPassItemCollector() = default;
 
+		static bool IsBrushSurface(const RenderItem& item, const ECSWorld& world, std::span<const Entity> surfaces, bool foliagePlacement);
+
 		// ビューの中から描画フェーズに対して有効なアイテムを収集し、描画アイテムリストに振り分ける
 		static void CollectForView(const RenderSceneBatch& batch, RenderPhase renderPhase,
 			const ResolvedRenderView& view, RenderPassItemList& outList);

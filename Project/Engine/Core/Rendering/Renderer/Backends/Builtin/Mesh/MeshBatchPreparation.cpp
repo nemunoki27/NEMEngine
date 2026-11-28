@@ -1,4 +1,6 @@
 #include "MeshRenderBackend.h"
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 
 //============================================================================
 //	include
@@ -141,12 +143,13 @@ void Engine::RuntimeRenderPreloader::PrepareHiddenMeshPipelines(GraphicsCore& gr
 		const bool hidden = !renderer.visible || (object && !object->activeInHierarchy);
 		draw.renderSettings = &renderer.renderSettings;
 		const auto subMeshes = GetMeshSubMeshes(std::as_const(*scene.world), entity);
+		const auto* profile = MeshDrawPathCommon::FindFoliageProfile(scene.assetDatabase, *scene.world, entity);
 		if (subMeshes.empty() && hidden) {
-			prepare({ renderer.material, renderer.queue == RenderPhase::Transparent ?
+			prepare({ renderer.material || !profile ? renderer.material : profile->material, renderer.queue == RenderPhase::Transparent ?
 				MaterialSurfaceMode::Transparent : MaterialSurfaceMode::Opaque });
 		}
 		for (const auto& subMesh : subMeshes) {
-			if (hidden || !subMesh.visible) prepare(MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, subMesh));
+			if (hidden || !subMesh.visible) prepare(MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, subMesh, profile));
 		}
 		if (hidden && scene.world->HasComponent<SkinnedAnimationComponent>(entity)) {
 			pipelines.GetORCreate(graphicsCore.GetDXObject(), assets, BuiltinAssets::Pipelines::Skinning,
@@ -200,6 +203,32 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 		return false;
 	}
 
+	if (firstPayload->foliageLayer != UINT32_MAX && context.runtimeFeatures.useFrustumCulling &&
+		context.cullingView && context.cullingView->valid && context.assetDatabase && firstItem->world) {
+		const auto* camera = context.cullingView->FindCamera(RenderCameraDomain::Perspective);
+		const auto* foliage = std::as_const(*firstItem->world).TryGetComponent<FoliageRendererComponent>(firstItem->entity);
+		const auto* profile = foliageAssets_.Find(*context.assetDatabase, firstItem->foliageProfile);
+		if (camera && profile && foliage && firstPayload->foliageLayer < foliage->layers.size()) {
+			const auto& mesh = *outPrepared.gpuMesh;
+			const float extent = mesh.maxHeight - mesh.minHeight;
+			const float wind = std::abs(profile->windStrength) * extent;
+			const float contact = foliage->layers[firstPayload->foliageLayer].maxContactOffset;
+			const float radius = firstPayload->chunkRadius + firstPayload->maxScale * (mesh.boundsRadius + mesh.boundsCenter.Length()) +
+				(wind + contact) / (std::max)(profile->stiffness, 0.01f) + std::abs(profile->flutterStrength) * extent;
+			const auto& v = camera->matrices.viewProjectionMatrix.m;
+			const auto& center = firstPayload->chunkCenter;
+			for (int axis = 0; axis < 3; ++axis) {
+				for (int side : {-1, 1}) {
+					const float w = axis == 2 && side == 1 ? 0.0f : 1.0f;
+					const Vector3 normal(v[0][3] * w + side * v[0][axis], v[1][3] * w + side * v[1][axis],
+						v[2][3] * w + side * v[2][axis]);
+					const float distance = Vector3::Dot(normal, center) + v[3][3] * w + side * v[3][axis];
+					if (distance < -radius * normal.Length()) return false;
+				}
+			}
+		}
+	}
+
 	MeshBatchResources* resources = nullptr;
 	bool containsBillboard = false;
 	for (const RenderItem* item : outPrepared.items) {
@@ -232,7 +261,7 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 					outPrepared.items, *outPrepared.gpuMesh);
 			} else {
 				resources->RefreshMaterialColors();
-				if (it->second.transformRevision != context.batch->GetSourceTransformRevision()) {
+				if ((resources->ContainsFoliage() && it->second.lastUsedFrame != frameIndex_) || it->second.transformRevision != context.batch->GetSourceTransformRevision()) {
 					resources->RefreshBatchTransforms(outPrepared.items);
 				}
 				resources->UploadCachedBatchData();
@@ -287,7 +316,7 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 			} else {
 				FrameProfiler::GetInstance().AddMeshUpdate(0, 0, 0, 1, 0);
 				resources->RefreshMaterialColors();
-				if (it->second.renderRevision != renderRevision || it->second.transformRevision != transformRevision) {
+				if ((resources->ContainsFoliage() && it->second.lastUsedFrame != frameIndex_) || it->second.renderRevision != renderRevision || it->second.transformRevision != transformRevision) {
 					resources->RefreshBatchTransforms(outPrepared.items);
 				}
 				resources->UploadCachedBatchData();

@@ -10,6 +10,9 @@
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/DxObject/Buffers/RenderBufferRegistry.h>
 #include <Engine/Core/Rendering/Materials/MaterialRenderPolicy.h>
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshRenderBackend.h>
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
@@ -66,7 +69,7 @@ void Engine::ClearMaterialPaintPreviews(const ECSWorld& world) {
 }
 
 void Engine::MaterialPaintScene::Prepare(GraphicsCore& graphics, ECSWorld* world, const AssetDatabase* database,
-                                         RenderAssetLibrary& assets, PaintMaterialSample sample, const SystemContext* system) {
+                                         RenderAssetLibrary& assets, PaintMaterialSample sample, const SystemContext* system, const MeshRenderBackend* meshes) {
 
 	if (!initialized_) {
 		auto& dx = graphics.GetDXObject();
@@ -270,16 +273,18 @@ void Engine::MaterialPaintScene::Prepare(GraphicsCore& graphics, ECSWorld* world
 		const auto* mesh = world->TryGetComponent<MeshRendererComponent>(receiver.entity);
 		const auto* primitive = world->TryGetComponent<PrimitiveRendererComponent>(receiver.entity);
 		const auto subMeshes = GetMeshSubMeshes(std::as_const(*world), receiver.entity);
+		const auto* profile = mesh ? MeshDrawPathCommon::FindFoliageProfile(database, *world, receiver.entity) : nullptr;
 		for (uint32_t i = 0; i < surfaces; ++i) {
 			MeshSubMeshRenderState state{};
 			Matrix4x4 toLocal = inverse;
 			bool valid = true;
 			if (mesh && i < subMeshes.size()) {
-				state = MeshDrawPathCommon::ResolveSubMeshRenderState(*mesh, subMeshes[i]);
+				state = MeshDrawPathCommon::ResolveSubMeshRenderState(*mesh, subMeshes[i], profile);
 				valid = Matrix4x4::TryInverse(MeshSubMeshRuntime::BuildRenderLocalMatrix(subMeshes[i]) * transform,
 				                              toLocal);
 			} else if (mesh || primitive) {
 				state.material = mesh ? mesh->material : primitive->material;
+				if (!state.material && profile) state.material = ResolveFoliageMaterial(*profile, i);
 				state.surfaceMode = (mesh ? mesh->queue : primitive->queue) == RenderPhase::Opaque
 				                        ? MaterialSurfaceMode::Opaque
 				                        : MaterialSurfaceMode::Transparent;
@@ -290,6 +295,15 @@ void Engine::MaterialPaintScene::Prepare(GraphicsCore& graphics, ECSWorld* world
 			Word surface{height, material ? 1u : 0u, 0, 0};
 			if (material && material->paintGraph) {
 				const auto* overrides = mesh && i < subMeshes.size() ? &subMeshes[i].materialInstance : primitive ? &primitive->materialInstance : nullptr;
+				MaterialParameterSet filtered;
+				if (mesh && i < subMeshes.size() && MeshDrawPathCommon::UsesFoliageMaterial(profile, mesh, subMeshes[i])) {
+					const auto* resource = meshes ? meshes->FindMeshResource(mesh->mesh) : nullptr;
+					if (resource && assets.GetDatabase()) {
+						const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(*assets.GetDatabase(), *resource);
+						filtered = MeshDrawPathCommon::ResolveFoliageOverrides(subMeshes[i], i < imported.size() ? &imported[i] : nullptr);
+					}
+					overrides = &filtered;
+				}
 				const auto range = appendProgram(material, overrides);
 				surface[2] = range[2];
 				surface[3] = range[3];

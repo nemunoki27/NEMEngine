@@ -228,7 +228,7 @@ bool Engine::AssetWatchService::DispatchReload(const std::filesystem::path& path
 		const auto callback = meshReloadCallback_;
 		callback(meta->guid);
 		Logger::Output(LogType::Engine, "[AssetWatch] Model変更により再読み込みを要求します: {}", assetPath);
-	} else if (meta->type == AssetType::PaintMaterial) {
+	} else if (meta->type == AssetType::PaintMaterial || meta->type == AssetType::Foliage) {
 
 		const AssetID id = meta->guid;
 		if (!assetDatabase_->RefreshDependencies(id)) return false;

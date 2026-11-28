@@ -18,6 +18,8 @@
 #include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
 
 // c++
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
+#include <Engine/Core/Rendering/DxObject/Buffers/FrameUploadBufferAllocator.h>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -29,6 +31,9 @@ namespace Engine {
 	class MeshRenderBackend;
 	class RenderAssetLibrary;
 	class MaterialResolver;
+	class PipelineStateCache;
+	struct SkinnedVertexSource;
+	struct MeshGPUResource;
 	class MaterialParameterSet;
 	class SRVDescriptor;
 	class PrimitiveGeometryManager;
@@ -60,7 +65,7 @@ namespace Engine {
 
 		// シーンの構築
 		void BuildForScene(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase, RenderAssetLibrary& assetLibrary,
-			MaterialResolver& materialResolver, MeshRenderBackend* meshBackend,
+			MaterialResolver& materialResolver, PipelineStateCache& pipelines, MeshRenderBackend* meshBackend,
 			PrimitiveGeometryManager* primitiveGeometryManager, const RenderSceneBatch& renderBatch,
 			SceneExecutionContext& context);
 
@@ -109,6 +114,9 @@ namespace Engine {
 		struct CollectedMeshInstance {
 
 			AssetID meshAssetID{};
+			AssetID foliageProfile{};
+			bool deformFoliage = false;
+			bool placed = false;
 			Entity entity = Entity::Null();
 			ECSWorld* world = nullptr;
 			Matrix4x4 worldMatrix = Matrix4x4::Identity();
@@ -185,6 +193,7 @@ namespace Engine {
 			AssetDatabase& assetDatabase;
 			RenderAssetLibrary& assetLibrary;
 			MaterialResolver& materialResolver;
+			PipelineStateCache& pipelines;
 			MeshRenderBackend* meshBackend;
 			PrimitiveGeometryManager* primitiveGeometryManager;
 			ID3D12Device8* device;
@@ -202,6 +211,9 @@ namespace Engine {
 		//--------- variables ----------------------------------------------------
 
 		// Sceneの共有形状と描画結果
+		FoliageAssetCache foliageAssets_;
+		FrameUploadBufferAllocator foliageUploads_{8192};
+		bool DeformFoliage(const CollectedMeshInstance& src, const MeshGPUResource& mesh, SceneBuildWork& work, SkinnedVertexSource& source);
 		RaytracingBLASCache blasCache_{};
 		SceneState scene_{};
 		bool initialized_ = false;
@@ -217,7 +229,7 @@ namespace Engine {
 		void BuildPrimitiveInstances(std::span<const CollectedPrimitiveInstance> scenePrimitives, SceneBuildWork& work);
 
 		// 可視メッシュインスタンスの収集
-		void CollectSceneMeshInstances(const RenderSceneBatch& renderBatch, const SceneInstance& scene,
+		void CollectSceneMeshInstances(const RenderSceneBatch& renderBatch, AssetDatabase& database, const SceneInstance& scene,
 			const ResolvedRenderView* view, std::vector<CollectedMeshInstance>& outInstances);
 		// 可視Primitiveを収集
 		void CollectScenePrimitiveInstances(const RenderSceneBatch& renderBatch, const SceneInstance& scene,

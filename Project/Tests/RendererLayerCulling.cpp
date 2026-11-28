@@ -19,6 +19,9 @@
 #include <Engine/Core/World/Components/Rendering/SkyboxRendererComponent.h>
 #include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/SceneSkyboxResolver.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <algorithm>
 
 namespace NEMTests {
@@ -110,6 +113,64 @@ namespace NEMTests {
 		const auto* selectedRight = SceneSkyboxResolver::Find(world, 1 | 8);
 		if (!selectedLeft || !selectedRight || selectedLeft->cubemapTexture != AssetID{ 1, 2 } ||
 			selectedRight->cubemapTexture != AssetID{ 3, 4 } || SceneSkyboxResolver::Find(world, 1)) return false;
+		// 植生の共通材質を継承し、明示した部位だけを別バッチへ送る
+		FoliageAsset profile{};
+		profile.material = AssetID{12, 3};
+		profile.subMeshes.push_back({4, FoliageRole::Leaf, AssetID{12, 4}});
+		std::array<SubMeshMaterial, 2> slots{};
+		slots[0].sourceSubMeshIndex = 4;
+		slots[1].sourceSubMeshIndex = 7;
+		MeshRendererComponent renderer{};
+		std::vector<MeshSubMeshRenderState> groups;
+		std::vector<uint32_t> indices;
+		MeshDrawPathCommon::BuildSubMeshRenderGroups(renderer, slots, groups, indices, &profile);
+		if (groups.size() != 2 || indices.size() != slots.size() ||
+			groups[indices[0]].material != profile.subMeshes[0].material ||
+			groups[indices[1]].material != profile.material) return false;
+		renderer.material = AssetID{12, 5};
+		MeshDrawPathCommon::BuildSubMeshRenderGroups(renderer, slots, groups, indices, &profile);
+		if (groups.size() != 1 || groups.front().material != renderer.material ||
+			!MeshDrawPathCommon::UsesFoliageMaterial(&profile, &renderer, slots[0])) return false;
+		slots[0].material = AssetID{12, 6};
+		if (MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, slots[0], &profile).material != slots[0].material) return false;
+		// 植生の所有者が同じでも配置行列を維持し、近い配置だけをまとめる
+		const Entity grass = world.CreateEntity();
+		world.AddComponent<SceneObjectComponent>(grass);
+		auto& foliage = world.AddComponent<FoliageRendererComponent>(grass);
+		auto& layer = foliage.layers.emplace_back();
+		layer.foliage = AssetID{ 12, 1 };
+		layer.resolvedModel = AssetID{ 12, 2 };
+		for (float x : {0.0f, 1.0f, 16.0f}) layer.instances.emplace_back().position.x = x;
+		batch.Clear();
+		MeshRenderItemExtractor{}.Extract(world, batch);
+		std::array<uint64_t, 3> chunkKeys{};
+		uint32_t grassInstances = 0;
+		for (const auto& item : batch.GetItems()) {
+			if (item.entity != grass) continue;
+			const auto* payload = batch.GetPayload<MeshRenderPayload>(item);
+			if (!payload || payload->mesh != layer.resolvedModel || item.foliageInstance >= layer.instances.size() ||
+				item.worldMatrix.GetTranslationValue() != layer.instances[item.foliageInstance].position) return false;
+			chunkKeys[item.foliageInstance] = item.batchKey;
+			++grassInstances;
+		}
+		if (grassInstances != 3 || chunkKeys[0] != chunkKeys[1] || chunkKeys[1] == chunkKeys[2]) return false;
+		// 草と地面が同じ所有者でも、ブラシが参照するのは地面の描画だけ
+		RenderItem ground{};
+		ground.entity = grass;
+		ground.backendID = RenderBackendID::Primitive;
+		const std::array groundOnly{grass};
+		const std::array otherOnly{entity};
+		for (bool placement : {false, true}) {
+			if (!RenderPassItemCollector::IsBrushSurface(ground, world, groundOnly, placement) ||
+				RenderPassItemCollector::IsBrushSurface(ground, world, otherOnly, placement)) return false;
+			for (const auto& item : batch.GetItems()) {
+				if (item.entity == grass && RenderPassItemCollector::IsBrushSurface(item, world, groundOnly, placement)) return false;
+			}
+		}
+		if (!RenderPassItemCollector::IsBrushSurface(ground, world, {}, true) ||
+			RenderPassItemCollector::IsBrushSurface(ground, world, {}, false)) return false;
+		world.AddComponent<FoliageMotionComponent>(grass);
+		if (RenderPassItemCollector::IsBrushSurface(ground, world, {}, true)) return false;
 		const nlohmann::json particleData = world.GetComponent<ParticleSystemComponent>(entity);
 		const nlohmann::json skyData = world.GetComponent<SkyboxRendererComponent>(rightSky);
 		return particleData.get<ParticleSystemComponent>().renderingLayerMask == 8 &&

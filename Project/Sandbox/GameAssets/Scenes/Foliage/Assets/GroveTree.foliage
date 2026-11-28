@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "model": "e44256f16df68063d30a8fc633db04e5",
+  "kind": "Tree",
+  "rootFraction": 0.18,
+  "stiffness": 1.2,
+  "windStrength": 0.52,
+  "flutterStrength": 0.055,
+  "recoverySpeed": 4.5,
+  "damping": 0.72,
+  "useVertexMask": true,
+  "subMeshes": [
+    {
+      "index": 0,
+      "role": "Trunk"
+    },
+    {
+      "index": 1,
+      "role": "Branch"
+    },
+    {
+      "index": 2,
+      "role": "Leaf"
+    }
+  ]
+}

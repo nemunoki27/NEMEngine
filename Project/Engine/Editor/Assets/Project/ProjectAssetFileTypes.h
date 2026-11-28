@@ -29,6 +29,7 @@ namespace Engine {
 		RenderPasses,
 		RenderTexture,
 		DecalMaterial,
+		Foliage,
 	};
 
 	//============================================================================

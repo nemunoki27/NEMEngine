@@ -11,6 +11,7 @@
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 #include <Engine/Core/Rendering/Assets/RenderTextureAsset.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAsset.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderPassesAsset.h>
@@ -38,6 +39,8 @@ namespace Engine {
 			return ".scene.json";
 		case ProjectAssetFileKind::Prefab:
 			return ".prefab.json";
+		case ProjectAssetFileKind::Foliage:
+			return ".foliage";
 		case ProjectAssetFileKind::Material:
 		case ProjectAssetFileKind::DecalMaterial:
 			return ".material.json";
@@ -130,6 +133,8 @@ namespace Engine {
 		}
 		case ProjectAssetFileKind::DecalMaterial:
 			return JsonAdapter::SerializeCanonical(ToJson(CreateDefaultDecalMaterialAsset(assetName)), 2);
+		case ProjectAssetFileKind::Foliage:
+			return JsonAdapter::SerializeCanonical(ToJson(FoliageAsset{}), 2);
 		case ProjectAssetFileKind::Material: {
 			// 標準PBRの型付き既定値からマテリアル雛形を生成する
 			return JsonAdapter::SerializeCanonical(ToJson(CreateDefaultMeshMaterialAsset(assetName)), 2);

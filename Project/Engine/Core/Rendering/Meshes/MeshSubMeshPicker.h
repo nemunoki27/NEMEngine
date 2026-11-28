@@ -53,6 +53,7 @@ namespace Engine {
 
 		// 初期化
 		void Init(GraphicsCore& graphicsCore);
+		static void CreatePickTarget(GraphicsCore& graphicsCore, MultiRenderTarget& target, uint32_t width, uint32_t height, bool brushSurface = false);
 		// 前フレームの結果を選択情報へ変換する
 		MeshSubMeshPickOutcome ConsumePendingResult(
 			GraphicsCore& graphicsCore, ECSWorld* world);

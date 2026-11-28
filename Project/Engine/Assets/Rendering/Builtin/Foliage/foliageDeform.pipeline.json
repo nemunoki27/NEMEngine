@@ -1,0 +1,10 @@
+{
+  "name": "FoliageDeformPipeline",
+  "variants": [
+    {
+      "kind": "Compute",
+      "pipelineType": "Compute",
+      "shader": "4e454d4153534554666f6c6961000002"
+    }
+  ]
+}

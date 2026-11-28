@@ -8,6 +8,8 @@
 #include <Engine/Core/Rendering/Pipelines/Bind/GraphicsRootBinder.h>
 
 namespace Engine {
+	class ECSWorld;
+	struct FoliageAsset;
 	struct MeshRendererComponent;
 	struct SubMeshMaterial;
 
@@ -31,14 +33,20 @@ namespace Engine::MeshDrawPathCommon {
 	bool CanUsePositionOnlyDepthPipeline(const PipelineVariantDesc& source, const PipelineVariantDesc& depth);
 
 	// 描画とレイ判定で表面方式を揃える
-	MeshSubMeshRenderState ResolveSubMeshRenderState(const MeshRendererComponent& renderer, const SubMeshMaterial& subMesh);
+	MeshSubMeshRenderState ResolveSubMeshRenderState(const MeshRendererComponent& renderer, const SubMeshMaterial& subMesh,
+		const FoliageAsset* foliage = nullptr);
+
+	const FoliageAsset* FindFoliageProfile(const AssetDatabase* database, AssetID foliage);
+	const FoliageAsset* FindFoliageProfile(const AssetDatabase* database, const ECSWorld& world, Entity entity);
+	bool UsesFoliageMaterial(const FoliageAsset* foliage, const MeshRendererComponent* renderer, const SubMeshMaterial& subMesh);
+	MaterialParameterSet ResolveFoliageOverrides(const SubMeshMaterial& subMesh, const SubMeshMaterial* imported);
 
 	// サブメッシュをMaterialと表面方式が同じ描画グループへ分類する
 	void BuildSubMeshRenderGroups(
 		const MeshRendererComponent& renderer,
 		std::span<const SubMeshMaterial> subMeshes,
 		std::vector<MeshSubMeshRenderState>& outGroups,
-		std::vector<uint32_t>& outGroupIndices);
+		std::vector<uint32_t>& outGroupIndices, const FoliageAsset* foliage = nullptr);
 
 	// バッチ内で使用するメッシュアセットIDを解決
 	AssetID ResolveBatchMesh(const RenderSceneBatch& batch, std::span<const RenderItem* const> items);

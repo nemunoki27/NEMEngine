@@ -77,11 +77,13 @@ namespace Engine {
 		bool valueChanged = false;
 		bool anyItemActive = false;
 		bool editFinished = false;
+		bool itemActivated = false;
 
 		void Merge(const ValueEditResult& other) {
 			valueChanged |= other.valueChanged;
 			anyItemActive |= other.anyItemActive;
 			editFinished |= other.editFinished;
+			itemActivated |= other.itemActivated;
 		}
 	};
 	// 文字入力ポップアップの操作結果

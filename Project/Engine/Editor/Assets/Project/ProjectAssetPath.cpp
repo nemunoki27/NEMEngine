@@ -7,6 +7,8 @@
 #include <Engine/Core/Assets/Utility/AssetTypeResolver.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
+#include <Engine/Core/Foundation/Identity/AssetGUID.h>
+#include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 
 // c++
 #include <cctype>
@@ -32,6 +34,24 @@ namespace {
 } // namespace
 
 namespace Engine {
+
+	std::filesystem::path ProjectAssetPath::CreateCopyStaging(const std::filesystem::path& targetDirectory, std::error_code& error) {
+
+		auto parent = targetDirectory;
+		const auto state = RuntimePaths::GetSnapshot();
+		const auto cache = state->libraryRoot / "AssetImport";
+		if (IsSameOrChildPath(targetDirectory, cache)) {
+			parent = cache;
+		} else if (IsSameOrChildPath(targetDirectory, state->gameAssetsRoot) || IsSameOrChildPath(targetDirectory, state->engineAssetsRoot)) {
+			std::filesystem::create_directories(cache, error);
+			StorageFileUtility::FileIdentity destination, library;
+			if (error || !StorageFileUtility::ReadIdentity(targetDirectory, destination, error) ||
+				!StorageFileUtility::ReadIdentity(cache, library, error)) return {};
+			if (destination.volumeID == library.volumeID) parent = cache;
+		}
+		const auto staging = parent / (".nem-copy-" + ToString(AssetGUID::New()));
+		return std::filesystem::create_directory(Algorithm::ToFileSystemPath(staging), error) ? staging : std::filesystem::path{};
+	}
 
 	std::string ProjectAssetPath::SanitizeFileName(std::string text) {
 		text = Trim(std::move(text));

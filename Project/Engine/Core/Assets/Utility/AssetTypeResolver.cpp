@@ -97,6 +97,7 @@ Engine::AssetType Engine::AssetTypeResolver::GuessByPath(const std::filesystem::
 	}
 	if (extension == ".paintmaterial") return AssetType::PaintMaterial;
 	if (extension == ".paintatlas") return AssetType::PaintAtlas;
+	if (extension == ".foliage") return AssetType::Foliage;
 	if (extension == ".timeline") return AssetType::Timeline;
 	if (extension == ".csv" || extension == ".json" || extension == ".txt") {
 		return AssetType::Text;
@@ -129,6 +130,7 @@ bool Engine::AssetTypeResolver::IsJsonAssetType(AssetType type) {
 	case AssetType::AnimationClip:
 	case AssetType::Timeline:
 	case AssetType::PaintMaterial:
+	case AssetType::Foliage:
 	case AssetType::Shader:
 	case AssetType::RenderPipeline:
 	case AssetType::ShaderGraph:
@@ -151,5 +153,5 @@ bool Engine::AssetTypeResolver::IsJsonAssetFile(AssetType type, const std::files
 	}
 	return extension == ".json" || extension == ".scene" || extension == ".prefab" ||
 		extension == ".material" || extension == ".paintmaterial" || extension == ".shadergraph" ||
-		extension == ".shader" || extension == ".animclip" || extension == ".timeline";
+		extension == ".shader" || extension == ".animclip" || extension == ".timeline" || extension == ".foliage";
 }

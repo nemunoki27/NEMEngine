@@ -13,31 +13,32 @@
 //============================================================================
 //	MeshSubMeshPicker classMethods
 //============================================================================
-namespace {
+void Engine::MeshSubMeshPicker::CreatePickTarget(GraphicsCore& graphicsCore, MultiRenderTarget& target, uint32_t width, uint32_t height, bool brushSurface) {
+	MultiRenderTargetCreateDesc desc{};
+	desc.width = width;
+	desc.height = height;
+	desc.colors.emplace_back(ColorAttachmentDesc{
+		.name = "MeshPickingID",
+		.format = DXGI_FORMAT_R32G32B32A32_UINT,
+		.clearColor = Color4(0, 0, 0, 0),
+		.createUAV = false,
+		});
 
-	void CreatePickTarget(Engine::GraphicsCore& graphicsCore, Engine::MultiRenderTarget& target, uint32_t width, uint32_t height) {
-
-		using namespace Engine;
-		MultiRenderTargetCreateDesc desc{};
-		desc.width = width;
-		desc.height = height;
-		desc.colors.emplace_back(ColorAttachmentDesc{
-			.name = "MeshPickingID",
-			.format = DXGI_FORMAT_R32G32B32A32_UINT,
-			.clearColor = Color4(0, 0, 0, 0),
-			.createUAV = false,
-			});
-
-		auto depth = DepthTextureCreateDesc::View();
-		depth.width = width;
-		depth.height = height;
-		depth.debugName = L"MeshPickingDepth";
-		desc.depth = depth;
-
-		target.Create(graphicsCore.GetDXObject().GetDevice(),
-			&graphicsCore.GetRTVDescriptor(), &graphicsCore.GetDSVDescriptor(),
-			&graphicsCore.GetSRVDescriptor(), desc);
+	if (brushSurface) {
+		auto surface = desc.colors.front();
+		surface.name = "BrushSurface";
+		desc.colors.emplace_back(surface);
 	}
+
+	auto depth = DepthTextureCreateDesc::View();
+	depth.width = width;
+	depth.height = height;
+	depth.debugName = L"MeshPickingDepth";
+	desc.depth = depth;
+
+	target.Create(graphicsCore.GetDXObject().GetDevice(),
+		&graphicsCore.GetRTVDescriptor(), &graphicsCore.GetDSVDescriptor(),
+		&graphicsCore.GetSRVDescriptor(), desc);
 }
 
 void Engine::MeshSubMeshPicker::Init(GraphicsCore& graphicsCore) {

@@ -16,6 +16,8 @@ Engine::MeshBatchIdentityCache::CachedInstance Engine::MeshBatchIdentityCache::M
 	result.world = item.world;
 	result.entity = item.entity;
 	result.material = item.material;
+	result.foliageInstance = item.foliageInstance;
+	result.foliageProfile = item.foliageProfile;
 	result.batchKey = item.batchKey;
 	if (item.world) {
 		result.worldLifetime = item.world->GetLifetime();
@@ -47,6 +49,8 @@ bool Engine::MeshBatchIdentityCache::Matches(const RenderSceneBatch& batch,
 		if (expected.world && !expected.worldLifetime->IsAlive()) {
 			return false;
 		}
+		if (items[i]->foliageProfile && items[i]->foliageInstance == UINT32_MAX && expected.world &&
+			expected.colorRevision != expected.world->GetMeshColorRevision(expected.entity)) return false;
 		expected.colorRevision = 0;
 		if (expected != MakeInstance(batch, *items[i])) {
 			return false;

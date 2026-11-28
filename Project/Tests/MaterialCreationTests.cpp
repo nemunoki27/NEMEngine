@@ -5,7 +5,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/Tools/Builtin/Material/MaterialCreationSession.h>
-#include <Engine/Editor/Commands/Assets/EditMaterialAssetCommand.h>
+#include <Engine/Editor/Commands/Assets/EditAssetDocumentCommand.h>
 #include <Engine/Editor/Commands/Core/EditorCommandExecution.h>
 #include <Engine/Editor/Core/EditorSceneDirtyState.h>
 #include <Engine/Editor/Tools/Builtin/Material/MaterialCreationImportUtility.h>
@@ -15,6 +15,7 @@
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterDefaults.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAsset.h>
 #include <Engine/Core/Rendering/Pipelines/Stage/ShaderReflection.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
@@ -212,17 +213,33 @@ bool NEMTests::TestMaterialAssetHistory() {
 	const auto redo = [&](EditorCommandContext& edit) { return state.commandHistory.Redo(edit); };
 	const auto revision = database.GetContentRevision(id);
 	if (!id || !nameMatches(before) || !run([&](EditorCommandContext& edit) {
-			return state.commandHistory.Execute(std::make_unique<EditMaterialAssetCommand>(
-				id, database.GetProjectRoot(), before, after), edit);
+			return state.commandHistory.Execute(std::make_unique<EditAssetDocumentCommand>(
+				AssetType::Material, id, database.GetProjectRoot(), before, after), edit);
 		}) || database.GetContentRevision(id) == revision || state.commandHistory.GetUndoCount() != 1 ||
 		!nameMatches(after) || !run(undo) || !nameMatches(before) || !run(redo) || !nameMatches(after)) {
 		return false;
 	}
+	const auto foliageFile = directory.GetPath() / "Tree.foliage";
+	FoliageAsset tree;
+	tree.kind = FoliageKind::Tree;
+	tree.subMeshes.push_back({2, FoliageRole::Leaf});
+	const auto original = ToJson(tree);
+	if (!JsonFile::Save(foliageFile, original)) return false;
+	const auto foliage = database.ImportOrGet(RuntimePaths::ToAssetPath(foliageFile), AssetType::Foliage);
+	tree.subMeshes.front().material = id;
+	const auto edited = ToJson(tree);
+	const auto renderRevision = world.GetRenderDataRevision();
+	if (!foliage || !run([&](EditorCommandContext& edit) {
+			return state.commandHistory.Execute(std::make_unique<EditAssetDocumentCommand>(
+				AssetType::Foliage, foliage, database.GetProjectRoot(), original, edited), edit);
+		}) || world.GetRenderDataRevision() == renderRevision || JsonFile::Load(foliageFile, false) != edited ||
+		!run(undo) || JsonFile::Load(foliageFile, false) != original ||
+		!run(redo) || JsonFile::Load(foliageFile, false) != edited || !run(undo)) return false;
 	// 外部編集と競合したUndoは文書と履歴を残す
 	auto external = after;
 	external["name"] = "外部で変更";
 	return JsonFile::Save(file, external) && !run(undo) && JsonFile::Load(file, false) == external &&
-		state.commandHistory.GetUndoCount() == 1 && !state.commandHistory.CanRedo() && !dirty.HasDirtyScenes();
+		state.commandHistory.GetUndoCount() == 1 && state.commandHistory.CanRedo() && !dirty.HasDirtyScenes();
 }
 
 bool NEMTests::TestMaterialCreationFailures() {

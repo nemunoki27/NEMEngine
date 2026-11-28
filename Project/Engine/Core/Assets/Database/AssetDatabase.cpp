@@ -109,6 +109,14 @@ bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>
 		candidate.buildingIndex_ = true;
 		candidate.guidToMeta_.reserve((std::max<size_t>)(256, guidToMeta_.size()));
 		candidate.RebuildIndex(scanRoots);
+		// 編集中のペイントとUndoが参照するキャッシュを引き継ぐ
+		for (const auto& [id, meta] : guidToMeta_) {
+			if (meta.assetPath.starts_with("Library/PaintData/") && !candidate.Find(id) &&
+				std::filesystem::is_regular_file(ResolveAssetPath(meta.assetPath))) {
+				candidate.guidToMeta_.emplace(id, meta);
+				candidate.pathToGuid_.emplace(NormalizeLookupKey(meta.assetPath), id);
+			}
+		}
 		candidate.DetectOrphanMeta(scanRoots);
 		candidate.RebuildDependencies();
 		AssetMaintenance::DetectFontAtlasReferences(candidate, candidate.issues_);

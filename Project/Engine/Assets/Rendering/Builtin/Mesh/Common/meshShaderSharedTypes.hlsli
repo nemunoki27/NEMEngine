@@ -103,8 +103,48 @@ struct MeshInstance {
 	// インスタンスごとの乗算色
 	float4 color;
 	uint motionFrameSerial;
-	uint3 _motionPad;
+	float foliageRoot, foliageInvHeight;
+	uint foliageMask;
+	float4 foliageShape;
+	float4 foliageWind;
+	float4 foliageContact;
+	float4 previousFoliageWind, previousFoliageContact;
 };
+
+void ApplyFoliageBend(inout MeshVertex vertex, MeshInstance instance, SubMeshShaderData subMesh, float mask) {
+
+	float height = saturate((vertex.position.y - instance.foliageRoot) * instance.foliageInvHeight);
+	float phase = dot(instance.worldMatrix[3].xz, float2(0.73f, 0.47f));
+	float time = instance.foliageWind.w;
+	float3 wind = instance.foliageWind.xyz;
+	float windSpeed = length(wind);
+	float3 direction = wind / max(windSpeed, 0.0001f);
+	float windLoad = windSpeed / (1.0f + windSpeed);
+	float sway = 0.65f + 0.23f * sin(time * 1.6f + phase) + 0.12f * sin(time * 3.19f - phase);
+	float3 worldBend = (instance.foliageContact.xyz +
+		direction * (instance.foliageShape.x * windLoad * sway * instance.foliageShape.w)) * instance.foliageShape.z;
+	float leaf = subMesh._materialPad == 2u ? 1.0f : (subMesh._materialPad == 1u ? 0.35f : 0.0f);
+	float flutter = sin(7.5f * time + 11.0f * height + phase);
+	float3 flutterAxis = float3(-direction.z, 0.0f, direction.x) *
+		(instance.foliageShape.y * windLoad * leaf * instance.foliageShape.w);
+	float3x3 inverseWorld = transpose((float3x3)mul(subMesh.localNormalMatrix, instance.normalMatrix));
+	float3 bend = mul(worldBend, inverseWorld);
+	float3 wave = mul(flutterAxis, inverseWorld);
+	float weight = height * height * mask;
+	vertex.position.xyz += (bend + wave * flutter) * weight;
+	float3 derivative = (2.0f * height * (bend + wave * flutter) +
+		wave * (height * height * 11.0f * cos(7.5f * time + 11.0f * height + phase))) *
+		(mask * instance.foliageInvHeight);
+	vertex.tangent += derivative * vertex.tangent.y;
+	vertex.normal = normalize(float3(vertex.normal.x * (1.0f + derivative.y),
+		vertex.normal.y - dot(vertex.normal.xz, derivative.xz), vertex.normal.z * (1.0f + derivative.y)));
+}
+
+float GetFoliageWorldExpansion(MeshInstance instance) {
+	return instance.foliageInvHeight > 0.0f ?
+		(length(instance.foliageContact.xyz) + abs(instance.foliageShape.x * instance.foliageShape.w)) *
+		instance.foliageShape.z + abs(instance.foliageShape.y * instance.foliageShape.w) : 0.0f;
+}
 
 static const uint MESH_INSTANCE_FLAG_SKINNED = 1u;
 // MeshRenderFlagsから写されるライティング適用フラグ

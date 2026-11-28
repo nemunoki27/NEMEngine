@@ -11,6 +11,7 @@
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/World/Components/Camera/CameraComponent.h>
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
+#include <Engine/Editor/Commands/Components/SetSerializedComponentCommand.h>
 #include <Engine/Editor/Commands/Entity/DeleteEntityCommand.h>
 #include <Engine/Editor/Commands/Entity/EntityPropertyCommands.h>
 
@@ -36,6 +37,15 @@ void Engine::EditorRenderBenchmark::ApplyObjectEdits() {
 				if (component.name == name) target = entity;
 			});
 			if (target == Entity::Null()) throw std::runtime_error("対象のオブジェクトがありません: " + name);
+			if (action == "text") {
+				nlohmann::json before;
+				if (!application_->GetActiveWorld()->SerializeComponentToJson(target, "TextRenderer", before)) {
+					throw std::runtime_error("TextRendererがありません: " + name);
+				}
+				auto after = before;
+				after["text"] = edit.at("value").get<std::string>();
+				applied = manager.ExecuteEditorCommand(std::make_unique<SetSerializedComponentCommand>(target, "TextRenderer", before, after));
+			}
 			if (action == "delete") applied = manager.ExecuteEditorCommand(std::make_unique<DeleteEntityCommand>(target));
 			if (action == "active") applied = manager.ExecuteEditorCommand(
 				std::make_unique<SetEntityActiveCommand>(target, edit.at("value").get<bool>()));

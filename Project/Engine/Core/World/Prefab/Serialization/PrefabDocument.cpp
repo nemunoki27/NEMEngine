@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
@@ -66,5 +67,5 @@ bool Engine::PrefabDocument::Read(AssetDatabase& database, AssetID prefabAsset,
 			ToString(prefabAsset), fullPath.string());
 		return false;
 	}
-	return true;
+	return RestoreMaterialPaintSources(database, fileJson);
 }

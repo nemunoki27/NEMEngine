@@ -1,6 +1,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include "../../Builtin/Common/brushPicking.hlsli"
 #include "../../Builtin/Mesh/Common/defaultMesh.hlsli"
 
 SamplerState gSampler : register(s0);
@@ -8,8 +9,14 @@ SamplerState gSampler : register(s0);
 //============================================================================
 //	main
 //============================================================================
-uint4 main(VSOutput input) : SV_Target0 {
+BrushPickingOutput main(VSOutput input) {
 
+	MeshInstance instance = gMeshInstances[input.instanceID];
+	const BrushPickingOutput output = BuildBrushPickingOutput(uint4(
+		instance.entityIndex,
+		instance.entityGeneration,
+		input.subMeshIndex,
+		1u), input.worldPos);
 	if (!IsSubMeshRenderGroupVisible(input.instanceID, input.subMeshIndex)) discard;
 	const MeshMaterialParameters material = GetInstanceMeshMaterialParameters(input.instanceID, input.subMeshIndex);
 	if (0.0f < material.alphaClip) {
@@ -27,10 +34,5 @@ uint4 main(VSOutput input) : SV_Target0 {
 		}
 		clip(alpha - material.alphaClip);
 	}
-	MeshInstance instance = gMeshInstances[input.instanceID];
-	return uint4(
-		instance.entityIndex,
-		instance.entityGeneration,
-		input.subMeshIndex,
-		1u);
+	return output;
 }

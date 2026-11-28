@@ -50,7 +50,8 @@ namespace Engine {
 			ECSWorld* world = nullptr;
 			std::shared_ptr<const ECSWorldLifetime> worldLifetime;
 			Entity entity{};
-			AssetID material{};
+			AssetID material{}, foliageProfile{};
+			uint32_t foliageInstance = UINT32_MAX;
 			uint64_t batchKey = 0;
 			uint64_t renderRevision = 0;
 			uint64_t resetRevision = 0;

@@ -6524,6 +6524,119 @@
       "allowAdd": true,
       "allowRemove": true,
       "properties": []
+    },
+    {
+      "id": 84,
+      "registryName": "FoliageMotion",
+      "nativeType": "FoliageMotionComponent",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/FoliageComponent.h",
+      "exposure": "GeneratedBinding",
+      "managedSurface": "NEMEngine.FoliageMotion",
+      "reason": "メッシュの植生変形を制御する",
+      "managedType": "FoliageMotion",
+      "allowAdd": true,
+      "allowRemove": true,
+      "properties": [
+        {
+          "managedName": "Enabled",
+          "nativeMember": "enabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "WindMultiplier",
+          "nativeMember": "windMultiplier",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "ContactEnabled",
+          "nativeMember": "contactEnabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "CollisionMask",
+          "nativeMember": "collisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "WindCollisionMask",
+          "nativeMember": "windCollisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 4
+        },
+        {
+          "managedName": "Profile",
+          "nativeMember": "foliage",
+          "kind": "AssetRef",
+          "access": "ReadWrite",
+          "id": 5,
+          "assetType": "Foliage"
+        },
+        {
+          "managedName": "DeformRaytracing",
+          "nativeMember": "deformRaytracing",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 6
+        }
+      ]
+    },
+    {
+      "id": 85,
+      "registryName": "FoliageRenderer",
+      "nativeType": "FoliageRendererComponent",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/FoliageComponent.h",
+      "exposure": "GeneratedBinding",
+      "managedSurface": "NEMEngine.FoliageRenderer",
+      "reason": "植生の配置と揺れを制御する",
+      "managedType": "FoliageRenderer",
+      "allowAdd": true,
+      "allowRemove": true,
+      "properties": [
+        {
+          "managedName": "Enabled",
+          "nativeMember": "enabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "WindMultiplier",
+          "nativeMember": "windMultiplier",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "ContactEnabled",
+          "nativeMember": "contactEnabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "CollisionMask",
+          "nativeMember": "collisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "WindCollisionMask",
+          "nativeMember": "windCollisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 4
+        }
+      ]
     }
   ]
 }

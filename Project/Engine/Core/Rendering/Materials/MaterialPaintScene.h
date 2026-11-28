@@ -17,6 +17,7 @@
 namespace Engine {
 
 	class RenderAssetLibrary;
+	class MeshRenderBackend;
 	class RenderBufferRegistry;
 	class ECSWorld;
 	struct SystemContext;
@@ -31,7 +32,7 @@ namespace Engine {
 	class MaterialPaintScene {
 	public:
 		void Prepare(GraphicsCore& graphics, ECSWorld* world, const AssetDatabase* database, RenderAssetLibrary& assets,
-			PaintMaterialSample sample = {}, const SystemContext* system = nullptr);
+			PaintMaterialSample sample = {}, const SystemContext* system = nullptr, const MeshRenderBackend* meshes = nullptr);
 		uint64_t Publish(RenderBufferRegistry& registry) const;
 	private:
 		using Word = std::array<uint32_t, 4>;

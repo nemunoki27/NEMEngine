@@ -73,6 +73,19 @@ bool RenderPipelineRunner::RenderMeshPicking(GraphicsCore& graphicsCore,
 	RenderViewKind kind, const Vector2& inputPixel,
 	MultiRenderTarget& target, std::optional<Dimension> dimensionFilter, bool region) {
 
+	return RenderFilteredMeshPicking(graphicsCore, kind, inputPixel, target, dimensionFilter, region, PickingPurpose::Selection);
+}
+
+bool RenderPipelineRunner::RenderBrushPicking(GraphicsCore& graphicsCore, MultiRenderTarget& target, bool foliagePlacement,
+	std::span<const Entity> surfaces, const Vector2& pixel) {
+
+	return RenderFilteredMeshPicking(graphicsCore, RenderViewKind::Scene, pixel, target, Dimension::Type3D, false,
+		foliagePlacement ? PickingPurpose::Foliage : PickingPurpose::MaterialPaint, surfaces);
+}
+
+bool RenderPipelineRunner::RenderFilteredMeshPicking(GraphicsCore& graphicsCore, RenderViewKind kind,
+	const Vector2& inputPixel, MultiRenderTarget& target, std::optional<Dimension> dimensionFilter, bool region, PickingPurpose purpose, std::span<const Entity> surfaces) {
+
 	if (!pickingState_.lastRenderRequest_.world || !pickingState_.lastRenderRequest_.assetDatabase ||
 		!pickingState_.lastActiveScene_ || !target.IsValid()) {
 		return false;
@@ -98,6 +111,8 @@ bool RenderPipelineRunner::RenderMeshPicking(GraphicsCore& graphicsCore,
 			!view.FindCamera(item.cameraDomain) || (item.visibilityLayerMask & view.GetCullingMask(item.cameraDomain)) == 0) {
 			continue;
 		}
+		if (purpose != PickingPurpose::Selection && !RenderPassItemCollector::IsBrushSurface(
+			item, *pickingState_.lastRenderRequest_.world, surfaces, purpose == PickingPurpose::Foliage)) continue;
 		if (dimensionFilter) {
 			const TransformComponent* transform =
 				pickingState_.lastRenderRequest_.world->TryGetComponent<TransformComponent>(item.entity);

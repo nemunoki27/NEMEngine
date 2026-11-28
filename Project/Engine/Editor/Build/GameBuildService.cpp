@@ -39,7 +39,7 @@ Engine::GameBuildService::~GameBuildService() {
 	RemoveManifest();
 }
 
-bool Engine::GameBuildService::WriteManifest(const GameBuildSettings& settings, const AssetDatabase& database,
+bool Engine::GameBuildService::WriteManifest(const GameBuildSettings& settings, AssetDatabase& database,
 	std::filesystem::path& scriptPath, std::string& error, SceneAssetStorage* sceneStorage) {
 
 	return GameBuildManifest::Write(settings, database, manifestPath_, outputDirectory_, scriptPath, error, sceneStorage, warnings_);
@@ -81,7 +81,7 @@ void Engine::GameBuildService::RefreshScenes(const AssetDatabase& database) {
 }
 
 bool Engine::GameBuildService::Start(const GameBuildSettings& settings,
-	const AssetDatabase& database, std::string& outError, SceneAssetStorage* sceneStorage) {
+	AssetDatabase& database, std::string& outError, SceneAssetStorage* sceneStorage) {
 
 	if (IsBuilding()) {
 		outError = "ビルドは既に実行中です";
@@ -204,7 +204,7 @@ void Engine::GameBuildService::ResetStatus() {
 	warnings_.clear();
 }
 
-bool Engine::GameBuildService::CollectFiles(AssetID startupScene, const AssetDatabase& database,
+bool Engine::GameBuildService::CollectFiles(AssetID startupScene, AssetDatabase& database,
 	std::vector<GameBuildFileEntry>& outFiles, std::string& outError, SceneAssetStorage* sceneStorage) {
 
 	std::vector<GameBuildWarning> warnings;

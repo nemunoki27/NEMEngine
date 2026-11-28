@@ -199,7 +199,7 @@ MeshVertex DecodePackedVertex(MeshPackedVertex vertex) {
 	outVertex.tangent = DecodeOctNormal(vertex.tangentOct);
 	outVertex.tangentSign = vertex.tangentSign;
 	outVertex.uv = vertex.uv;
-	outVertex.position = vertex.position;
+	outVertex.position = float4(vertex.position.xyz, 1.0f);
 	return outVertex;
 }
 
@@ -242,7 +242,7 @@ uint LoadMeshletVertexIndex(uint index) {
 	return (packedPair >> 16) & 0xFFFFu;
 }
 
-MeshVertex LoadMeshVertex(uint instanceID, uint vertexIndex) {
+MeshVertex LoadMeshVertexAtPose(uint instanceID, uint vertexIndex, bool previous) {
 
 	MeshInstance instance = gMeshInstances[instanceID];
 	MeshVertex vertex;
@@ -254,6 +254,14 @@ MeshVertex LoadMeshVertex(uint instanceID, uint vertexIndex) {
 
 		vertex = DecodePackedVertex(gPackedVertices[vertexIndex]);
 	}
+	if (instance.foliageInvHeight > 0.0f) {
+		if (previous && asuint(instance.foliageContact.w) == frameSerial) {
+			instance.foliageWind = instance.previousFoliageWind;
+			instance.foliageContact = instance.previousFoliageContact;
+		}
+		float mask = instance.foliageMask != 0u ? saturate(gPackedVertices[vertexIndex].position.w) : 1.0f;
+		ApplyFoliageBend(vertex, instance, GetInstanceSubMesh(instanceID, gVertexSubMeshIndices[vertexIndex]), mask);
+	}
 #if defined(NEM_ENABLE_MESH_DISPLACEMENT)
 	return ApplyMeshDisplacement(
 		vertex, instanceID, gVertexSubMeshIndices[vertexIndex]);
@@ -262,6 +270,17 @@ MeshVertex LoadMeshVertex(uint instanceID, uint vertexIndex) {
 #endif
 }
 
+
+MeshVertex LoadMeshVertex(uint instanceID, uint vertexIndex) {
+	return LoadMeshVertexAtPose(instanceID, vertexIndex, false);
+}
+
+float4 GetPreviousMeshPosition(MeshVertex vertex, uint instanceID, uint vertexIndex) {
+	[branch]
+	if (gMeshInstances[instanceID].foliageInvHeight > 0.0f)
+		return LoadMeshVertexAtPose(instanceID, vertexIndex, true).position;
+	return vertex.position;
+}
 
 float CalcProjectedPixelRadius(float3 center, float radius) {
 
@@ -322,7 +341,8 @@ bool IsMeshletVisible(uint meshletIndex, uint instanceIndex) {
 	if (invertedHullOutlinePass != 0u) {
 		localRadius += outlineMaxModelExpansion;
 	}
-	float radius = localRadius * GetMatrixMaxScale(worldMatrix);
+	MeshInstance instance = gMeshInstances[instanceIndex];
+	float radius = localRadius * GetMatrixMaxScale(worldMatrix) + GetFoliageWorldExpansion(instance);
 	if (invertedHullOutlinePass != 0u) {
 		radius += outlineMaxAbsCameraZOffset;
 	}
@@ -333,7 +353,7 @@ bool IsMeshletVisible(uint meshletIndex, uint instanceIndex) {
 	if (!HasContribution(center, radius)) {
 		return false;
 	}
-	if (!IsNormalConeVisible(bounds, center, (float3x3)worldMatrix)) {
+	if (instance.foliageInvHeight == 0.0f && !IsNormalConeVisible(bounds, center, (float3x3)worldMatrix)) {
 		return false;
 	}
 	if (IsSphereOccluded(center, radius)) {
@@ -373,7 +393,7 @@ VSOutput BuildMeshSurfaceVertex(uint vertexID, uint instanceID) {
 	float4 worldPos = mul(vertex.position, worldMatrix);
 	float4x4 previousWorldMatrix = GetInstanceSubMeshPreviousWorldMatrix(
 		instanceID, localSubMeshIndex);
-	float4 previousWorldPos = mul(vertex.position, previousWorldMatrix);
+	float4 previousWorldPos = mul(GetPreviousMeshPosition(vertex, instanceID, vertexID), previousWorldMatrix);
 
 	VSOutput output;
 

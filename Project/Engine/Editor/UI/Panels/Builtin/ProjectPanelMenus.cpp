@@ -159,7 +159,6 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 				const std::filesystem::path atlasPath = database.ResolveFullPath(result.atlasAssetID);
 				TextureUploadService& textureUploadService = context.graphicsCore->GetTextureUploadService();
 				textureUploadService.RequestReloadByFile(atlasPath);
-				textureUploadService.WaitAll();
 				context.renderPipeline->ReloadAsset(database, result.fontAssetID);
 
 				Logger::Output(LogType::Engine, spdlog::level::info, "ProjectPanel: フォントデータを再生成しました path={}",
@@ -384,6 +383,7 @@ void Engine::ProjectPanel::DrawCreateMenuItems(const std::string& directoryVirtu
 		ProjectAssetFileKind::Prefab,
 		ProjectAssetFileKind::Material,
 		ProjectAssetFileKind::DecalMaterial,
+		ProjectAssetFileKind::Foliage,
 		ProjectAssetFileKind::AnimationClip,
 		ProjectAssetFileKind::Timeline,
 		ProjectAssetFileKind::Shader,

@@ -7,6 +7,9 @@
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/World/ECS/World/ECSWorld.h>
 
 // c++
 #include <variant>
@@ -135,7 +138,7 @@ void Engine::MeshDrawPathCommon::BuildSubMeshRenderGroups(
 	const MeshRendererComponent& renderer,
 	std::span<const SubMeshMaterial> subMeshes,
 	std::vector<MeshSubMeshRenderState>& outGroups,
-	std::vector<uint32_t>& outGroupIndices) {
+	std::vector<uint32_t>& outGroupIndices, const FoliageAsset* foliage) {
 
 	outGroups.clear();
 	outGroupIndices.clear();
@@ -144,7 +147,7 @@ void Engine::MeshDrawPathCommon::BuildSubMeshRenderGroups(
 
 	for (const SubMeshMaterial& subMesh : subMeshes) {
 		const MeshSubMeshRenderState state =
-			ResolveSubMeshRenderState(renderer, subMesh);
+			ResolveSubMeshRenderState(renderer, subMesh, foliage);
 		uint32_t groupIndex = 0;
 		for (; groupIndex < static_cast<uint32_t>(outGroups.size());
 			++groupIndex) {
@@ -310,11 +313,12 @@ bool Engine::MeshDrawPathCommon::WasSubMeshBaseColorTextureAssigned(const MeshGP
 
 Engine::MeshSubMeshRenderState Engine::MeshDrawPathCommon::ResolveSubMeshRenderState(
 	const Engine::MeshRendererComponent& renderer,
-	const Engine::SubMeshMaterial& subMesh) {
+	const Engine::SubMeshMaterial& subMesh, const FoliageAsset* foliage) {
 
 	Engine::MeshSubMeshRenderState state{};
 	state.material = subMesh.material ?
 		subMesh.material : renderer.material;
+	if (!state.material && foliage) state.material = ResolveFoliageMaterial(*foliage, subMesh.sourceSubMeshIndex);
 	state.surfaceModeOverridden =
 		subMesh.surfaceMode != Engine::MaterialSurfaceMode::Auto;
 	state.surfaceMode = state.surfaceModeOverridden ?
@@ -325,4 +329,36 @@ Engine::MeshSubMeshRenderState Engine::MeshDrawPathCommon::ResolveSubMeshRenderS
 			Engine::MaterialSurfaceMode::Opaque;
 	}
 	return state;
+}
+
+const Engine::FoliageAsset* Engine::MeshDrawPathCommon::FindFoliageProfile(const AssetDatabase* database, AssetID foliage) {
+
+	static thread_local FoliageAssetCache cache;
+	return database && foliage ? cache.Find(*database, foliage) : nullptr;
+}
+
+const Engine::FoliageAsset* Engine::MeshDrawPathCommon::FindFoliageProfile(const AssetDatabase* database, const ECSWorld& world, Entity entity) {
+
+	const auto* motion = world.TryGetComponent<FoliageMotionComponent>(entity);
+	return motion && motion->enabled ? FindFoliageProfile(database, motion->foliage) : nullptr;
+}
+
+bool Engine::MeshDrawPathCommon::UsesFoliageMaterial(const FoliageAsset* foliage,
+	const MeshRendererComponent* renderer, const SubMeshMaterial& subMesh) {
+
+	return foliage && (subMesh.material || (renderer && renderer->material) ||
+		ResolveFoliageMaterial(*foliage, subMesh.sourceSubMeshIndex));
+}
+
+Engine::MaterialParameterSet Engine::MeshDrawPathCommon::ResolveFoliageOverrides(
+	const SubMeshMaterial& subMesh, const SubMeshMaterial* imported) {
+
+	MaterialParameterSet result;
+	for (const auto& record : subMesh.materialInstance.GetRecords()) {
+		const auto* original = imported ? imported->materialInstance.Find(record.id) : nullptr;
+		if (!original || original->value != record.namedValue.second.value) {
+			result.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
+		}
+	}
+	return result;
 }

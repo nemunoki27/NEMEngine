@@ -10,6 +10,7 @@
 #include <Engine/Editor/Tools/Builtin/RenderFeatures/RenderFeatureProfileTool.h>
 #include <Engine/Editor/Tools/Builtin/Material/MaterialEditorTool.h>
 #include <Engine/Editor/Tools/Builtin/MaterialPaint/MaterialPaintTool.h>
+#include <Engine/Editor/Tools/Builtin/Foliage/FoliagePlacementTool.h>
 #include <Engine/Editor/Tools/Builtin/Texture/SeamlessTextureTool.h>
 #include <Engine/Editor/UI/Inspectors/Particle/ParticleEmitterDebugDraw.h>
 #include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEditorTool.h>
@@ -60,6 +61,7 @@ void Engine::RegisterBuiltinEditorTools() {
 	RegisterBuiltinEditorTool<RenderFeatureProfileTool>();
 	RegisterBuiltinEditorTool<MaterialEditorTool>();
 	RegisterBuiltinEditorTool<MaterialPaintTool>();
+	RegisterBuiltinEditorTool<FoliagePlacementTool>();
 	RegisterBuiltinEditorTool<SeamlessTextureTool>();
 	RegisterBuiltinEditorTool<ShaderGraphEditorTool>();
 	RegisterBuiltinEditorTool<TagManagerTool>();

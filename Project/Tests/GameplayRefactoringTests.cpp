@@ -20,6 +20,13 @@
 #include <Engine/Core/Platform/Input/InputViewMapping.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Text/TextLayoutBuilder.h>
 #include <Engine/Core/World/Systems/Animation/AnimationEventCollection.h>
+#include <Engine/Editor/Commands/Components/SetSerializedComponentCommand.h>
+#include <Engine/Editor/Core/EditorContext.h>
+#include <Engine/Editor/Commands/Core/EditorCommandExecution.h>
+#include <Engine/Editor/Core/EditorSceneDirtyState.h>
+#include <Engine/Editor/Core/EditorState.h>
+#include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
+#include <Engine/Core/World/Scene/Runtime/SceneInstanceManager.h>
 #include <Engine/Core/World/Systems/Animation/AnimationPlaybackTime.h>
 #include <Engine/Core/World/Systems/Effect/ParticleModuleExecution.h>
 #include <Engine/Core/Rendering/Particle/Module/Builtin/ParticleShapeOverLifetimeModule.h>
@@ -286,8 +293,75 @@ namespace {
 			TextLayoutBuilder::NeedsTextLayoutRebuild(world, entity, renderer, font)) {
 			return false;
 		}
+		const std::array transforms{TextCharTransform{.rotation = 25.0f}};
+		SetTextCharTransforms(world, entity, transforms);
+		const uint64_t renderRevision = world.GetRenderDataRevision();
+		const uint64_t dataRevision = world.GetDataRevision();
+		if (!SetTextRendererText(world, entity, "A\n") || world.GetDataRevision() == dataRevision ||
+			!TextLayoutBuilder::NeedsTextLayoutRebuild(world, entity, renderer, font) ||
+			!TextLayoutBuilder::RebuildTextLayoutCache(font, world, entity, renderer) ||
+			world.GetRenderDataRevision() != renderRevision || GetTextLayoutGlyphs(world, entity).size() != 1 ||
+			GetTextCharTransforms(world, entity).size() != 1 || GetTextCharTransforms(world, entity).front().rotation != 25.0f) return false;
+		nlohmann::json before;
+		if (!world.SerializeComponentToJson(entity, "TextRenderer", before)) return false;
+		auto after = before;
+		after["text"] = "AA";
+		EditorContext editor;
+		editor.activeWorld = &world;
+		EditorCommandContext context;
+		context.editorContext = &editor;
+		SetSerializedComponentCommand command(entity, "TextRenderer", before, after);
+		if (!command.Execute(context) || renderer.text != "AA") return false;
+		command.Undo(context);
+		if (renderer.text != "A\n" || !command.Redo(context) || renderer.text != "AA" ||
+			world.GetRenderDataRevision() != renderRevision || GetTextCharTransforms(world, entity).front().rotation != 25.0f ||
+			!TextLayoutBuilder::RebuildTextLayoutCache(font, world, entity, renderer) ||
+			TextLayoutBuilder::NeedsTextLayoutRebuild(world, entity, renderer, font)) return false;
 		++font.contentRevision;
 		return TextLayoutBuilder::NeedsTextLayoutRebuild(world, entity, renderer, font);
+	}
+
+	bool TestTextEditHistory() {
+
+		ECSWorld world;
+		SceneInstanceManager scenes;
+		const auto active = scenes.CreateScratchScene({});
+		const auto owner = scenes.CreateScratchScene({});
+		const auto activeAsset = AssetID::New();
+		const auto ownerAsset = AssetID::New();
+		scenes.Find(active)->sceneAsset = activeAsset;
+		scenes.Find(owner)->sceneAsset = ownerAsset;
+		const auto entity = world.CreateEntity();
+		world.AddComponent<SceneObjectComponent>(entity).sceneInstanceID = owner;
+		auto& text = world.AddComponent<TextRendererComponent>(entity).text;
+		text = "A";
+		const auto renderRevision = world.GetRenderDataRevision();
+		EditorContext editor;
+		editor.activeWorld = &world;
+		editor.sceneInstances = &scenes;
+		editor.activeSceneAsset = activeAsset;
+		editor.activeSceneInstanceID = active;
+		EditorState state;
+		EditorSceneDirtyState dirty;
+		const auto editGroup = Engine::UUID::New();
+		const auto changeText = [&](std::string_view value, Engine::UUID group) {
+			return EditorCommandExecution::Run(editor, state, dirty, [&](EditorCommandContext& context) {
+				return state.commandHistory.Execute(std::make_unique<SetSerializedComponentCommand>(entity, text, value, group), context);
+			});
+		};
+		if (!changeText("AB", editGroup) || !dirty.HasDirtyScenes() || !dirty.IsSceneDirty(ownerAsset, owner) ||
+			dirty.IsSceneDirty(activeAsset, active) || state.commandHistory.GetUndoCount() != 1) return false;
+		const auto savedRevision = dirty.GetSceneDirtyRevision(ownerAsset, owner);
+		if (!changeText("AB\n", editGroup) || text != "AB\n" || state.commandHistory.GetUndoCount() != 1 ||
+			dirty.GetSceneDirtyRevision(ownerAsset, owner) == savedRevision) return false;
+		if (!EditorCommandExecution::Run(editor, state, dirty, [&](EditorCommandContext& context) {
+			return state.commandHistory.Undo(context);
+		}) || text != "A" || state.commandHistory.GetRedoCount() != 1) return false;
+		if (!EditorCommandExecution::Run(editor, state, dirty, [&](EditorCommandContext& context) {
+			return state.commandHistory.Redo(context);
+		}) || text != "AB\n") return false;
+		return changeText("AB", Engine::UUID::New()) && state.commandHistory.GetUndoCount() == 2 &&
+			world.GetRenderDataRevision() == renderRevision;
 	}
 
 	bool TestInputViewCoordinates() {
@@ -350,7 +424,7 @@ bool TestGameplayContracts() {
 		std::cerr << "Animation evaluation contract failed\n";
 		return false;
 	}
-	if (!TestTextLayout()) {
+	if (!TestTextLayout() || !TestTextEditHistory()) {
 		std::cerr << "Text layout contract failed\n";
 		return false;
 	}

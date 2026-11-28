@@ -1,0 +1,11 @@
+{
+  "name": "FoliageDeform",
+  "stages": [
+    {
+      "stage": "CS",
+      "file": "4e454d4153534554666f6c6961000001",
+      "entry": "main",
+      "profile": "cs_6_0"
+    }
+  ]
+}

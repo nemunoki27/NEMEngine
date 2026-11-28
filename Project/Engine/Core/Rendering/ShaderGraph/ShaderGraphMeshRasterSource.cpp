@@ -147,11 +147,13 @@ namespace Engine::ShaderGraphStageSource {
 			"}\n\n";
 		// 同じ透明度評価を選択と影へ適用する
 		if (picking) {
-			source += "uint4 main(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_Target0 {\n\n"
+			source += "#include \"Builtin/Common/brushPicking.hlsli\"\n"
+					  "BrushPickingOutput main(VSOutput input, bool isFrontFace : SV_IsFrontFace) {\n\n"
+					  "\tMeshInstance instance = gMeshInstances[input.instanceID];\n"
+					  "\tBrushPickingOutput output = BuildBrushPickingOutput(uint4(instance.entityIndex, instance.entityGeneration, input.subMeshIndex, 1u), input.worldPos);\n"
 					  "\tShaderGraphSurface graph = EvaluateRasterShaderGraph(input, isFrontFace);\n"
 					  "\tclip(graph.baseColor.a * graph.opacity - graph.alphaClip);\n"
-					  "\tMeshInstance instance = gMeshInstances[input.instanceID];\n"
-					  "\treturn uint4(instance.entityIndex, instance.entityGeneration, input.subMeshIndex, 1u);\n"
+					  "\treturn output;\n"
 					  "}\n";
 		} else {
 			source += "void main(VSOutput input, bool isFrontFace : SV_IsFrontFace) {\n\n"
@@ -253,7 +255,7 @@ namespace Engine::ShaderGraphStageSource {
 				  "\toutput.position = mul(worldPosition, viewProjection);\n"
 				  "\toutput.currentClipPosition = mul(worldPosition, unjitteredViewProjection);\n"
 				  "\tfloat4x4 previousWorldMatrix = GetInstanceSubMeshPreviousWorldMatrix(instanceID, localSubMeshIndex);\n"
-				  "\tShaderGraphVertexResult previousGraph = EvaluateShaderGraphVertex(LoadMeshVertex(instanceID, vertexID), "
+				  "\tShaderGraphVertexResult previousGraph = EvaluateShaderGraphVertex(LoadMeshVertexAtPose(instanceID, vertexID, true), "
 				  "vertexID, instanceID, localSubMeshIndex, previousWorldMatrix, BuildPreviousMeshNormalMatrix(previousWorldMatrix), "
 				  "shaderGraphTime - shaderGraphDeltaTime);\n"
 				  "\tfloat4 previousPosition = mul(float4(previousGraph.position, 1.0f), previousWorldMatrix);\n"
@@ -310,7 +312,7 @@ namespace Engine::ShaderGraphStageSource {
 				  "\t\toutput.position = mul(worldPosition, viewProjection);\n"
 				  "\t\toutput.currentClipPosition = mul(worldPosition, unjitteredViewProjection);\n"
 				  "\t\tfloat4x4 previousWorldMatrix = GetInstanceSubMeshPreviousWorldMatrix(instanceIndex, localSubMeshIndex);\n"
-				  "\t\tShaderGraphVertexResult previousGraph = EvaluateShaderGraphVertex(LoadMeshVertex(instanceIndex, vertexIndex), "
+				  "\t\tShaderGraphVertexResult previousGraph = EvaluateShaderGraphVertex(LoadMeshVertexAtPose(instanceIndex, vertexIndex, true), "
 				  "vertexIndex, instanceIndex, localSubMeshIndex, previousWorldMatrix, BuildPreviousMeshNormalMatrix(previousWorldMatrix), "
 				  "shaderGraphTime - shaderGraphDeltaTime);\n"
 				  "\t\tfloat4 previousPosition = mul(float4(previousGraph.position, 1.0f), previousWorldMatrix);\n"

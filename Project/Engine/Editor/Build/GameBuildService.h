@@ -36,10 +36,10 @@ namespace Engine {
 		// GameAssets内のシーン一覧を更新
 		void RefreshScenes(const AssetDatabase& database);
 		// 実行ファイルを構築せず製品へ配置する依存ファイルを検証する
-		static bool CollectFiles(AssetID startupScene, const AssetDatabase& database,
+		static bool CollectFiles(AssetID startupScene, AssetDatabase& database,
 			std::vector<GameBuildFileEntry>& outFiles, std::string& outError, SceneAssetStorage* sceneStorage = nullptr);
 		// 製品ビルドを開始
-		bool Start(const GameBuildSettings& settings, const AssetDatabase& database, std::string& outError, SceneAssetStorage* sceneStorage = nullptr);
+		bool Start(const GameBuildSettings& settings, AssetDatabase& database, std::string& outError, SceneAssetStorage* sceneStorage = nullptr);
 		// 子プロセスの進行を更新
 		void Update();
 		// 完了表示を待機状態へ戻す
@@ -77,7 +77,7 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// ビルド設定とアセット一覧を一時マニフェストへ保存
-		bool WriteManifest(const GameBuildSettings& settings, const AssetDatabase& database,
+		bool WriteManifest(const GameBuildSettings& settings, AssetDatabase& database,
 			std::filesystem::path& outScriptPath, std::string& outError, SceneAssetStorage* sceneStorage);
 		// 一時マニフェストを削除
 		void RemoveManifest();

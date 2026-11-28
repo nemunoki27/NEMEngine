@@ -1,4 +1,9 @@
 #include "GameBuildAssetCollector.h"
+#include <Engine/Editor/Assets/Importer/Font/MSDFFontGenerator.h>
+#include <Engine/Editor/Assets/Importer/Font/MSDFAtlasGeneration.h>
+#include <Engine/Core/Rendering/Assets/MSDFFontAsset.h>
+#include <Engine/Core/World/Prefab/Serialization/PrefabBaseDocument.h>
+#include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include "GameBuildUtility.h"
 
 //============================================================================
@@ -14,6 +19,7 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Rendering/Meshes/Import/ModelFileDependencyCollector.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 #include <Engine/Core/Rendering/Textures/TextureAssetResolver.h>
 
 // c++
@@ -38,11 +44,19 @@ namespace Engine {
 		const std::string extension = Engine::Algorithm::ToLower(Engine::Algorithm::PathToUTF8(source.extension()));
 		if (meta.type != AssetType::Text && (extension == ".json" || AssetTypeResolver::IsJsonAssetFile(meta.type, source))) {
 
-			const nlohmann::json data = LoadJson(source);
+			nlohmann::json data = LoadJson(source);
 			if (!data.is_discarded() && !data.is_null()) {
+				if ((meta.type == AssetType::Scene || meta.type == AssetType::Prefab) && data.contains("paintSources")) {
+					if (!RestoreMaterialPaintSources(database_, data)) {
+						errors_.push_back("ペイントデータを復元できません: " + meta.assetPath);
+						return;
+					}
+					data.erase("paintSources");
+				}
 				if (meta.type == Engine::AssetType::Scene) {
 					CollectExternalActors(meta, source, data);
 				}
+				if (meta.type == AssetType::Scene || meta.type == AssetType::Prefab) CollectTextCharacters(data, meta.assetPath, meta.guid);
 				InspectJson(data, meta.assetPath, AssetTypeResolver::IsJsonAssetFile(meta.type, source));
 			}
 		}
@@ -87,6 +101,7 @@ namespace Engine {
 			AddFile(actorPath, ToBuildDestination(assetPath));
 			const nlohmann::json actor = LoadJson(actorPath);
 			if (actor.is_object()) {
+				CollectTextCharacters(actor, assetPath, sceneMeta.guid);
 				InspectJson(actor, assetPath, false);
 			}
 		}
@@ -99,8 +114,8 @@ namespace Engine {
 		AssetDependencyScanner::PathReferences paths;
 		AssetDependencyScanner::ScanReferences(node, candidates, paths, true);
 		for (const auto& [id, type] : candidates) {
-			if (database_.Find(id)) {
-				AddAsset(id);
+			if (const auto* meta = database_.Find(id)) {
+				AddAsset(id, meta->assetPath.starts_with("Library/PaintData/"));
 			} else if (!indexed && type != AssetType::Unknown) {
 				AddWarning(currentAsset_, id, sourcePath, DescribeReference(node, ToString(id), type));
 			}
@@ -175,5 +190,107 @@ namespace Engine {
 			Logger::Output(LogType::Engine, spdlog::level::warn, "モデルの依存ファイルを収集できません path={} 内容={}",
 				Algorithm::PathToUTF8(modelPath), diagnostic);
 		}
+	}
+}
+
+void Engine::GameBuildAssetCollector::CollectTextCharacters(const nlohmann::json& node, const std::string& path, AssetID owner) {
+
+	if (node.is_array()) {
+		for (const auto& item : node) CollectTextCharacters(item, path, owner);
+		return;
+	}
+	if (!node.is_object()) return;
+	const auto collect = [&](const nlohmann::json& textRenderer) {
+		if (!textRenderer.is_object()) return;
+		const auto font = ParseAssetID(textRenderer, "font");
+		const auto text = textRenderer.find("text");
+		if (font && text != textRenderer.end() && text->is_string()) {
+			MSDFFontGenerator::AppendCharacters(fontCharacters_[font][{owner, path}], text->get_ref<const std::string&>());
+		}
+	};
+	if (const auto component = node.find("TextRenderer"); component != node.end()) collect(*component);
+	if (node.value("Type", nlohmann::json{}) == "TextRenderer" && node.contains("Value")) collect(node["Value"]);
+
+	const auto modifications = node.find("Modifications");
+	if (modifications != node.end() && modifications->is_array()) {
+		std::unordered_map<Engine::UUID, nlohmann::json> overridden;
+		for (const auto& item : *modifications) {
+			if (!item.is_object()) continue;
+			const auto field = item.value("Path", nlohmann::json{});
+			const auto target = item.value("Target", nlohmann::json{});
+			if (!target.is_string() || !item.contains("Value")) continue;
+			const auto id = TryParseUUID16Hex(target.get_ref<const std::string&>());
+			if (!id) continue;
+			if (field == "TextRenderer/font") overridden[*id]["font"] = item["Value"];
+			if (field == "TextRenderer/text") overridden[*id]["text"] = item["Value"];
+		}
+		if (!overridden.empty()) {
+			const auto prefab = ParseAssetID(node, "PrefabAsset");
+			const auto base = PrefabBaseDocument::LoadPrefabBaseEntities(database_, prefab);
+			for (auto& [target, values] : overridden) {
+				const auto entity = base.find(target);
+				if (entity != base.end()) {
+					const auto component = entity->second.components.find("TextRenderer");
+					if (component != entity->second.components.end()) {
+						for (const auto* key : {"text", "font"}) {
+							if (!values.contains(key) && component->contains(key)) values[key] = (*component)[key];
+						}
+					}
+				}
+				collect(values);
+			}
+		}
+	}
+	for (auto it = node.begin(); it != node.end(); ++it) {
+		if (it.key() != "paintSources") CollectTextCharacters(it.value(), path, owner);
+	}
+}
+
+void Engine::GameBuildAssetCollector::PrepareFontCharacters() {
+
+	using namespace MSDFFontGenerator;
+	for (const auto& [font, usages] : fontCharacters_) {
+		const auto path = database_.ResolveFullPath(font);
+		if (path.empty()) continue;
+		const auto source = ResolveSource(database_, font);
+		std::u32string requested;
+		if (const auto* meta = database_.FindByPath(RuntimePaths::ToAssetPath(source))) {
+			AppendCharacters(requested, meta->importerSettings.value("additionalCharacters", std::string{}));
+		}
+		const auto additional = requested;
+		for (const auto& [usage, characters] : usages) requested.append(characters);
+		std::u32string characters;
+		if (!source.empty() && RuntimePaths::CanWritePath(source) && GetRequiredCharacters(database_, source, requested, characters)) {
+			MSDFAtlasGeneration::Result generated;
+			if (!MSDFAtlasGeneration::GenerateCharacters(source, characters, generated)) {
+				errors_.push_back("フォントのMSDF生成に失敗しました: " + Algorithm::PathToUTF8(source) +
+					" / " + usages.begin()->first.second);
+				continue;
+			}
+			const auto result = PublishGenerated(database_, source, std::move(generated));
+			if (!result.success) {
+				errors_.push_back("フォントを保存できません: " + Algorithm::PathToUTF8(source) + " / " + result.message);
+				continue;
+			}
+		}
+		nlohmann::json document;
+		MSDFFontAsset asset;
+		if (!JsonFile::TryLoad(path, document) || !FromJson(document, asset)) {
+			AddWarning(usages.begin()->first.first, font, usages.begin()->first.second,
+				"フォントデータを読み込めません: " + Algorithm::PathToUTF8(path));
+			continue;
+		}
+		const auto reportMissing = [&](AssetID owner, const std::string& usagePath, const std::u32string& used) {
+			std::u32string missing;
+			for (char32_t character : used) {
+				if (!asset.glyphMap.contains(character)) missing.push_back(character);
+			}
+			std::sort(missing.begin(), missing.end());
+			missing.erase(std::unique(missing.begin(), missing.end()), missing.end());
+			if (!missing.empty()) AddWarning(owner, font, usagePath,
+				"フォント " + Algorithm::PathToUTF8(path.filename()) + " で表示できない文字: " + FormatCharacters(missing));
+		};
+		for (const auto& [usage, used] : usages) reportMissing(usage.first, usage.second, used);
+		if (!additional.empty()) reportMissing(font, RuntimePaths::ToAssetPath(source), additional);
 	}
 }

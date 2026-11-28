@@ -23,9 +23,6 @@ void Engine::TextRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 		// ペイロード構築
 		TextRenderPayload payload{};
 		payload.font = renderer.font;
-		payload.text = std::string_view(renderer.text);
-		payload.fontSize = renderer.fontSize;
-		payload.charSpacing = renderer.charSpacing;
 		if (const UVTransformComponent* uvTransform = world.TryGetComponent<UVTransformComponent>(entity)) {
 			payload.uvMatrix = uvTransform->uvMatrix;
 		}

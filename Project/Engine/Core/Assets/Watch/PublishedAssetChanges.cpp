@@ -56,11 +56,20 @@ Engine::AssetID Engine::PublishedAssetChanges::Import(AssetDatabase& database, c
 	};
 	record(full);
 	record(AssetMetaStorage::MetaPathOf(full));
-	const auto root = RuntimePaths::GetGameAssetsRoot().lexically_normal();
+	const auto root = (path.starts_with("Library/PaintData/") ? RuntimePaths::GetLibraryRoot() : RuntimePaths::GetGameAssetsRoot()).lexically_normal();
 	for (auto dir = full.parent_path(); !dir.empty() && dir != root && dir != dir.root_path(); dir = dir.parent_path()) record(dir);
 	publications.emplace_back(std::move(publication));
 	if (publications.size() > 128) publications.pop_front();
 	return asset;
+}
+
+void Engine::PublishedAssetChanges::RecordMetadataWrite(AssetDatabase& database, AssetID asset) {
+
+	const auto path = AssetMetaStorage::MetaPathOf(database.ResolveFullPath(asset).lexically_normal());
+	if (auto version = GetVersion(path)) {
+		publications.push_back({{}, 0, database.GetCacheLifetime(), {{path, *version}}});
+		if (publications.size() > 128) publications.pop_front();
+	}
 }
 
 bool Engine::PublishedAssetChanges::Matches(const AssetDatabase& database, const std::filesystem::path& path) {

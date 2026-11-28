@@ -211,6 +211,8 @@ int NEMTests::RunAllTests() {
 		!RunTest("TestBeamRenderer", TestBeamRenderer) ||
 		!RunTest("TestBeamSegmentQueries", TestBeamSegmentQueries) ||
 		!RunTest("TestCapsuleCollisions", TestCapsuleCollisions) ||
+		!RunTest("TestFoliage", TestFoliage) ||
+		!RunTest("TestFoliageManaged", TestFoliageManaged) ||
 		!RunTest("TestCloth", TestCloth) ||
 		!RunTest("TestClothManaged", TestClothManaged) ||
 		!RunTest("TestPhysicsQueryTriggers", TestPhysicsQueryTriggers)) {

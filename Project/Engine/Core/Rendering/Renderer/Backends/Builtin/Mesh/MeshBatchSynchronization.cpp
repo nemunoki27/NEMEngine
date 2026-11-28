@@ -1,4 +1,6 @@
 #include "MeshBatchResources.h"
+#include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 
 //============================================================================
 //	include
@@ -23,6 +25,7 @@
 
 // c++
 #include <cmath>
+#include <bit>
 #include <unordered_map>
 #include <variant>
 
@@ -116,6 +119,29 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialColors() {
 	return changed;
 }
 
+bool Engine::MeshBatchResources::RefreshFoliageBend(MeshInstanceData& instance, const RenderItem& item) {
+
+	if (!item.world || instance.foliageInvHeight == 0.0f) return false;
+	const ECSWorld& world = *item.world;
+	const FoliageBendState* bend = nullptr;
+	if (item.foliageInstance == UINT32_MAX) {
+		if (const auto* motion = world.TryGetComponent<FoliageMotionComponent>(item.entity)) bend = &motion->bend;
+	} else if (const auto* renderer = world.TryGetComponent<FoliageRendererComponent>(item.entity)) {
+		if (item.foliageInstance < renderer->bends.size()) bend = &renderer->bends[item.foliageInstance];
+	}
+	const Vector4 wind = bend ? Vector4(bend->wind.x, bend->wind.y, bend->wind.z,
+		bend->wind == Vector3{} ? 0.0f : bend->time) : Vector4{};
+	const Vector4 contact = bend ? Vector4(bend->contact.x, bend->contact.y, bend->contact.z, 0.0f) : Vector4{};
+	if (instance.foliageWind == wind && instance.foliageContact.x == contact.x &&
+		instance.foliageContact.y == contact.y && instance.foliageContact.z == contact.z) return false;
+	instance.previousFoliageWind = instance.foliageWind;
+	instance.previousFoliageContact = instance.foliageContact;
+	instance.foliageWind = wind;
+	instance.foliageContact = contact;
+	instance.foliageContact.w = std::bit_cast<float>(static_cast<uint32_t>(GraphicsFrameState::GetFrameSerial()));
+	return true;
+}
+
 void Engine::MeshBatchResources::RefreshBatchTransforms(std::span<const RenderItem* const> items) {
 
 	FrameProfiler::ScopedSample total(FrameProfiler::Category::MeshBatchUpload);
@@ -126,8 +152,13 @@ void Engine::MeshBatchResources::RefreshBatchTransforms(std::span<const RenderIt
 		auto& instance = meshScratch_[i];
 		const auto& item = *items[i];
 		if (instance.worldMatrix == item.worldMatrix) {
+			if (RefreshFoliageBend(instance, item)) {
+				meshData_.MarkDirtyRange(static_cast<uint32_t>(i), 1);
+				++changed;
+			}
 			continue;
 		}
+		RefreshFoliageBend(instance, item);
 		instance.worldMatrix = item.worldMatrix;
 		instance.previousWorldMatrix = item.previousWorldMatrix;
 		instance.motionFrameSerial = item.motionFrameSerial;

@@ -150,6 +150,8 @@ namespace Engine {
 			const TextRendererComponent& component, nlohmann::json& out);
 	};
 
+	bool SetTextRendererText(ECSWorld& world, const Entity& entity, std::string_view text);
+
 	// json変換
 	void from_json(const nlohmann::json& in, TextRendererComponent& component);
 	void to_json(nlohmann::json& out, const TextRendererComponent& component);

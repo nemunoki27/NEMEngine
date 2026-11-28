@@ -1,4 +1,5 @@
 #include "CreateEntityCommand.h"
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 
 //============================================================================
 //	include
@@ -88,6 +89,9 @@ void Engine::CreateEntityCommand::ApplyPreset(ECSWorld& world, const Entity& ent
 	}
 
 	switch (preset_) {
+	case EntityCreationPreset::Foliage:
+		world.AddComponent<FoliageRendererComponent>(entity);
+		break;
 	case EntityCreationPreset::Camera:
 		if (dimension_ == Dimension::Type2D) {
 			world.AddComponent<OrthographicCameraComponent>(entity);

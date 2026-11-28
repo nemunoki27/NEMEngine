@@ -5,7 +5,7 @@
 //============================================================================
 #include "MaterialAssetFields.h"
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
-#include <Engine/Editor/Commands/Assets/EditMaterialAssetCommand.h>
+#include <Engine/Editor/Commands/Assets/EditAssetDocumentCommand.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
@@ -169,7 +169,7 @@ void Engine::InspectorMaterialSession::SaveMaterialDraft(const EditorPanelContex
 	if (materialDraft_.shaderGraph && !savedDocument_.contains("graphOverrides")) {
 		after["graphOverrides"] = fields["graphOverrides"];
 	}
-	auto command = std::make_unique<EditMaterialAssetCommand>(editingMaterialAsset_, database.GetProjectRoot(),
+	auto command = std::make_unique<EditAssetDocumentCommand>(AssetType::Material, editingMaterialAsset_, database.GetProjectRoot(),
 		savedDocument_, after);
 	if (!context.host || !context.host->ExecuteEditorCommand(std::move(command))) {
 		pendingEdit_ = true;

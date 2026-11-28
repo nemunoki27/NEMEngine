@@ -133,7 +133,7 @@ try {
         File.Exists(Path.Combine(root2D, "GameAssets/Shaders/test.hlsli")), "Shadersの作成条件が正しくありません");
     Check(ProjectService.Read(project.Descriptor).EngineVersion == "0.1.0", "使用版を保存していません");
     Check(File.Exists(Path.Combine(projectRoot, "Scripts/GameScripts.csproj")), "C#プロジェクトがありません");
-    Check(File.ReadAllText(Path.Combine(projectRoot, "GameAssets/Fonts/Charset/default_charset.txt")).Contains("0x7e"), "MSDFの文字集合がGameAssetsへコピーされません");
+    Check(!File.Exists(Path.Combine(projectRoot, "GameAssets/Fonts/Charset/default_charset.txt")), "既定の文字集合をGameAssetsへコピーしました");
     Check((File.GetAttributes(Path.Combine(projectRoot, "GameAssets/Scenes/Main.scene.json")) & FileAttributes.ReadOnly) == 0,
         "共通テンプレートから読み取り専用属性を引き継いでいます");
     Check(!Directory.EnumerateFiles(projectRoot, "*.vcxproj", SearchOption.AllDirectories).Any(), "C++プロジェクトが生成されました");

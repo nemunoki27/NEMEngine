@@ -316,6 +316,8 @@ namespace Engine {
 		bool RenderMeshPicking(GraphicsCore& graphicsCore,
 			RenderViewKind kind, const Vector2& inputPixel,
 			MultiRenderTarget& target, std::optional<Dimension> dimensionFilter = std::nullopt, bool region = false);
+		bool RenderBrushPicking(GraphicsCore& graphicsCore, MultiRenderTarget& target, bool foliagePlacement,
+			std::span<const Entity> surfaces, const Vector2& pixel = {});
 
 		// 指定ビューのGBufferアタッチメントテクスチャを取得する、GBufferデバッグ表示用、未生成はnullptr
 		RenderTexture2D* GetViewGBufferTexture(RenderViewKind kind, GBufferAttachment attachment);
@@ -324,6 +326,9 @@ namespace Engine {
 		// 指定ビューのSceneMain深度テクスチャを取得する、GBufferデバッグ表示の深度用、未生成はnullptr
 		DepthTexture2D* GetViewDepthTexture(RenderViewKind kind);
 	private:
+		enum class PickingPurpose { Selection, MaterialPaint, Foliage };
+		bool RenderFilteredMeshPicking(GraphicsCore& graphicsCore, RenderViewKind kind, const Vector2& inputPixel,
+			MultiRenderTarget& target, std::optional<Dimension> dimensionFilter, bool region, PickingPurpose purpose, std::span<const Entity> surfaces = {});
 		//============================================================================
 		//	private Methods
 		//============================================================================

@@ -1,4 +1,7 @@
 #include "RenderPassItemCollector.h"
+#include <Engine/Core/World/ECS/World/ECSWorld.h>
+#include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 
 // c++
 #include <algorithm>
@@ -66,6 +69,16 @@ Engine::RenderPassItemList& Engine::RenderPassPhaseBuckets::Get(RenderPhase phas
 const Engine::RenderPassItemList& Engine::RenderPassPhaseBuckets::Get(RenderPhase phase) const {
 
 	return buckets[Engine::EnumAdapter<Engine::RenderPhase>::GetIndex(phase)];
+}
+
+bool Engine::RenderPassItemCollector::IsBrushSurface(const RenderItem& item, const ECSWorld& world,
+	std::span<const Entity> surfaces, bool foliagePlacement) {
+
+	if (item.backendID != RenderBackendID::Mesh && item.backendID != RenderBackendID::Primitive) return false;
+	if (item.foliageInstance != UINT32_MAX) return false;
+	if (!surfaces.empty() && std::ranges::find(surfaces, item.entity) == surfaces.end()) return false;
+	if (foliagePlacement) return !world.HasComponent<FoliageMotionComponent>(item.entity);
+	return !surfaces.empty() && item.renderPhase == RenderPhase::Opaque && !world.HasComponent<SkinnedAnimationComponent>(item.entity);
 }
 
 void Engine::RenderPassItemCollector::CollectForView(const RenderSceneBatch& batch,

@@ -34,7 +34,7 @@ void RenderPipelineRunner::Init() {
 	extractorRegistry_.Clear();
 	extractorRegistry_.Register(std::make_unique<SpriteRenderItemExtractor>());
 	extractorRegistry_.Register(std::make_unique<TextRenderItemExtractor>());
-	extractorRegistry_.Register(std::make_unique<MeshRenderItemExtractor>());
+	extractorRegistry_.Register(std::make_unique<MeshRenderItemExtractor>(&renderAssetLibrary_));
 	extractorRegistry_.Register(std::make_unique<LineRenderItemExtractor>());
 	extractorRegistry_.Register(std::make_unique<PrimitiveRenderItemExtractor>());
 	extractorRegistry_.Register(std::make_unique<ParticleRenderItemExtractor>());

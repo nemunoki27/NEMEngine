@@ -174,6 +174,7 @@ namespace Engine {
 		template <typename T>
 		void MarkComponentModified(const Entity& entity);
 		void MarkComponentModified(const Entity& entity, uint32_t typeID);
+		void MarkComponentDataModified(const Entity& entity, uint32_t typeID);
 		// 複数の値変更をまとめて描画抽出へ通知する
 		void MarkDataModified();
 		// 描画構成と描画座標の変更世代を個別に進める

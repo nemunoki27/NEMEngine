@@ -18,6 +18,15 @@
 void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& context,
 	ECSWorld& world, const Entity& entity, bool& anyItemActive) {
 
+	bool textChanged = false;
+	bool otherFieldChanged = false;
+	charTransformChanged_ = false;
+	const auto applyField = [&](const ValueEditResult& result) {
+		otherFieldChanged |= result.valueChanged;
+		PushEditResult(result, anyItemActive);
+	};
+	const auto drawField = [&](auto&& draw) { applyField(draw()); };
+
 	// ドラフトコンポーネントを参照
 	auto& draft = GetDraft();
 
@@ -26,49 +35,63 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	//============================================================================
 	{
 		const AssetID previousFont = draft.font;
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return MyGUI::AssetReferenceField("フォント", draft.font,
 				context.editorContext->assetDatabase, { AssetType::Font });
 			});
 		// ソースFontを生成済みの参照へ置き換える
 		ResolveFontSourceDrop(context, previousFont);
-		DrawField(anyItemActive, [&]() {
+		otherFieldChanged |= previousFont != draft.font;
+		drawField([&]() {
 			AssetEditSetting setting{};
 			setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text);
 			return MyGUI::AssetReferenceField("マテリアル", draft.material,
 				context.editorContext->assetDatabase, { AssetType::Material }, setting);
 			});
 	}
-	PushEditResult(MaterialParameterEditor::DrawReload(draft.materialInstance), anyItemActive);
-	PushEditResult(DrawRendererRenderSettingsFields(draft.renderSettings), anyItemActive);
+	applyField(MaterialParameterEditor::DrawReload(draft.materialInstance));
+	applyField(DrawRendererRenderSettingsFields(draft.renderSettings));
 	//============================================================================
 	//	テキスト見た目パラメータ
 	//============================================================================
 	{
-		DrawField(anyItemActive, [&]() {
-			return MyGUI::InputText("テキスト", draft.text, { .multiLine = true });
-			});
-		DrawField(anyItemActive, [&]() {
+		const auto textEdit = MyGUI::InputText("テキスト", draft.text, { .multiLine = true });
+		if (AnimationPropertyEditCapture::HasRecorder(world)) {
+			textChanged = textEdit.valueChanged;
+			PushEditResult(textEdit, anyItemActive);
+		} else {
+			anyItemActive |= textEdit.anyItemActive;
+			if (textEdit.itemActivated || !textEdit.anyItemActive) textEditGroup_ = {};
+			if (textEdit.valueChanged) {
+				const auto& previous = world.GetComponent<TextRendererComponent>(entity).text;
+				if (previous != draft.text) {
+					if (!textEditGroup_) textEditGroup_ = UUID::New();
+					if (!context.host->ExecuteEditorCommand(std::make_unique<SetSerializedComponentCommand>(
+						entity, previous, draft.text, textEditGroup_))) draft.text = previous;
+				}
+			}
+		}
+		drawField([&]() {
 			return MyGUI::DragFloat("フォントサイズ", draft.fontSize,
 				{ .dragSpeed = 0.1f, .minValue = 0.0f, .maxValue = 10000.0f });
 			});
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return MyGUI::DragFloat("文字間隔", draft.charSpacing,
 				{ .dragSpeed = 0.01f, .minValue = -1000.0f, .maxValue = 1000.0f });
 			});
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return MyGUI::DragVector2("ピボット", draft.pivot,
 				{ .dragSpeed = 0.01f, .minValue = -1.0f, .maxValue = 1.0f });
 			});
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return InspectorDrawerCommon::DrawCheckboxField("UVを文字ごとに適用", draft.uvPerCharacter);
 			});
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return InspectorDrawerCommon::DrawEnumComboField("描画次元", draft.dimension);
 			});
 		// ワールドスケールは3D描画でのみ意味を持つので2Dでは表示しない
 		if (draft.dimension == Dimension::Type3D) {
-			DrawField(anyItemActive, [&]() {
+			drawField([&]() {
 				return MyGUI::DragFloat("ワールドスケール", draft.worldScale,
 					{ .dragSpeed = 0.001f, .minValue = 0.0001f, .maxValue = 1000.0f });
 				});
@@ -81,18 +104,18 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	{
 		// 描画設定
 		InspectorDrawerCommon::DrawCommonRenderFields(context,
-			[&](auto&& f) { DrawField(anyItemActive, std::forward<decltype(f)>(f)); },
+			[&](auto&& f) { drawField(std::forward<decltype(f)>(f)); },
 			draft.layer, draft.order, draft.blendMode, draft.queue);
 		materialParameterDrawer_.Draw(context, draft.material,
 			InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text), draft.materialInstance,
-			[&](auto&& drawField) { DrawField(anyItemActive, std::forward<decltype(drawField)>(drawField)); });
+			[&](auto&& field) { drawField(std::forward<decltype(field)>(field)); });
 	}
 	//============================================================================
 	//	文字ごとのトランスフォーム
 	//============================================================================
 	ImGui::Indent();
 	if (MyGUI::CollapsingHeader("文字ごとのトランスフォーム", false)) {
-		DrawField(anyItemActive, [&]() {
+		drawField([&]() {
 			return MyGUI::DragVector2("文字のピボット", draft.charPivot,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
@@ -105,27 +128,29 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 			Engine::MyGUI::Text("表示中の文字がありません");
 		} else {
 
-			if (charTransformDraft_.size() != glyphCount) {
-				charTransformDraft_.resize(glyphCount);
-			}
-			for (size_t i = 0; i < charTransformDraft_.size(); ++i) {
+			for (size_t i = 0; i < glyphCount; ++i) {
 
-				TextCharTransform& charTransform = charTransformDraft_[i];
+				TextCharTransform charTransform = i < charTransformDraft_.size() ? charTransformDraft_[i] : TextCharTransform{};
 				ImGui::PushID(static_cast<int>(i));
 				if (ImGui::TreeNode("CharTransform", "文字 %zu", i)) {
 
-					DrawField(anyItemActive, [&]() {
-						return MyGUI::DragVector2("位置", charTransform.translation,
-							{ .dragSpeed = 0.1f, .minValue = -100000.0f, .maxValue = 100000.0f });
-						});
-					DrawField(anyItemActive, [&]() {
-						return MyGUI::DragFloat("回転", charTransform.rotation,
-							{ .dragSpeed = 0.5f, .minValue = -100000.0f, .maxValue = 100000.0f });
-						});
-					DrawField(anyItemActive, [&]() {
-						return MyGUI::DragVector2("スケール", charTransform.scale,
-							{ .dragSpeed = 0.01f, .minValue = -100000.0f, .maxValue = 100000.0f });
-						});
+					bool changed = false;
+					const auto editTransform = [&](const ValueEditResult& result) {
+						changed |= result.valueChanged;
+						applyField(result);
+					};
+
+					editTransform(MyGUI::DragVector2("位置", charTransform.translation,
+						{ .dragSpeed = 0.1f, .minValue = -100000.0f, .maxValue = 100000.0f }));
+					editTransform(MyGUI::DragFloat("回転", charTransform.rotation,
+						{ .dragSpeed = 0.5f, .minValue = -100000.0f, .maxValue = 100000.0f }));
+					editTransform(MyGUI::DragVector2("スケール", charTransform.scale,
+						{ .dragSpeed = 0.01f, .minValue = -100000.0f, .maxValue = 100000.0f }));
+					if (changed) {
+						if (charTransformDraft_.size() <= i) charTransformDraft_.resize(i + 1);
+						charTransformDraft_[i] = charTransform;
+						charTransformChanged_ = true;
+					}
 					ImGui::TreePop();
 				}
 				ImGui::PopID();
@@ -133,6 +158,7 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		}
 	}
 	ImGui::Unindent();
+	textOnlyPreview_ = textChanged && !otherFieldChanged;
 }
 
 void Engine::TextRendererInspectorDrawer::OnSyncDraftFromWorld(
@@ -159,8 +185,12 @@ void Engine::TextRendererInspectorDrawer::ApplyPreview(
 		!world.HasComponent<TextRendererComponent>(entity)) {
 		return;
 	}
+	if (textOnlyPreview_) {
+		SetTextRendererText(world, entity, previewComponent.text);
+		return;
+	}
 	world.GetComponent<TextRendererComponent>(entity) = previewComponent;
-	SetTextCharTransforms(world, entity, charTransformDraft_);
+	if (charTransformChanged_) SetTextCharTransforms(world, entity, charTransformDraft_);
 	InvalidateTextLayout(world, entity);
 	world.MarkComponentModified<TextRendererComponent>(entity);
 }

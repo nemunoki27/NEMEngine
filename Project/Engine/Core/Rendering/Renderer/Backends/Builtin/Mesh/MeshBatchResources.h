@@ -6,6 +6,7 @@
 #include "MeshMaterialBuffers.h"
 #include "MeshBatchIdentityCache.h"
 #include "MeshBatchTypes.h"
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 #include "MeshBatchViewResources.h"
 #include "MeshSkinningBufferSet.h"
 #include <Engine/Core/Rendering/Renderer/Backends/Common/DefaultStructuredInstanceBuffer.h>
@@ -79,6 +80,7 @@ namespace Engine {
 		// 色だけが変わったインスタンスのパラメータを更新する
 		uint32_t RefreshMaterialColors();
 		// 構成再抽出後も一致するバッチは行列だけ同期する
+		bool ContainsFoliage() const { return containsFoliage_; }
 		void RefreshBatchTransforms(std::span<const RenderItem* const> items);
 		// 現在のFrameへ未反映の範囲を転送
 		void UploadCachedBatchData();
@@ -244,6 +246,8 @@ namespace Engine {
 		std::vector<uint64_t> subMeshParamGenerations_;
 
 		// 毎バッチ再利用するデータ
+		static bool RefreshFoliageBend(MeshInstanceData& instance, const RenderItem& item);
+		bool containsFoliage_ = false;
 		std::vector<MeshInstanceData> meshScratch_{};
 		std::unordered_multimap<MeshEntityLookupKey, uint32_t,
 			MeshEntityLookupKeyHash> meshInstanceIndexMap_{};

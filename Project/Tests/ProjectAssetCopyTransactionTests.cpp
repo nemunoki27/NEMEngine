@@ -374,6 +374,15 @@ bool NEMTests::TestProjectAssetCopyTransaction() {
 		std::cerr << "Project copy fixture save failed\n";
 		return false;
 	}
+	{
+		ProjectAssetCopyTransaction transaction(assets.GetPath());
+		std::string diagnostic;
+		if (!transaction.Add(material, assets.GetPath() / "staging.material") || !transaction.Stage(diagnostic) ||
+			transaction.GetStagedPath(0).parent_path().parent_path() != RuntimePaths::GetLibraryPath("AssetImport")) {
+			std::cerr << "Project copy staging directory failed: " << diagnostic << '\n';
+			return false;
+		}
+	}
 	ProjectAssetEntry entry;
 	entry.assetPath = RuntimePaths::ToAssetPath(material);
 	entry.type = AssetType::Material;

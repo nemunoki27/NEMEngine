@@ -23,6 +23,7 @@ namespace Engine {
 	//	RaytracingBLASCache class
 	//	形状ごとのBLASを保持する
 	//============================================================================
+	struct FoliageVertexBuffer;
 	class RaytracingBLASCache {
 	public:
 		//========================================================================
@@ -117,6 +118,7 @@ namespace Engine {
 
 		// Skinning用BLASと転送世代
 		struct DynamicBLASEntry {
+			std::shared_ptr<FoliageVertexBuffer> foliage;
 
 			BottomLevelAccelerationStructure blas{};
 			uint64_t poseGeneration = 0;

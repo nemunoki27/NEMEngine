@@ -29,6 +29,7 @@ namespace Engine::AssetDependencyScanner {
 		static const std::unordered_map<std::string, Engine::AssetType> kMap = {
 			{ "mesh", Engine::AssetType::Mesh },
 			{ "model", Engine::AssetType::Mesh },
+			{ "foliage", Engine::AssetType::Foliage },
 			{ "material", Engine::AssetType::Material },
 			{ "materials", Engine::AssetType::Material },
 			{ "materialGuid", Engine::AssetType::Material },

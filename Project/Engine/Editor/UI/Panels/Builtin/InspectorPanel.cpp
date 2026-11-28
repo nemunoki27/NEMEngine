@@ -6,17 +6,22 @@
 //	include
 //============================================================================
 #include <Engine/Editor/Commands/Entity/EntityPropertyCommands.h>
+#include <Engine/Editor/Assets/Importer/Font/FontCharacterUpdates.h>
+#include <Engine/Editor/Assets/Importer/Font/MSDFFontGenerator.h>
+#include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Editor/Settings/ProjectTagSettings.h>
 #include <Engine/Editor/Tools/Core/IEditorTool.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
 #include <Engine/Core/Tools/Registry/ToolRegistry.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Asset/TextureAssetInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Asset/RenderTextureAssetInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Builtin/Asset/FoliageAssetInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Asset/PaintMaterialInspectorDrawer.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
@@ -39,6 +44,7 @@ Engine::InspectorPanel::InspectorPanel(const std::string& instanceID, bool prima
 	// アセット種別ごとのInspector表示を登録する
 	assetInspectorRegistry_.Register(std::make_unique<TextureAssetInspectorDrawer>());
 	assetInspectorRegistry_.Register(std::make_unique<RenderTextureAssetInspectorDrawer>());
+	assetInspectorRegistry_.Register(std::make_unique<FoliageAssetInspectorDrawer>());
 	assetInspectorRegistry_.Register(std::make_unique<PaintMaterialInspectorDrawer>());
 }
 
@@ -355,7 +361,7 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 		return;
 	}
 
-	const AssetDatabase* database = context.editorContext->assetDatabase;
+	AssetDatabase* database = context.editorContext->assetDatabase;
 	const AssetMeta* meta = database->Find(context.editorState->selectedAsset);
 	if (!meta) {
 
@@ -382,6 +388,29 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 	if (readOnly) { ImGui::TextWrapped("共通エンジンのアセットです コピーしてGameAssetsへ貼り付けてから編集してください"); }
 	ImGui::BeginDisabled(readOnly);
 	const auto drawDetails = [&] {
+		if (meta->type == AssetType::Font && MSDFFontGenerator::IsFontSourceExtension(database->ResolveFullPath(meta->guid))) {
+			assetEditSession_.TrackDrawer(nullptr, {});
+			const auto id = meta->guid;
+			const auto saved = meta->importerSettings.value("additionalCharacters", std::string{});
+			if (fontSettingsAsset_ != id) {
+				fontSettingsAsset_ = id;
+				additionalFontCharacters_ = saved;
+			}
+			MyGUI::InputText("追加文字", additionalFontCharacters_, { .multiLine = true });
+			ImGui::BeginDisabled(additionalFontCharacters_ == saved);
+			if (ImGui::Button("適用")) {
+				auto settings = meta->importerSettings;
+				settings["additionalCharacters"] = additionalFontCharacters_;
+				if (database->UpdateImporterSettings(id, settings, meta->importerVersion)) {
+					PublishedAssetChanges::RecordMetadataWrite(*database, id);
+					if (auto* updates = context.editorContext->fontCharacterUpdates) updates->Request(database->ResolveFullPath(id));
+				} else {
+					Logger::Output(LogType::Engine, spdlog::level::warn, "[フォント] 追加文字の設定を保存できません");
+				}
+			}
+			ImGui::EndDisabled();
+			return;
+		}
 		// Asset種別の編集Drawerへ渡す
 		if (IAssetInspectorDrawer* drawer = assetInspectorRegistry_.Find(meta->type)) {
 

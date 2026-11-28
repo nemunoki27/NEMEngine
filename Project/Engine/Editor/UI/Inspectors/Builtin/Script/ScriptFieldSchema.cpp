@@ -46,6 +46,7 @@ namespace Engine::ScriptFieldInspector {
 		if (name == "Texture") { return Engine::AssetType::Texture; }
 		if (name == "Material") { return Engine::AssetType::Material; }
 		if (name == "Mesh") { return Engine::AssetType::Mesh; }
+		if (name == "Foliage") { return Engine::AssetType::Foliage; }
 		if (name == "Prefab") { return Engine::AssetType::Prefab; }
 		if (name == "Scene") { return Engine::AssetType::Scene; }
 		if (name == "Audio") { return Engine::AssetType::Audio; }

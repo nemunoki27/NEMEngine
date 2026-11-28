@@ -15,7 +15,7 @@
 //============================================================================
 void Engine::RenderSceneBatch::Add(RenderItem&& item) {
 
-	canRefreshTransforms_ = canRefreshTransforms_ && item.canRefreshTransform;
+	if (!item.canRefreshTransform) RequireExtractionOnTransform(item.entity);
 	item.previousWorldMatrix = item.worldMatrix;
 	const uint32_t frameSerial = static_cast<uint32_t>(GraphicsFrameState::GetFrameSerial());
 	const auto [begin, end] = transformHistory_.equal_range(BuildEntityKey(item.entity));
@@ -65,7 +65,7 @@ void Engine::RenderSceneBatch::BeginExtraction(const ECSWorld& world) {
 void Engine::RenderSceneBatch::Clear() {
 
 	items_.clear();
-	canRefreshTransforms_ = true;
+	extractionTransforms_.clear();
 	extractorContentRevisions_.clear();
 	transformHistory_.clear();
 	entityItemLookup_.clear();
@@ -178,6 +178,19 @@ void Engine::RenderSceneBatch::SetTransformSource(
 	if (contentRevision_ == 0) {
 		contentRevision_ = 1;
 	}
+}
+
+void Engine::RenderSceneBatch::RequireExtractionOnTransform(Entity entity) {
+
+	extractionTransforms_.insert(BuildEntityKey(entity));
+}
+
+bool Engine::RenderSceneBatch::CanRefreshTransforms(std::span<const Entity> changedEntities) const {
+
+	if (extractionTransforms_.empty()) return true;
+	return std::ranges::none_of(changedEntities, [&](Entity entity) {
+		return extractionTransforms_.contains(BuildEntityKey(entity));
+	});
 }
 
 void Engine::RenderSceneBatch::RefreshTransforms(

@@ -360,7 +360,10 @@ namespace Engine {
 		}
 	};
 	// GPU上のメッシュリソース
+	struct SubMeshMaterial;
 	struct MeshGPUResource {
+
+		mutable std::shared_ptr<const std::vector<SubMeshMaterial>> importedMaterials;
 
 		std::shared_ptr<const MeshSurfaceGeometry> probeSurface;
 
@@ -396,6 +399,7 @@ namespace Engine {
 
 		uint32_t vertexCount = 0;
 		bool hasVertexColors = false;
+		float minHeight = 0.0f, maxHeight = 0.0f;
 		uint32_t indexCount = 0;
 		uint32_t meshletCount = 0;
 		// packedMeshletVertexIndexSRVを使える場合だけtrueにする

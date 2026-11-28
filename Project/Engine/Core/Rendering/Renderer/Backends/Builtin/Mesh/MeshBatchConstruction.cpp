@@ -1,4 +1,5 @@
 #include "MeshBatchResources.h"
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 
 //============================================================================
 //	include
@@ -61,6 +62,16 @@ namespace {
 
 }
 
+void Engine::SetFoliageShape(MeshInstanceData& instance, const FoliageAsset& profile, const MeshGPUResource& mesh) {
+
+	const float height = mesh.maxHeight - mesh.minHeight;
+	instance.foliageRoot = mesh.minHeight + height * profile.rootFraction;
+	instance.foliageInvHeight = 1.0f / (std::max)(mesh.maxHeight - instance.foliageRoot, 0.0001f);
+	instance.foliageMask = profile.useVertexMask && mesh.hasVertexColors && !mesh.isSkinned;
+	instance.foliageShape = Vector4(profile.windStrength, profile.flutterStrength,
+		1.0f / (std::max)(profile.stiffness, 0.01f), height);
+}
+
 uint64_t Engine::MeshBatchResources::CountDrawVertices(const MeshGPUResource& mesh, uint32_t subMesh, uint32_t group) const {
 
 	if (subMesh != kAllMeshSubMeshes) return uint64_t(mesh.subMeshes[subMesh].vertexCount) * instanceCount_;
@@ -86,6 +97,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 
 	// データクリア
 	meshScratch_.clear();
+	containsFoliage_ = false;
 	meshInstanceIndexMap_.clear();
 	subMeshScratch_.clear();
 	subMeshParamScratch_.clear();
@@ -124,8 +136,13 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 	const uint32_t subMeshCountPerInstance =
 		batchSubMeshIndex == kAllMeshSubMeshes ?
 		static_cast<uint32_t>(gpuMesh.subMeshes.size()) : 1u;
+	const bool sharedPlacement = !items.empty() && items.front()->foliageInstance != UINT32_MAX &&
+		std::all_of(items.begin(), items.end(), [&](const auto* item) {
+			return item && item->foliageInstance != UINT32_MAX && item->world == items.front()->world &&
+				item->entity == items.front()->entity && item->foliageProfile == items.front()->foliageProfile;
+		});
 	const size_t totalSubMeshCount =
-		items.size() * static_cast<size_t>(subMeshCountPerInstance);
+		(sharedPlacement ? 1 : items.size()) * static_cast<size_t>(subMeshCountPerInstance);
 	if (subMeshScratch_.capacity() < totalSubMeshCount) {
 
 		subMeshScratch_.reserve(totalSubMeshCount);
@@ -168,16 +185,20 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			continue;
 		}
 
-		const MeshRendererComponent* renderer = ResolveRenderer(item);
-		const std::span<const SubMeshMaterial> subMeshes =
-			item->world ? GetMeshSubMeshes(*item->world, item->entity) :
-			std::span<const SubMeshMaterial>{};
+		const auto* profile = MeshDrawPathCommon::FindFoliageProfile(drawContext.assetDatabase, item->foliageProfile);
+		const MeshRendererComponent* renderer = item->foliageInstance == UINT32_MAX ? ResolveRenderer(item) : nullptr;
+		std::span<const SubMeshMaterial> subMeshes = renderer ?
+			GetMeshSubMeshes(std::as_const(*item->world), item->entity) : std::span<const SubMeshMaterial>{};
+		if (subMeshes.empty() && drawContext.assetDatabase && (profile || item->foliageInstance != UINT32_MAX)) {
+			subMeshes = MeshSubMeshAuthoring::GetImportedMaterials(*drawContext.assetDatabase, gpuMesh);
+		}
 		const SkinnedAnimationRuntimeData* skinnedRuntime =
 			ResolveSkinnedAnimationRuntime(item);
 		std::vector<MeshSubMeshRenderState> renderGroups;
 		std::vector<uint32_t> subMeshGroupIndices;
-		if (renderer && !subMeshes.empty()) {
-			MeshDrawPathCommon::BuildSubMeshRenderGroups(*renderer, subMeshes, renderGroups, subMeshGroupIndices);
+		if (payload->subMeshGroupIndex != UINT32_MAX && (!sharedPlacement || subMeshScratch_.empty())) {
+			const MeshRendererComponent defaults{};
+			MeshDrawPathCommon::BuildSubMeshRenderGroups(renderer ? *renderer : defaults, subMeshes, renderGroups, subMeshGroupIndices, profile);
 		}
 
 		// 描画経路で共通のインスタンスを構築
@@ -191,10 +212,17 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			instance.motionFrameSerial = billboard ? 0u : item->motionFrameSerial;
 			MeshNormalMatrixResult instanceNormal = BuildSafeMeshNormalMatrix(instance.worldMatrix);
 			instance.normalMatrix = instanceNormal.matrix;
+			if (profile && gpuMesh.maxHeight > gpuMesh.minHeight) {
+				SetFoliageShape(instance, *profile, gpuMesh);
+				RefreshFoliageBend(instance, *item);
+				instance.previousFoliageWind = instance.foliageWind;
+				instance.previousFoliageContact = instance.foliageContact;
+				containsFoliage_ = true;
+			}
 			instance.orientationSign = instanceNormal.orientationSign;
 			// 色の上書きはサブメッシュ側へ渡す
 			instance.color = Color4::White();
-			instance.subMeshDataOffset = static_cast<uint32_t>(subMeshScratch_.size());
+			instance.subMeshDataOffset = sharedPlacement ? 0u : static_cast<uint32_t>(subMeshScratch_.size());
 			instance.subMeshCount = subMeshCountPerInstance;
 
 			// PixelShaderへ渡す描画フラグを設定
@@ -217,11 +245,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			if (renderer && renderer->receiveDecals && !gpuMesh.isSkinned) {
 				instance.flags |= kMeshInstanceFlagReceiveDecal;
 			}
-			if (renderer) {
-				instance.flags |=
-					(renderer->renderingLayerMask &
-						kRenderingLayerMaskBits) << 8;
-			}
+			instance.flags |= (item->renderingLayerMask & kRenderingLayerMaskBits) << 8;
 
 			// スキニングする場合の設定
 			if (gpuMesh.isSkinned && skinning_ && skinnedRuntime &&
@@ -301,6 +325,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			meshScratch_.emplace_back(instance);
 		}
 
+		if (sharedPlacement && !subMeshScratch_.empty()) continue;
 		for (uint32_t localSubMeshIndex = 0;
 			localSubMeshIndex < subMeshCountPerInstance;
 			++localSubMeshIndex) {
@@ -315,6 +340,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 
 			// サブメッシュの形状データを構築
 			MeshSubMeshShaderData data{};
+			if (profile) data._materialPad = static_cast<uint32_t>(ResolveFoliageRole(*profile, subMeshIndex));
 			if (item->world) {
 				data.hexTiling = ResolveHexTiling(*item->world, item->entity, static_cast<int32_t>(subMeshIndex));
 			}
@@ -337,14 +363,26 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 				}
 				// インスタンスとサブメッシュごとにMaterial値を収集
 				MaterialParameterSet materialParams = authoring.materialInstance;
-				MaterialParameterValue alphaClip{};
-				alphaClip.value = item->surfaceMode == MaterialSurfaceMode::Masked ?
-					authoring.alphaCutoff : 0.0f;
-				materialParams.Set(
-					MaterialParameterIDs::AlphaClip,
-					MaterialParameterNames::AlphaClip,
-					MaterialParameterSemantic::AlphaClip,
-					alphaClip);
+				const bool usesFoliageMaterial = MeshDrawPathCommon::UsesFoliageMaterial(profile, renderer, authoring);
+				if (usesFoliageMaterial) {
+					data.importedBaseColor = Color4::White();
+					if (renderer) {
+						const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(*drawContext.assetDatabase, gpuMesh);
+						materialParams = MeshDrawPathCommon::ResolveFoliageOverrides(authoring,
+							subMeshIndex < imported.size() ? &imported[subMeshIndex] : nullptr);
+					} else materialParams.clear();
+				}
+				if (!usesFoliageMaterial || authoring.surfaceMode != MaterialSurfaceMode::Auto) {
+					MaterialParameterValue alphaClip{};
+					alphaClip.value = (item->surfaceMode == MaterialSurfaceMode::Masked ||
+						(item->foliageInstance != UINT32_MAX && authoring.sourceSurfaceMode == MaterialSurfaceMode::Masked)) ?
+						authoring.alphaCutoff : 0.0f;
+					materialParams.Set(
+						MaterialParameterIDs::AlphaClip,
+						MaterialParameterNames::AlphaClip,
+						MaterialParameterSemantic::AlphaClip,
+						alphaClip);
+				}
 				subMeshParamScratch_.emplace_back(std::move(materialParams));
 			} else {
 

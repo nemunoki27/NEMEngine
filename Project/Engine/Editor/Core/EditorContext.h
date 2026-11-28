@@ -16,6 +16,7 @@ namespace Engine {
 
 	// front
 	class AssetDatabase;
+	class FontCharacterUpdates;
 	class SceneAssetStorage;
 	class SceneSaveController;
 	class SceneInstanceManager;
@@ -67,6 +68,7 @@ namespace Engine {
 		ECSWorld* editWorld = nullptr;
 		// アセットデータベース
 		AssetDatabase* assetDatabase = nullptr;
+		FontCharacterUpdates* fontCharacterUpdates = nullptr;
 		// ツールの描画中だけ借用する共通の実行サービス
 		SystemContext* systemContext = nullptr;
 		// 編集セッションが所有するScene保存状態

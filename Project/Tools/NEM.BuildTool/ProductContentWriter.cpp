@@ -92,7 +92,8 @@ namespace Engine::ProductContentWriter {
 			if (meta.type == AssetType::Text) return ReadBytes(file);
 			if (Algorithm::ToLower(Algorithm::PathToUTF8(file.extension())) == ".json" ||
 				AssetTypeResolver::IsJsonAssetType(meta.type)) {
-				const auto document = LoadDocument(file);
+				auto document = LoadDocument(file);
+				if (meta.type == AssetType::Scene || meta.type == AssetType::Prefab) document.erase("paintSources");
 				if (meta.guid && AssetTypeResolver::IsJsonAssetFile(meta.type, file)) {
 					if (meta.type == AssetType::Scene && document.contains("ExternalActors")) {
 						const auto relative = file.lexically_relative(stage);
@@ -278,7 +279,7 @@ namespace Engine::ProductContentWriter {
 				const auto& [size, path] = largest[i];
 				const auto found = reasons.find(path);
 				const std::string reason = found != reasons.end() && !found->second.empty() ? found->second :
-					path.starts_with("Cooked/") ? "製品用シェーダー" : "ランタイム設定・依存ファイル";
+					path.starts_with("Cooked/Shaders/") ? "製品用シェーダー" : "ランタイム設定・依存ファイル";
 				std::cout << std::format("[NEM_GAME_BUILD_SIZE] {:.2f} MB  {}  ({})\n", size / 1e6, path, reason);
 			}
 			return true;

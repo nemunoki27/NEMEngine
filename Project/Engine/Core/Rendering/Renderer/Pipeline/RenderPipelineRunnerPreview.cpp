@@ -165,7 +165,7 @@ bool RenderPipelineRunner::RenderEntityPreview(
 	previewLightBuffers.RegisterTo(context.bufferRegistry);
 	context.maxWorldCellLights = worldLightIndex_.Publish(graphicsCore, previewResources_.previewLightSet_, context.bufferRegistry);
 	// PreviewのEntity番号へ本描画の塗装を対応付けない
-	previewPaint_.Prepare(graphicsCore, request.world, request.assetDatabase, renderAssetLibrary_, request.paintSample, request.systemContext);
+	previewPaint_.Prepare(graphicsCore, request.world, request.assetDatabase, renderAssetLibrary_, request.paintSample, request.systemContext, previewResources_.previewMeshBackend_);
 	context.materialPaintRevision = previewPaint_.Publish(context.bufferRegistry);
 	previewResources_.previewFeedback_.Publish(graphicsCore, context.bufferRegistry);
 
@@ -217,7 +217,7 @@ bool RenderPipelineRunner::RenderEntityPreview(
 			auto& rayView = previewResources_.effectView_;
 			auto* primitives = static_cast<PrimitiveRenderBackend*>(previewResources_.previewBackendRegistry_.Find(RenderBackendID::Primitive));
 			scene.BeginFrame(graphicsCore);
-			scene.BuildForScene(graphicsCore, *context.assetDatabase, renderAssetLibrary_, materialResolver_,
+			scene.BuildForScene(graphicsCore, *context.assetDatabase, renderAssetLibrary_, materialResolver_, pipelineStateCache_,
 				meshBackend, primitives ? &primitives->GetGeometryManager() : nullptr, preparation.renderBatch_, context);
 			RegisterSceneTLAS(context);
 			rayView.Init(graphicsCore);

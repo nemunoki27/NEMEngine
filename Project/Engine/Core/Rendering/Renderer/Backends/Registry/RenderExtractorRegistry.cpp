@@ -18,7 +18,7 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 		contentRevisions_.emplace_back(extractor->GetContentRevision());
 	}
 	if (batch.MatchesExtractors(GetRevision()) && batch.MatchesExtractorContents(contentRevisions_) &&
-		batch.MatchesStructure(&world, renderRevision) && (batch.MatchesTransforms(transformRevision) || batch.CanRefreshTransforms())) {
+		batch.MatchesStructure(&world, renderRevision)) {
 		batch.SetMaterialSource(world.GetMeshColorRevision());
 
 		if (batch.MatchesTransforms(transformRevision)) {
@@ -30,15 +30,12 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 			world.CollectRenderTransformChanges(
 				batch.GetSourceTransformRevision(),
 				changedEntities_);
-		if (completeChanges) {
-			batch.RefreshTransforms(world, changedEntities_);
-		} else {
-			// 履歴外の世代から再開した場合だけ安全側で全件更新する
-			batch.RefreshAllTransforms();
+		if (completeChanges ? batch.CanRefreshTransforms(changedEntities_) : batch.CanRefreshTransforms()) {
+			if (completeChanges) batch.RefreshTransforms(world, changedEntities_);
+			else batch.RefreshAllTransforms();
+			batch.SetTransformSource(transformRevision, completeChanges);
+			return;
 		}
-		batch.SetTransformSource(
-			transformRevision, completeChanges);
-		return;
 	}
 
 	// 全ての抽出器を呼び出して描画アイテムを抽出する

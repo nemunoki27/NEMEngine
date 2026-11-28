@@ -27,7 +27,7 @@ namespace Engine {
 using namespace GameBuildUtility;
 using BuildFileEntry = GameBuildFileEntry;
 
-GameBuildAssetCollector::GameBuildAssetCollector(const Engine::AssetDatabase& database, Engine::SceneAssetStorage* sceneStorage) :
+GameBuildAssetCollector::GameBuildAssetCollector(Engine::AssetDatabase& database, Engine::SceneAssetStorage* sceneStorage) :
 			database_(database), sceneStorage_(sceneStorage ? sceneStorage : &standaloneStorage_) {
 }
 
@@ -51,6 +51,7 @@ bool GameBuildAssetCollector::Collect(Engine::AssetID startupScene, std::vector<
 	AddFixedRuntimeFiles();
 	AddDefaultMaterialAssets();
 	ProcessAssets();
+	PrepareFontCharacters();
 	reason_ = "Shader Graphのコンパイル";
 	if (needsGraphShaderSources_) {
 		// GraphがCook時に生成するHLSLから参照される組み込みソースも作業先に配置する
@@ -165,7 +166,8 @@ void GameBuildAssetCollector::AddAssetFile(const Engine::AssetMeta& meta) {
 	}
 
 	const std::filesystem::path source = database_.ResolveFullPath(meta.guid);
-	const std::string destination = ToBuildDestination(meta.assetPath);
+	const std::string destination = meta.assetPath.starts_with("Library/PaintData/") ?
+		"Cooked/PaintData/" + ToString(meta.guid) + Algorithm::PathToUTF8(source.extension()) : ToBuildDestination(meta.assetPath);
 	AddFile(source, destination, requiredAssets_.contains(meta.guid));
 
 	std::filesystem::path metaPath = source;
@@ -239,11 +241,11 @@ void GameBuildAssetCollector::CollectNotices(const std::filesystem::path& direct
 void GameBuildAssetCollector::ProcessAssets() {
 
 	// 参照診断をGUIDごとにまとめて重複走査を省く
-	std::unordered_map<AssetID, std::vector<const AssetDatabaseIssue*>> issues;
+	std::unordered_map<AssetID, std::vector<AssetDatabaseIssue>> issues;
 	for (const auto& issue : database_.GetIssues()) {
 		if (issue.type == AssetDatabaseIssueType::MissingReference ||
 			issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch) {
-			issues[issue.assetID].push_back(&issue);
+			issues[issue.assetID].push_back(issue);
 		}
 	}
 	while (!assetQueue_.empty()) {
@@ -268,29 +270,31 @@ void GameBuildAssetCollector::ProcessAssets() {
 		reason_ = assetReasons_.at(assetID);
 		AddAssetFile(*meta);
 		reason_ = meta->assetPath;
+		const std::filesystem::path source = database_.ResolveFullPath(assetID);
+		InspectFile(*meta, source);
 		if (const auto found = issues.find(assetID); found != issues.end()) {
 			const auto data = LoadJson(database_.ResolveFullPath(assetID));
-			for (const auto* issue : found->second) {
-				const auto target = issue->referencedAssetID ? ToString(issue->referencedAssetID) : issue->relatedPath;
-				std::string detail = DescribeReference(data, target, issue->expectedType,
-					issue->type == AssetDatabaseIssueType::ReferenceTypeMismatch ? "参照先の種類が一致しません" : "参照先が見つかりません");
-				if (issue->type == AssetDatabaseIssueType::ReferenceTypeMismatch) {
-					detail += "\n実際の種類: " + std::string(EnumAdapter<AssetType>::ToString(issue->actualType));
-					if (!issue->relatedPath.empty()) detail += "\n参照先ファイル: " + issue->relatedPath;
+			for (const auto& issue : found->second) {
+				const auto* resolved = database_.Find(issue.referencedAssetID);
+				if (issue.type == AssetDatabaseIssueType::MissingReference && resolved &&
+					(issue.expectedType == AssetType::Unknown || issue.expectedType == resolved->type)) continue;
+				const auto target = issue.referencedAssetID ? ToString(issue.referencedAssetID) : issue.relatedPath;
+				std::string detail = DescribeReference(data, target, issue.expectedType,
+					issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch ? "参照先の種類が一致しません" : "参照先が見つかりません");
+				if (issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch) {
+					detail += "\n実際の種類: " + std::string(EnumAdapter<AssetType>::ToString(issue.actualType));
+					if (!issue.relatedPath.empty()) detail += "\n参照先ファイル: " + issue.relatedPath;
 				}
 				if (requiredAssets_.contains(assetID) && meta->type != AssetType::Scene) {
 					errors_.push_back(meta->assetPath + "\n" + detail);
 				} else {
-					AddWarning(assetID, issue->referencedAssetID, meta->assetPath, detail);
+					AddWarning(assetID, issue.referencedAssetID, meta->assetPath, detail);
 				}
 			}
 		}
 		for (const Engine::AssetID dependency : database_.FindDependencies(assetID)) {
 			AddAsset(dependency, requiredAssets_.contains(assetID) && meta->type != AssetType::Scene);
 		}
-
-		const std::filesystem::path source = database_.ResolveFullPath(assetID);
-		InspectFile(*meta, source);
 	}
 }
 
@@ -333,7 +337,7 @@ void GameBuildAssetCollector::AddDefaultMaterialAssets() {
 }
 }
 
-bool Engine::GameBuildAssetCollector::CollectFiles(AssetID startupScene, const AssetDatabase& database,
+bool Engine::GameBuildAssetCollector::CollectFiles(AssetID startupScene, AssetDatabase& database,
 	std::vector<GameBuildFileEntry>& outFiles, std::string& outError, SceneAssetStorage* sceneStorage,
 	std::vector<GameBuildWarning>* warnings) {
 

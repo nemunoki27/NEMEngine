@@ -75,6 +75,8 @@ void Engine::ProjectAssetThumbnailCache::CreateDefaultIcons() {
 	defaultIcons_[AssetType::Audio].assetPath = EditorTextureHelper::MakeEditorTexturePath("File", "audio.dds");
 	defaultIcons_[AssetType::AnimationClip].textureKey = "animationClip.dds";
 	defaultIcons_[AssetType::AnimationClip].assetPath = EditorTextureHelper::MakeEditorTexturePath("File", "animationClip.dds");
+	defaultIcons_[AssetType::Foliage].textureKey = "foliage.png";
+	defaultIcons_[AssetType::Foliage].assetPath = EditorTextureHelper::MakeEditorTexturePath("File", "foliage.png");
 	defaultIcons_[AssetType::Timeline].textureKey = "timeline.png";
 	defaultIcons_[AssetType::Timeline].assetPath = EditorTextureHelper::MakeEditorTexturePath("File", "timeline.png");
 	defaultIcons_[AssetType::Unknown].textureKey = "unknown.dds";

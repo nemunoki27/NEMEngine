@@ -5,6 +5,7 @@
 //============================================================================
 #include "SceneCreationScope.h"
 #include <Engine/Core/World/Scene/Authoring/SceneAuthoring.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Core/World/Components/Prefab/PrefabLinkComponent.h>
@@ -64,7 +65,9 @@ bool Engine::SceneInstantiator::Instantiate(const nlohmann::json& sourceRoot, EC
 			return false;
 		}
 	}
+	if (assetDatabase && !RestoreMaterialPaintSources(*assetDatabase, sourceRoot)) return false;
 	auto root = sourceRoot;
+	root.erase("paintSources");
 	std::string recoveryDiagnostic;
 	if (!PrefabReferenceRemapper::NormalizeLegacySceneInstances(root, sourceAsset, recoveryDiagnostic, assetDatabase)) {
 		Logger::Output(LogType::Engine, spdlog::level::err, "[SceneSystem] Prefab旧データを復旧できません Scene={} 詳細={}",

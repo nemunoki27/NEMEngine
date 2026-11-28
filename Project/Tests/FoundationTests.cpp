@@ -349,7 +349,22 @@ namespace {
 			return false;
 		}
 		Engine::Logger::Finalize();
+		const auto previousDirectory = std::filesystem::current_path();
+		Engine::ScopedCleanup restoreDirectory([&]() noexcept {
+			std::error_code error;
+			std::filesystem::current_path(previousDirectory, error);
+		});
+		std::filesystem::current_path(root);
+		Engine::Logger::CreateLogFiles({});
+		Engine::Logger::Output(Engine::LogType::Engine, "before project");
+		Engine::Logger::BlankLine(Engine::LogType::Engine);
+		const bool noLocalLogs = !std::filesystem::exists(root / "Log") && !std::filesystem::exists(root / "engine.log");
 		Engine::Logger::CreateLogFiles(root / "Logs");
+		Engine::Logger::FlushAll();
+		std::ifstream startupLog(root / "Logs/engine.log");
+		std::string firstLine;
+		const bool startupSaved = std::getline(startupLog, firstLine) && firstLine.ends_with("before project");
+		startupLog.close();
 		auto logger = Engine::Logger::Get(Engine::LogType::Engine);
 		if (!logger) {
 			return false;
@@ -393,7 +408,7 @@ namespace {
 		const bool stopped = !Engine::Logger::Get(Engine::LogType::Engine);
 		// 借用中だったLoggerを解放してからfixtureを片付ける
 		logger.reset();
-		return stopped && combined && trimmed && snapshotValid;
+		return noLocalLogs && startupSaved && stopped && combined && trimmed && snapshotValid;
 	}
 
 	// descriptor探索とURI変換をglobal状態の更新なしで検証する

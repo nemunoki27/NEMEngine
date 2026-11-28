@@ -10,33 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
-#include <numbers>
+#include <Engine/Editor/Tools/Builtin/SurfaceBrushOverlay.h>
 
-namespace {
-
-	using namespace Engine;
-
-	ImVec2 ToScreen(const Vector3& position, const Matrix4x4& matrix, ImVec2 origin, ImVec2 size) {
-
-		const Vector3 ndc = Vector3::Transform(position, matrix);
-		return {origin.x + (0.5f + 0.5f * ndc.x) * size.x, origin.y + (0.5f - 0.5f * ndc.y) * size.y};
-	}
-
-	void DrawCircle(const Vector3& center, Vector3 normal, float radius, const Matrix4x4& matrix,
-		ImVec2 origin, ImVec2 size, ImU32 color) {
-
-		const Vector3 right = Vector3::Cross(std::abs(normal.y) < 0.9f ? Vector3(0,1,0) : Vector3(0,0,1), normal).Normalize();
-		const Vector3 up = Vector3::Cross(normal, right);
-		ImVec2 points[48];
-		for (int i = 0; i < 48; ++i) {
-			const float angle = (2 * std::numbers::pi_v<float> * i) / 48;
-			points[i] = ToScreen(center + right * (radius * std::cos(angle)) + up * (radius * std::sin(angle)), matrix, origin, size);
-		}
-		ImGui::GetWindowDrawList()->AddPolyline(points, 48, color, ImDrawFlags_Closed, 1.5f);
-	}
-}
-
-void Engine::MaterialPaintTool::UpdateHover(const EditorPanelContext& context, Vector2 pixel) {
+void Engine::MaterialPaintTool::UpdateHover(const EditorPanelContext& context, Vector2 pixel, std::span<const Entity> surfaces) {
 
 	auto& graphics = *context.graphicsCore;
 	if (!hoverPicker_) {
@@ -52,13 +28,13 @@ void Engine::MaterialPaintTool::UpdateHover(const EditorPanelContext& context, V
 		}
 	}
 	const bool samePosition = (hoverPixel_ - pixel).Length() < 5.0f;
-	if (samePosition) {
+	if (samePosition && std::ranges::find(surfaces, hoverEntity_) != surfaces.end()) {
 		if (const char* message = HoverDiagnostic(context, hoverEntity_, hoverSubMesh_))
 			ImGui::SetTooltip("%s", message);
 	}
 	if (hoverPending_ || ImGui::GetTime() < nextHoverPick_) return;
 	auto* target = hoverPicker_->GetRenderTarget();
-	if (target && context.renderPipeline->RenderMeshPicking(graphics, RenderViewKind::Scene, pixel, *target)) {
+	if (target && context.renderPipeline->RenderBrushPicking(graphics, *target, false, surfaces, pixel)) {
 		hoverPending_ = hoverPicker_->ExecuteReadback(graphics, 1, *target);
 		if (!samePosition) hoverEntity_ = Entity::Null();
 		hoverPixel_ = pixel;
@@ -139,24 +115,26 @@ bool Engine::MaterialPaintTool::DrawScene(const EditorPanelContext& context, ImV
 		pressErase_ = ImGui::GetIO().KeyShift;
 	}
 	if (pendingPress_ && ImGui::IsKeyPressed(ImGuiKey_Escape)) pendingPress_ = false;
-	if (!surface_.Update(context, matrix)) return true;
+	std::span<const Entity> surfaces = context.editorState->GetSelectedEntities();
+	if (surfaces.empty()) surfaces = {&context.editorState->selectedEntity, 1};
+	if (!surface_.Update(context, matrix, false, surfaces)) return true;
 	const auto image = surface_.GetImage();
 	const Vector2 uv = pendingPress_ ? pressPoint_ : pointer;
-	if (!stroke_) UpdateHover(context, {uv.x * image.width, uv.y * image.height});
+	if (!stroke_) UpdateHover(context, {uv.x * image.width, uv.y * image.height}, surfaces);
 	Vector3 center;
 	if (!image.Sample(uv.x, uv.y, center)) { pendingPress_ = hasLastPoint_ = false; return true; }
 	const auto normalAt = [&](Vector2 coords, Vector3 position) {
 		const Vector3 towardEye = camera->projectionMode == ResolvedProjectionMode::Orthographic ? -camera->forward :
 			Vector3::NormalizeOr(camera->cameraPos - position, -camera->forward);
-		return image.Normal(coords.x, coords.y, position, towardEye);
+		return image.Normal(coords.x, coords.y, towardEye);
 	};
 	const Vector3 normal = normalAt(uv, center);
 	auto* draw = ImGui::GetWindowDrawList();
 	draw->PushClipRect(origin, {origin.x + size.x, origin.y + size.y}, true);
 	const auto color = ImGui::GetColorU32(ImGuiCol_Text);
-	DrawCircle(center, normal, brush_.radius, matrix, origin, size, color);
+	SurfaceBrushOverlay::DrawCircle(center, normal, brush_.radius, matrix, origin, size, color);
 	if (0 < brush_.hardness && brush_.hardness < 1)
-		DrawCircle(center, normal, brush_.radius * brush_.hardness, matrix, origin, size, ImGui::GetColorU32(ImGuiCol_TextDisabled));
+		SurfaceBrushOverlay::DrawCircle(center, normal, brush_.radius * brush_.hardness, matrix, origin, size, ImGui::GetColorU32(ImGuiCol_TextDisabled));
 	if (pendingPress_) {
 		pendingPress_ = false;
 		context.editorState->scenePickPressActive = false;

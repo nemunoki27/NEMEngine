@@ -5,7 +5,6 @@
 //============================================================================
 #include "ProjectAssetCopyTransaction.h"
 #include "ProjectAssetPath.h"
-#include <Engine/Core/Foundation/Identity/AssetGUID.h>
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Foundation/Serialization/StorageDirectoryLease.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
@@ -49,8 +48,8 @@ bool Engine::ProjectDirectoryCopyTransaction::Begin(std::string& diagnostic) {
 		return false;
 	}
 	// 既存の作業先を所有しない
-	auto staging = target_.parent_path() / Algorithm::PathFromUTF8(".nem-copy-" + ToString(AssetGUID::New()));
-	if (!std::filesystem::create_directory(staging, error) || error) {
+	auto staging = ProjectAssetPath::CreateCopyStaging(target_.parent_path(), error);
+	if (staging.empty()) {
 		diagnostic = "フォルダーのコピー作業先を作成できません";
 		return false;
 	}

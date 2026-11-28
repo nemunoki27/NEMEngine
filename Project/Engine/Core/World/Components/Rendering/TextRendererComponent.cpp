@@ -196,6 +196,17 @@ void Engine::SetTextLayoutGlyphs(ECSWorld& world, const Entity& entity,
 	world.SetBuffer<TextLayoutGlyph>(entity, glyphs);
 }
 
+bool Engine::SetTextRendererText(ECSWorld& world, const Entity& entity, std::string_view text) {
+
+	auto* renderer = world.TryGetComponent<TextRendererComponent>(entity);
+	if (!renderer) return false;
+	if (renderer->text == text) return true;
+	renderer->text = text;
+	InvalidateTextLayout(world, entity);
+	world.MarkComponentDataModified(entity, ComponentTypeRegistry::GetInstance().GetID<TextRendererComponent>());
+	return true;
+}
+
 void Engine::InvalidateTextLayout(ECSWorld& world, const Entity& entity) {
 
 	if (TextLayoutRuntimeComponent* runtime =

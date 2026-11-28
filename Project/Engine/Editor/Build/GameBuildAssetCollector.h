@@ -30,10 +30,10 @@ namespace Engine {
 		//========================================================================
 
 		// 例外を診断へ変換して依存一覧を収集する
-		static bool CollectFiles(AssetID startupScene, const AssetDatabase& database, std::vector<GameBuildFileEntry>& outFiles,
+		static bool CollectFiles(AssetID startupScene, AssetDatabase& database, std::vector<GameBuildFileEntry>& outFiles,
 			std::string& error, SceneAssetStorage* sceneStorage, std::vector<GameBuildWarning>* warnings = nullptr);
 
-		explicit GameBuildAssetCollector(const Engine::AssetDatabase& database, Engine::SceneAssetStorage* sceneStorage);
+		explicit GameBuildAssetCollector(Engine::AssetDatabase& database, Engine::SceneAssetStorage* sceneStorage);
 		bool Collect(Engine::AssetID startupScene, std::vector<GameBuildFileEntry>& outFiles, std::string& outError);
 		const std::vector<GameBuildWarning>& GetWarnings() const { return warnings_; }
 
@@ -44,7 +44,7 @@ namespace Engine {
 
 		//--------- variables ----------------------------------------------------
 
-		const Engine::AssetDatabase& database_;
+		Engine::AssetDatabase& database_;
 		Engine::SceneAssetStorage standaloneStorage_;
 		Engine::SceneAssetStorage* sceneStorage_ = nullptr;
 		std::deque<Engine::AssetID> assetQueue_;
@@ -58,6 +58,7 @@ namespace Engine {
 		std::string reason_;
 		std::vector<std::string> errors_;
 		std::vector<GameBuildWarning> warnings_;
+		std::map<AssetID, std::map<std::pair<AssetID, std::string>, std::u32string>> fontCharacters_;
 		AssetID currentAsset_{};
 		bool needsGraphShaderSources_ = false;
 
@@ -89,6 +90,8 @@ namespace Engine {
 			const Engine::AssetMeta& sceneMeta, const std::filesystem::path& scenePath, const nlohmann::json& sceneData);
 		// 保存データの参照を収集
 		void InspectJson(const nlohmann::json& node, const std::string& sourcePath, bool indexed);
+		void CollectTextCharacters(const nlohmann::json& node, const std::string& path, AssetID owner);
+		void PrepareFontCharacters();
 		// Shaderのincludeを再帰収集
 		void CollectShaderIncludes(const std::filesystem::path& shaderPath);
 		// モデル形式ごとの付随ファイルを収集

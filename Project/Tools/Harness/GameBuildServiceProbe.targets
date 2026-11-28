@@ -1,8 +1,9 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- NEMTestsの依存ライブラリを再利用し、検証用の出力だけを隔離する -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'NEMTests'">
-    <OutDir>$(MSBuildThisFileDirectory)..\..\..\Generated\Output\$(Configuration)\GameBuildServiceProbe\</OutDir>
-    <IntDir>$(MSBuildThisFileDirectory)..\..\..\Generated\Intermediate\GameBuildServiceProbe\$(Configuration)\</IntDir>
+    <NEMProbeRoot Condition="'$(NEMProbeRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\LocalWork\Verification\GameBuildServiceProbe\</NEMProbeRoot>
+    <OutDir>$(NEMProbeRoot)\$(Configuration)\Bin\</OutDir>
+    <IntDir>$(NEMProbeRoot)\$(Configuration)\Obj\</IntDir>
     <TargetName>GameBuildServiceProbe</TargetName>
     <TargetPath>$(OutDir)$(TargetName)$(TargetExt)</TargetPath>
     <TLogLocation>$(IntDir)$(TargetName).tlog\</TLogLocation>
@@ -12,5 +13,6 @@
     <ClCompile Remove="@(ClCompile)" />
     <ClCompile Include="$(MSBuildThisFileDirectory)GameBuildServiceProbe.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\Engine\Editor\Build\GameBuild*.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\Engine\Editor\Assets\Importer\Font\MSDF*.cpp" />
   </ItemGroup>
 </Project>

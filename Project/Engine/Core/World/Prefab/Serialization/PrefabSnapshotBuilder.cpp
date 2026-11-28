@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/Prefab/Serialization/PrefabHeader.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintDocument.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Database/AssetDocumentPublication.h>
 #include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
@@ -353,5 +354,5 @@ bool Engine::PrefabSnapshotBuilder::BuildDocument(AssetDatabase& database, ECSWo
 	PrefabReferenceRemapper::NormalizePrefabFileHierarchy(fileJson);
 	PrefabReferenceRemapper::NormalizePrefabFileJointAttachments(fileJson);
 
-	return true;
+	return CaptureMaterialPaintSources(database, fileJson);
 }

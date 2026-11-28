@@ -36,6 +36,9 @@ namespace Engine {
 		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 		// DynamicBufferから分離した文字別変換のドラフト
 		std::vector<TextCharTransform> charTransformDraft_{};
+		bool textOnlyPreview_ = false;
+		UUID textEditGroup_{};
+		bool charTransformChanged_ = false;
 
 		//--------- functions ----------------------------------------------------
 

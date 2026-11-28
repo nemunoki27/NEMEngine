@@ -6,6 +6,7 @@
 #include <Engine/Core/Foundation/Math/Matrix4x4.h>
 #include <Engine/Core/Foundation/Math/Vector2.h>
 #include <Engine/Core/Foundation/Math/Vector3.h>
+#include <Engine/Core/Foundation/Math/Vector4.h>
 #include <Engine/Core/Foundation/Math/Color.h>
 
 // c++
@@ -93,9 +94,17 @@ namespace Engine {
 		// インスタンスごとの乗算色
 		Color4 color = Color4::White();
 		uint32_t motionFrameSerial = 0;
-		uint32_t _motionPad[3] = { 0, 0, 0 };
+		float foliageRoot = 0.0f, foliageInvHeight = 0.0f;
+		uint32_t foliageMask = 0;
+		Vector4 foliageShape{};
+		Vector4 foliageWind{};
+		Vector4 foliageContact{};
+		Vector4 previousFoliageWind{}, previousFoliageContact{};
 	};
 	static_assert(sizeof(MeshInstanceData) % 16 == 0);
+	struct FoliageAsset;
+	struct MeshGPUResource;
+	void SetFoliageShape(MeshInstanceData& instance, const FoliageAsset& profile, const MeshGPUResource& mesh);
 
 	// Skinning済みの頂点を使用
 	static constexpr uint32_t kMeshInstanceFlagSkinned = 1u;

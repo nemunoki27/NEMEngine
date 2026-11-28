@@ -37,6 +37,8 @@ const char* Engine::ProjectAssetFileUtility::GetCreateMenuLabel(ProjectAssetFile
 		return "Prefab";
 	case ProjectAssetFileKind::DecalMaterial:
 		return "Decal Material";
+	case ProjectAssetFileKind::Foliage:
+		return "Foliage";
 	case ProjectAssetFileKind::Material:
 		return "Material";
 	case ProjectAssetFileKind::AnimationClip:
@@ -72,6 +74,8 @@ const char* Engine::ProjectAssetFileUtility::GetDefaultName(ProjectAssetFileKind
 		return "NewPrefab";
 	case ProjectAssetFileKind::DecalMaterial:
 		return "NewDecalMaterial";
+	case ProjectAssetFileKind::Foliage:
+		return "NewFoliage";
 	case ProjectAssetFileKind::Material:
 		return "NewMaterial";
 	case ProjectAssetFileKind::AnimationClip:

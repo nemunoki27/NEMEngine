@@ -6,18 +6,62 @@
 #include <Engine/Editor/Core/EditorState.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/UI/UIProgressComponent.h>
 #include <Engine/Core/World/Components/UI/UISelectableComponent.h>
+
+namespace {
+
+	bool IsTextOnlyEdit(const nlohmann::json& before, const nlohmann::json& after) {
+
+		if (!before.is_object() || !after.is_object() || before.size() != after.size()) return false;
+		const auto beforeText = before.find("text");
+		const auto afterText = after.find("text");
+		if (beforeText == before.end() || afterText == after.end() || !beforeText->is_string() || !afterText->is_string() ||
+			*beforeText == *afterText) return false;
+		for (auto field = before.begin(); field != before.end(); ++field) {
+			if (field == beforeText) continue;
+			const auto other = after.find(field.key());
+			if (other == after.end() || *other != *field) return false;
+		}
+		return true;
+	}
+}
 
 //============================================================================
 //	SetSerializedComponentCommand classMethods
 //============================================================================
 Engine::SetSerializedComponentCommand::SetSerializedComponentCommand(const Entity& targetEntity,
 	const std::string_view& typeName, const nlohmann::json& beforeData, const nlohmann::json& afterData) :
-	initialTarget_(targetEntity), typeName_(typeName), beforeData_(beforeData), afterData_(afterData) {
+	initialTarget_(targetEntity), typeName_(typeName), beforeData_(beforeData), afterData_(afterData),
+	textOnly_(typeName == "TextRenderer" && IsTextOnlyEdit(beforeData, afterData)) {
 
 	// Undo履歴ラベル、serialized component全体の編集を表しscript slotのadd remove reorder reassignを含む
 	displayName_ = "Edit " + typeName_;
+}
+
+Engine::SetSerializedComponentCommand::SetSerializedComponentCommand(const Entity& entity,
+	std::string_view beforeText, std::string_view afterText, UUID editGroup) :
+	SetSerializedComponentCommand(entity, "TextRenderer", {{"text", beforeText}}, {{"text", afterText}}) {
+
+	textEditGroup_ = editGroup;
+}
+
+bool Engine::SetSerializedComponentCommand::CanCoalesce(const IEditorCommand& next) const {
+
+	const auto* command = dynamic_cast<const SetSerializedComponentCommand*>(&next);
+	return textEditGroup_ && command && command->textOnly_ && textEditGroup_ == command->textEditGroup_ &&
+		initialTarget_ == command->initialTarget_ && afterData_ == command->beforeData_;
+}
+
+bool Engine::SetSerializedComponentCommand::ExecuteCoalesced(IEditorCommand& next, EditorCommandContext& context) {
+
+	auto& command = static_cast<SetSerializedComponentCommand&>(next);
+	const auto* world = context.GetWorld();
+	if (!world || !world->IsAlive(initialTarget_) || world->GetUUID(initialTarget_) != targetStableUUID_ ||
+		!command.Execute(context)) return false;
+	afterData_.swap(command.afterData_);
+	return true;
 }
 
 bool Engine::SetSerializedComponentCommand::Apply(EditorCommandContext& context, const nlohmann::json& data) {
@@ -38,7 +82,9 @@ bool Engine::SetSerializedComponentCommand::Apply(EditorCommandContext& context,
 		return false;
 	}
 
-	if (typeName_ == "UISelectable" && world->HasComponent<UISelectableComponent>(target)) {
+	if (textOnly_) {
+		if (!SetTextRendererText(*world, target, data.at("text").get_ref<const std::string&>())) return false;
+	} else if (typeName_ == "UISelectable" && world->HasComponent<UISelectableComponent>(target)) {
 
 		const UISelectableComponent authoring = data.get<UISelectableComponent>();
 		ApplyUISelectableAuthoring(authoring, world->GetComponent<UISelectableComponent>(target));

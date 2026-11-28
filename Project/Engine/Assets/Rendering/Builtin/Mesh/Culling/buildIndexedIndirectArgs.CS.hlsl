@@ -62,7 +62,7 @@ float ResolveOutlineCullWorldExtra() {
 void CalcInstanceCullBounds(MeshInstance instance, out float3 center, out float radius) {
 
 	const float outlineLocal = ResolveOutlineCullLocalExpansion();
-	const float outlineWorldExtra = ResolveOutlineCullWorldExtra();
+	const float outlineWorldExtra = ResolveOutlineCullWorldExtra() + GetFoliageWorldExpansion(instance);
 
 	center = mul(float4(meshBoundsCenter, 1.0f), instance.worldMatrix).xyz;
 	radius = (meshBoundsRadius + outlineLocal) * GetMatrixMaxScale(instance.worldMatrix) + outlineWorldExtra;

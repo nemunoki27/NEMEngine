@@ -12,10 +12,12 @@
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLayout.h>
+#include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Rendering/Materials/PaintMaterialAsset.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 // c++
+#include <algorithm>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
@@ -53,10 +55,19 @@ namespace {
 	void DrawShaderFields(const EditorPanelContext& context, MaterialAsset& draft, ValueEditResult& result,
 		std::unordered_set<std::string>& reflectedNames) {
 
-		const auto bufferName = draft.usage == MaterialUsage::Particle ?
-			MaterialParameterCBuffer::kParticle : MaterialParameterCBuffer::kSurface;
-		// 描画済みPipelineから公開パラメータを集める
-		std::vector<const ShaderReflectionInfo*> reflections;
+		ImGui::Spacing();
+		if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return;
+
+		std::vector<ShaderConstantBufferVariable> fields;
+		std::unordered_set<uint64_t> collected;
+		std::unordered_set<uint64_t> storedIDs;
+		const auto add = [&](ShaderConstantBufferVariable field, bool texture) {
+			if (field.parameterID && collected.insert(field.parameterID.value).second) {
+				field.isTexture = texture;
+				fields.emplace_back(std::move(field));
+			}
+		};
+
 		ShaderReflectionInfo parameterVisibility;
 		if (context.renderPipeline) {
 
@@ -88,116 +99,82 @@ namespace {
 					continue;
 				}
 				seenReflections.insert(reflection);
-				reflections.push_back(reflection);
-				if (const ShaderConstantBufferInfo* cb = FindConstantBuffer(*reflection, bufferName)) {
-					for (const ShaderConstantBufferVariable& var : cb->variables) {
-						if (MaterialParameterEditor::IsInternalPaddingParameter(var)) {
-							continue;
-						}
-						reflectedNames.insert(var.name);
-					}
-				}
-				// space2のTextureも編集対象へ加える
-				for (const ShaderResourceBinding& res : reflection->resources) {
-					if (MaterialParameterEditor::IsMaterialTextureResource(res)) {
-						reflectedNames.insert(
-							std::string(MaterialParameterEditor::GetReflectedTextureDisplayName(res, *reflection)));
-					}
-				}
-			}
-		}
+				const char* bufferName = MaterialParameterCBuffer::kSurface;
+				if (draft.usage == MaterialUsage::Particle) bufferName = MaterialParameterCBuffer::kParticle;
+				else if (FindStructuredBuffer(*reflection, MaterialParameterCBuffer::kMesh)) bufferName = MaterialParameterCBuffer::kMesh;
 
-		// Shaderの公開値を編集する
-		ImGui::Spacing();
-		if (MyGUI::CollapsingHeader("シェーダーパラメータ", true)) {
-
-			std::unordered_set<uint64_t> drawnParameters;
-			for (const ShaderReflectionInfo* reflection : reflections) {
-				result.Merge(MaterialParameterEditor::DrawReflectedCBufferParameters(
-					*reflection, bufferName, draft.parameters, drawnParameters));
-			}
-			// 未描画の材質も保存済みの値を編集できる
-			std::vector<MaterialParameterID> stored;
-			for (const auto& record : draft.parameters.GetRecords()) {
-				if (!IsPaintSettingParameter(record.namedValue.first) && !reflectedNames.contains(record.namedValue.first) &&
-					MaterialParameterEditor::IsExposedParameter(record.id, parameterVisibility)) {
-					stored.push_back(record.id);
-				}
-			}
-			result.Merge(MaterialParameterEditor::DrawGraphOverrides(
-				draft.parameters, draft.parameters, stored, context.editorContext->assetDatabase));
-		}
-
-		// Textureを公開IDごとに一度だけ表示する
-		ImGui::Spacing();
-		if (!reflections.empty() && MyGUI::CollapsingHeader("テクスチャ", true)) {
-
-			std::unordered_set<uint64_t> drawnTextures;
-			bool anyTexture = false;
-			const auto drawTexture = [&](MaterialParameterID parameterID, MaterialParameterSemantic semantic,
-										 std::string_view displayName) {
-				if (!parameterID || drawnTextures.count(parameterID.value) != 0) {
-					return;
-				}
-				drawnTextures.insert(parameterID.value);
-				anyTexture = true;
-
-				AssetID textureID{};
-				const MaterialParameterValue* value = draft.parameters.Find(parameterID);
-				if (!value && semantic != MaterialParameterSemantic::None) {
-					value = draft.parameters.Find(semantic);
-				}
-				if (!value) {
-					value = draft.parameters.FindByName(displayName);
-				}
-				if (value) {
-					if (const AssetID* id = std::get_if<AssetID>(&value->value)) {
-						textureID = *id;
-					}
-				}
-				const auto edit = MyGUI::AssetReferenceField(displayName.data(), textureID, context.editorContext->assetDatabase,
-					{AssetType::Texture, AssetType::RenderTexture});
-				result.Merge(edit);
-				if (edit.valueChanged) {
-
-					MaterialParameterValue parameter{};
-					parameter.value = textureID;
-					draft.parameters.Set(parameterID, displayName, semantic, parameter);
-				}
-			};
-
-			for (const ShaderReflectionInfo* reflection : reflections) {
-				MaterialParameterLayout layout{};
+				MaterialParameterLayout layout;
 				layout.Build(*reflection, bufferName);
-				if (layout.IsValid()) {
-					for (const ShaderConstantBufferVariable& variable : layout.GetVariables()) {
-
-						if (variable.used && MaterialParameterEditor::IsExposedParameter(variable) &&
-							MaterialParameterEditor::IsReflectedTextureParam(variable, *reflection)) {
-							drawTexture(variable.parameterID, variable.semantic, variable.name);
-						}
+				for (const auto& variable : layout.GetVariables()) {
+					reflectedNames.insert(variable.name);
+					if (variable.used && MaterialParameterEditor::IsExposedParameter(variable)) {
+						add(variable, MaterialParameterEditor::IsReflectedTextureParam(variable, *reflection));
 					}
 				}
-				for (const ShaderResourceBinding& res : reflection->resources) {
-
-					if (!MaterialParameterEditor::IsExposedTextureResource(res, *reflection)) {
-						continue;
-					}
-					const MaterialParameterID parameterID =
-						MaterialParameterEditor::GetReflectedTextureParameterID(res, *reflection);
-					const std::string_view displayName = MaterialParameterEditor::GetReflectedTextureDisplayName(res, *reflection);
-					const MaterialParameterSemantic semantic =
-						MaterialParameterEditor::GetReflectedTextureSemantic(res, *reflection);
-					drawTexture(parameterID, semantic, displayName);
+				for (const auto& resource : reflection->resources) {
+					if (!MaterialParameterEditor::IsMaterialTextureResource(resource)) continue;
+					ShaderConstantBufferVariable variable;
+					variable.name = MaterialParameterEditor::GetReflectedTextureDisplayName(resource, *reflection);
+					reflectedNames.insert(variable.name);
+					if (!MaterialParameterEditor::IsExposedTextureResource(resource, *reflection)) continue;
+					variable.parameterID = MaterialParameterEditor::GetReflectedTextureParameterID(resource, *reflection);
+					variable.semantic = MaterialParameterEditor::GetReflectedTextureSemantic(resource, *reflection);
+					add(std::move(variable), true);
 				}
 			}
-			if (!anyTexture) {
-				ImGui::TextDisabled("テクスチャスロットはありません");
+		}
+
+		// 未描画の材質も保存値から編集する
+		for (const auto& record : draft.parameters.GetRecords()) {
+			const auto& [name, value] = record.namedValue;
+			if (IsPaintSettingParameter(name) || reflectedNames.contains(name) || collected.contains(record.id.value) ||
+				!MaterialParameterEditor::IsExposedParameter(record.id, parameterVisibility)) continue;
+			ShaderConstantBufferVariable variable;
+			variable.name = name;
+			variable.parameterID = record.id;
+			variable.semantic = record.semantic == MaterialParameterSemantic::None ? ResolveMaterialParameterSemantic(name) : record.semantic;
+			add(std::move(variable), std::holds_alternative<AssetID>(value.value));
+			storedIDs.insert(record.id.value);
+		}
+
+		// 同順位の項目はMeshのパラメータレイアウトと同じID順にする
+		std::ranges::sort(fields, {}, [](const auto& field) { return field.parameterID.value; });
+		std::vector<const ShaderConstantBufferVariable*> scalars, textures;
+		for (const auto& field : fields) {
+			if (!MaterialParameterEditor::IsExposedParameter(field.parameterID, parameterVisibility)) continue;
+			(field.isTexture ? textures : scalars).push_back(&field);
+		}
+		MaterialParameterEditor::SortScalarParametersForDisplay(scalars);
+		MaterialParameterEditor::SortTextureParametersForDisplay(textures);
+
+		const auto* database = context.editorContext->assetDatabase;
+		for (const auto* field : scalars) {
+			if (storedIDs.contains(field->parameterID.value)) {
+				result.Merge(MaterialParameterEditor::DrawGraphOverrides(draft.parameters, draft.parameters,
+					std::span(&field->parameterID, 1), database));
+				continue;
 			}
+			const auto* stored = MaterialParameterLookup::Find(draft.parameters, field->parameterID, field->semantic, field->name);
+			auto value = stored ? *stored : MaterialParameterEditor::DefaultValueForVariable(*field);
+			const auto edit = MaterialParameterEditor::DrawValueEdit(*field, value);
+			if (edit.valueChanged) draft.parameters.Set(field->parameterID, field->name, field->semantic, value);
+			result.Merge(edit);
+		}
+		AssetEditSetting setting{};
+		setting.graphicsCore = context.graphicsCore;
+		for (const auto* field : textures) {
+			AssetID id{};
+			const auto* stored = MaterialParameterLookup::Find(draft.parameters, field->parameterID, field->semantic, field->name);
+			if (stored && std::holds_alternative<AssetID>(stored->value)) id = std::get<AssetID>(stored->value);
+			const auto menu = MaterialParameterEditor::MakeLabelContextMenu(field->parameterID, field->name);
+			const auto edit = MyGUI::AssetReferenceField(field->name.c_str(), id, database,
+				{ AssetType::Texture, AssetType::RenderTexture }, setting);
+			if (edit.valueChanged) draft.parameters.Set(field->parameterID, field->name, field->semantic, { .value = id });
+			result.Merge(edit);
 		}
 	}
 
-	void DrawAdvancedFields(const EditorPanelContext& context, MaterialAsset& draft, ValueEditResult& result,
+	[[maybe_unused]] void DrawAdvancedFields(const EditorPanelContext& context, MaterialAsset& draft, ValueEditResult& result,
 		const std::unordered_set<std::string>& reflectedNames) {
 
 		ImGui::Spacing();
@@ -339,6 +316,6 @@ Engine::ValueEditResult Engine::MaterialAssetFields::Draw(const EditorPanelConte
 	} else {
 		DrawShaderFields(context, draft, result, reflectedNames);
 	}
-	DrawAdvancedFields(context, draft, result, reflectedNames);
+	// DrawAdvancedFields(context, draft, result, reflectedNames);
 	return result;
 }

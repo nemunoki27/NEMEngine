@@ -7,8 +7,9 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxCommand.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshPicker.h>
 #include <imgui.h>
-#include <DirectXPackedVector.h>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -16,52 +17,74 @@ namespace Engine {
 
 	void MaterialPaintSurface::Clear() {
 
+		geometry_.reset();
 		buffer_.reset();
 		ready_.clear();
 		fence_ = 0;
 		source_ = nullptr;
+		surfaces_.clear();
+		discardPending_ = false;
 	}
 
-	bool MaterialPaintSurface::Update(const EditorPanelContext& context, const Matrix4x4& matrix) {
+	bool MaterialPaintSurface::Update(const EditorPanelContext& context, const Matrix4x4& matrix, bool foliagePlacement, std::span<const Entity> surfaces) {
 
 		if (!context.graphicsCore || !context.renderPipeline) return false;
-		auto* texture = context.renderPipeline->GetViewGBufferTexture(RenderViewKind::Scene, GBufferAttachment::Position);
-		if (!texture || !texture->IsValid()) return false;
-		const auto desc = texture->GetResource()->GetDesc();
-		if (desc.Format != DXGI_FORMAT_R32G32B32A32_FLOAT && desc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT) return false;
-		auto& dx = context.graphicsCore->GetDXObject();
-		if (source_ != texture->GetResource() || width_ != desc.Width || height_ != desc.Height) {
+		auto& graphics = *context.graphicsCore;
+		auto& dx = graphics.GetDXObject();
+		const auto* view = context.sceneRenderView;
+		if (!view || !view->width || !view->height) return false;
+		if (!geometry_ || geometry_->GetWidth() != view->width || geometry_->GetHeight() != view->height) {
 			Clear();
-			source_ = texture->GetResource();
+			geometry_ = std::make_shared<MultiRenderTarget>();
+			MeshSubMeshPicker::CreatePickTarget(graphics, *geometry_, view->width, view->height, true);
+		}
+		auto* surface = geometry_->GetColorTexture(1);
+		if (!surface || !surface->IsValid()) return false;
+		auto* resource = surface->GetResource();
+		const auto desc = resource->GetDesc();
+		if (source_ != resource) {
+			source_ = resource;
+			fence_ = 0;
+			ready_.clear();
 			width_ = static_cast<uint32_t>(desc.Width);
 			height_ = desc.Height;
-			bytes_ = desc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT ? 16 : 8;
-			pitch_ = (width_ * bytes_ + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+			dx.GetDevice()->GetCopyableFootprints(&desc, 0, 1, 0, &footprint_, nullptr, nullptr, nullptr);
+			pitch_ = footprint_.Footprint.RowPitch;
 			buffer_ = std::make_unique<DxReadbackBuffer<uint8_t>>();
 			buffer_->CreateBuffer(dx.GetResourceRetirement(), dx.GetDevice(), size_t(height_) * pitch_);
 		}
+		if (!std::ranges::equal(surfaces_, surfaces)) {
+			surfaces_.assign(surfaces.begin(), surfaces.end());
+			ready_.clear();
+			discardPending_ = fence_ != 0;
+		}
 		if (fence_ && dx.GetCommandQueue()->GetCompletedFenceValue() >= fence_) {
-			const auto* pixels = &buffer_->GetReadbackData();
-			ready_.assign(pixels, pixels + size_t(height_) * pitch_);
-			readyMatrix_ = pendingMatrix_;
+			if (!discardPending_) {
+				const auto* pixels = &buffer_->GetReadbackData();
+				ready_.assign(pixels, pixels + size_t(height_) * pitch_);
+				readyMatrix_ = pendingMatrix_;
+			}
+			discardPending_ = false;
 			fence_ = 0;
 		}
 		const bool sameCamera = !ready_.empty() && !std::memcmp(matrix.m, readyMatrix_.m, sizeof(matrix.m));
 		const auto* world = context.GetWorld();
-		if (!fence_ && (!sameCamera || world->GetRenderDataRevision() != renderRevision_ ||
-			world->GetRenderTransformRevision() != transformRevision_ || ImGui::GetTime() >= nextCapture_)) {
+		const bool sceneChanged = world->GetRenderDataRevision() != renderRevision_ || world->GetRenderTransformRevision() != transformRevision_;
+		const bool refresh = foliagePlacement ? sceneChanged && ImGui::GetTime() >= nextCapture_ : sceneChanged || ImGui::GetTime() >= nextCapture_;
+		if (!fence_ && (!sameCamera || refresh)) {
+			if (!context.renderPipeline->RenderBrushPicking(graphics, *geometry_, foliagePlacement, surfaces)) return false;
 			auto* cmd = dx.GetDxCommand();
-			const auto previous = texture->GetCurrentState();
-			texture->Transition(*cmd, D3D12_RESOURCE_STATE_COPY_SOURCE);
+			const auto previous = surface->GetCurrentState();
+			surface->Transition(*cmd, D3D12_RESOURCE_STATE_COPY_SOURCE);
 			D3D12_TEXTURE_COPY_LOCATION src{};
 			src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			src.pResource = texture->GetResource();
+			src.pResource = resource;
 			D3D12_TEXTURE_COPY_LOCATION dst{};
 			dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 			dst.pResource = buffer_->GetResource();
-			dst.PlacedFootprint.Footprint = {desc.Format, width_, height_, 1, pitch_};
+			dst.PlacedFootprint = footprint_;
 			cmd->GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-			texture->Transition(*cmd, previous);
+			surface->Transition(*cmd, previous);
 			pendingMatrix_ = matrix;
 			renderRevision_ = world->GetRenderDataRevision();
 			transformRevision_ = world->GetRenderTransformRevision();
@@ -71,23 +94,23 @@ namespace Engine {
 		return sameCamera;
 	}
 
+	MaterialPaintPositionImage::HitPixel MaterialPaintPositionImage::Pixel(float u, float v) const {
+
+		static_assert(sizeof(HitPixel) == 16);
+		HitPixel hit{};
+		if (0 <= u && u < 1 && 0 <= v && v < 1 && !pixels.empty()) {
+			const size_t offset = size_t(v * height) * pitch + size_t(u * width) * sizeof(hit);
+			std::memcpy(&hit, pixels.data() + offset, sizeof(hit));
+		}
+		return hit;
+	}
+
 	bool MaterialPaintPositionImage::Sample(float u, float v, Vector3& position) const {
 
-		if (!(0 <= u && u < 1 && 0 <= v && v < 1) || pixels.empty()) return false;
-		const auto* pixel = pixels.data() + size_t(v * height) * pitch + size_t(u * width) * bytes;
-		float values[4];
-		if (bytes == 16) std::memcpy(values, pixel, sizeof(values));
-		else {
-			uint16_t half[4];
-			std::memcpy(half, pixel, sizeof(half));
-			for (int i = 0; i < 4; ++i) values[i] = DirectX::PackedVector::XMConvertHalfToFloat(half[i]);
-		}
-		position = {values[0], values[1], values[2]};
-		if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z) || values[3] <= 0) return false;
-		if (position.x != 0 || position.y != 0 || position.z != 0) return true;
-		const Vector3 projected = Vector3::Transform(position, matrix);
-		return std::abs(0.5f + 0.5f * projected.x - u) * width < 1 &&
-			std::abs(0.5f - 0.5f * projected.y - v) * height < 1;
+		const auto hit = Pixel(u, v);
+		if (!hit.packedNormal) return false;
+		position = {hit.xyz[0], hit.xyz[1], hit.xyz[2]};
+		return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
 	}
 
 	bool MaterialPaintPositionImage::Visible(const Vector3& position, const Vector3& faceNormal) const {
@@ -96,20 +119,17 @@ namespace Engine {
 		if (!(0 <= ndc.z && ndc.z <= 1)) return false;
 		Vector3 surface;
 		if (!Sample(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f, surface)) return false;
-		const float precision = bytes == 8 ? 0.0015f : 0.000002f;
+		constexpr float precision = 0.000002f;
 		const float tolerance = 0.00015f + precision * (std::abs(surface.x) + std::abs(surface.y) + std::abs(surface.z));
 		return std::abs(Vector3::Dot(surface - position, faceNormal)) <= tolerance;
 	}
 
-	Vector3 MaterialPaintPositionImage::Normal(float u, float v, const Vector3& center, Vector3 towardEye) const {
+	Vector3 MaterialPaintPositionImage::Normal(float u, float v, Vector3 towardEye) const {
 
-		Vector3 left, right, up, down;
-		const bool l = Sample(u - 1.0f / width, v, left), r = Sample(u + 1.0f / width, v, right);
-		const bool t = Sample(u, v - 1.0f / height, up), b = Sample(u, v + 1.0f / height, down);
-		if ((!l && !r) || (!t && !b)) return towardEye;
-		const Vector3 dx = l && (!r || (center - left).Length() < (right - center).Length()) ? center - left : right - center;
-		const Vector3 dy = t && (!b || (center - up).Length() < (down - center).Length()) ? center - up : down - center;
-		auto normal = Vector3::NormalizeOr(Vector3::Cross(dx, dy), towardEye);
-		return Vector3::Dot(normal, towardEye) < 0 ? normal * -1.0f : normal;
+		const auto packed = Pixel(u, v).packedNormal;
+		if (!packed) return {};
+		const auto decode = [](uint32_t bits) { return float(int((bits & 1023u) ^ 512u) - 512) / 511.0f; };
+		const Vector3 normal = Vector3(decode(packed), decode(packed >> 10), decode(packed >> 20)).Normalize();
+		return Vector3::Dot(normal, towardEye) < 0 ? -normal : normal;
 	}
 }

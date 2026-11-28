@@ -22,6 +22,9 @@ namespace Engine::ProjectAssetPath {
 	// 本体とmetaの両方に衝突しないパスを作る
 	std::filesystem::path MakeUniquePath(const std::filesystem::path& preferredPath);
 
+	// コピーの公開先と同じボリュームに作業フォルダーを作る
+	std::filesystem::path CreateCopyStaging(const std::filesystem::path& targetDirectory, std::error_code& error);
+
 	// 末尾のアセット拡張子を取り除く
 	std::string RemoveTypedSuffix(std::string name, const char* suffix);
 

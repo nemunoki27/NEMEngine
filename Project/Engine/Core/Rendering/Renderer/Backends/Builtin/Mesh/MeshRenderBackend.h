@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 #include "MeshGraphicsBinding.h"
 #include "MeshSkinningDispatcher.h"
 #include <Engine/Core/Rendering/Renderer/Backends/Core/IRenderBackend.h>
@@ -172,6 +173,7 @@ namespace Engine {
 			SkinnedBatchCacheEntry, SkinnedBatchCacheKeyHash> skinnedBatchCache_{};
 		std::unordered_map<SkinnedSourceLookupKey, SkinnedVertexSource, SkinnedSourceLookupKeyHash> skinnedSourceLookup_{};
 		// カメラ移動時に静的メッシュのCPUアップロードを繰り返さないためのキャッシュ
+		FoliageAssetCache foliageAssets_;
 		std::unordered_map<StaticBatchCacheKey, StaticBatchCacheEntry, StaticBatchCacheKeyHash> staticBatchCache_{};
 		// 静的キャッシュの寿命管理用フレーム番号
 		uint64_t frameIndex_ = 0;
