@@ -3,13 +3,17 @@
 //============================================================================
 //	include
 //============================================================================
-// windows
-#include <windows.h>
+#include <Engine/Core/Assets/Database/AssetFileUtility.h>
+
 // c++
-#include <cstdint>
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
+#include <string_view>
+// windows
+#include <windows.h>
 
 //============================================================================
 //	AssetChangeWatcher classMethods
@@ -184,8 +188,11 @@ void Engine::AssetChangeWatcher::ThreadMain() {
 				const size_t nameLength = info->FileNameLength / sizeof(WCHAR);
 				if (nameLength != 0) {
 
-					const std::wstring relativeName(info->FileName, nameLength);
-					collected.emplace_back(directory_ / relativeName);
+					const std::filesystem::path relativePath(std::wstring_view(info->FileName, nameLength));
+					// 保存用フォルダーと配下のファイルは索引の監視対象から除く
+					if (std::none_of(relativePath.begin(), relativePath.end(), AssetFileUtility::IsAssetCopyStagingDirectory)) {
+						collected.emplace_back(directory_ / relativePath);
+					}
 				}
 				if (info->NextEntryOffset == 0) {
 					break;

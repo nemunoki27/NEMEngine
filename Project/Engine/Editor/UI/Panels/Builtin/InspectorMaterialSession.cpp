@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include "MaterialAssetFields.h"
+#include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Editor/Commands/Assets/EditAssetDocumentCommand.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
@@ -16,6 +17,7 @@
 
 // c++
 #include <filesystem>
+#include <unordered_set>
 
 namespace {
 
@@ -43,6 +45,49 @@ namespace {
 				if (id) *found = ToString(id);
 			}
 		}
+	}
+
+	// 親に自身を含む参照を選ばない
+	bool CanSetMaterialParent(RenderAssetLibrary& library, AssetID child, AssetID parent) {
+
+		std::unordered_set<AssetID> visited{child};
+		while (parent) {
+			if (!visited.insert(parent).second) return false;
+			const auto* material = library.LoadMaterial(parent);
+			if (!material) return false;
+			parent = material->parent;
+		}
+		return true;
+	}
+
+	ValueEditResult DrawMaterialVariant(const EditorPanelContext& context, MaterialAsset& draft, const MaterialAsset& parent,
+		bool readOnly) {
+
+		ValueEditResult result{};
+		if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return result;
+		ImGui::BeginDisabled(readOnly);
+		for (const auto& record : parent.parameters.GetRecords()) {
+			const auto id = record.id;
+			auto edit = MaterialParameterEditor::DrawGraphOverrides(draft.parameters, parent.parameters,
+				std::span(&id, 1), context.editorContext->assetDatabase);
+			if (const auto* value = draft.parameters.Find(id)) {
+				if (edit.valueChanged && SerializeMaterialParameterValue(*value) ==
+					SerializeMaterialParameterValue(record.namedValue.second)) {
+					draft.parameters.erase(id);
+				} else {
+					ImGui::PushID(ToString(Engine::UUID{id.value}).c_str());
+					if (ImGui::SmallButton("親の値に戻す")) {
+						draft.parameters.erase(id);
+						edit.valueChanged = true;
+						edit.editFinished = true;
+					}
+					ImGui::PopID();
+				}
+			}
+			result.Merge(edit);
+		}
+		ImGui::EndDisabled();
+		return result;
 	}
 
 	// 編集していない旧形式の項目と追加の情報は元の表現を維持する
@@ -73,41 +118,81 @@ void Engine::InspectorMaterialSession::DrawMaterialAssetInspector(const EditorPa
 
 	ImGui::BeginDisabled(readOnly_);
 	ValueEditResult edit = MyGUI::InputText("マテリアル名", materialDraft_.name);
+	RenderAssetLibrary* library = context.renderPipeline ? &context.renderPipeline->GetRenderAssetLibrary() : nullptr;
+	AssetID parentID = materialDraft_.parent;
+	const auto parentEdit = MyGUI::AssetReferenceField("親マテリアル", parentID, context.editorContext->assetDatabase,
+		{AssetType::Material});
+	if (parentEdit.valueChanged && library) {
+		if (!CanSetMaterialParent(*library, editingMaterialAsset_, parentID)) {
+			diagnostic_ = "参照先の親マテリアルを読み込めないか、継承が循環しています";
+		} else {
+			if (materialDraft_.parent) {
+				if (const auto* previous = library->LoadMaterial(materialDraft_.parent)) {
+					materialDraft_ = ComposeMaterialVariant(*previous, materialDraft_);
+				}
+			}
+			materialDraft_.parent = parentID;
+			if (parentID) {
+				const auto* parent = library->LoadMaterial(parentID);
+				MaterialParameterSet overrides;
+				for (const auto& record : materialDraft_.parameters.GetRecords()) {
+					const auto* value = parent->parameters.Find(record.id);
+					if (!value || value->value.index() != record.namedValue.second.value.index() ||
+						SerializeMaterialParameterValue(*value) == SerializeMaterialParameterValue(record.namedValue.second)) continue;
+					overrides.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
+				}
+				materialDraft_.parameters = std::move(overrides);
+			}
+			edit.Merge(parentEdit);
+			diagnostic_.clear();
+		}
+	}
 	ImGui::EndDisabled();
 
-	if (materialDraft_.shaderGraph && graphFields_.Refresh(*context.editorContext->assetDatabase, materialDraft_.shaderGraph)) {
-		preview_.Invalidate();
-	}
-	if (!materialDraft_.shaderGraph || graphFields_.IsLoaded()) preview_.Draw(context, materialDraft_);
-	if (readOnly_) ImGui::TextWrapped("共通エンジンのマテリアルです GameAssetsにコピーすると編集できます");
-	if (materialDraft_.shaderGraph) {
-		edit.Merge(graphFields_.Draw(context, materialDraft_, readOnly_));
+	const auto* parent = materialDraft_.parent && library ? library->LoadMaterial(materialDraft_.parent) : nullptr;
+	if (parent) {
+		const auto resolved = ComposeMaterialVariant(*parent, materialDraft_);
+		preview_.Draw(context, resolved);
+		edit.Merge(DrawMaterialVariant(context, materialDraft_, *parent, readOnly_));
+	} else if (materialDraft_.parent) {
+		ImGui::TextDisabled("親マテリアルを読み込めません");
 	} else {
+		if (materialDraft_.shaderGraph && graphFields_.Refresh(*context.editorContext->assetDatabase, materialDraft_.shaderGraph)) {
+			preview_.Invalidate();
+		}
+		if (!materialDraft_.shaderGraph || graphFields_.IsLoaded()) preview_.Draw(context, materialDraft_);
+		if (readOnly_) ImGui::TextWrapped("共通エンジンのマテリアルです GameAssetsにコピーすると編集できます");
+		if (materialDraft_.shaderGraph) {
+			edit.Merge(graphFields_.Draw(context, materialDraft_, readOnly_));
+		} else {
+			ImGui::BeginDisabled(readOnly_);
+			edit.Merge(MaterialAssetFields::Draw(context, materialDraft_));
+			ImGui::EndDisabled();
+		}
+
 		ImGui::BeginDisabled(readOnly_);
-		edit.Merge(MaterialAssetFields::Draw(context, materialDraft_));
+		edit.Merge(MaterialAssetFields::DrawPaintSettings(context, materialDraft_));
 		ImGui::EndDisabled();
 	}
-
-	ImGui::BeginDisabled(readOnly_);
-	edit.Merge(MaterialAssetFields::DrawPaintSettings(context, materialDraft_));
-	ImGui::EndDisabled();
 	if (readOnly_) return;
 	if (edit.valueChanged) {
 		pendingEdit_ = true;
 		preview_.Invalidate();
-		if (context.renderPipeline && !edit.editFinished) {
-			auto& library = context.renderPipeline->GetRenderAssetLibrary();
-			if (materialDraft_.shaderGraph) {
+		if (library && !edit.editFinished) {
+			if (materialDraft_.parent) {
+				library->RegisterPreviewMaterialVariant(materialDraft_);
+			} else if (materialDraft_.shaderGraph) {
 				// Graphが組み立てたPassと暗黙の定数を保って描画値を更新する
-				if (const auto* runtime = library.LoadMaterial(editingMaterialAsset_)) {
+				if (const auto* runtime = library->LoadMaterial(editingMaterialAsset_)) {
 					MaterialAsset live = *runtime;
+					live.renderState = materialDraft_.renderState;
 					for (const auto& record : materialDraft_.parameters.GetRecords()) {
 						live.parameters.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
 					}
-					library.RegisterDerivedMaterial(std::move(live));
+					library->RegisterDerivedMaterial(std::move(live));
 				}
 			} else {
-				library.RegisterDerivedMaterial(materialDraft_);
+				library->RegisterDerivedMaterial(materialDraft_);
 			}
 		}
 	}
@@ -166,7 +251,7 @@ void Engine::InspectorMaterialSession::SaveMaterialDraft(const EditorPanelContex
 		return;
 	}
 	auto& database = *context.editorContext->assetDatabase;
-	if (materialDraft_.shaderGraph && !savedDocument_.contains("graphOverrides")) {
+	if (!materialDraft_.parent && materialDraft_.shaderGraph && !savedDocument_.contains("graphOverrides")) {
 		after["graphOverrides"] = fields["graphOverrides"];
 	}
 	auto command = std::make_unique<EditAssetDocumentCommand>(AssetType::Material, editingMaterialAsset_, database.GetProjectRoot(),

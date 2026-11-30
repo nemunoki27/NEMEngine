@@ -24,6 +24,15 @@ public sealed class TrailAppearance : SettingsObject {
 
 public sealed unsafe partial class TrailRenderer {
 
+	private RendererMaterialAccess materialAccess => new(native, RendererMaterialTarget.Trail, 1);
+	public Material? sharedMaterial { get => materialAccess.Read(0, false); set => materialAccess.Write(0, value); }
+	public Material? material { get => materialAccess.Read(0, true); set => materialAccess.Write(0, value); }
+	public Material?[] sharedMaterials { get => materialAccess.ReadAll(false); set => materialAccess.WriteAll(value); }
+	public Material?[] materials { get => materialAccess.ReadAll(true); set => materialAccess.WriteAll(value); }
+	public void SetPropertyBlock(MaterialPropertyBlock? block, int materialIndex = -1) => materialAccess.WriteBlock(block, materialIndex);
+	public void GetPropertyBlock(MaterialPropertyBlock block, int materialIndex = -1) => materialAccess.ReadBlock(block, materialIndex);
+
+
 	public TrailMode Mode {
 		get => Enum.Parse<TrailMode>(Read<string>("mode"));
 		set => Write("mode", value.ToString());

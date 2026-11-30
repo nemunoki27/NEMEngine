@@ -159,18 +159,11 @@ namespace Engine {
 		Vector3 pivot = Vector3::AnyInit(0.5f);
 	};
 
-	// プロシージャル形状を生成して描画
-	struct PrimitiveRendererComponent {
-
-		static constexpr ComponentChangeChannel kChangeChannels =
-			ComponentChangeChannel::Render;
-		static constexpr ComponentChangeChannel kTransformChannels =
-			ComponentChangeChannel::Render;
+	// メッシュ生成に使う形状
+	struct PrimitiveMeshShape {
 
 		// 描画する形状
 		PrimitiveType type = PrimitiveType::Plane;
-		// 描画空間、Plane/Ringのみ2D描画に切り替えられる
-		PrimitiveRenderSpace renderSpace = PrimitiveRenderSpace::World3D;
 
 		// 形状ごとのパラメータ、切り替えで失わないよう全形状分を保持する
 		PrimitivePlaneParams plane{};
@@ -180,6 +173,15 @@ namespace Engine {
 		PrimitiveSphereParams sphere{};
 		PrimitiveHemisphereParams hemisphere{};
 		PrimitiveCubeParams cube{};
+	};
+
+	// 2D図形と既存シーンの描画
+	struct PrimitiveRendererComponent : PrimitiveMeshShape {
+
+		static constexpr ComponentChangeChannel kChangeChannels = ComponentChangeChannel::Render;
+		static constexpr ComponentChangeChannel kTransformChannels = ComponentChangeChannel::Render;
+
+		PrimitiveRenderSpace renderSpace = PrimitiveRenderSpace::Screen2D;
 
 		// マテリアル
 		AssetID material{};
@@ -226,6 +228,9 @@ namespace Engine {
 	void to_json(nlohmann::json& out, const PrimitiveHemisphereParams& params);
 	void from_json(const nlohmann::json& in, PrimitiveCubeParams& params);
 	void to_json(nlohmann::json& out, const PrimitiveCubeParams& params);
+
+	void from_json(const nlohmann::json& in, PrimitiveMeshShape& shape);
+	void to_json(nlohmann::json& out, const PrimitiveMeshShape& shape);
 
 	// json変換
 	void from_json(const nlohmann::json& in, PrimitiveRendererComponent& component);

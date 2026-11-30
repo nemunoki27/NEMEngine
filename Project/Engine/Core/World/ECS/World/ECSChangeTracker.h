@@ -49,9 +49,9 @@ namespace Engine {
 		// 描画構成の変更を記録する
 		void MarkRenderDataModified(const Entity& entity);
 		// 色だけの変更を個別に記録する
-		void MarkMeshColorModified(const Entity& entity);
+		void MarkMeshMaterialModified(const Entity& entity);
 		uint64_t GetEntityRenderRevision(const Entity& entity) const;
-		uint64_t GetMeshColorRevision(const Entity& entity) const;
+		uint64_t GetMeshMaterialRevision(const Entity& entity) const;
 		// Transformの変更先と差分を記録する
 		void MarkTransformConsumersModified(ComponentChangeChannel channels, std::span<const Entity> changedTransforms);
 		// 指定世代以降のTransform差分を収集する
@@ -78,7 +78,7 @@ namespace Engine {
 		uint64_t GetRenderDataRevision() const { return renderDataRevision_; }
 		uint64_t GetRenderTransformRevision() const { return renderTransformRevision_; }
 		uint64_t GetLightDataRevision() const { return lightDataRevision_; }
-		uint64_t GetMeshColorRevision() const { return meshColorRevision_; }
+		uint64_t GetMeshMaterialRevision() const { return meshMaterialRevision_; }
 		uint64_t GetRenderResetRevision() const { return renderResetRevision_; }
 
 	private:
@@ -115,10 +115,10 @@ namespace Engine {
 		uint64_t dataRevision_ = 1;
 		uint64_t renderDataRevision_ = 1;
 		uint64_t renderResetRevision_ = 1;
-		uint64_t meshColorRevision_ = 1;
+		uint64_t meshMaterialRevision_ = 1;
 		// Entityの世代を含むキーで再利用後の変更を区別する
 		std::unordered_map<uint64_t, uint64_t> entityRenderRevisions_;
-		std::unordered_map<uint64_t, uint64_t> meshColorRevisions_;
+		std::unordered_map<uint64_t, uint64_t> meshMaterialRevisions_;
 		uint64_t renderTransformRevision_ = 1;
 		uint64_t lightDataRevision_ = 1;
 

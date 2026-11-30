@@ -6,16 +6,22 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphNodeRegistry.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
+#include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphPublication.h>
+#include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
 #include <Engine/Core/World/Components/Transform/HierarchyComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Lighting/DirectionalLightComponent.h>
+#include <Engine/Core/World/Components/Lighting/Light2DComponent.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 
@@ -96,12 +102,7 @@ bool NEMTests::TestMaterialPreviewGPU() {
 
 	AssetDatabase database;
 	database.Init();
-	const auto glassDir = RuntimePaths::GetGameAssetsRoot() / "Materials/Glass";
-	const auto shapes = RuntimePaths::GetEngineAssetsRoot() / "Models/Editor/MaterialPreview";
-	if (!database.RebuildMeta({RuntimePaths::GetEngineAssetsRoot() / "Rendering", shapes, glassDir})) return false;
-	const auto* glassMeta = database.FindByPath(RuntimePaths::ToAssetPath(glassDir / "Glass.material.json"));
-	const auto* sphere = database.FindByPath(RuntimePaths::ToAssetPath(shapes / "Sphere.gltf"));
-	if (!glassMeta || !sphere) return false;
+	if (!database.RebuildMeta({RuntimePaths::GetEngineAssetsRoot() / "Rendering"})) return false;
 	GraphicsCore graphics;
 	graphics.Init(false);
 	const ScopedCleanup releaseGraphics([&]() noexcept { graphics.Finalize(); });
@@ -123,8 +124,12 @@ bool NEMTests::TestMaterialPreviewGPU() {
 	ECSWorld world;
 	const Entity subject = world.CreateEntity();
 	world.AddComponent<TransformComponent>(subject);
+	auto& sphere = world.AddComponent<MeshFilterComponent>(subject);
+	sphere.procedural = true;
+	sphere.shape.type = PrimitiveType::Sphere;
+	sphere.shape.sphere.radius = 1.0f;
 	auto& mesh = world.AddComponent<MeshRendererComponent>(subject);
-	mesh.mesh = sphere->guid;
+	SetMeshRenderFlag(mesh.renderFlags, MeshRenderFlags::Lighting, false);
 	const Entity light = world.CreateEntity();
 	world.AddComponent<TransformComponent>(light);
 	auto& directional = world.AddComponent<DirectionalLightComponent>(light);
@@ -136,11 +141,15 @@ bool NEMTests::TestMaterialPreviewGPU() {
 		auto& transform = world.AddComponent<TransformComponent>(stripe);
 		transform.localPos = {0.3f * i, 0.0f, 2.0f};
 		transform.worldMatrix = MakeLocalMatrix(transform);
-		auto& block = world.AddComponent<PrimitiveRendererComponent>(stripe);
-		block.type = PrimitiveType::Cube;
-		block.cube.size = {0.3f, 4.0f, 0.1f};
-		block.materialInstance.Set(MaterialParameterIDs::BaseColor, MaterialParameterNames::BaseColor,
+		auto& block = world.AddComponent<MeshFilterComponent>(stripe);
+		block.procedural = true;
+		block.shape.type = PrimitiveType::Cube;
+		block.shape.cube.size = {0.3f, 4.0f, 0.1f};
+		world.AddComponent<MeshRendererComponent>(stripe);
+		SubMeshMaterial subMesh;
+		subMesh.materialInstance.Set(MaterialParameterIDs::BaseColor, MaterialParameterNames::BaseColor,
 			MaterialParameterSemantic::BaseColor, {.value = i % 2 ? Color4::White() : Color4(0.05f, 0.08f, 0.1f, 1.0f)});
+		SetMeshSubMeshes(world, stripe, std::span(&subMesh, 1));
 	}
 	SystemContext system{};
 	system.world = &world;
@@ -166,7 +175,10 @@ bool NEMTests::TestMaterialPreviewGPU() {
 			graphics.SubmitRenderFrame();
 			graphics.EndRenderFrame();
 		}
-		if (!ready) return false;
+		if (!ready) {
+			std::cerr << "Material preview did not become ready: " << label << '\n';
+			return false;
+		}
 		auto* texture = output.GetColorTexture(0);
 		DirectX::ScratchImage image, rgba;
 		const auto state = texture->GetCurrentState();
@@ -175,26 +187,60 @@ bool NEMTests::TestMaterialPreviewGPU() {
 			DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, rgba))) return false;
 		const auto* result = rgba.GetImage(0, 0, 0);
 		pixels.assign(result->pixels, result->pixels + result->slicePitch);
-		const auto directory = RuntimePaths::GetEngineProjectRoot().parent_path() / "LocalWork/Verification/MaterialInspector";
-		std::filesystem::create_directories(directory);
-		return SaveTestImage(*result, directory / (std::string(label) + ".png"));
+		return true;
 	};
 	std::vector<uint8_t> opaque, on, off;
 	if (!capture("opaque", opaque)) return false;
 	auto& library = runner.GetRenderAssetLibrary();
-	const auto* source = library.LoadMaterial(glassMeta->guid);
+	auto graph = CreateDefaultSurfaceShaderGraph("GlassPreview");
+	graph.surfaceMode = ShaderGraphSurfaceMode::Transparent;
+	const auto setInput = [&](uint32_t slot, ShaderGraphValueType type, MaterialParameterValue value) {
+		std::erase_if(graph.links, [&](const auto& link) { return link.inputNode == graph.outputNode && link.inputSlot == slot; });
+		const auto id = Engine::UUID::New();
+		graph.nodes.emplace_back(ShaderGraphNode{ .id = id, .kind = ShaderGraphNodeKind::Constant, .valueType = type, .value = value });
+		graph.links.emplace_back(ShaderGraphLink{ .id = Engine::UUID::New(), .outputNode = id, .inputNode = graph.outputNode, .inputSlot = slot });
+	};
+	setInput(0, ShaderGraphValueType::Color, { Color4(0.24f, 0.52f, 0.8f, 1.0f) });
+	setInput(6, ShaderGraphValueType::Float, { 0.2f });
+	setInput(8, ShaderGraphValueType::Float, { 1.0f });
+
+	const auto refractionID = Engine::UUID::New();
+	const auto refractionNode = Engine::UUID::New();
+	graph.parameters.emplace_back(ShaderGraphParameter{ .id = refractionID, .name = "Refraction",
+		.type = ShaderGraphValueType::Boolean, .defaultValue = { true } });
+	graph.nodes.emplace_back(ShaderGraphNode{ .id = refractionNode, .kind = ShaderGraphNodeKind::Parameter,
+		.parameterID = refractionID, .valueType = ShaderGraphValueType::Boolean });
+	graph.links.emplace_back(ShaderGraphLink{ .id = Engine::UUID::New(), .outputNode = refractionNode,
+		.inputNode = graph.outputNode, .inputSlot = 10 });
+
+	EditorPanelContext panel;
+	panel.renderPipeline = &runner;
+	panel.graphicsCore = &graphics;
+	EditorToolContext tool;
+	tool.panelContext = &panel;
+	tool.toolContext.assetDatabase = &database;
+	const AssetID graphID = AssetID::New();
+	const auto previewGraphID = ShaderGraphArtifactCache::MakeDerivedID(graphID, 0x5052455649455747ull);
+	const auto artifactRoot = RuntimePaths::GetLibraryPath("ShaderGraph") / ToString(previewGraphID);
+	const ScopedCleanup removeArtifacts([&]() noexcept {
+		std::error_code error;
+		std::filesystem::remove_all(artifactRoot, error);
+	});
+	AssetID materialID;
+	std::vector<ShaderGraphDiagnostic> diagnostics;
+	std::string status;
+	if (!ShaderGraphPublication::CompileAndPublishPreview(tool, database, graph, graphID, materialID, diagnostics, status)) {
+		std::cerr << "Glass preview compilation failed: " << status << '\n';
+		return false;
+	}
+	const auto* source = library.LoadMaterial(materialID);
 	if (!source) return false;
 	MaterialAsset glass = *source;
-	const auto records = glass.parameters.GetRecords();
-	const auto toggle = std::find_if(records.begin(), records.end(), [](const auto& record) {
-		return record.namedValue.first == "屈折";
-	});
-	if (toggle == records.end()) return false;
-	const auto toggleID = toggle->id;
+	const auto toggleID = MaterialParameterID::FromUUID(refractionID);
 	world.GetComponent<MeshRendererComponent>(subject).material = glass.guid;
 	world.MarkComponentModified<MeshRendererComponent>(subject);
 	for (bool enabled : {true, false}) {
-		glass.parameters.Set(toggleID, "屈折", MaterialParameterSemantic::None, {.value = enabled});
+		glass.parameters.Set(toggleID, "Refraction", MaterialParameterSemantic::None, {.value = enabled});
 		library.RegisterDerivedMaterial(glass);
 		if (!capture(enabled ? "glass-on" : "glass-off", enabled ? on : off)) return false;
 	}
@@ -213,12 +259,16 @@ bool NEMTests::TestMaterialPreviewGPU() {
 	const Entity projector = world.CreateEntity();
 	world.AddComponent<TransformComponent>(projector);
 	auto& decal = world.AddComponent<DecalProjectorComponent>(projector);
-	decal.size = {1.5f, 1.5f, 2.2f};
+	decal.size = {1.5f, 1.5f, 1.0f};
+	decal.pivot.z = -1.0f;
 	decal.materialInstance.Set("color", MaterialParameterValue{.value = Color4(1, 0, 0, 1)});
 	std::vector<uint8_t> projected, sprite;
 	if (!capture("decal", projected)) return false;
 	const size_t center = 4 * (size / 2 + size * size / 2);
-	if (int(projected[center + 1]) + 8 >= int(opaque[center + 1])) return false;
+	if (int(projected[center + 1]) + 8 >= int(opaque[center + 1])) {
+		std::cerr << "Decal preview green: " << int(opaque[center + 1]) << " -> " << int(projected[center + 1]) << '\n';
+		return false;
+	}
 	const Entity overlay = world.CreateEntity();
 	world.AddComponent<TransformComponent>(overlay);
 	world.AddComponent<HierarchyComponent>(overlay).parent = subject;
@@ -229,5 +279,46 @@ bool NEMTests::TestMaterialPreviewGPU() {
 	request.camera.enableOrthographic = true;
 	request.camera.transform2D.pos = {-64, -64, 0};
 	if (!capture("sprite", sprite)) return false;
-	return int(sprite[center]) + 32 < int(sprite[center + 1]) && int(sprite[center + 2]) + 32 < int(sprite[center + 1]);
+	const bool green = int(sprite[center]) + 32 < int(sprite[center + 1]) && int(sprite[center + 2]) + 32 < int(sprite[center + 1]);
+	if (!green) {
+		std::cerr << "Sprite preview RGB: " << int(sprite[center]) << ',' << int(sprite[center + 1]) << ',' << int(sprite[center + 2]) << '\n';
+	}
+	if (!green) return false;
+
+	const auto spriteGraph = CreateDefaultSurfaceShaderGraph("SpriteLightingPreview", ShaderGraphTarget::Sprite,
+		ShaderGraphLightingModel::Lit);
+	const auto spriteGraphID = AssetID::New();
+	const auto spritePreviewID = ShaderGraphArtifactCache::MakeDerivedID(spriteGraphID, 0x5052455649455747ull);
+	const auto spriteArtifacts = RuntimePaths::GetLibraryPath("ShaderGraph") / ToString(spritePreviewID);
+	const ScopedCleanup removeSpriteArtifacts([&]() noexcept {
+		std::error_code error;
+		std::filesystem::remove_all(spriteArtifacts, error);
+	});
+	AssetID spriteMaterial;
+	if (!ShaderGraphPublication::CompileAndPublishPreview(tool, database, spriteGraph, spriteGraphID,
+		spriteMaterial, diagnostics, status)) {
+		std::cerr << "Sprite Lit preview compilation failed: " << status << '\n';
+		return false;
+	}
+	const Entity sourceLight = world.CreateEntity();
+	world.AddComponent<TransformComponent>(sourceLight);
+	world.AddComponent<Light2DComponent>(sourceLight).color = Color4(0.0f, 1.0f, 0.0f, 1.0f);
+	auto& litSprite = world.GetComponent<SpriteRendererComponent>(overlay);
+	litSprite.materialInstance.clear();
+	litSprite.material = spriteMaterial;
+	world.MarkComponentModified<SpriteRendererComponent>(overlay);
+	const auto checkLight = [&](const char* label) {
+		if (!capture(label, sprite)) return false;
+		const bool lit = int(sprite[center]) + 32 < int(sprite[center + 1]) &&
+			int(sprite[center + 2]) + 32 < int(sprite[center + 1]);
+		if (!lit) std::cerr << label << " RGB: " << int(sprite[center]) << ',' << int(sprite[center + 1]) << ',' <<
+			int(sprite[center + 2]) << '\n';
+		return lit;
+	};
+	if (!checkLight("Sprite Lit")) return false;
+	world.RemoveComponent<SpriteRendererComponent>(overlay);
+	auto& plane = world.AddComponent<PrimitiveRendererComponent>(overlay);
+	plane.material = spriteMaterial;
+	plane.plane.size = {48.0f, 48.0f};
+	return checkLight("Primitive2D Lit");
 }

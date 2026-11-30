@@ -15,7 +15,7 @@ namespace Engine {
 	//	Managed ABI定数
 	//============================================================================
 	// NativeとManagedを同じ版で接続する
-	inline constexpr uint32_t kManagedABIVersion = 74;
+	inline constexpr uint32_t kManagedABIVersion = 75;
 
 	// Nativeが提供する機能bit
 	enum class ManagedCapability : uint64_t {
@@ -511,6 +511,8 @@ namespace Engine {
 		using CopyParticleModuleDefaultsCallback = int32_t(__cdecl*)(const char*, char*, int32_t);
 		using CopyRuntimeSettingsCallback = int32_t(__cdecl*)(int32_t, char*, int32_t);
 		using ChangeRuntimeSettingsCallback = int32_t(__cdecl*)(int32_t, const char*, int32_t);
+		using ManageRendererMaterialAssetCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, int32_t, ManagedAssetGUID*);
+		using TransferRendererPropertyBlockCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, int32_t, char*, int32_t);
 		using CopyTextAssetBytesCallback = int32_t(__cdecl*)(ManagedAssetGUID, uint8_t*, int32_t);
 		//--------- variables ----------------------------------------------------
 

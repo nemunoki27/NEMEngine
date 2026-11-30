@@ -175,7 +175,13 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 		bool hasSkinnedSource = meshResource->isSkinned && work.meshBackend->FindSkinnedVertexSource(
 															   src.world, src.entity, src.meshAssetID, skinnedSource);
 
-		// ホットリロードで世代が変わったら、このメッシュの旧世代BLASを破棄してから作り直す
+		if (!hasSkinnedSource && work.meshBackend->ResolveClothVertices(work.graphicsCore, src.world, src.entity,
+		*meshResource, skinnedSource)) {
+		hasSkinnedSource = true;
+		work.staticScene = false;
+	}
+
+	// ホットリロードで世代が変わったら、このメッシュの旧世代BLASを破棄してから作り直す
 		if (src.deformFoliage && !meshResource->isSkinned) {
 			work.staticScene = false;
 			hasSkinnedSource = DeformFoliage(src, *meshResource, work, skinnedSource);
@@ -256,7 +262,7 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				work.assetDatabase, renderState.material, DefaultMaterialSlot::Mesh));
 			// 独自頂点シェーダーの変位にはCPU上で保証できる境界がない
 			if (!material || !MaterialRenderPolicy::IsStandardSurface(*material)) work.scene.result.probeReceiversCovered_ = false;
-			if (material && material->renderState.overridesRenderer && !renderState.surfaceModeOverridden) {
+			if (material && material->renderState.overridesRenderer) {
 				renderState.surfaceMode = material->renderState.surfaceMode;
 			}
 			// 描画と同じMaterial既定値とサブメッシュ上書きを使用する
@@ -316,12 +322,27 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 
 			RaytracingGeometryShaderData geometryData{};
 			geometryData.subMeshDataIndex = subMeshDataIndex;
+			const auto firstWord = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size());
 			AppendHitMaterial(work, material, overrides, geometryData);
+			if (src.world && src.renderer && hasMesh) {
+				work.scene.cachedMeshMaterials.push_back({
+					.key = {src.world, src.entity}, .material = material ? material->guid : AssetID{},
+					.slot = subMeshIndex, .geometry = static_cast<uint32_t>(work.scene.result.sceneGeometryScratch_.size()),
+					.indexCount = importedSubMesh.indexCount, .wordOffset = firstWord,
+					.wordCount = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size()) - firstWord,
+					.revision = src.world->GetMeshMaterialRevision(src.entity), .hasFoliageOverrides = usesFoliageMaterial
+				});
+			}
 			geometryData.indexOffset = importedSubMesh.indexOffset;
 			geometryData.pickRecordIndex = static_cast<uint32_t>(work.scene.result.scenePickRecords_.size() - 1);
 			RaytracingGeometryBounds bounds;
 			bounds.center = importedSubMesh.boundsCenter;
 			bounds.radius = importedSubMesh.boundsRadius;
+			if (skinnedSource.clothBounds.w >= 0.0f) {
+				const auto& cloth = skinnedSource.clothBounds;
+				bounds.center = {cloth.x, cloth.y, cloth.z};
+				bounds.radius = cloth.w;
+			}
 			MeshBoundsUtility::TransformSphere(localMatrix, bounds.center, bounds.radius);
 			geometryData.boundsSphere = {bounds.center.x, bounds.center.y, bounds.center.z, bounds.radius};
 			work.scene.result.sceneGeometryScratch_.emplace_back(geometryData);

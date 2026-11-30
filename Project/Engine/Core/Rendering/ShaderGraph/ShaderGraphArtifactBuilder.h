@@ -23,7 +23,7 @@ namespace Engine::ShaderGraphArtifactBuilder {
 		const std::vector<Engine::ShaderParameterMetadata>& parameters);
 	// RayTracing Shaderの構成を作成する
 	Engine::ShaderAsset MakeRayTracingShader(std::string_view name, Engine::AssetID shaderID, const std::filesystem::path& path,
-		const std::vector<Engine::ShaderParameterMetadata>& parameters, bool renderFeature);
+		const std::vector<Engine::ShaderParameterMetadata>& parameters);
 	// 基底PipelineへGraph設定を反映する
 	bool MakeGraphPipeline(const Engine::ShaderGraphAsset& graph, const Engine::ShaderGraphCompileOutput& compileOutput,
 		Engine::AssetID graphID, bool transparent, Engine::AssetDatabase* database, Engine::RenderPipelineAsset& outPipeline,

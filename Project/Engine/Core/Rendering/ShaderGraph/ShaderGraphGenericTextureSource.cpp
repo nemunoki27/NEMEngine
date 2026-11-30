@@ -41,14 +41,13 @@ std::string Engine::ShaderGraphStageSource::BuildGenericTextureFunctions(const S
 	source += "\treturn float4(width, height, width == 0 ? 0.0 : rcp(float(width)), height == 0 ? 0.0 : rcp(float(height)));\n}\n";
 	source += R"hlsl(
 float2 ShaderGraphFlipbook(float2 uv, float width, float height, float tile, float2 invert) {
-	float2 count = max(floor(float2(width, height)), 1.0);
-	tile = floor(tile + 1e-5);
-	tile -= floor(tile / (count.x * count.y)) * count.x * count.y;
-	float row = floor(tile / count.x);
-	float column = tile - row * count.x;
-	if (0.5 < invert.x) { column = count.x - 1.0 - column; }
-	if (0.5 < invert.y) { row = count.y - 1.0 - row; }
-	return (uv + float2(column, row)) / count;
+	tile = floor(fmod(tile + 1e-5, width * height));
+	float2 tileSize = 1.0 / float2(width, height);
+	float row = floor((tile + 0.5) * tileSize.x);
+	float column = tile - row * width;
+	if (0.5 < invert.x) { column = width - 1.0 - column; }
+	if (0.5 < invert.y) { row = height - 1.0 - row; }
+	return (uv + float2(column, row)) * tileSize;
 }
 
 float2 ShaderGraphRadialShear(float2 uv, float2 center, float2 strength, float2 offset) {

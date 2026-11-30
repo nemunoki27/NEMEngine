@@ -23,14 +23,43 @@
 
 using namespace Engine::ShaderGraphArtifactBuilder;
 
+namespace {
+
+	bool SharesSpritePasses(const Engine::ShaderGraphAsset& graph) {
+
+		return graph.domain == Engine::ShaderGraphDomain::Surface && Engine::IsShaderGraphSpriteTarget(graph.target);
+	}
+
+	Engine::ShaderGraphTarget AlternateSpriteTarget(Engine::ShaderGraphTarget target) {
+
+		return target == Engine::ShaderGraphTarget::Sprite ? Engine::ShaderGraphTarget::Primitive2D : Engine::ShaderGraphTarget::Sprite;
+	}
+}
+
 //============================================================================
 //	ShaderGraphArtifactCache classMethods
 //============================================================================
 bool Engine::ShaderGraphArtifactCache::Compile(const ShaderGraphAsset& graph, AssetID graphID, ShaderGraphArtifact& outArtifact,
 	AssetDatabase* database, std::vector<ShaderGraphDiagnostic>* diagnostics, bool includeEditorPicking) {
 
+	ShaderGraphArtifact artifact;
+	if (!CompileTarget(graph, graphID, artifact, database, diagnostics, includeEditorPicking)) return false;
+	if (SharesSpritePasses(graph)) {
+		auto alternateGraph = graph;
+		alternateGraph.target = AlternateSpriteTarget(graph.target);
+		artifact.alternate2D = std::make_unique<ShaderGraphArtifact>();
+		if (!CompileTarget(alternateGraph, graphID, *artifact.alternate2D, database, diagnostics, includeEditorPicking)) return false;
+	}
+	outArtifact = std::move(artifact);
+	return true;
+}
+
+bool Engine::ShaderGraphArtifactCache::CompileTarget(const ShaderGraphAsset& graph, AssetID graphID, ShaderGraphArtifact& outArtifact,
+	AssetDatabase* database, std::vector<ShaderGraphDiagnostic>* diagnostics, bool includeEditorPicking) {
+
 	// 成功するまで呼出し元の成果物を維持
 	ShaderGraphArtifact artifact;
+	artifact.target = graph.target;
 	if (diagnostics) {
 		diagnostics->clear();
 	}
@@ -131,26 +160,6 @@ bool Engine::ShaderGraphArtifactCache::Compile(const ShaderGraphAsset& graph, As
 		outArtifact = std::move(artifact);
 		return true;
 	}
-	// RayTracingの構成を作る
-	if (graph.domain == ShaderGraphDomain::RayTracingEffect) {
-		if (artifact.compileOutput.rayTracingHLSL.empty()) {
-			return fail("RayTracingパスのソースが生成されていません");
-		}
-		queueSource(artifact.rayTracingPath, artifact.compileOutput.rayTracingHLSL);
-		artifact.rayTracingShaderID = MakeDerivedID(graphID, 0x5241594645415455ull);
-		artifact.rayTracingShader = MakeRayTracingShader(graph.name + "RayTracingFeature", artifact.rayTracingShaderID,
-			artifact.rayTracingPath, artifact.compileOutput.parameters, true);
-		if (!MakeRayTracingPipeline(
-				graph, artifact.compileOutput, graphID, database, artifact.rayTracingPipeline, artifact.rayTracingPipelineID)) {
-			return fail("RayTracingパスの基底パイプラインを読み込めません");
-		}
-		if (!publishArtifact()) {
-			return false;
-		}
-		Logger::Output(LogType::Engine, "[ShaderGraph] コンパイル完了 graph={} target=RayTracingFeature shader={}",
-			ToString(graphID), ToString(outArtifact.rayTracingShaderID));
-		return true;
-	}
 	// 描画PassのShaderソースを保存する
 	queueSource(artifact.surfacePath, artifact.compileOutput.surfaceHLSL);
 	queueSource(artifact.opaquePixelPath, artifact.compileOutput.opaquePixelHLSL);
@@ -165,7 +174,7 @@ bool Engine::ShaderGraphArtifactCache::Compile(const ShaderGraphAsset& graph, As
 		queueSource(artifact.rayTracingPath, artifact.compileOutput.rayTracingHLSL);
 		artifact.rayTracingShaderID = MakeDerivedID(graphID, 0x5241595452414345ull ^ static_cast<uint64_t>(graph.target));
 		artifact.rayTracingShader = MakeRayTracingShader(graph.name + "RayTracing", artifact.rayTracingShaderID,
-			artifact.rayTracingPath, artifact.compileOutput.parameters, false);
+			artifact.rayTracingPath, artifact.compileOutput.parameters);
 		if (!MakeRayTracingPipeline(
 				graph, artifact.compileOutput, graphID, database, artifact.rayTracingPipeline, artifact.rayTracingPipelineID)) {
 			return fail("RayTracingパスの基底パイプラインを読み込めません");
@@ -260,7 +269,7 @@ bool Engine::ShaderGraphArtifactCache::Compile(const ShaderGraphAsset& graph, As
 			});
 		}
 	} else if (hasVertexGraph &&
-			   (graph.target == ShaderGraphTarget::Primitive3D || graph.target == ShaderGraphTarget::Primitive2D)) {
+			   (graph.target == ShaderGraphTarget::Primitive3D || IsShaderGraphSpriteTarget(graph.target))) {
 
 		appendGeneratedGeometryStages(artifact.opaqueShader);
 		appendGeneratedGeometryStages(artifact.transparentShader);
@@ -282,7 +291,7 @@ bool Engine::ShaderGraphArtifactCache::Compile(const ShaderGraphAsset& graph, As
 										 ? BuiltinAssets::Pipelines::SpriteOutlineMask
 										 : BuiltinAssets::Pipelines::Primitive2DOutlineMask;
 		if (!MakeGraphPipeline(graph, artifact.compileOutput, graphID, false, database, artifact.outlinePipeline,
-				artifact.outlinePipelineID, basePipeline, 0x4f55544c494e4551ull, "OutlinePipeline")) {
+				artifact.outlinePipelineID, basePipeline, 0x4f55544c494e4551ull ^ static_cast<uint64_t>(graph.target), "OutlinePipeline")) {
 			return fail("Outlineパスの基底パイプラインを読み込めません");
 		}
 	}
@@ -323,7 +332,19 @@ void Engine::ShaderGraphArtifactCache::ApplyToMaterial(const ShaderGraphArtifact
 Engine::ShaderGraphArtifact Engine::ShaderGraphArtifactCache::DescribeReferences(
 	const ShaderGraphAsset& graph, AssetID graphID) {
 
+	auto artifact = DescribeTarget(graph, graphID);
+	if (SharesSpritePasses(graph)) {
+		auto alternateGraph = graph;
+		alternateGraph.target = AlternateSpriteTarget(graph.target);
+		artifact.alternate2D = std::make_unique<ShaderGraphArtifact>(DescribeTarget(alternateGraph, graphID));
+	}
+	return artifact;
+}
+
+Engine::ShaderGraphArtifact Engine::ShaderGraphArtifactCache::DescribeTarget(const ShaderGraphAsset& graph, AssetID graphID) {
+
 	ShaderGraphArtifact artifact;
+	artifact.target = graph.target;
 	const auto derived = [&](uint64_t discriminator) { return MakeDerivedID(graphID, discriminator); };
 	const auto target = static_cast<uint64_t>(graph.target);
 	if (graph.domain == ShaderGraphDomain::Surface && graph.target == ShaderGraphTarget::Decal) return artifact;
@@ -331,12 +352,6 @@ Engine::ShaderGraphArtifact Engine::ShaderGraphArtifactCache::DescribeReferences
 	if (graph.domain == ShaderGraphDomain::PostProcess) {
 		artifact.computePipelineID = derived(0x504f535450495045ull);
 		artifact.computeShaderID = derived(0x504f535450524f43ull);
-		return artifact;
-	}
-	// RayTracingの構成を作る
-	if (graph.domain == ShaderGraphDomain::RayTracingEffect) {
-		artifact.rayTracingPipelineID = derived(0x5241595452414350ull);
-		artifact.rayTracingShaderID = derived(0x5241594645415455ull);
 		return artifact;
 	}
 	if (graph.target == ShaderGraphTarget::Particle || graph.target == ShaderGraphTarget::Trail) {
@@ -348,7 +363,7 @@ Engine::ShaderGraphArtifact Engine::ShaderGraphArtifactCache::DescribeReferences
 	artifact.transparentShaderID = derived(0x5452414e535f5053ull ^ target);
 	if (graph.target == ShaderGraphTarget::Sprite || graph.target == ShaderGraphTarget::Primitive2D) {
 
-		artifact.outlinePipelineID = derived(0x4f55544c494e4551ull);
+		artifact.outlinePipelineID = derived(0x4f55544c494e4551ull ^ target);
 		artifact.outlineShaderID = derived(0x4f55544c494e4550ull ^ target);
 	}
 	// Meshの深度と選択Shaderを構成する

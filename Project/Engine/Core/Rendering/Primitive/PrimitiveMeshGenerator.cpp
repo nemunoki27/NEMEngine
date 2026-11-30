@@ -50,10 +50,10 @@ namespace {
 			FiniteOr(value.z, fallback.z));
 	}
 
-	Engine::PrimitiveRendererComponent NormalizeFiniteParameters(
-		const Engine::PrimitiveRendererComponent& renderer) {
+	Engine::PrimitiveMeshShape NormalizeFiniteParameters(
+		const Engine::PrimitiveMeshShape& renderer) {
 
-		Engine::PrimitiveRendererComponent result = renderer;
+		Engine::PrimitiveMeshShape result = renderer;
 		switch (renderer.type) {
 		case Engine::PrimitiveType::Plane:
 			result.plane.size = FiniteOr(renderer.plane.size,
@@ -112,11 +112,11 @@ int32_t Engine::PrimitiveMeshGenerator::ClampCylinderHeightDivide(int32_t value)
 	return (divide & 1) != 0 && divide < kMaxPrimitiveDivide ? divide + 1 : divide;
 }
 
-void Engine::PrimitiveMeshGenerator::Generate(const PrimitiveRendererComponent& renderer, PrimitiveMeshData& out) {
+void Engine::PrimitiveMeshGenerator::Generate(const PrimitiveMeshShape& renderer, PrimitiveMeshData& out) {
 
 	out.vertices.clear();
 	out.indices.clear();
-	const PrimitiveRendererComponent normalized = NormalizeFiniteParameters(renderer);
+	const PrimitiveMeshShape normalized = NormalizeFiniteParameters(renderer);
 
 	switch (normalized.type) {
 	case PrimitiveType::Plane:
@@ -201,16 +201,16 @@ void Engine::PrimitiveMeshGenerator::ComputeTangents(PrimitiveMeshData& out) {
 	}
 }
 
-uint64_t Engine::PrimitiveMeshGenerator::ComputeHash(const PrimitiveRendererComponent& renderer) {
+uint64_t Engine::PrimitiveMeshGenerator::ComputeHash(const PrimitiveMeshShape& renderer) {
 
 	return ComputeHash(ComputeKey(renderer));
 }
 
 Engine::PrimitiveGeometryKey Engine::PrimitiveMeshGenerator::ComputeKey(
-	const PrimitiveRendererComponent& renderer) {
+	const PrimitiveMeshShape& renderer) {
 
 	PrimitiveGeometryKey key{};
-	const PrimitiveRendererComponent normalized = NormalizeFiniteParameters(renderer);
+	const PrimitiveMeshShape normalized = NormalizeFiniteParameters(renderer);
 	const auto appendInt = [&key](int32_t value) {
 
 		key.values[key.valueCount++] = static_cast<uint32_t>(value);

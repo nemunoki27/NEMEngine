@@ -173,6 +173,7 @@ bool RenderPipelineRunner::RenderEntityPreview(
 	auto* meshBackend = dynamic_cast<MeshRenderBackend*>(meshBackendBase);
 	if (meshBackend && !meshAssets.empty()) {
 
+		meshBackend->RequestProceduralMeshes(graphicsCore, preparation.renderBatch_, meshAssets);
 		meshBackend->RequestMeshes(graphicsCore, *request.assetDatabase, meshAssets);
 		// 非同期読込中は完了扱いにせず、呼び出し側へ次フレームの再描画を要求させる
 		if (!meshBackend->AreMeshesReady(meshAssets)) {

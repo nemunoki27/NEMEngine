@@ -1,4 +1,9 @@
 #include "MeshRenderBackend.h"
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
+#include <Engine/Core/Rendering/Materials/MaterialPaintPreview.h>
+
+#include <algorithm>
+#include <optional>
 #include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 #include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 
@@ -128,7 +133,7 @@ void Engine::RuntimeRenderPreloader::PrepareHiddenMeshPipelines(GraphicsCore& gr
 		const auto id = resolver.ResolveORDefault(*draw.assetDatabase, state.material, DefaultMaterialSlot::Mesh);
 		const auto* material = assets.LoadMaterial(id);
 		if (!material) return;
-		if (material->renderState.overridesRenderer && !state.surfaceModeOverridden) state.surfaceMode = material->renderState.surfaceMode;
+		if (material->renderState.overridesRenderer) state.surfaceMode = material->renderState.surfaceMode;
 		const bool transparent = state.surfaceMode == MaterialSurfaceMode::Transparent;
 		draw.passKind = transparent ? MaterialPassKind::Transparent : MaterialPassKind::Draw;
 		BackendDrawCommon::ResolvedMaterialPass pass;
@@ -260,7 +265,7 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 				resources->UploadBatchData(context, *context.batch,
 					outPrepared.items, *outPrepared.gpuMesh);
 			} else {
-				resources->RefreshMaterialColors();
+				resources->RefreshMaterialParameters();
 				if ((resources->ContainsFoliage() && it->second.lastUsedFrame != frameIndex_) || it->second.transformRevision != context.batch->GetSourceTransformRevision()) {
 					resources->RefreshBatchTransforms(outPrepared.items);
 				}
@@ -315,7 +320,7 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 				it->second.persistent = !resources->UsesFallbackTexture();
 			} else {
 				FrameProfiler::GetInstance().AddMeshUpdate(0, 0, 0, 1, 0);
-				resources->RefreshMaterialColors();
+				resources->RefreshMaterialParameters();
 				if ((resources->ContainsFoliage() && it->second.lastUsedFrame != frameIndex_) || it->second.renderRevision != renderRevision || it->second.transformRevision != transformRevision) {
 					resources->RefreshBatchTransforms(outPrepared.items);
 				}
@@ -369,14 +374,35 @@ bool Engine::MeshRenderBackend::PrepareBatch(const RenderDrawContext& context,
 		return false;
 	}
 
+	const auto* front = outPrepared.items.front();
+	bool forceVertex = false;
+	if (IsProceduralMeshID(outPrepared.batchMesh)) {
+		// ペイントの面番号を生成時のインデックス順に保つ
+		forceVertex = std::ranges::any_of(outPrepared.items, [](const RenderItem* item) {
+			return item->world && (item->world->HasComponent<MaterialPaintComponent>(item->entity) ||
+				HasMaterialPaintPreview(*item->world, item->entity));
+		});
+		SkinnedVertexSource clothSource{};
+		if (ResolveClothVertices(*context.graphicsCore, front->world, front->entity, *outPrepared.gpuMesh, clothSource)) {
+			outPrepared.clothVertices = clothSource.resource;
+			outPrepared.clothVertexDescriptor = clothSource.srvIndex;
+			forceVertex = true;
+		}
+	}
+	std::optional<RenderDrawContext> vertexContext;
+	if (forceVertex && !context.forceVertexMeshVariant) {
+		vertexContext = context;
+		vertexContext->forceVertexMeshVariant = true;
+	}
+
 	// パイプライン取得と同時に解決済みバリアントを受け取り、パイプラインアセットの再ロードとバリアント再解決を避ける
 	outPrepared.pipelineState = BackendDrawCommon::ResolveGraphicsPipeline(
-		context, *resolvedPass.pass, &outPrepared.variant);
+		vertexContext ? *vertexContext : context, *resolvedPass.pass, &outPrepared.variant);
 	if (!outPrepared.pipelineState) {
 		return false;
 	}
 	// 標準PBRでAlphaClipが必ず通る場合だけ位置専用の既存深度パスを使う
-	if (context.passKind == MaterialPassKind::ZPrepass &&
+	if (!outPrepared.clothVertices && context.passKind == MaterialPassKind::ZPrepass &&
 		outPrepared.items.front()->surfaceMode == MaterialSurfaceMode::Opaque &&
 		resolvedPass.materialID == BuiltinAssets::Materials::DefaultMesh &&
 		resolvedPass.pass->pipeline == BuiltinAssets::Pipelines::DefaultMeshPBRDepth &&

@@ -40,7 +40,7 @@ namespace {
 	}
 	// BlendModeとMRT数からD3D12_BLEND_DESCを生成する
 	D3D12_BLEND_DESC MakeBlendDesc(ID3D12Device* device, BlendMode mode,
-		const DXGI_FORMAT* rtvFormats, UINT mrtCount, bool disableNormalBlending) {
+		const DXGI_FORMAT* rtvFormats, UINT mrtCount, bool disableNormalBlending, bool useShaderGraphBlend) {
 
 		D3D12_BLEND_DESC desc{};
 		desc.IndependentBlendEnable = (1 < mrtCount) ? TRUE : FALSE;
@@ -49,6 +49,12 @@ namespace {
 		D3D12_RENDER_TARGET_BLEND_DESC blendDesc{};
 		BlendState blendState;
 		blendState.Create(mode, blendDesc, disableNormalBlending);
+		if (useShaderGraphBlend && mode == BlendMode::Add) {
+			blendDesc.DestBlendAlpha = D3D12_BLEND_ONE;
+		} else if (useShaderGraphBlend && mode == BlendMode::Multiply) {
+			blendDesc.SrcBlendAlpha = D3D12_BLEND_ZERO;
+			blendDesc.DestBlendAlpha = D3D12_BLEND_ONE;
+		}
 		for (UINT i = 0; i < mrtCount; ++i) {
 
 			// MRTのフォーマットがブレンド可能かチェック
@@ -213,7 +219,7 @@ bool Engine::PipelineStateBuilder::BuildGraphics(PipelineState& state, ID3D12Dev
 				continue;
 			}
 			pipelineDesc.BlendState = desc.blendOverride ? *desc.blendOverride :
-				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending);
+				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending, desc.useShaderGraphBlend);
 
 			// パイプラインステートオブジェクトの生成
 			HRESULT hr = StartupProfiler::Measure(StartupProfiler::Stage::GraphicsPSO, [&] {
@@ -278,7 +284,7 @@ bool Engine::PipelineStateBuilder::BuildGraphics(PipelineState& state, ID3D12Dev
 				continue;
 			}
 			pipelineDesc.BlendState = desc.blendOverride ? *desc.blendOverride :
-				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending);
+				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending, desc.useShaderGraphBlend);
 
 			// ストリームの生成
 			CD3DX12_PIPELINE_MESH_STATE_STREAM pipelineStream = CD3DX12_PIPELINE_MESH_STATE_STREAM(pipelineDesc);

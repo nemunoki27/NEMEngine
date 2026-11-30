@@ -9,5 +9,6 @@ namespace Engine {
 
 	// 編集中のストロークだけを描画に反映する
 	void SetMaterialPaintPreview(const ECSWorld& world, Entity entity, const MaterialPaintComponent& component);
+	bool HasMaterialPaintPreview(const ECSWorld& world, Entity entity);
 	void ClearMaterialPaintPreviews(const ECSWorld& world);
 }

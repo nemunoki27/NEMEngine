@@ -38,6 +38,7 @@ namespace Engine {
 		void BeginFrame(GraphicsCore& graphicsCore);
 		// 指定メッシュIDの読み込みを要求
 		void RequestMesh(AssetDatabase& assetDatabase, AssetID meshAssetID);
+		void RequestProceduralMesh(AssetID meshAssetID, const PrimitiveMeshShape& shape);
 		// 旧Meshを保持して再インポートし、成功後に差し替える
 		void RequestReload(AssetID meshAssetID);
 		// 読み込み待ちのメッシュアセットがあればGPUにアップロードする

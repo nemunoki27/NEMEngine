@@ -13,6 +13,8 @@
 #include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEditOperations.h>
 #include <Engine/Editor/UI/ImGui/ImGuiEnum.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphNodeRegistry.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphCompiler.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphReachability.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
 // c++
@@ -58,17 +60,66 @@ namespace {
 		for (const auto& descriptor : ShaderGraphNodeRegistry::GetDescriptors()) {
 			for (unsigned char value : descriptor.name) if (127 < value) return false;
 			for (unsigned char value : descriptor.category) if (127 < value) return false;
+			for (auto ports : {descriptor.inputs, descriptor.outputs}) {
+				for (const auto& port : ports) {
+					if (port.name.empty()) return false;
+					for (unsigned char value : port.name) if (127 < value) return false;
+				}
+			}
 			if (descriptor.category == "Math") return false;
 			if (descriptor.category.starts_with("Math/")) categories.insert(descriptor.category.substr(5));
 		}
 		for (const auto category : {"Basic", "Advanced", "Trigonometry", "Interpolation", "Range", "Rounding", "Wave"}) {
 			if (!categories.erase(category)) return false;
 		}
+		for (const auto kind : {ShaderGraphNodeKind::SceneColor, ShaderGraphNodeKind::SceneDepth, ShaderGraphNodeKind::SceneNormal,
+			ShaderGraphNodeKind::ScenePosition, ShaderGraphNodeKind::SceneMaterial, ShaderGraphNodeKind::SceneEmissive, ShaderGraphNodeKind::SceneFlags}) {
+			if (GetShaderGraphInputName(kind, 0) != "UV") return false;
+		}
+		if (GetShaderGraphInputName(ShaderGraphNodeKind::Step, 0) != "Edge" ||
+			GetShaderGraphInputName(ShaderGraphNodeKind::Reflect, 1) != "Normal") return false;
 		const MaterialParameterValue vector{.value = Vector4(.2f, .4f, .6f, .8f)};
 		const MaterialParameterValue color{.value = Color4(.2f, .4f, .6f, .8f)};
 		const auto converted = ShaderGraphEditOperations::GetColorValue(vector);
 		return categories.empty() && converted.r == .2f && converted.g == .4f && converted.b == .6f &&
 			converted.a == .8f && ShaderGraphEditOperations::GetVector4Value(color) == Vector4(.2f, .4f, .6f, .8f);
+	}
+
+	bool CheckRedirect() {
+
+		auto graph = CreateDefaultPostProcessShaderGraph("RedirectTest");
+		if (graph.links.size() != 1) return false;
+		graph.nodes.back().kind = ShaderGraphNodeKind::SceneMaterial;
+		graph.links.front().outputSlot = 1;
+		const auto original = graph.links.front();
+		const auto direct = ShaderGraphCompiler::Compile(graph, "RedirectTest.hlsli");
+		if (!direct.Succeeded()) return false;
+		const auto first = ShaderGraphEditOperations::InsertRedirect(graph, original.id, {120.0f, 80.0f});
+		const auto second = ShaderGraphEditOperations::InsertRedirect(graph, original.id, {150.0f, 90.0f});
+		if (!first || !second || graph.links.size() != 3 || graph.links.front().outputNode != second ||
+			!ShaderGraphEditOperations::WouldCreateCycle(graph, first, second) ||
+			ShaderGraphEditOperations::WouldCreateCycle(graph, graph.outputNode, second)) return false;
+
+		ShaderGraphAsset restored;
+		if (!FromJson(ToJson(graph), restored) || restored.nodes.back().kind != ShaderGraphNodeKind::Redirect ||
+			restored.nodes.back().position != Vector2(150.0f, 90.0f)) return false;
+		const auto compiled = ShaderGraphCompiler::Compile(restored, "RedirectTest.hlsli");
+		if (!compiled.Succeeded() || compiled.computeHLSL != direct.computeHLSL) return false;
+
+		// 複数の接続先で出力スロットを引き継ぎ、切断時は既定入力へ戻す
+		const Engine::UUID consumer{12345};
+		restored.nodes.push_back({.id = consumer, .kind = ShaderGraphNodeKind::Add});
+		restored.links.push_back({Engine::UUID::New(), second, 0, consumer, 1});
+		auto flattened = restored;
+		std::vector<ShaderGraphDiagnostic> diagnostics;
+		if (!ShaderGraphReachability::ResolveRedirects(flattened, diagnostics) || flattened.links.size() != 2 ||
+			flattened.links.back().outputNode != original.outputNode || flattened.links.back().outputSlot != original.outputSlot ||
+			flattened.links.back().inputSlot != 1) return false;
+		std::erase_if(restored.links, [&](const ShaderGraphLink& link) { return link.inputNode == first; });
+		auto disconnected = restored;
+		if (!ShaderGraphReachability::ResolveRedirects(disconnected, diagnostics) || !disconnected.links.empty()) return false;
+		restored.links.push_back({Engine::UUID::New(), second, 0, first, 0});
+		return !ShaderGraphCompiler::Compile(restored, "RedirectTest.hlsli").Succeeded();
 	}
 
 	// 実際のNode描画から数値の入力幅を調べる
@@ -88,6 +139,7 @@ namespace {
 				.value = ShaderGraphEditOperations::DefaultValueForGraphType(types[index]), .previewExpanded = false,
 			});
 		}
+		ShaderGraphNode redirect{.id = Engine::UUID{4}, .kind = ShaderGraphNodeKind::Redirect};
 		for (float scale : {1.0f, 1.5f, 2.0f}) {
 			settings.nodeTextScale = scale;
 			for (int frame = 0; frame < 3; ++frame) {
@@ -119,6 +171,14 @@ namespace {
 						}
 					}
 				}
+				ed::SetNodePosition(ed::NodeId(redirect.id.value), ImVec2(560, 30));
+				drawer.DrawNode(redirect);
+				unsigned int redirectPins = 0;
+				for (const auto& [id, pin] : drawer.GetPinAddresses()) {
+					if (pin.node == redirect.id && pin.slot == 0) redirectPins |= pin.input ? 1 : 2;
+				}
+				if (redirectPins != 3) valid = false;
+				drawer.ClearPins();
 				ed::Suspend();
 				drawer.DrawPopup();
 				ed::Resume();
@@ -276,7 +336,7 @@ namespace {
 
 bool NEMTests::TestShaderGraphEditorUI() {
 
-	if (!RunTest("ShaderGraphEditorLabels", CheckLabels)) return false;
+	if (!RunTest("ShaderGraphEditorLabels", CheckLabels) || !RunTest("ShaderGraphRedirect", CheckRedirect)) return false;
 	ImGuiTestFixture fixture;
 	return RunTest("ShaderGraphNodeWidths", [&] { return CheckNodeWidths(fixture); }) &&
 		RunTest("ShaderGraphColorTooltip", [&] { return CheckColorTooltip(fixture); }) &&

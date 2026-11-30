@@ -37,6 +37,7 @@ namespace Engine {
 		void RemoveNode(UUID nodeID);
 		// 描画対象に合わせて出力と接続を更新する
 		bool ChangeTarget(ShaderGraphTarget target);
+		bool ChangeLightingModel(ShaderGraphLightingModel lighting);
 		void CaptureHistory();
 		void Commit();
 		bool Undo();

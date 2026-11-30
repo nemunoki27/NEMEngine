@@ -110,13 +110,9 @@ namespace Engine::ShaderGraphArtifactBuilder {
 
 	// RayTracing Shaderの構成を作成する
 	Engine::ShaderAsset MakeRayTracingShader(std::string_view name, Engine::AssetID shaderID, const std::filesystem::path& path,
-		const std::vector<Engine::ShaderParameterMetadata>& parameters, bool renderFeature) {
+		const std::vector<Engine::ShaderParameterMetadata>& parameters) {
 
-		// 実行領域に合わせてExport順を固定する
-		constexpr std::string_view effectEntries[] = {"RenderFeatureRayGeneration", "ReflectionMiss", "ReflectionClosestHit", "ReflectionAnyHit"};
-		constexpr std::string_view surfaceEntries[] = {"ReflectionClosestHit", "ReflectionAnyHit"};
-		const std::span<const std::string_view> entries = renderFeature ? std::span<const std::string_view>(effectEntries)
-																		: std::span<const std::string_view>(surfaceEntries);
+		constexpr std::string_view entries[] = {"ReflectionClosestHit", "ReflectionAnyHit"};
 		return MakeShader(name, shaderID, path, ShaderStage::Lib, "lib_6_6", entries, parameters);
 	}
 
@@ -150,7 +146,10 @@ namespace Engine::ShaderGraphArtifactBuilder {
 			variant.rasterizer.DepthClipEnable = graph.renderState.depthClipEnable;
 			variant.depthStencil.DepthEnable = graph.renderState.depthTest;
 			variant.depthStencil.DepthWriteMask =
-				graph.renderState.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+				Engine::ResolveMaterialDepthWrite(graph.renderState.depthWriteMode,
+					Engine::IsShaderGraph3DTarget(graph.target) ? transparent :
+						graph.surfaceMode == Engine::ShaderGraphSurfaceMode::Transparent)
+				? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
 			variant.depthStencil.DepthFunc = graph.renderState.depthFunc;
 			variant.depthStencil.StencilEnable = graph.renderState.stencilEnable;
 			Engine::PipelineStaticSamplerSettings defaultSampler{};
@@ -198,20 +197,16 @@ namespace Engine::ShaderGraphArtifactBuilder {
 			if (variant.kind != Engine::PipelineVariantKind::Raytracing) {
 				continue;
 			}
-			if (graph.domain == Engine::ShaderGraphDomain::RayTracingEffect) {
-				variant.rayGenerationExports = {"RenderFeatureRayGeneration"};
-			} else {
-				for (Engine::RaytracingHitGroupDesc& hitGroup : variant.hitGroups) {
+			for (Engine::RaytracingHitGroupDesc& hitGroup : variant.hitGroups) {
 
-					if (hitGroup.closestHitExport == "ReflectionClosestHit") {
-						hitGroup.anyHitExport = "ReflectionAnyHit";
-					}
+				if (hitGroup.closestHitExport == "ReflectionClosestHit") {
+					hitGroup.anyHitExport = "ReflectionAnyHit";
 				}
 			}
 			for (const Engine::ShaderGraphSamplerBinding& sampler : compileOutput.samplers) {
 
 				D3D12_STATIC_SAMPLER_DESC graphSampler = MakeGraphSampler(sampler.settings, sampler.shaderRegister);
-				if (graph.domain == Engine::ShaderGraphDomain::Surface) graphSampler.RegisterSpace = sampler.hitRegisterSpace;
+				graphSampler.RegisterSpace = sampler.hitRegisterSpace;
 				const auto found = std::find_if(variant.staticSamplers.begin(), variant.staticSamplers.end(),
 					[&graphSampler](const D3D12_STATIC_SAMPLER_DESC& current) {
 						return current.ShaderRegister == graphSampler.ShaderRegister &&

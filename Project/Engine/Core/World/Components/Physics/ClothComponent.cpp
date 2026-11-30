@@ -3,7 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/ECS/World/PendingStorageCleanup.h>
@@ -63,6 +63,17 @@ namespace {
 bool Engine::IsClothPlane(const PrimitiveRendererComponent* renderer) {
 
 	return renderer && renderer->renderSpace == PrimitiveRenderSpace::World3D && renderer->type == PrimitiveType::Plane;
+}
+
+const Engine::PrimitiveMeshShape* Engine::FindClothShape(const ECSWorld& world, Entity owner) {
+
+	const auto* filter = world.TryGetComponentForBinding<MeshFilterComponent>(owner);
+	if (filter && filter->procedural && filter->shape.type == PrimitiveType::Plane &&
+		world.TryGetComponentForBinding<MeshRendererComponent>(owner)) {
+		return &filter->shape;
+	}
+	const auto* renderer = world.TryGetComponentForBinding<PrimitiveRendererComponent>(owner);
+	return IsClothPlane(renderer) ? renderer : nullptr;
 }
 
 void Engine::to_json(nlohmann::json& out, const ClothSettings& s) {

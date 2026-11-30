@@ -23,11 +23,11 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericInputNode(const 
 	case Kind::DielectricSpecular: {
 		const auto material = node.settings.dielectricMaterial;
 		if (material == ShaderGraphDielectricMaterial::Common) {
-			return { Type::Float, "lerp(0.034f, 0.048f, " + EmitInputCode(node, 0, Type::Float) + ")" };
+			return { Type::Float, "lerp(0.034f, 0.048f, " + MakeLiteral(MaterialParameterValue{ node.settings.dielectricRange }, Type::Float) + ")" };
 		}
 		if (material == ShaderGraphDielectricMaterial::Custom) {
-			const auto ior = EmitInputCode(node, 1, Type::Float);
-			return { Type::Float, "pow((" + ior + " - 1.0f) / (" + ior + " + 1.0f), 2.0f)" };
+			const auto ior = MakeLiteral(MaterialParameterValue{ node.settings.dielectricIndexOfRefraction }, Type::Float);
+			return { Type::Float, "(((" + ior + " - 1.0f) * (" + ior + " - 1.0f)) / ((" + ior + " + 1.0f) * (" + ior + " + 1.0f)))" };
 		}
 		switch (material) {
 		case ShaderGraphDielectricMaterial::RustedMetal: return { Type::Float, "0.030f" };

@@ -18,6 +18,7 @@ namespace Engine {
 		std::string path = "GameAssets/NewShader.shadergraph.json";
 		ShaderGraphDomain domain = ShaderGraphDomain::Surface;
 		ShaderGraphTarget target = ShaderGraphTarget::Mesh;
+		ShaderGraphLightingModel lighting = ShaderGraphLightingModel::Lit;
 	};
 
 	namespace ShaderGraphAssetAuthoring {

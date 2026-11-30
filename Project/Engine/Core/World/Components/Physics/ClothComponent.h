@@ -14,6 +14,8 @@
 
 namespace Engine {
 
+	struct PrimitiveRendererComponent;
+
 	enum class ClothPinMode : uint8_t { Edge, Corners, Fasteners };
 	enum class ClothEdge : uint8_t { Left, Right, Top, Bottom };
 
@@ -87,6 +89,7 @@ namespace Engine {
 	};
 
 	bool IsClothPlane(const PrimitiveRendererComponent* renderer);
+	const PrimitiveMeshShape* FindClothShape(const ECSWorld& world, Entity owner);
 	void from_json(const nlohmann::json& in, ClothSettings& settings);
 	void to_json(nlohmann::json& out, const ClothSettings& settings);
 	ClothRecord* TryGetCloth(ECSWorld& world, Entity owner);

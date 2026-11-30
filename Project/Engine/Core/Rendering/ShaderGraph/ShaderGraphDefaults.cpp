@@ -42,19 +42,29 @@ namespace {
 
 Engine::ShaderGraphAsset Engine::CreateDefaultSurfaceShaderGraph(std::string_view name, ShaderGraphTarget target) {
 
+	return CreateDefaultSurfaceShaderGraph(name, target,
+		IsShaderGraph3DTarget(target) ? ShaderGraphLightingModel::Lit : ShaderGraphLightingModel::Unlit);
+}
+
+Engine::ShaderGraphAsset Engine::CreateDefaultSurfaceShaderGraph(std::string_view name,
+	ShaderGraphTarget target, ShaderGraphLightingModel lighting) {
+
 	ShaderGraphAsset graph{};
 	graph.name = name.empty() ? "NewShaderGraph" : std::string(name);
 	graph.domain = ShaderGraphDomain::Surface;
 	graph.target = target;
-	if (target == ShaderGraphTarget::Particle || target == ShaderGraphTarget::Trail) {
+	const bool sprite = IsShaderGraphSpriteTarget(target);
+	if (sprite || target == ShaderGraphTarget::Particle || target == ShaderGraphTarget::Trail) {
 		graph.surfaceMode = ShaderGraphSurfaceMode::Transparent;
-		graph.renderState.depthWrite = false;
 		graph.renderState.cullMode = D3D12_CULL_MODE_NONE;
 	}
 
+	const bool lit = IsShaderGraph3DTarget(target) && lighting == ShaderGraphLightingModel::Lit;
 	ShaderGraphNode output{
 		.id = Engine::UUID::New(),
-		.kind = target == ShaderGraphTarget::Decal ? ShaderGraphNodeKind::DecalOutput : IsShaderGraph3DTarget(target) ? ShaderGraphNodeKind::SurfaceOutput : ShaderGraphNodeKind::UnlitOutput,
+		.kind = target == ShaderGraphTarget::Decal ? ShaderGraphNodeKind::DecalOutput :
+			(lit ? ShaderGraphNodeKind::SurfaceOutput :
+				(sprite && lighting == ShaderGraphLightingModel::Lit ? ShaderGraphNodeKind::SpriteLitOutput : ShaderGraphNodeKind::UnlitOutput)),
 		.position = Vector2(520.0f, 120.0f),
 	};
 	graph.outputNode = output.id;
@@ -80,7 +90,7 @@ Engine::ShaderGraphAsset Engine::CreateDefaultSurfaceShaderGraph(std::string_vie
 	addLink(baseColor, 0, output.id, 0);
 
 	if (target == ShaderGraphTarget::Decal) return graph;
-	if (IsShaderGraph3DTarget(target)) {
+	if (lit) {
 		// 法線は未接続にし、VS/MSが出力した幾何法線を使用する
 		const UUID metallic = addConstant(ShaderGraphValueType::Float, FloatValue(0.0f), Vector2(40.0f, 140.0f));
 		const UUID roughness = addConstant(ShaderGraphValueType::Float, FloatValue(0.5f), Vector2(40.0f, 230.0f));
@@ -113,35 +123,6 @@ Engine::ShaderGraphAsset Engine::CreateDefaultPostProcessShaderGraph(std::string
 	ShaderGraphNode output{
 		.id = Engine::UUID::New(),
 		.kind = ShaderGraphNodeKind::PostProcessOutput,
-		.position = Vector2(480.0f, 120.0f),
-	};
-	ShaderGraphNode sceneColor{
-		.id = Engine::UUID::New(),
-		.kind = ShaderGraphNodeKind::SceneColor,
-		.position = Vector2(80.0f, 120.0f),
-	};
-	graph.outputNode = output.id;
-	graph.nodes.emplace_back(output);
-	graph.nodes.emplace_back(sceneColor);
-	graph.links.emplace_back(ShaderGraphLink{
-		.id = Engine::UUID::New(),
-		.outputNode = sceneColor.id,
-		.outputSlot = 0,
-		.inputNode = output.id,
-		.inputSlot = 0,
-	});
-	return graph;
-}
-
-Engine::ShaderGraphAsset Engine::CreateDefaultRayTracingEffectShaderGraph(std::string_view name) {
-
-	ShaderGraphAsset graph{};
-	graph.name = name.empty() ? "NewRayTracingEffectGraph" : std::string(name);
-	graph.domain = ShaderGraphDomain::RayTracingEffect;
-
-	ShaderGraphNode output{
-		.id = Engine::UUID::New(),
-		.kind = ShaderGraphNodeKind::RayTracingOutput,
 		.position = Vector2(480.0f, 120.0f),
 	};
 	ShaderGraphNode sceneColor{

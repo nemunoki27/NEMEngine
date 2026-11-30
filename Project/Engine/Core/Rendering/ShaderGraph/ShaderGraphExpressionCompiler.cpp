@@ -8,6 +8,7 @@
 
 // c++
 #include <algorithm>
+#include <array>
 #include <utility>
 
 using namespace Engine;
@@ -171,7 +172,9 @@ std::string ShaderGraphExpressionCompiler::BuildMaterialConstantBuffer(uint32_t 
 void ShaderGraphExpressionCompiler::AppendParameterFields(std::string& source) const {
 
 	// 空の定数領域にも型を成立させる要素を残す
-	if (graph_.parameters.empty() && keywordFields_.empty()) {
+	if (UsesShaderGraphSurfaceBlend(graph_)) {
+		source += "\tuint " + std::string(kShaderGraphSurfaceBlendParameter) + ";\n";
+	} else if (graph_.parameters.empty() && keywordFields_.empty()) {
 		source += "\tuint unused;\n";
 	}
 	for (const ShaderGraphParameter& parameter : graph_.parameters) {
@@ -185,7 +188,10 @@ std::string ShaderGraphExpressionCompiler::BuildMaterialParameterGetter() const 
 
 	std::string source = "ShaderGraphParameters GetShaderGraphParameters() {\n\n"
 						 "\tShaderGraphParameters result;\n";
-	if (graph_.parameters.empty() && keywordFields_.empty()) {
+	if (UsesShaderGraphSurfaceBlend(graph_)) {
+		const std::string field(kShaderGraphSurfaceBlendParameter);
+		source += "\tresult." + field + " = " + field + ";\n";
+	} else if (graph_.parameters.empty() && keywordFields_.empty()) {
 		source += "\tresult.unused = unused;\n";
 	}
 	for (const ShaderGraphParameter& parameter : graph_.parameters) {
@@ -310,7 +316,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitBinary(const ShaderGrap
 		AddDiagnostic(node.id, "演算ノードには数値を接続してください");
 		return {};
 	}
-	const ShaderGraphValueType resultType = ComponentCount(a.type) >= ComponentCount(b.type) ? a.type : b.type;
+	const ShaderGraphValueType resultType = ResolveDynamicVectorType(std::array{a, b});
 	a = ConvertExpression(std::move(a), resultType);
 	b = ConvertExpression(std::move(b), resultType);
 	return ShaderGraphExpression{
@@ -389,14 +395,13 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitNodeExpression(const Sh
 	case ShaderGraphNodeKind::SceneFlags:
 	case ShaderGraphNodeKind::SceneNormal:
 	case ShaderGraphNodeKind::ScenePosition:
-	case ShaderGraphNodeKind::RayTrace:
 		return EmitSceneNode(node, outputSlot);
 	case ShaderGraphNodeKind::CustomFunction:
 	case ShaderGraphNodeKind::SubGraph:
 	case ShaderGraphNodeKind::SurfaceOutput:
+	case ShaderGraphNodeKind::SpriteLitOutput:
 	case ShaderGraphNodeKind::UnlitOutput:
 	case ShaderGraphNodeKind::PostProcessOutput:
-	case ShaderGraphNodeKind::RayTracingOutput:
 	case ShaderGraphNodeKind::VertexOutput:
 		return EmitCustomNode(node, outputSlot);
 	}

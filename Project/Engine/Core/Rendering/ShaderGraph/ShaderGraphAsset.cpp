@@ -10,10 +10,20 @@ bool Engine::IsShaderGraph3DTarget(ShaderGraphTarget target) {
 	return target == ShaderGraphTarget::Mesh || target == ShaderGraphTarget::Primitive3D;
 }
 
+bool Engine::IsShaderGraphSpriteTarget(ShaderGraphTarget target) {
+
+	return target == ShaderGraphTarget::Sprite || target == ShaderGraphTarget::Primitive2D;
+}
+
 bool Engine::SupportsShaderGraphVertexOutput(ShaderGraphTarget target) {
 
-	return target == ShaderGraphTarget::Mesh || target == ShaderGraphTarget::Primitive3D ||
-		   target == ShaderGraphTarget::Primitive2D;
+	return IsShaderGraph3DTarget(target) || IsShaderGraphSpriteTarget(target);
+}
+
+bool Engine::UsesShaderGraphSurfaceBlend(const ShaderGraphAsset& graph) {
+
+	return graph.domain == ShaderGraphDomain::Surface &&
+		(IsShaderGraph3DTarget(graph.target) || IsShaderGraphSpriteTarget(graph.target));
 }
 
 std::string_view Engine::GetShaderGraphNodeName(ShaderGraphNodeKind kind) {
@@ -60,7 +70,7 @@ uint32_t Engine::GetShaderGraphOutputCount(const ShaderGraphNode& node) {
 
 std::string_view Engine::GetShaderGraphInputName(const ShaderGraphNode& node, uint32_t slot) {
 
-	if (!node.inputPorts.empty()) {
+	if (node.kind == ShaderGraphNodeKind::CustomFunction || node.kind == ShaderGraphNodeKind::SubGraph) {
 		return slot < node.inputPorts.size() ? node.inputPorts[slot].name : std::string_view{};
 	}
 	return GetShaderGraphInputName(node.kind, slot);
@@ -68,7 +78,7 @@ std::string_view Engine::GetShaderGraphInputName(const ShaderGraphNode& node, ui
 
 std::string_view Engine::GetShaderGraphOutputName(const ShaderGraphNode& node, uint32_t slot) {
 
-	if (!node.outputPorts.empty()) {
+	if (node.kind == ShaderGraphNodeKind::CustomFunction || node.kind == ShaderGraphNodeKind::SubGraph) {
 		return slot < node.outputPorts.size() ? node.outputPorts[slot].name : std::string_view{};
 	}
 	return GetShaderGraphOutputName(node.kind, slot);

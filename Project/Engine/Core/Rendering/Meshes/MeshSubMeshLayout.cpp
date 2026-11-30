@@ -1,4 +1,5 @@
 #include "MeshSubMeshAuthoring.h"
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 #include <Engine/Core/Assets/Package/ProductContentPack.h>
 #include <Engine/Core/Assets/Package/ProductMesh.h>
@@ -199,6 +200,10 @@ bool Engine::MeshSubMeshAuthoring::TryBuildLayout(AssetDatabase* assetDatabase,
 	MeshAssetAuthoringInfo resolvedInfo{};
 	if (outInfo) {
 		*outInfo = {};
+	}
+	if (IsProceduralMeshID(meshAssetID)) {
+		outLayout.push_back({ .name = "Surface" });
+		return true;
 	}
 	if (!assetDatabase || !meshAssetID) {
 		return false;

@@ -199,7 +199,8 @@ void Engine::EditorRenderBenchmark::BeginPhase(GraphicsCore& graphicsCore) {
 	features_->SetAllowMeshShader(sceneSequence_.empty() && !report_.contains("ambientOcclusionSequence") &&
 		!report_.contains("shadowSequence") && !report_.contains("transformSequence") &&
 		!report_.contains("frameContextSequence") && !report_.contains("displayOutputSequence") &&
-		!report_.contains("antialiasingSequence") && !report_.contains("objectEdits") ? phase_ != 1 : originalMeshShader_);
+		!report_.contains("antialiasingSequence") && !report_.contains("objectEdits") &&
+		!report_.contains("materialDrag") ? phase_ != 1 : originalMeshShader_);
 	warmFrames_ = 0;
 	frames_ = nlohmann::json::array();
 	capturedIntervalCount_ = 0;
@@ -502,6 +503,7 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 		sample["passes"].push_back({ { "name", pass.name }, { "ms", pass.milliseconds },
 			{ "viewID", pass.viewID }, { "frameID", pass.frameID } });
 	}
+	ApplyMaterialDrag();
 	frames_.push_back(std::move(sample));
 	if (frames_.size() <= captureFrameCount_) {
 		const auto prefix = std::to_string(frames_.size()) + "-";

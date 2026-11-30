@@ -8,7 +8,7 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/Rendering/Particle/ParticleGPUState.h>
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 // c++
 #include <algorithm>
@@ -25,7 +25,7 @@ ParticleMeshSourceReference Engine::ResolveParticleMeshSourceReference(const ECS
 	const auto* component = world.TryGetComponent<MeshRendererComponent>(renderer);
 	if (component) {
 		result.renderer = renderer;
-		if (component->mesh) result.mesh = component->mesh;
+		if (const AssetID mesh = ResolveMeshAsset(world, renderer, *component)) result.mesh = mesh;
 	}
 	return result;
 }
@@ -69,6 +69,7 @@ void ParticleMeshSourcePreparation::Prepare(GraphicsCore& graphics, ECSWorld& wo
 	const auto lessMesh = [](const AssetID& a, const AssetID& b) { return std::tie(a.high, a.low) < std::tie(b.high, b.low); };
 	std::sort(meshAssets_.begin(), meshAssets_.end(), lessMesh);
 	meshAssets_.erase(std::unique(meshAssets_.begin(), meshAssets_.end()), meshAssets_.end());
+	backend.RequestProceduralMeshes(graphics, batch_, meshAssets_);
 	backend.RequestMeshes(graphics, database, meshAssets_);
 	batch_.SetSource(&world, world.GetRenderDataRevision(), world.GetRenderTransformRevision());
 	for (const auto& item : batch_.GetItems()) items_.push_back(&item);

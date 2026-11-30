@@ -45,7 +45,9 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericUVNode(const Sha
 		const auto width = input(1, Type::Float);
 		const auto height = input(2, Type::Float);
 		const auto tile = input(3, Type::Float);
-		const auto invert = input(4, Type::Float2);
+		const auto invert = MakeLiteral(MaterialParameterValue{ Vector2{
+			node.settings.flipbookInvertX ? 1.0f : 0.0f, node.settings.flipbookInvertY ? 1.0f : 0.0f,
+		} }, Type::Float2);
 		return { Type::Float2, "ShaderGraphFlipbook(" + uv + ", " + width + ", " + height + ", " + tile + ", " + invert + ")" };
 	}
 	case Kind::RadialShear:

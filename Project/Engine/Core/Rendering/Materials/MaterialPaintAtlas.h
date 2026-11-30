@@ -19,7 +19,7 @@ namespace Engine {
 	class ECSWorld;
 	struct Entity;
 	struct MaterialPaintComponent;
-	struct PrimitiveRendererComponent;
+	struct PrimitiveMeshShape;
 
 	struct MaterialPaintTriangle {
 
@@ -49,7 +49,7 @@ namespace Engine {
 
 	// 編集対象の形状を照合し、初回のペイント時にUVを作成する
 	std::shared_ptr<const MaterialPaintAtlas> ResolveMaterialPaintAtlas(AssetDatabase& database, AssetID mesh,
-		const PrimitiveRendererComponent* primitive, AssetID& atlasID, std::string& error, bool* preparing = nullptr);
+		const PrimitiveMeshShape* primitive, AssetID& atlasID, std::string& error, bool* preparing = nullptr);
 
 	// UVの外周を埋めて縮小時の色漏れを抑える
 	void DilateMaterialPaintMask(const MaterialPaintAtlas& atlas, uint32_t resolution, std::span<uint8_t> rgbaPixels);

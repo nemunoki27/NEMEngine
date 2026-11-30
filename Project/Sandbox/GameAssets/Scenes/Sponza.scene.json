@@ -5665,6 +5665,10 @@
                     "parentLocalFileID": "",
                     "siblingOrder": 2
                 },
+                "MeshFilter": {
+                    "procedural": false,
+                    "sharedMesh": "74d97d23454feb4334cb4acd13af0275"
+                },
                 "MeshRenderer": {
                     "blendMode": "Normal",
                     "castReflection": true,
@@ -5673,7 +5677,6 @@
                     "layer": 0,
                     "lighting": true,
                     "material": "",
-                    "mesh": "74d97d23454feb4334cb4acd13af0275",
                     "order": 0,
                     "queue": "Opaque",
                     "receiveDecals": true,

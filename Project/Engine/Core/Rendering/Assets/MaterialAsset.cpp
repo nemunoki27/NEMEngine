@@ -27,6 +27,7 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 			.value_or(MaterialDomain::Surface);
 		loaded.usage = EnumAdapter<MaterialUsage>::FromString(data.value("usage", "Generic"))
 			.value_or(MaterialUsage::Generic);
+		loaded.parent = ParseAssetID(data, "parent");
 		loaded.shaderGraph = ParseAssetID(data, "shaderGraph");
 		if (const auto it = data.find("decalGraph"); it != data.end()) {
 			auto program = std::make_shared<DecalGraphProgram>();
@@ -56,6 +57,15 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 				renderState.value("castShadows", true);
 			loaded.renderState.receiveShadows =
 				renderState.value("receiveShadows", true);
+			loaded.renderState.alphaClipping = renderState.value("alphaClipping", loaded.renderState.surfaceMode == MaterialSurfaceMode::Masked);
+			loaded.renderState.depthWriteMode =
+				EnumAdapter<MaterialDepthWriteMode>::FromString(renderState.value("depthWriteMode", "Auto"))
+					.value_or(MaterialDepthWriteMode::Auto);
+			loaded.renderState.allowSurfaceOverride = renderState.value("allowSurfaceOverride", false);
+			loaded.renderState.surfaceOverride = renderState.value("surfaceOverride", false);
+			if (const auto raster = renderState.find("raster"); raster != renderState.end()) {
+				from_json(*raster, loaded.renderState.raster);
+			}
 		}
 		// 使用可能なPassの対応を読み込む
 		if (data.contains("passes") && data["passes"].is_array()) {
@@ -71,6 +81,8 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 					continue;
 				}
 				binding.passKind = *passKind;
+				binding.target = EnumAdapter<MaterialPassTarget>::FromString(passJson.value("target", "Any"))
+					.value_or(MaterialPassTarget::Any);
 				binding.pipeline = ParseAssetID(passJson, "pipeline");
 				binding.shaderOverride = ParseAssetID(passJson, "shaderOverride");
 				binding.preferredVariant = EnumAdapter<PipelineVariantKind>::FromString(passJson.value("preferredVariant",
@@ -107,6 +119,11 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 	nlohmann::json data = nlohmann::json::object();
 
 	data["name"] = asset.name;
+	if (asset.parent) {
+		data["parent"] = ToAssetReferenceJson(asset.parent);
+		data["parameters"] = WriteMaterialInstance(asset.parameters);
+		return data;
+	}
 	if (asset.paintGraph) data["paintGraph"] = WriteDecalGraph(*asset.paintGraph);
 	if (asset.decalGraph) data["decalGraph"] = WriteDecalGraph(*asset.decalGraph);
 	data["domain"] = EnumAdapter<MaterialDomain>::ToString(asset.domain);
@@ -128,7 +145,12 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 				asset.renderState.blendMode) },
 			{ "castShadows", asset.renderState.castShadows },
 			{ "receiveShadows", asset.renderState.receiveShadows },
+			{ "alphaClipping", asset.renderState.alphaClipping },
+			{ "depthWriteMode", EnumAdapter<MaterialDepthWriteMode>::ToString(asset.renderState.depthWriteMode) },
+			{ "allowSurfaceOverride", asset.renderState.allowSurfaceOverride },
+			{ "surfaceOverride", asset.renderState.surfaceOverride },
 		};
+		if (asset.renderState.surfaceOverride) to_json(data["renderState"]["raster"], asset.renderState.raster);
 	}
 	data["passes"] = nlohmann::json::array();
 	for (const auto& pass : asset.passes) {
@@ -139,10 +161,25 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 			item["shaderOverride"] = ToAssetReferenceJson(pass.shaderOverride);
 		}
 		item["preferredVariant"] = EnumAdapter<PipelineVariantKind>::ToString(pass.preferredVariant);
+		if (pass.target != MaterialPassTarget::Any) item["target"] = EnumAdapter<MaterialPassTarget>::ToString(pass.target);
 		data["passes"].push_back(item);
 	}
 	data["parameters"] = WriteMaterialInstance(asset.parameters);
 	return data;
+}
+
+Engine::MaterialAsset Engine::ComposeMaterialVariant(const MaterialAsset& parent, const MaterialAsset& variant) {
+
+	MaterialAsset resolved = parent;
+	resolved.guid = variant.guid;
+	resolved.name = variant.name;
+	resolved.parent = variant.parent;
+	for (const auto& entry : variant.parameters.GetRecords()) {
+		const auto* previous = resolved.parameters.Find(entry.id);
+		if (!previous || previous->value.index() != entry.namedValue.second.value.index()) continue;
+		resolved.parameters.Set(entry.id, entry.namedValue.first, entry.semantic, entry.namedValue.second);
+	}
+	return resolved;
 }
 
 Engine::MaterialAsset Engine::CreateDefaultMeshMaterialAsset(std::string_view name) {
@@ -229,4 +266,17 @@ const Engine::MaterialPassBinding* Engine::FindPass(const MaterialAsset& asset, 
 		}
 	}
 	return nullptr;
+}
+
+const Engine::MaterialPassBinding* Engine::FindPass(const MaterialAsset& asset, MaterialPassKind passKind,
+	MaterialPassTarget target) {
+
+	if (target == MaterialPassTarget::Any) return FindPass(asset, passKind);
+	const MaterialPassBinding* fallback = nullptr;
+	for (const auto& pass : asset.passes) {
+		if (pass.passKind != passKind) continue;
+		if (pass.target == target) return &pass;
+		if (pass.target == MaterialPassTarget::Any && !fallback) fallback = &pass;
+	}
+	return fallback;
 }

@@ -182,10 +182,10 @@ namespace Engine {
 		// 対象が分かる描画変更をエンティティ単位で記録する
 		void MarkRenderDataModified(const Entity& entity);
 		// 色だけの変更は描画構成と分離する
-		void MarkMeshColorModified(const Entity& entity);
+		void MarkMeshMaterialModified(const Entity& entity);
 		uint64_t GetEntityRenderRevision(const Entity& entity) const;
-		uint64_t GetMeshColorRevision(const Entity& entity) const;
-		uint64_t GetMeshColorRevision() const { return changes_.GetMeshColorRevision(); }
+		uint64_t GetMeshMaterialRevision(const Entity& entity) const;
+		uint64_t GetMeshMaterialRevision() const { return changes_.GetMeshMaterialRevision(); }
 		uint64_t GetRenderResetRevision() const { return changes_.GetRenderResetRevision(); }
 		void MarkTransformConsumersModified(ComponentChangeChannel channels, std::span<const Entity> changedTransforms);
 

@@ -6,98 +6,106 @@
                     "parentLocalFileID": "",
                     "siblingOrder": 3
                 },
-                "Name": {
-                    "name": "Plane"
+                "MeshFilter": {
+                    "procedural": true,
+                    "shape": {
+                        "crossPlane": {
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5
+                            },
+                            "planeCount": 2,
+                            "size": {
+                                "x": 1.0,
+                                "y": 1
+                            }
+                        },
+                        "cube": {
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5,
+                                "z": 0.5
+                            },
+                            "size": {
+                                "x": 1.0,
+                                "y": 1.0,
+                                "z": 1.0
+                            }
+                        },
+                        "cylinder": {
+                            "bottomColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "bottomRadius": 1,
+                            "bottomRadiusWeight": 0,
+                            "cap": "Both",
+                            "centerColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "centerRadius": 1,
+                            "height": 2,
+                            "heightDivide": 8,
+                            "maxAngleDegrees": 360,
+                            "radialDivide": 16,
+                            "topColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "topRadius": 1,
+                            "topRadiusWeight": 0,
+                            "uvMode": "None"
+                        },
+                        "hemisphere": {
+                            "bottomCap": true,
+                            "latitudeDivide": 8,
+                            "longitudeDivide": 24,
+                            "radius": 1
+                        },
+                        "plane": {
+                            "axis": "XZ",
+                            "divideX": 1,
+                            "divideY": 1,
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5
+                            },
+                            "size": {
+                                "x": 1.0,
+                                "y": 1
+                            }
+                        },
+                        "ring": {
+                            "divide": 16,
+                            "endAngle": 360,
+                            "innerRadius": 0.5,
+                            "outerRadius": 1,
+                            "startAngle": 0
+                        },
+                        "sphere": {
+                            "latitudeDivide": 16,
+                            "longitudeDivide": 24,
+                            "radius": 1
+                        },
+                        "type": "Plane"
+                    },
+                    "sharedMesh": ""
                 },
-                "PrimitiveRenderer": {
+                "MeshRenderer": {
                     "blendMode": "Normal",
                     "castReflection": true,
                     "castShadow": true,
-                    "crossPlane": {
-                        "pivot": {
-                            "x": 0.5,
-                            "y": 0.5
-                        },
-                        "planeCount": 2,
-                        "size": {
-                            "x": 1.0,
-                            "y": 1.0
-                        }
-                    },
-                    "cube": {
-                        "pivot": {
-                            "x": 0.5,
-                            "y": 0.5,
-                            "z": 0.5
-                        },
-                        "size": {
-                            "x": 1.0,
-                            "y": 1.0,
-                            "z": 1.0
-                        }
-                    },
-                    "cylinder": {
-                        "bottomColor": {
-                            "a": 1.0,
-                            "b": 1.0,
-                            "g": 1.0,
-                            "r": 1.0
-                        },
-                        "bottomRadius": 1.0,
-                        "bottomRadiusWeight": 0.0,
-                        "cap": "Both",
-                        "centerColor": {
-                            "a": 1.0,
-                            "b": 1.0,
-                            "g": 1.0,
-                            "r": 1.0
-                        },
-                        "centerRadius": 1.0,
-                        "height": 2.0,
-                        "heightDivide": 8,
-                        "maxAngleDegrees": 360.0,
-                        "radialDivide": 16,
-                        "topColor": {
-                            "a": 1.0,
-                            "b": 1.0,
-                            "g": 1.0,
-                            "r": 1.0
-                        },
-                        "topRadius": 1.0,
-                        "topRadiusWeight": 0.0,
-                        "uvMode": "None"
-                    },
-                    "hemisphere": {
-                        "bottomCap": true,
-                        "latitudeDivide": 8,
-                        "longitudeDivide": 24,
-                        "radius": 1.0
-                    },
                     "layer": 0,
                     "lighting": true,
                     "material": "",
-                    "materialInstance": [
-                        {
-                            "id": "93c33e46dc8a4e8e",
-                            "name": "baseColorTexture",
-                            "semantic": "BaseColorTexture",
-                            "value": "2052964171add54be4399f6c9e382059"
-                        }
-                    ],
                     "order": 0,
-                    "plane": {
-                        "axis": "XZ",
-                        "divideX": 1,
-                        "divideY": 1,
-                        "pivot": {
-                            "x": 0.5,
-                            "y": 0.5
-                        },
-                        "size": {
-                            "x": 1.0,
-                            "y": 1.0
-                        }
-                    },
                     "queue": "Opaque",
                     "receiveDecals": true,
                     "receiveIBL": true,
@@ -128,22 +136,60 @@
                         "stencilReference": 1,
                         "stencilWriteMask": 255
                     },
-                    "renderSpace": "World3D",
                     "renderingLayerMask": 1,
-                    "ring": {
-                        "divide": 16,
-                        "endAngle": 360.0,
-                        "innerRadius": 0.5,
-                        "outerRadius": 1.0,
-                        "startAngle": 0.0
-                    },
-                    "sphere": {
-                        "latitudeDivide": 16,
-                        "longitudeDivide": 24,
-                        "radius": 1.0
-                    },
-                    "type": "Plane",
-                    "visible": true
+                    "visible": true,
+                    "subMeshes": [
+                        {
+                            "alphaCutoff": 0.5,
+                            "localPos": {
+                                "x": 0.0,
+                                "y": 0.0,
+                                "z": 0.0
+                            },
+                            "localRotation": {
+                                "x": 0.0,
+                                "y": 0.0,
+                                "z": 0.0
+                            },
+                            "localScale": {
+                                "x": 1.0,
+                                "y": 1.0,
+                                "z": 1.0
+                            },
+                            "material": "",
+                            "materialInstance": [
+                                {
+                                    "id": "93c33e46dc8a4e8e",
+                                    "name": "baseColorTexture",
+                                    "semantic": "BaseColorTexture",
+                                    "value": "2052964171add54be4399f6c9e382059"
+                                }
+                            ],
+                            "name": "Surface",
+                            "sourcePivot": {
+                                "x": 0.0,
+                                "y": 0.0,
+                                "z": 0.0
+                            },
+                            "sourceSubMeshIndex": 0,
+                            "stableID": "",
+                            "surfaceMode": "Auto",
+                            "sourceSurfaceMode": "Auto",
+                            "uvPos": {
+                                "x": 0.0,
+                                "y": 0
+                            },
+                            "uvRotation": 0,
+                            "uvScale": {
+                                "x": 1.0,
+                                "y": 1
+                            },
+                            "visible": true
+                        }
+                    ]
+                },
+                "Name": {
+                    "name": "Plane"
                 },
                 "SceneObject": {
                     "activeSelf": true,
@@ -513,7 +559,7 @@
                         "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
                     },
                     "ozoneAbsorption": {
-                        "b": 8.499999967170879e-05,
+                        "b": 0.00008499999967170879,
                         "g": 0.0018810000037774444,
                         "r": 0.0006500000017695129
                     },
@@ -723,8 +769,8 @@
                         "z": 1.9620436429977417
                     },
                     "localRotation": {
-                        "w": 8.606131274291329e-08,
-                        "x": -1.9531276507223083e-07,
+                        "w": 8.606131274291329e-8,
+                        "x": -1.9531276507223083e-7,
                         "y": 0.9999756217002869,
                         "z": 0.0069813914597034454
                     },

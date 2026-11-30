@@ -78,7 +78,7 @@ namespace Engine {
 		bool RefreshSkinningPose(const RenderSceneBatch& batch,
 			std::span<const RenderItem* const> items, const MeshGPUResource& gpuMesh);
 		// 色だけが変わったインスタンスのパラメータを更新する
-		uint32_t RefreshMaterialColors();
+		uint32_t RefreshMaterialParameters();
 		// 構成再抽出後も一致するバッチは行列だけ同期する
 		bool ContainsFoliage() const { return containsFoliage_; }
 		void RefreshBatchTransforms(std::span<const RenderItem* const> items);

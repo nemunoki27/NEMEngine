@@ -7,6 +7,7 @@
 #include "ManagedMaterialConversion.h"
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
+#include <Engine/Core/Rendering/Materials/MaterialParameterHash.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 
 // c++
@@ -38,8 +39,8 @@ int32_t ManagedScriptRuntime::GetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		auto* library = ResolveLibrary();
 		const auto id = ToAssetID(assetID);
 		const auto* meta = library ? library->GetDatabase()->Find(id) : nullptr;
-		if (!meta) return 0;
-		if (meta->type == AssetType::RenderTexture) {
+		if (!meta && (!library || !library->IsMaterialInstance(id))) return 0;
+		if (meta && meta->type == AssetType::RenderTexture) {
 			const auto* texture = library->LoadRenderTexture(id);
 			if (!texture || (parameterID != MaterialParameterID::FromName("width").value &&
 				parameterID != MaterialParameterID::FromName("height").value)) return 0;
@@ -47,7 +48,7 @@ int32_t ManagedScriptRuntime::GetAssetRuntimeParameterCallback(ManagedAssetGUID 
 			value.value = static_cast<int32_t>(parameterID == MaterialParameterID::FromName("width").value ? texture->width : texture->height);
 			return EncodeMaterialParameterValue(value, *output);
 		}
-		if (meta->type != AssetType::Material) return 0;
+		if (meta && meta->type != AssetType::Material) return 0;
 		const auto* material = library->LoadMaterial(id);
 		const auto* value = material ? FindParameter(material->parameters, MaterialParameterID{parameterID}) : nullptr;
 		return value && EncodeMaterialParameterValue(*value, *output);
@@ -62,10 +63,10 @@ int32_t ManagedScriptRuntime::SetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		auto* library = ResolveLibrary();
 		const auto id = ToAssetID(assetID);
 		const auto* meta = library ? library->GetDatabase()->Find(id) : nullptr;
-		if (!meta) return 0;
+		if (!meta && (!library || !library->IsMaterialInstance(id))) return 0;
 		MaterialParameterValue decoded;
 		if (!DecodeMaterialParameterValue(*value, decoded)) return 0;
-		if (meta->type == AssetType::RenderTexture) {
+		if (meta && meta->type == AssetType::RenderTexture) {
 			const auto* source = library->LoadRenderTexture(id);
 			if (!source) return 0;
 			auto texture = *source;
@@ -81,12 +82,14 @@ int32_t ManagedScriptRuntime::SetAssetRuntimeParameterCallback(ManagedAssetGUID 
 			library->SetRuntimeRenderTexture(texture);
 			return 1;
 		}
-		if (meta->type != AssetType::Material) return 0;
+		if (meta && meta->type != AssetType::Material) return 0;
 		const auto* original = library->LoadMaterial(id);
 		if (!original) return 0;
 		auto material = *original;
 		const auto resolved = ResolveParameterID(material.parameters, MaterialParameterID{parameterID});
-		if (!IsParameterTypeCompatible(material.parameters.Find(resolved), decoded)) return 0;
+		const auto* previous = material.parameters.Find(resolved);
+		if (!IsParameterTypeCompatible(previous, decoded)) return 0;
+		if (previous && MaterialParameterHash::HashValue(*previous) == MaterialParameterHash::HashValue(decoded)) return 1;
 		material.parameters.Set(resolved, name, ResolveMaterialParameterSemantic(name), decoded);
 		library->SetRuntimeMaterial(std::move(material));
 		if (const auto* context = GetCurrentContext(); context->world) context->world->MarkDataModified();

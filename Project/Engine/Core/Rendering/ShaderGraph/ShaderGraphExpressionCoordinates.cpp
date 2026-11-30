@@ -32,45 +32,48 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitCoordinatesNode(const S
 		return ShaderGraphExpression{
 			ShaderGraphValueType::Float2,
 			"float2(length(" + delta + ") * 2.0f * " + radialScale.code + ", atan2((" + delta + ").x, (" + delta +
-				").y) * 0.159154943f * " + lengthScale.code + ")",
+				").y) * (1.0f / 6.28f) * " + lengthScale.code + ")",
 		};
 	}
 	case ShaderGraphNodeKind::Rotate: {
 		const ShaderGraphExpression uv = EmitInput(node, 0, ShaderGraphValueType::Float2, "graphInput.uv");
 		const ShaderGraphExpression center = EmitInput(node, 1, ShaderGraphValueType::Float2, "float2(0.5f, 0.5f)");
-		const ShaderGraphExpression rotation = EmitInput(node, 2, ShaderGraphValueType::Float, "0.0f");
+		std::string rotation = EmitInput(node, 2, ShaderGraphValueType::Float, "0.0f").code;
+		if (node.settings.degrees) rotation = "radians(" + rotation + ")";
 		const std::string delta = "((" + uv.code + ") - (" + center.code + "))";
-		return {ShaderGraphValueType::Float2, "(mul(" + delta + ", float2x2(cos(" + rotation.code + "), -sin(" + rotation.code +
-												  "), sin(" + rotation.code + "), cos(" + rotation.code + "))) + " +
+		return {ShaderGraphValueType::Float2, "(mul(" + delta + ", float2x2(cos(" + rotation + "), -sin(" + rotation +
+												  "), sin(" + rotation + "), cos(" + rotation + "))) + " +
 												  center.code + ")"};
 	}
 	case ShaderGraphNodeKind::Fresnel: {
 		const ShaderGraphExpression normal = EmitInput(node, 0, ShaderGraphValueType::Float3, "graphInput.worldNormal");
 		const ShaderGraphExpression view = EmitInput(node, 1, ShaderGraphValueType::Float3, "graphInput.viewDirection");
-		const ShaderGraphExpression power = EmitInput(node, 2, ShaderGraphValueType::Float, "5.0f");
+		const ShaderGraphExpression power = EmitInput(node, 2, ShaderGraphValueType::Float, "1.0f");
 		return {ShaderGraphValueType::Float,
 			"pow(1.0f - saturate(dot(normalize(" + normal.code + "), normalize(" + view.code + "))), " + power.code + ")"};
 	}
 	case ShaderGraphNodeKind::Dither: {
 		const ShaderGraphExpression input = EmitDynamicInput(node, 0, "0.0f");
-		const ShaderGraphExpression position = EmitInput(node, 1, ShaderGraphValueType::Float4, "graphInput.screenPosition");
-		return {input.type, "(" + input.code + " - ShaderGraphDitherThreshold((" + position.code + ").xy))"};
+		const ShaderGraphExpression position = EmitInput(node, 1, ShaderGraphValueType::Float4, "ShaderGraphScreenPosition(graphInput, 0u)");
+		return {input.type, "(" + input.code + " - ShaderGraphDitherThreshold((" + position.code + ").xy * graphInput.screenSize))"};
 	}
 	case ShaderGraphNodeKind::SimpleNoise: {
 		const ShaderGraphExpression uv = EmitInput(node, 0, ShaderGraphValueType::Float2, "graphInput.uv");
-		const ShaderGraphExpression scale = EmitInput(node, 1, ShaderGraphValueType::Float, "10.0f");
-		return {ShaderGraphValueType::Float, "ShaderGraphSimpleNoise(" + uv.code + " * " + scale.code + ")"};
+		const ShaderGraphExpression scale = EmitInput(node, 1, ShaderGraphValueType::Float, "500.0f");
+		return {ShaderGraphValueType::Float, "ShaderGraphSimpleNoise(" + uv.code + " * " + scale.code +
+			(node.settings.legacyNoiseHash ? ", true)" : ", false)")};
 	}
 	case ShaderGraphNodeKind::Voronoi: {
 		const ShaderGraphExpression uv = EmitInput(node, 0, ShaderGraphValueType::Float2, "graphInput.uv");
-		const ShaderGraphExpression angle = EmitInput(node, 1, ShaderGraphValueType::Float, "0.0f");
+		const ShaderGraphExpression angle = EmitInput(node, 1, ShaderGraphValueType::Float, "2.0f");
 		const ShaderGraphExpression density = EmitInput(node, 2, ShaderGraphValueType::Float, "5.0f");
-		const std::string value = "ShaderGraphVoronoi(" + uv.code + " * " + density.code + ", " + angle.code + ")";
+		const std::string value = "ShaderGraphVoronoi(" + uv.code + " * " + density.code + ", " + angle.code +
+			(node.settings.legacyNoiseHash ? ", true)" : ", false)");
 		return outputSlot == 0 ? ShaderGraphExpression{ShaderGraphValueType::Float, "(" + value + ").x"}
 							   : ShaderGraphExpression{ShaderGraphValueType::Float, "(" + value + ").y"};
 	}
 	case ShaderGraphNodeKind::Split: {
-		const ShaderGraphExpression input = EmitInput(node, 0, ShaderGraphValueType::Float4, "float4(0.0f, 0.0f, 0.0f, 0.0f)");
+		const ShaderGraphExpression input = EmitDynamicInput(node, 0, "0.0f");
 		static constexpr std::array components{
 			'x',
 			'y',
@@ -81,6 +84,8 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitCoordinatesNode(const S
 			AddDiagnostic(node.id, "Splitの出力ピンが不正です");
 			return {};
 		}
+		if (ComponentCount(input.type) <= outputSlot) return {ShaderGraphValueType::Float, "0.0f"};
+		if (ComponentCount(input.type) == 1) return ConvertExpression(input, ShaderGraphValueType::Float);
 		return ShaderGraphExpression{
 			ShaderGraphValueType::Float,
 			"(" + input.code + ")." + std::string(1, components[outputSlot]),
@@ -90,7 +95,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitCoordinatesNode(const S
 		const ShaderGraphExpression r = EmitInput(node, 0, ShaderGraphValueType::Float, "0.0f");
 		const ShaderGraphExpression g = EmitInput(node, 1, ShaderGraphValueType::Float, "0.0f");
 		const ShaderGraphExpression b = EmitInput(node, 2, ShaderGraphValueType::Float, "0.0f");
-		const ShaderGraphExpression a = EmitInput(node, 3, ShaderGraphValueType::Float, "1.0f");
+		const ShaderGraphExpression a = EmitInput(node, 3, ShaderGraphValueType::Float, "0.0f");
 		if (outputSlot == 0) {
 			return ShaderGraphExpression{
 				ShaderGraphValueType::Float4,

@@ -40,7 +40,8 @@ namespace Engine::BackendDrawCommon {
 
 	// 指定したマテリアルパスを探す
 	const MaterialPassBinding* FindFirstPass(const MaterialAsset& material,
-		const std::initializer_list<MaterialPassKind>& passKinds);
+		const std::initializer_list<MaterialPassKind>& passKinds,
+		MaterialPassTarget target = MaterialPassTarget::Any);
 
 	// マテリアルからパスを取得
 	bool ResolveMaterialPass(const RenderDrawContext& context, AssetID requestedMaterial,

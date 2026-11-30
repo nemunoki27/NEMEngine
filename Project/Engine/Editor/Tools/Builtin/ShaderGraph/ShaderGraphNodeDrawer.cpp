@@ -5,6 +5,7 @@
 //============================================================================
 #include "ShaderGraphCanvasID.h"
 #include "ShaderGraphNodePreviewUtility.h"
+#include <Engine/Editor/UI/ImGui/EditorPalette.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphNodeRegistry.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphSourceUtility.h>
 
@@ -31,6 +32,11 @@ Engine::ShaderGraphNodeDrawer::ShaderGraphNodeDrawer(
 }
 
 void Engine::ShaderGraphNodeDrawer::DrawNode(ShaderGraphNode& node) {
+
+	if (node.kind == ShaderGraphNodeKind::Redirect) {
+		DrawRedirectNode(node);
+		return;
+	}
 
 	ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * settings_.nodeTextScale);
 	ed::BeginNode(ed::NodeId(ToNodeEditorID(node.id)));
@@ -81,6 +87,31 @@ void Engine::ShaderGraphNodeDrawer::DrawNode(ShaderGraphNode& node) {
 	ImGui::PopFont();
 }
 
+void Engine::ShaderGraphNodeDrawer::DrawRedirectNode(const ShaderGraphNode& node) {
+
+	constexpr float pinSize = 9.0f;
+	constexpr float pinGap = 4.0f;
+	const auto color = ImGui::ColorConvertFloat4ToU32(EditorPalette::Get("Graph.link"));
+	ed::PushStyleVar(ed::StyleVar_NodePadding, ImVec4(2, 2, 2, 2));
+	ed::BeginNode(ed::NodeId(ToNodeEditorID(node.id)));
+	const auto drawPin = [&](bool input) {
+		const auto pin = MakePinID(node.id, input, 0);
+		pinAddresses_[pin] = {node.id, 0, input};
+		ed::BeginPin(ed::PinId(pin), input ? ed::PinKind::Input : ed::PinKind::Output);
+		ImGui::Dummy(ImVec2(pinSize, pinSize));
+		const auto minimum = ImGui::GetItemRectMin();
+		const ImVec2 center(minimum.x + pinSize * 0.5f, minimum.y + pinSize * 0.5f);
+		ed::PinPivotRect(center, center);
+		ImGui::GetWindowDrawList()->AddCircleFilled(center, 2.5f, color);
+		ed::EndPin();
+	};
+	drawPin(true);
+	ImGui::SameLine(0.0f, pinGap);
+	drawPin(false);
+	ed::EndNode();
+	ed::PopStyleVar();
+}
+
 void Engine::ShaderGraphNodeDrawer::DrawNodePins(const ShaderGraphNode& node, float nodeWidth) {
 
 	const uint32_t inputCount = GetShaderGraphInputCount(node);
@@ -114,7 +145,7 @@ void Engine::ShaderGraphNodeDrawer::DrawNodePins(const ShaderGraphNode& node, fl
 			ed::EndPin();
 		}
 		if (row < outputCount) {
-			const std::string name = std::string(OutputPinLabel(node, row)) + " >";
+			const std::string name = std::string(GetShaderGraphOutputName(node, row)) + " >";
 			const float textWidth = ImGui::CalcTextSize(name.c_str()).x;
 			ImGui::SetCursorScreenPos(ImVec2(rowsMinimum.x + nodeWidth - textWidth, rowY));
 
@@ -183,7 +214,7 @@ float Engine::ShaderGraphNodeDrawer::CalculateNodeWidth(const ShaderGraphNode& n
 	float outputWidth = 0.0f;
 	for (uint32_t slot = 0; slot < GetShaderGraphOutputCount(node); ++slot) {
 
-		const std::string name = std::string(OutputPinLabel(node, slot)) + " >";
+		const std::string name = std::string(GetShaderGraphOutputName(node, slot)) + " >";
 		outputWidth = (std::max)(outputWidth, ImGui::CalcTextSize(name.c_str()).x);
 	}
 	if (inputWidth != 0.0f && outputWidth != 0.0f) {

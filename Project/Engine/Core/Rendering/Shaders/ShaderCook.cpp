@@ -215,53 +215,57 @@ bool Engine::ShaderCook::Cook(const std::filesystem::path& manifestPath,
 			}
 			return false;
 		}
-		if (artifact.compileOutput.paintGraph)
-			cookedManifest["paintGraphs"][ToString(artifact.opaqueShaderID)] = WriteDecalGraph(*artifact.compileOutput.paintGraph);
-		if (artifact.opaqueShader.guid &&
-			!cookShader(std::move(artifact.opaqueShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.particleGPUShader.guid &&
-			!cookShader(std::move(artifact.particleGPUShader), meta->assetPath)) return false;
-		if (artifact.transparentShader.guid &&
-			!cookShader(std::move(artifact.transparentShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.depthShader.guid &&
-			!cookShader(std::move(artifact.depthShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.pickingShader.guid &&
-			!cookShader(std::move(artifact.pickingShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.outlineShader.guid &&
-			!cookShader(std::move(artifact.outlineShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.computeShader.guid &&
-			!cookShader(std::move(artifact.computeShader), meta->assetPath)) {
-			return false;
-		}
-		if (artifact.rayTracingShader.guid &&
-			!cookShader(std::move(artifact.rayTracingShader), meta->assetPath)) {
-			return false;
-		}
-		for (const RenderPipelineAsset* pipeline : {
-			&artifact.opaquePipeline,
-			&artifact.transparentPipeline,
-			&artifact.depthPipeline,
-			&artifact.pickingPipeline,
-			&artifact.outlinePipeline,
-			&artifact.computePipeline,
-			&artifact.rayTracingPipeline,
-			}) {
-			if (!pipeline->guid) {
-				continue;
+		for (auto* compiled : {&artifact, artifact.alternate2D.get()}) {
+			if (!compiled) continue;
+			auto& target = *compiled;
+			if (target.compileOutput.paintGraph)
+				cookedManifest["paintGraphs"][ToString(target.opaqueShaderID)] = WriteDecalGraph(*target.compileOutput.paintGraph);
+			if (target.opaqueShader.guid &&
+				!cookShader(std::move(target.opaqueShader), meta->assetPath)) {
+				return false;
 			}
-			nlohmann::json pipelineData = ToJson(*pipeline);
-			pipelineData["guid"] = ToString(pipeline->guid);
-			cookedManifest["pipelines"].push_back(std::move(pipelineData));
+			if (target.particleGPUShader.guid &&
+				!cookShader(std::move(target.particleGPUShader), meta->assetPath)) return false;
+			if (target.transparentShader.guid &&
+				!cookShader(std::move(target.transparentShader), meta->assetPath)) {
+				return false;
+			}
+			if (target.depthShader.guid &&
+				!cookShader(std::move(target.depthShader), meta->assetPath)) {
+				return false;
+			}
+			if (target.pickingShader.guid &&
+				!cookShader(std::move(target.pickingShader), meta->assetPath)) {
+				return false;
+			}
+			if (target.outlineShader.guid &&
+				!cookShader(std::move(target.outlineShader), meta->assetPath)) {
+				return false;
+			}
+			if (target.computeShader.guid &&
+				!cookShader(std::move(target.computeShader), meta->assetPath)) {
+				return false;
+			}
+			if (target.rayTracingShader.guid &&
+				!cookShader(std::move(target.rayTracingShader), meta->assetPath)) {
+				return false;
+			}
+			for (const RenderPipelineAsset* pipeline : {
+				&target.opaquePipeline,
+				&target.transparentPipeline,
+				&target.depthPipeline,
+				&target.pickingPipeline,
+				&target.outlinePipeline,
+				&target.computePipeline,
+				&target.rayTracingPipeline,
+				}) {
+				if (!pipeline->guid) {
+					continue;
+				}
+				nlohmann::json pipelineData = ToJson(*pipeline);
+				pipelineData["guid"] = ToString(pipeline->guid);
+				cookedManifest["pipelines"].push_back(std::move(pipelineData));
+			}
 		}
 	}
 	if (outResult.stageCount == 0) {

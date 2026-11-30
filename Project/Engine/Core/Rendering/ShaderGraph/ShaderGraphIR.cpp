@@ -184,8 +184,9 @@ namespace {
 				node->stage != ShaderGraphStage::Any ?
 				node->stage :
 				(descriptor ? descriptor->stage : ShaderGraphStage::Any);
-			if (nodeStage != ShaderGraphStage::Any &&
-				nodeStage != stage) {
+			const bool fullscreenSceneTexture = graph_.domain == ShaderGraphDomain::PostProcess &&
+				ShaderGraphNodeKind::SceneColor <= node->kind && node->kind <= ShaderGraphNodeKind::SceneFlags;
+			if (nodeStage != ShaderGraphStage::Any && nodeStage != stage && !fullscreenSceneTexture) {
 				AddDiagnostic(nodeID, stage, UINT32_MAX,
 					"別ステージ専用のノードが接続されています");
 			}
@@ -262,13 +263,9 @@ Engine::ShaderGraphIRModule Engine::ShaderGraphIRBuilder::Build(const ShaderGrap
 			ShaderGraphStage::Vertex, module.vertexInstructions);
 		context.BuildStage(graph.outputNode,
 			ShaderGraphStage::Fragment, module.fragmentInstructions);
-	} else if (graph.domain == ShaderGraphDomain::PostProcess) {
-		context.BuildStage(graph.outputNode,
-			ShaderGraphStage::Compute, module.computeInstructions);
 	} else {
 		context.BuildStage(graph.outputNode,
-			ShaderGraphStage::RayGeneration,
-			module.rayGenerationInstructions);
+			ShaderGraphStage::Compute, module.computeInstructions);
 	}
 	return module;
 }

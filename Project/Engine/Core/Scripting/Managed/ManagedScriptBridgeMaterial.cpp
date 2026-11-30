@@ -8,6 +8,7 @@
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
+#include <Engine/Core/Rendering/Materials/MaterialParameterHash.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
@@ -20,6 +21,7 @@
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 
 // c++
+#include <cstring>
 #include <span>
 #include <string_view>
 #include <variant>
@@ -46,6 +48,73 @@ namespace Engine {
 			else if (target == ManagedRendererMaterialTarget::Primitive) slot = DefaultMaterialSlot::Primitive;
 			else if (target == ManagedRendererMaterialTarget::Line) slot = DefaultMaterialSlot::Line;
 			return library.LoadMaterial(MaterialResolver{}.ResolveORDefault(*context->assetDatabase, id, slot));
+		}
+
+		// 先頭スロットが未登録のMeshはRendererの既定参照を使う
+		AssetID* FindRendererMaterialSlot(ECSWorld& world, const Entity& entity, ManagedRendererMaterialTarget target,
+			int32_t slot, AssetID& fallback) {
+
+			if (slot < 0 || (slot != 0 && target != ManagedRendererMaterialTarget::Mesh)) return nullptr;
+			switch (target) {
+			case ManagedRendererMaterialTarget::Mesh:
+				if (auto* renderer = world.TryGetComponentForBinding<MeshRendererComponent>(entity)) {
+					const auto subMeshes = GetMeshSubMeshes(world, entity);
+					fallback = renderer->material;
+					if (static_cast<size_t>(slot) < subMeshes.size()) return &subMeshes[slot].material;
+					if (slot == 0 && subMeshes.empty()) return &renderer->material;
+				}
+				break;
+			case ManagedRendererMaterialTarget::Sprite:
+				if (auto* renderer = world.TryGetComponentForBinding<SpriteRendererComponent>(entity)) return &renderer->material;
+				break;
+			case ManagedRendererMaterialTarget::Text:
+				if (auto* renderer = world.TryGetComponentForBinding<TextRendererComponent>(entity)) return &renderer->material;
+				break;
+			case ManagedRendererMaterialTarget::Primitive:
+				if (auto* renderer = world.TryGetComponentForBinding<PrimitiveRendererComponent>(entity)) {
+					const auto* context = ManagedScriptRuntime::GetCurrentContext();
+					if (IsPrimitiveScreen2D(*renderer) && context && context->assetDatabase) {
+						fallback = MaterialResolver{}.ResolveORDefault(*context->assetDatabase, {}, DefaultMaterialSlot::Primitive2D);
+					}
+					return &renderer->material;
+				}
+				break;
+			case ManagedRendererMaterialTarget::Decal:
+				if (auto* renderer = world.TryGetComponentForBinding<DecalProjectorComponent>(entity)) return &renderer->material;
+				break;
+			case ManagedRendererMaterialTarget::Trail:
+				if (auto* renderer = TryGetTrailRenderer(world, entity)) return &renderer->settings.material;
+				break;
+			case ManagedRendererMaterialTarget::Beam:
+				if (auto* renderer = TryGetBeamRenderer(world, entity)) return &renderer->settings.material;
+				break;
+			case ManagedRendererMaterialTarget::Line:
+				if (auto* renderer = world.TryGetComponentForBinding<LineRendererComponent>(entity)) return &renderer->material;
+				break;
+			}
+			return nullptr;
+		}
+
+		bool HasMaterialTextureDifference(const MaterialParameterSet& before, const MaterialParameterSet& after) {
+
+		const auto differs = [](const auto& first, const auto& second) {
+			for (const auto& entry : first.GetRecords()) {
+				const auto* asset = std::get_if<AssetID>(&entry.namedValue.second.value);
+				if (!asset) continue;
+				const auto* record = second.Find(entry.id);
+				const auto* other = record ? std::get_if<AssetID>(&record->value) : nullptr;
+				if (!other || *other != *asset) return true;
+			}
+			return false;
+		};
+		return differs(before, after) || differs(after, before);
+		}
+
+		void NotifyRendererMaterial(ECSWorld& world, const Entity& entity, ManagedRendererMaterialTarget target,
+			bool textureChanged) {
+
+			if (target == ManagedRendererMaterialTarget::Mesh && !textureChanged) world.MarkMeshMaterialModified(entity);
+			else if (target != ManagedRendererMaterialTarget::Decal) world.MarkRenderDataModified(entity);
 		}
 
 		// Renderer種別に応じてInstance値を操作
@@ -130,6 +199,100 @@ namespace Engine {
 
 	}
 
+	int32_t ManagedScriptRuntime::TransferRendererPropertyBlockCallback(ManagedNativeEntity entity, int32_t target,
+		int32_t slot, int32_t operation, char* data, int32_t capacity) {
+
+		try {
+			auto* world = ResolveWorld(entity);
+			const auto resolved = ResolveEntity(entity);
+			if (!world || !world->IsAlive(resolved)) return -1;
+			const auto rendererTarget = static_cast<ManagedRendererMaterialTarget>(target);
+			if (operation == 0) {
+				nlohmann::json values;
+				const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot < 0 ? 0 : slot,
+					[&](const auto& parameters, AssetID) { values = WriteMaterialInstance(parameters); });
+				if (count == 0) return -1;
+				const std::string encoded = values.dump();
+				if (data) {
+					if (capacity < 0 || static_cast<size_t>(capacity) < encoded.size()) return -1;
+					std::memcpy(data, encoded.data(), encoded.size());
+				}
+				return static_cast<int32_t>(encoded.size());
+			}
+			if (operation != 1) return -1;
+			MaterialParameterSet next;
+			if (data && 0 < capacity) {
+				const auto values = nlohmann::json::parse(data, data + capacity);
+				if (!values.is_array()) return -1;
+				ReadMaterialInstance(values, next);
+			}
+			bool changed = false;
+			bool textureChanged = false;
+			const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot,
+				[&](MaterialParameterSet& parameters, AssetID materialID) {
+					MaterialParameterSet resolvedValues;
+					const auto* material = next.empty() ? nullptr : ResolveRendererMaterial(materialID, rendererTarget);
+					for (const auto& entry : next.GetRecords()) {
+						const auto id = material ? ResolveParameterID(material->parameters, entry.id) : entry.id;
+						const auto* previous = material ? material->parameters.Find(id) : nullptr;
+						if (!IsParameterTypeCompatible(previous, entry.namedValue.second)) continue;
+						resolvedValues.Set(id, entry.namedValue.first, ResolveMaterialParameterSemantic(entry.namedValue.first),
+							entry.namedValue.second);
+					}
+					if (parameters.GetContentHash() == resolvedValues.GetContentHash()) return;
+					textureChanged |= HasMaterialTextureDifference(parameters, resolvedValues);
+					parameters = std::move(resolvedValues);
+					changed = true;
+				});
+			if (changed) NotifyRendererMaterial(*world, resolved, rendererTarget, textureChanged);
+			return count;
+		} catch (...) {
+			return -1;
+		}
+	}
+
+	int32_t ManagedScriptRuntime::ManageRendererMaterialAssetCallback(ManagedNativeEntity entity, int32_t target, int32_t slot,
+		int32_t operation, ManagedAssetGUID* materialID) {
+
+		if (!materialID) return 0;
+		try {
+			auto* world = ResolveWorld(entity);
+			const auto* context = GetCurrentContext();
+			if (!world || !context || !context->renderAssetLibrary || !context->assetDatabase) return 0;
+			const auto resolved = ResolveEntity(entity);
+			if (!world->IsAlive(resolved)) return 0;
+			auto& library = *context->renderAssetLibrary;
+			library.Init(context->assetDatabase);
+			const auto rendererTarget = static_cast<ManagedRendererMaterialTarget>(target);
+			AssetID fallback;
+			auto* assigned = FindRendererMaterialSlot(*world, resolved, rendererTarget, slot, fallback);
+			if (!assigned) return 0;
+			if (operation == 1) {
+				const AssetID next = ToAssetID(*materialID);
+				const auto* meta = context->assetDatabase->Find(next);
+				if (next && !library.IsMaterialInstance(next) && (!meta || meta->type != AssetType::Material)) return 0;
+				if (*assigned != next) {
+					*assigned = next;
+					world->MarkRenderDataModified(resolved);
+				}
+				return 1;
+			}
+			if (operation != 0 && operation != 2) return 0;
+			const auto* source = ResolveRendererMaterial(*assigned ? *assigned : fallback, rendererTarget);
+			if (!source) return 0;
+			AssetID result = source->guid;
+			if (operation == 2 && !library.IsMaterialInstance(result)) {
+				result = library.InstantiateMaterial(*source);
+				*assigned = result;
+				world->MarkRenderDataModified(resolved);
+			}
+			*materialID = ToManagedAssetGUID(result);
+			return static_cast<bool>(result);
+		} catch (...) {
+			return 0;
+		}
+	}
+
 	int32_t ManagedScriptRuntime::SetRendererMaterialParameterCallback(
 		ManagedNativeEntity entity, int32_t target, int32_t subMeshIndex,
 		uint64_t parameterID, const char* name,
@@ -153,39 +316,27 @@ namespace Engine {
 			parameterID != 0 ?
 			parameterID : MaterialParameterID::FromName(parameterName).value
 		};
-		const Color4* color = std::get_if<Color4>(&decoded.value);
-		const bool colorOnly = target == static_cast<int32_t>(ManagedRendererMaterialTarget::Mesh) &&
-			id == MaterialParameterIDs::BaseColor && parameterName == MaterialParameterNames::BaseColor && color;
 		bool changed = false;
+		bool textureChanged = false;
 		bool rejected = false;
 		const int32_t updated = VisitRendererMaterialInstances(
 			*world, resolved,
 			static_cast<ManagedRendererMaterialTarget>(target), subMeshIndex,
 			[&](MaterialParameterSet& materialInstance, AssetID materialID) {
-				if (colorOnly) {
-					const auto* previous = materialInstance.Find(id);
-					const auto* oldColor = previous ? std::get_if<Color4>(&previous->value) : nullptr;
-					if (oldColor && oldColor->r == color->r && oldColor->g == color->g &&
-						oldColor->b == color->b && oldColor->a == color->a) {
-						return;
-					}
-				}
 				const auto* material = ResolveRendererMaterial(materialID, static_cast<ManagedRendererMaterialTarget>(target));
 				const auto resolvedID = material ? ResolveParameterID(material->parameters, id) : ResolveParameterID(materialInstance, id);
-				const auto* previous = FindParameter(materialInstance, resolvedID);
+				const auto* local = FindParameter(materialInstance, resolvedID);
+				const auto* previous = local;
 				if (!previous && material) previous = FindParameter(material->parameters, resolvedID);
 				if (!IsParameterTypeCompatible(previous, decoded)) { rejected = true; return; }
+				if (local && MaterialParameterHash::HashValue(*local) == MaterialParameterHash::HashValue(decoded)) return;
+				const bool changesTexture = std::holds_alternative<AssetID>(decoded.value) ||
+					(local && std::holds_alternative<AssetID>(local->value));
 				materialInstance.Set(resolvedID, parameterName, ResolveMaterialParameterSemantic(parameterName), decoded);
+				textureChanged |= changesTexture;
 				changed = true;
 			});
-		// 色だけの変更と描画構成の変更を分けて通知
-		if (changed) {
-			if (colorOnly) {
-				world->MarkMeshColorModified(resolved);
-			} else if (target != static_cast<int32_t>(ManagedRendererMaterialTarget::Decal)) {
-				world->MarkRenderDataModified(resolved);
-			}
-		}
+		if (changed) NotifyRendererMaterial(*world, resolved, static_cast<ManagedRendererMaterialTarget>(target), textureChanged);
 		return rejected ? 0 : updated;
 	}
 
@@ -239,15 +390,17 @@ namespace Engine {
 		}
 
 		int32_t removed = 0;
+		bool textureChanged = false;
 		VisitRendererMaterialInstances(
 			*world, resolved,
 			static_cast<ManagedRendererMaterialTarget>(target), subMeshIndex,
 			[&](MaterialParameterSet& materialInstance, [[maybe_unused]] AssetID materialID) {
-				removed += static_cast<int32_t>(materialInstance.erase(ResolveParameterID(materialInstance, MaterialParameterID{parameterID})));
+				const auto id = ResolveParameterID(materialInstance, MaterialParameterID{parameterID});
+				const auto* value = materialInstance.Find(id);
+				textureChanged |= value && std::holds_alternative<AssetID>(value->value);
+				removed += static_cast<int32_t>(materialInstance.erase(id));
 			});
-		if (removed != 0 && target != static_cast<int32_t>(ManagedRendererMaterialTarget::Decal)) {
-			world->MarkRenderDataModified();
-		}
+		if (removed != 0) NotifyRendererMaterial(*world, resolved, static_cast<ManagedRendererMaterialTarget>(target), textureChanged);
 		return removed;
 	}
 }

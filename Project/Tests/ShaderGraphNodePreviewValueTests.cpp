@@ -101,6 +101,13 @@ bool NEMTests::TestShaderGraphNodePreviewValues(ShaderGraphNodePreviewGPUFixture
 	ConnectShaderGraphPreviewValue(power, 1, ShaderGraphValueType::Float, {-2.0f});
 	if (!ExpectShaderGraphPreview(fixture, power, {16, 16, 16, 1})) return false;
 
+	// 最小ベクトル幅と各成分の補間率を使う
+	auto lerp = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::Lerp);
+	ConnectShaderGraphPreviewValue(lerp, 0, ShaderGraphValueType::Float4, {Vector4(0, 4, 8, 16)});
+	ConnectShaderGraphPreviewValue(lerp, 1, ShaderGraphValueType::Float, {8.0f});
+	ConnectShaderGraphPreviewValue(lerp, 2, ShaderGraphValueType::Float2, {Vector2(.25f, .5f)});
+	if (!ExpectShaderGraphPreview(fixture, lerp, {2, 6, 0, 1})) return false;
+
 	// Float2の不足成分を中間演算へ混ぜない
 	auto multiply = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::Multiply);
 	ConnectShaderGraphPreviewValue(multiply, 0, ShaderGraphValueType::Float2, {Vector2(.3f, .7f)});
@@ -114,6 +121,18 @@ bool NEMTests::TestShaderGraphNodePreviewValues(ShaderGraphNodePreviewGPUFixture
 		const float value = splitValues[slot];
 		if (!ExpectShaderGraphPreview(fixture, split, {value, value, value, 1}, slot)) return false;
 	}
+	auto splitShort = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::Split);
+	ConnectShaderGraphPreviewValue(splitShort, 0, ShaderGraphValueType::Float2, {Vector2(.2f, .4f)});
+	if (!ExpectShaderGraphPreview(fixture, splitShort, {0, 0, 0, 1}, 3)) return false;
+
+	auto noise = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SimpleNoise);
+	ConnectShaderGraphPreviewValue(noise, 0, ShaderGraphValueType::Float2, {Vector2(0, 0)});
+	constexpr uint32_t seed = 1103515245u;
+	constexpr uint32_t product = seed * seed;
+	constexpr uint32_t hash = ((product ^ (product >> 5u)) * 0x27d4eb2du) >> 8u;
+	constexpr float atOrigin = .875f * static_cast<float>(hash) / 16777215.0f;
+	if (!ExpectShaderGraphPreview(fixture, noise, {atOrigin, atOrigin, atOrigin, 1})) return false;
+
 	auto combine = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::Combine);
 	for (uint32_t slot = 0; slot < splitValues.size(); ++slot) {
 		ConnectShaderGraphPreviewValue(combine, slot, ShaderGraphValueType::Float, {splitValues[slot]});

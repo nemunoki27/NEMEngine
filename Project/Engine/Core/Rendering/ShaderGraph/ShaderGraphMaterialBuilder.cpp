@@ -8,20 +8,52 @@
 
 namespace Engine::ShaderGraphMaterialBuilder {
 
+	void ApplySurfaceBlend(MaterialAsset& material) {
+
+		uint32_t mode = 0;
+		if (material.renderState.phase == RenderPhase::Transparent) {
+			if (material.renderState.blendMode == BlendMode::Premultiplied) mode = 1;
+			if (material.renderState.blendMode == BlendMode::Multiply) mode = 2;
+		}
+		if (material.renderState.alphaClipping) mode |= 4;
+		material.parameters.Set(kShaderGraphSurfaceBlendParameter, MaterialParameterValue{.value = mode});
+	}
+
+	void ApplyRenderDefaults(const ShaderGraphAsset& graph, MaterialAsset& material) {
+
+		if (graph.domain != ShaderGraphDomain::Surface || graph.target == ShaderGraphTarget::Decal) return;
+		auto& state = material.renderState;
+		state.overridesRenderer = true;
+		state.allowSurfaceOverride = graph.renderState.allowMaterialOverride && UsesShaderGraphSurfaceBlend(graph);
+		if (state.allowSurfaceOverride && state.surfaceOverride) {
+			if (UsesShaderGraphSurfaceBlend(graph)) ApplySurfaceBlend(material);
+			return;
+		}
+		state.surfaceOverride = false;
+		const bool transparent = graph.surfaceMode == ShaderGraphSurfaceMode::Transparent;
+		state.surfaceMode = transparent ? MaterialSurfaceMode::Transparent :
+			(graph.renderState.alphaClipping ? MaterialSurfaceMode::Masked : MaterialSurfaceMode::Opaque);
+		state.phase = transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
+		state.blendMode = transparent ? graph.renderState.blendMode : BlendMode::Normal;
+		state.castShadows = graph.renderState.castShadows;
+		state.receiveShadows = graph.renderState.receiveShadows;
+		state.raster = {};
+		state.raster.fillMode = static_cast<RendererFillMode>(graph.renderState.fillMode);
+		state.raster.cullMode = static_cast<RendererCullMode>(graph.renderState.cullMode);
+		state.raster.depthTest = graph.renderState.depthTest;
+		state.alphaClipping = graph.renderState.alphaClipping;
+		state.depthWriteMode = graph.renderState.depthWriteMode;
+		state.raster.depthWrite = ResolveMaterialDepthWrite(state.depthWriteMode, transparent);
+		state.raster.depthComparison = static_cast<RendererDepthComparison>(graph.renderState.depthFunc);
+		state.raster.stencilEnabled = graph.renderState.stencilEnable;
+		if (UsesShaderGraphSurfaceBlend(graph)) ApplySurfaceBlend(material);
+	}
+
 	MaterialAsset CreateMaterial(const ShaderGraphAsset& graph, AssetID graphID) {
 
 		// 対象の描画方式から基本Passを作る
 		MaterialAsset material{};
-		if (graph.domain == ShaderGraphDomain::RayTracingEffect) {
-			material.name = graph.name.empty() ? "NewRayTracingFeatureMaterial" : graph.name;
-			material.domain = MaterialDomain::RayTracing;
-			material.usage = MaterialUsage::Generic;
-			material.passes.emplace_back(MaterialPassBinding{
-				.passKind = MaterialPassKind::RayTracing,
-				.pipeline = BuiltinAssets::Pipelines::RaytracingReflection,
-				.preferredVariant = PipelineVariantKind::Raytracing,
-			});
-		} else if (graph.domain == ShaderGraphDomain::PostProcess) {
+		if (graph.domain == ShaderGraphDomain::PostProcess) {
 			material.name = graph.name.empty() ? "NewPostProcessMaterial" : graph.name;
 			material.domain = MaterialDomain::Compute;
 			material.usage = MaterialUsage::Generic;
@@ -106,16 +138,7 @@ namespace Engine::ShaderGraphMaterialBuilder {
 					.preferredVariant = PipelineVariantKind::Raytracing,
 				});
 			}
-			material.renderState.overridesRenderer = true;
-			material.renderState.surfaceMode =
-				graph.surfaceMode == ShaderGraphSurfaceMode::Transparent
-					? MaterialSurfaceMode::Transparent
-					: (graph.renderState.alphaClipping ? MaterialSurfaceMode::Masked : MaterialSurfaceMode::Opaque);
-			material.renderState.phase =
-				graph.surfaceMode == ShaderGraphSurfaceMode::Transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
-			material.renderState.blendMode = graph.renderState.blendMode;
-			material.renderState.castShadows = graph.renderState.castShadows;
-			material.renderState.receiveShadows = graph.renderState.receiveShadows;
+			ApplyRenderDefaults(graph, material);
 		}
 		// 公開値の初期設定を基本Materialへ加える
 		const auto defaults = ShaderGraphParameterDefaults::Build(graph);
@@ -131,6 +154,23 @@ namespace Engine::ShaderGraphMaterialBuilder {
 		material.paintGraph = artifact.compileOutput.paintGraph;
 		ShaderGraphParameterDefaults::ApplyToMaterial(artifact.compileOutput.defaultParameters,
 			artifact.compileOutput.parameters, material.parameters);
+
+		if (material.domain == MaterialDomain::UI && IsShaderGraphSpriteTarget(artifact.target)) {
+			std::erase_if(material.passes, [](const MaterialPassBinding& pass) {
+				return pass.passKind == MaterialPassKind::Draw || pass.passKind == MaterialPassKind::ScreenSpaceOutlineMask ||
+					pass.passKind == MaterialPassKind::ScreenSpaceOutlineCoverageMask;
+			});
+			artifact.ForEachTarget([&](const ShaderGraphArtifact& target) {
+				const auto passTarget = target.target == ShaderGraphTarget::Sprite ? MaterialPassTarget::Sprite : MaterialPassTarget::Primitive2D;
+				const auto append = [&](MaterialPassKind kind, AssetID pipeline, AssetID shader) {
+					if (pipeline) material.passes.push_back({kind, pipeline, shader, PipelineVariantKind::GraphicsVertex, passTarget});
+				};
+				append(MaterialPassKind::Draw, target.opaquePipelineID, target.opaqueShaderID);
+				append(MaterialPassKind::ScreenSpaceOutlineMask, target.outlinePipelineID, target.outlineShaderID);
+				append(MaterialPassKind::ScreenSpaceOutlineCoverageMask, target.outlinePipelineID, target.outlineShaderID);
+			});
+			return;
+		}
 
 		if (MaterialPassBinding* pass = FindPass(material, MaterialPassKind::ZPrepass)) {
 			if (artifact.depthPipelineID) {

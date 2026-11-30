@@ -1,6 +1,62 @@
+using System.Text;
+using System.Text.Json.Nodes;
+
 namespace NEMEngine;
 
 using static NEMEngine.NativeAPI;
+
+// Rendererのマテリアルスロットと一時値を操作する
+internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, RendererMaterialTarget target, int count) {
+
+	internal Material? Read(int slot, bool instantiate) {
+		AssetGUID id = AssetGUID.None;
+		return ManageRendererMaterialAsset != null &&
+			ManageRendererMaterialAsset(entity, (int)target, slot, instantiate ? 2 : 0, &id) != 0 && id.isValid
+			? new Material(id) : null;
+	}
+
+	internal void Write(int slot, Material? material) {
+		AssetGUID id = material?.assetID ?? AssetGUID.None;
+		if (ManageRendererMaterialAsset == null || ManageRendererMaterialAsset(entity, (int)target, slot, 1, &id) == 0)
+			throw new InvalidOperationException("マテリアルスロットを変更できません");
+	}
+
+	internal Material?[] ReadAll(bool instantiate) {
+		var result = new Material?[count];
+		for (int index = 0; index < result.Length; ++index) result[index] = Read(index, instantiate);
+		return result;
+	}
+
+	internal void WriteAll(Material?[] values) {
+		ArgumentNullException.ThrowIfNull(values);
+		if (values.Length != count) throw new ArgumentException("マテリアルスロット数が一致しません", nameof(values));
+		for (int index = 0; index < count; ++index) Write(index, values[index]);
+	}
+
+	internal void WriteBlock(MaterialPropertyBlock? block, int slot) {
+		if (slot < -1) throw new ArgumentOutOfRangeException(nameof(slot));
+		if (TransferRendererPropertyBlock == null) throw new NotSupportedException();
+		byte[] data = block == null ? [] : Encoding.UTF8.GetBytes(block.values.ToJsonString());
+		fixed (byte* bytes = data) {
+			if (TransferRendererPropertyBlock(entity, (int)target, slot, 1, bytes, data.Length) <= 0)
+				throw new InvalidOperationException("マテリアルプロパティを変更できません");
+		}
+	}
+
+	internal void ReadBlock(MaterialPropertyBlock block, int slot) {
+		ArgumentNullException.ThrowIfNull(block);
+		if (slot < -1) throw new ArgumentOutOfRangeException(nameof(slot));
+		if (TransferRendererPropertyBlock == null) throw new NotSupportedException();
+		int size = TransferRendererPropertyBlock(entity, (int)target, slot, 0, null, 0);
+		if (size < 0 || 16 * 1024 * 1024 < size) throw new InvalidOperationException("マテリアルプロパティを読み込めません");
+		byte[] data = new byte[size];
+		fixed (byte* bytes = data) {
+			int written = TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, size);
+			if (written != size) throw new InvalidOperationException("マテリアルプロパティを転送できません");
+		}
+		block.values = JsonNode.Parse(data)?.AsArray() ?? new JsonArray();
+	}
+}
 
 // 接続済みcallbackを用途別に呼び出す
 internal static unsafe class NativeRenderingAPI {

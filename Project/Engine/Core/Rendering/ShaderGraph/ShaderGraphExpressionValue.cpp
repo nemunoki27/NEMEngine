@@ -101,7 +101,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitValueNode(const ShaderG
 	case ShaderGraphNodeKind::ScreenPosition:
 		return ShaderGraphExpression{
 			ShaderGraphValueType::Float4,
-			"graphInput.screenPosition",
+			"ShaderGraphScreenPosition(graphInput, " + std::to_string(static_cast<uint32_t>(node.settings.screenPosition)) + "u)",
 		};
 	case ShaderGraphNodeKind::VertexColor:
 		return ShaderGraphExpression{

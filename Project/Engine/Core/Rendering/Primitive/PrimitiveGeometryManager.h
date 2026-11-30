@@ -22,6 +22,7 @@ namespace Engine {
 	class GraphicsCore;
 	class SRVDescriptor;
 	struct ClothRuntime;
+	struct PrimitiveRendererComponent;
 	const ClothRuntime* FindClothGeometry(const PrimitiveRendererComponent& renderer, const ECSWorld* world, Entity owner);
 	struct ClothVertexBuffers;
 
@@ -84,6 +85,9 @@ namespace Engine {
 		// 布が動いている間はオブジェクト固有の変形頂点を返す
 		PrimitiveGeometry* Resolve(GraphicsCore& graphicsCore, const PrimitiveRendererComponent& renderer,
 			const ECSWorld* world, Entity owner);
+
+		PrimitiveGeometry* ResolveCloth(GraphicsCore& graphicsCore, const PrimitiveMeshShape& shape,
+			const ECSWorld* world, Entity owner, bool needsIndices);
 
 		// レイトレ用にBLASを構築する、共有の頂点/インデックスから作る
 		bool EnsureBLAS(ID3D12Device8* device, ID3D12GraphicsCommandList6* commandList, PrimitiveGeometry& geometry);

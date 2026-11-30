@@ -35,6 +35,9 @@ namespace Engine::ShaderGraphStageSource {
 	// 形状の頂点のShaderを生成する
 	std::string BuildPrimitive2DVertexSource(
 		const ShaderGraphAsset& graph, std::string_view surfaceIncludeFile, ShaderGraphExpressionCompiler& context);
+	// Spriteの頂点のShaderを生成する
+	std::string BuildSpriteVertexSource(
+		const ShaderGraphAsset& graph, std::string_view surfaceIncludeFile, ShaderGraphExpressionCompiler& context);
 	// 色と輪郭のShaderを生成する
 	std::string BuildPrimitivePixelSource(
 		std::string_view surfaceIncludeFile, const ShaderGraphExpressionCompiler& context, bool transparent);
@@ -52,8 +55,6 @@ namespace Engine::ShaderGraphStageSource {
 		const ShaderGraphExpressionCompiler& context, bool transparent);
 	// RayTracingのShaderを生成する
 	std::string BuildRayTracingSource(std::string_view surfaceIncludeFile);
-	// RayTracingのShaderを生成する
-	std::string BuildRayTracingEffectSource(const ShaderGraphAsset& graph, ShaderGraphExpressionCompiler& context);
 	// 画面効果のShaderを生成する
 	std::string BuildPostProcessSource(const ShaderGraphAsset& graph, ShaderGraphExpressionCompiler& context);
 } // Engine::ShaderGraphStageSource

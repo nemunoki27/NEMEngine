@@ -6,6 +6,7 @@
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
 #include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
@@ -25,7 +26,9 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 
 
 	// 現在のメッシュに合わせてサブメッシュ配列を整える
-	SyncDraftSubMeshes(context, draft, true);
+	const MeshFilterComponent* filter = world.TryGetComponent<MeshFilterComponent>(entity);
+	const AssetID meshAssetID = ResolveMeshAsset(world, entity, draft);
+	SyncDraftSubMeshes(context, meshAssetID, true);
 
 	// サブメッシュが選択されている場合はサブメッシュのフィールドを表示する
 	uint32_t selectedSubMeshIndex = 0;
@@ -41,17 +44,7 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	//	アセットファイル
 	//============================================================================
 	{
-		DrawField(anyItemActive, [&]() {
-			ValueEditResult result =
-				MyGUI::AssetReferenceField("メッシュ", draft.mesh, context.editorContext->assetDatabase, {AssetType::Mesh});
-			// メッシュが変更されたらサブメッシュのリストを更新する
-			if (result.valueChanged) {
-
-				SyncDraftSubMeshes(context, draft, false);
-				result.editFinished = true;
-			}
-			return result;
-		});
+		if (!filter) ImGui::TextUnformatted("Mesh Filterでメッシュを設定してください");
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 			setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Mesh);
@@ -68,11 +61,11 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		}
 
 		// モデルファイルのマテリアル係数やテクスチャを現shaderのパラメータへ再適用する
-		DrawField(anyItemActive, [&]() {
+		if (meshAssetID && (!filter || !filter->procedural)) DrawField(anyItemActive, [&]() {
 			ValueEditResult result{};
 			if (ImGui::Button("モデルデータからマテリアル値を再読み込み", ImVec2(-1.0f, 0.0f))) {
 
-				ApplyModelMaterialParameters(context, draft);
+				ApplyModelMaterialParameters(context, meshAssetID);
 				result.valueChanged = true;
 				result.editFinished = true;
 			}
@@ -127,7 +120,9 @@ void Engine::MeshRendererInspectorDrawer::ApplyPreview(
 	}
 
 	// サブメッシュ選択中も表示と描画レイヤーの共通項目を反映する
-	SerializedComponentInspectorDrawer<MeshRendererComponent>::ApplyPreview(world, entity, previewComponent);
+	if (world.GetComponent<MeshRendererComponent>(entity) != previewComponent) {
+		SerializedComponentInspectorDrawer<MeshRendererComponent>::ApplyPreview(world, entity, previewComponent);
+	}
 	if (previewSubMeshIndex_ < subMeshDraft_.size() &&
 		SetMeshSubMesh(world, entity, previewSubMeshIndex_, subMeshDraft_[previewSubMeshIndex_])) {
 		return;
@@ -171,7 +166,7 @@ void Engine::MeshRendererInspectorDrawer::RefreshSubMeshLayoutCache(
 }
 
 void Engine::MeshRendererInspectorDrawer::SyncDraftSubMeshes(
-	const EditorPanelContext& context, MeshRendererComponent& draft, bool preserveOverrides) {
+	const EditorPanelContext& context, AssetID meshAssetID, bool preserveOverrides) {
 
 	if (!context.editorContext || !context.editorContext->assetDatabase) {
 		return;
@@ -180,9 +175,9 @@ void Engine::MeshRendererInspectorDrawer::SyncDraftSubMeshes(
 	AssetDatabase* assetDatabase = context.editorContext->assetDatabase;
 
 	// メッシュアセットの変更を検知してキャッシュを更新する
-	RefreshSubMeshLayoutCache(assetDatabase, draft.mesh);
+	RefreshSubMeshLayoutCache(assetDatabase, meshAssetID);
 
-	if (!draft.mesh) {
+	if (!meshAssetID) {
 		if (!subMeshDraft_.empty()) {
 			subMeshDraft_.clear();
 		}
@@ -303,7 +298,7 @@ void Engine::MeshRendererInspectorDrawer::DrawSubMeshFields(const EditorPanelCon
 }
 
 void Engine::MeshRendererInspectorDrawer::ApplyModelMaterialParameters(
-	const EditorPanelContext& context, MeshRendererComponent& draft) {
+	const EditorPanelContext& context, AssetID meshAssetID) {
 
 	AssetDatabase* assetDatabase = context.editorContext ? context.editorContext->assetDatabase : nullptr;
 	if (!assetDatabase) {
@@ -311,7 +306,7 @@ void Engine::MeshRendererInspectorDrawer::ApplyModelMaterialParameters(
 	}
 	// モデルファイルから最新のサブメッシュ材質を読み直し、係数とテクスチャをオーサリング側で再適用する
 	std::vector<MeshSubMeshLayoutItem> layout;
-	if (!MeshSubMeshAuthoring::TryBuildLayout(assetDatabase, draft.mesh, layout)) {
+	if (!MeshSubMeshAuthoring::TryBuildLayout(assetDatabase, meshAssetID, layout)) {
 		return;
 	}
 	MeshSubMeshAuthoring::ApplyModelMaterialParameters(layout, subMeshDraft_);

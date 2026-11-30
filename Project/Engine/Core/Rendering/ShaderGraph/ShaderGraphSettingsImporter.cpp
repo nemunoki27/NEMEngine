@@ -14,6 +14,7 @@
 // c++
 #include <algorithm>
 #include <exception>
+#include <unordered_set>
 
 namespace {
 
@@ -31,6 +32,27 @@ namespace {
 		T value{};
 		Require(id && resolver(id, type, data) && FromJson(data, value), "取り込み元または依存アセットを読み込めません");
 		return value;
+	}
+
+	// Variantの親から継承した設定も取り込む
+	MaterialAsset ReadMaterial(AssetID id, const ShaderGraphImportResolver& resolver) {
+
+		std::vector<MaterialAsset> chain;
+		std::unordered_set<AssetID> visited;
+		while (id) {
+			Require(visited.insert(id).second, "親マテリアルが循環参照しています");
+			auto material = Read<MaterialAsset>(id, AssetType::Material, resolver);
+			material.guid = id;
+			id = material.parent;
+			chain.push_back(std::move(material));
+		}
+		Require(!chain.empty(), "取り込み元のマテリアルを読み込めません");
+		auto resolved = std::move(chain.back());
+		chain.pop_back();
+		for (auto next = chain.rbegin(); next != chain.rend(); ++next) {
+			resolved = ComposeMaterialVariant(resolved, *next);
+		}
+		return resolved;
 	}
 
 	// サンプラーの固定設定をノードへ写す
@@ -106,7 +128,8 @@ namespace {
 		state.frontCounterClockwise = selected->rasterizer.FrontCounterClockwise;
 		state.depthClipEnable = selected->rasterizer.DepthClipEnable;
 		state.depthTest = selected->depthStencil.DepthEnable;
-		state.depthWrite = selected->depthStencil.DepthWriteMask == D3D12_DEPTH_WRITE_MASK_ALL;
+		state.depthWriteMode = selected->depthStencil.DepthWriteMask == D3D12_DEPTH_WRITE_MASK_ALL ?
+			MaterialDepthWriteMode::ForceEnabled : MaterialDepthWriteMode::ForceDisabled;
 		state.depthFunc = selected->depthStencil.DepthFunc;
 		state.stencilEnable = selected->depthStencil.StencilEnable;
 		return CopySampler(selected->staticSamplers.front());
@@ -127,6 +150,7 @@ namespace {
 		const auto defaults = ShaderGraphParameterDefaults::Build(expanded);
 		ShaderGraphParameterDefaults::ApplyMissing(defaults, expected.parameters);
 		for (const auto& record : material.parameters.GetRecords()) {
+			if (record.id == MaterialParameterID::FromName(kShaderGraphSurfaceBlendParameter)) continue;
 			const auto& item = record.namedValue;
 			bool found = false;
 			for (auto& parameter : graph.parameters) {
@@ -180,12 +204,12 @@ namespace {
 		ShaderGraphArtifactCache::ApplyToMaterial(artifact, expected);
 		Require(material.passes.size() == expected.passes.size(), "独自の追加パスは取り込めません");
 		for (const auto& pass : material.passes) {
-			const auto* original = FindPass(uncompiled, pass.passKind);
+			const auto* original = FindPass(uncompiled, pass.passKind, pass.target);
 			if (original && pass.pipeline == original->pipeline && !pass.shaderOverride &&
 				pass.preferredVariant == original->preferredVariant) {
 				continue;
 			}
-			const auto* base = FindPass(expected, pass.passKind);
+			const auto* base = FindPass(expected, pass.passKind, pass.target);
 			Require(base && pass.shaderOverride == base->shaderOverride && pass.preferredVariant == base->preferredVariant,
 				"グラフ生成後に変更された独自パイプラインは取り込めません");
 			if (pass.pipeline == base->pipeline) {
@@ -258,7 +282,7 @@ bool Engine::ShaderGraphSettingsImporter::Import(const ShaderGraphAsset& destina
 			candidate = Read<ShaderGraphAsset>(source, sourceType, resolver);
 		} else {
 			Require(sourceType == AssetType::Material, "MaterialまたはShaderGraphを指定してください");
-			const auto material = Read<MaterialAsset>(source, sourceType, resolver);
+			const auto material = ReadMaterial(source, resolver);
 			if (material.shaderGraph) {
 				candidate = Read<ShaderGraphAsset>(material.shaderGraph, AssetType::ShaderGraph, resolver);
 				ValidateGraphPasses(candidate, material, resolver);
@@ -305,10 +329,18 @@ bool Engine::ShaderGraphSettingsImporter::Import(const ShaderGraphAsset& destina
 				candidate.surfaceMode = material.renderState.surfaceMode == MaterialSurfaceMode::Transparent
 											? ShaderGraphSurfaceMode::Transparent
 											: ShaderGraphSurfaceMode::Opaque;
-				candidate.renderState.alphaClipping = material.renderState.surfaceMode == MaterialSurfaceMode::Masked;
+				candidate.renderState.alphaClipping = material.renderState.alphaClipping;
 				candidate.renderState.blendMode = material.renderState.blendMode;
 				candidate.renderState.castShadows = material.renderState.castShadows;
 				candidate.renderState.receiveShadows = material.renderState.receiveShadows;
+				if (material.renderState.surfaceOverride) {
+					candidate.renderState.depthWriteMode = material.renderState.depthWriteMode;
+					candidate.renderState.depthTest = material.renderState.raster.depthTest;
+					candidate.renderState.depthFunc = static_cast<D3D12_COMPARISON_FUNC>(material.renderState.raster.depthComparison);
+					candidate.renderState.fillMode = static_cast<D3D12_FILL_MODE>(material.renderState.raster.fillMode);
+					candidate.renderState.cullMode = static_cast<D3D12_CULL_MODE>(material.renderState.raster.cullMode);
+					candidate.renderState.stencilEnable = material.renderState.raster.stencilEnabled;
+				}
 			}
 		}
 		candidate.name = destination.name;

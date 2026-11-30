@@ -11,15 +11,13 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
 
-// c++
-#include <filesystem>
-
 //============================================================================
 //	MaterialReflectionCache classMethods
 //============================================================================
 const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureReflection(
 	const EditorPanelContext& context, AssetID materialID, AssetID defaultMaterialID) {
 
+	current_ = nullptr;
 	if (!context.renderPipeline || !context.editorContext || !context.editorContext->assetDatabase) {
 		return nullptr;
 	}
@@ -34,40 +32,55 @@ const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureRefle
 	std::owner_less<void> less;
 	bool sameDatabase = !cachedDatabaseLifetime_.expired() &&
 		!less(cachedDatabaseLifetime_, lifetime) && !less(lifetime, cachedDatabaseLifetime_);
-	// 同じMaterialの保存とProject切替も読込へ反映する
-	const bool reload = !cachedMaterialValid_ || cachedMaterialID_ != materialID || !sameDatabase ||
-		cachedDatabaseRevision_ != revision || cachedMaterialRevision_ != contentRevision ||
-		(cachedMaterial_.shaderGraph && graphRevision_ != database.GetContentRevision(cachedMaterial_.shaderGraph));
-	if (reload) {
-		hasGraphParameters_ = false;
-		graphParameters_.clear();
-
-		cachedMaterialValid_ = false;
-		cachedMaterialID_ = materialID;
+	if (!sameDatabase || cachedDatabaseRevision_ != revision) {
+		entries_.clear();
 		cachedDatabaseLifetime_ = lifetime;
 		cachedDatabaseRevision_ = revision;
-		cachedMaterialRevision_ = contentRevision;
-		cachedMaterial_ = MaterialAsset{};
-		const std::filesystem::path path = database.ResolveFullPath(materialID);
-		if (!path.empty()) {
-
-			// 読込失敗を空のMaterialとして扱わない
-			nlohmann::json data;
-			cachedMaterialValid_ = JsonFile::TryLoad(path, data) && FromJson(data, cachedMaterial_);
+	}
+	auto [it, inserted] = entries_.try_emplace(materialID);
+	Entry& entry = it->second;
+	const auto& materialLibraryRevision = context.renderPipeline->GetRenderAssetLibrary().GetMaterialRevision();
+	const bool reload = inserted || !entry.valid || entry.materialRevision != contentRevision ||
+		(entry.variant && entry.materialLibraryRevision.lock() != materialLibraryRevision) ||
+		(entry.material.shaderGraph && entry.graphRevision != database.GetContentRevision(entry.material.shaderGraph));
+	if (reload) {
+		entry = {};
+		entry.materialRevision = contentRevision;
+		const auto path = database.ResolveFullPath(materialID);
+		nlohmann::json data;
+		entry.valid = !path.empty() && JsonFile::TryLoad(path, data) && FromJson(data, entry.material);
+		if (entry.valid && entry.material.parent) {
+			entry.variant = true;
+			auto& library = context.renderPipeline->GetRenderAssetLibrary();
+			const MaterialAsset* resolved = library.LoadMaterial(materialID);
+			entry.valid = resolved != nullptr;
+			if (resolved) { entry.material = *resolved; }
+			entry.materialLibraryRevision = materialLibraryRevision;
 		}
-		graphRevision_ = database.GetContentRevision(cachedMaterial_.shaderGraph);
-		if (cachedMaterial_.shaderGraph &&
-			(cachedMaterial_.usage == MaterialUsage::Mesh || cachedMaterial_.usage == MaterialUsage::Particle)) {
+		if (entry.valid && entry.material.shaderGraph) {
+			entry.graphRevision = database.GetContentRevision(entry.material.shaderGraph);
 			ShaderGraphAsset graph;
-			hasGraphParameters_ = ShaderGraphAssetReferences::LoadSource(cachedMaterial_.shaderGraph, &database, graph);
-			if (hasGraphParameters_) {
-				graphParameters_ = ShaderGraphParameterDefaults::CollectExposed(graph);
-				ShaderGraphParameterDefaults::ApplyMissing(ShaderGraphParameterDefaults::Build(graph), cachedMaterial_.parameters);
+			entry.hasGraphParameters = ShaderGraphAssetReferences::LoadSource(entry.material.shaderGraph, &database, graph);
+			if (entry.hasGraphParameters) {
+				entry.graphParameters = ShaderGraphParameterDefaults::CollectExposed(graph);
+				ShaderGraphParameterDefaults::ApplyMissing(ShaderGraphParameterDefaults::Build(graph), entry.material.parameters);
 			}
 		}
 	}
-	if (!cachedMaterialValid_) return nullptr;
-	return context.renderPipeline->FindMaterialDrawReflection(cachedMaterial_);
+	if (!entry.valid) return nullptr;
+	current_ = &entry;
+	return context.renderPipeline->FindMaterialDrawReflection(entry.material);
+}
+
+const Engine::MaterialAsset& Engine::MaterialReflectionCache::GetMaterial() const {
+
+	static const MaterialAsset empty{};
+	return current_ ? current_->material : empty;
+}
+
+const std::vector<Engine::MaterialParameterID>* Engine::MaterialReflectionCache::GetGraphParameters() const {
+
+	return current_ && current_->hasGraphParameters ? &current_->graphParameters : nullptr;
 }
 
 Engine::MaterialParameterValue Engine::MaterialReflectionCache::ResolveValue(
@@ -89,14 +102,14 @@ Engine::MaterialParameterValue Engine::MaterialReflectionCache::ResolveValue(
 	}
 	// Materialの既定値へ戻す
 	if (const MaterialParameterValue* value =
-		cachedMaterial_.parameters.Find(var.parameterID)) {
+		GetMaterial().parameters.Find(var.parameterID)) {
 
 		return *value;
 	}
 	if (var.semantic != MaterialParameterSemantic::None) {
 
 		if (const MaterialParameterValue* value =
-			cachedMaterial_.parameters.Find(var.semantic)) {
+			GetMaterial().parameters.Find(var.semantic)) {
 
 			return *value;
 		}

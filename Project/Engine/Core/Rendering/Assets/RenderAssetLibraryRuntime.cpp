@@ -3,6 +3,18 @@
 //============================================================================
 //	RenderAssetLibrary runtimeMethods
 //============================================================================
+Engine::AssetID Engine::RenderAssetLibrary::InstantiateMaterial(const MaterialAsset& source) {
+
+	MaterialAsset material = source;
+	const AssetID id = AssetID::New();
+	material.guid = id;
+	material.parent = {};
+	material.name += " (Instance)";
+	runtimeMaterialInstances_.insert(id);
+	RegisterDerivedMaterial(std::move(material));
+	return id;
+}
+
 void Engine::RenderAssetLibrary::SetRuntimeMaterial(MaterialAsset material) {
 
 	// 最初の変更前のEditor用データを保持する
@@ -29,8 +41,13 @@ const Engine::MaterialAsset* Engine::RenderAssetLibrary::GetRuntimeMaterialBasel
 void Engine::RenderAssetLibrary::ResetRuntimeAssets() {
 
 	// GPU側の再生成は既存の世代判定と回収窓口へ任せる
-	for (auto& [id, material] : runtimeMaterialBaselines_) RegisterDerivedMaterial(std::move(material));
+	for (auto& [id, material] : runtimeMaterialBaselines_) {
+		if (material.parent) InvalidateMaterial(id);
+		else RegisterDerivedMaterial(std::move(material));
+	}
 	for (auto& [id, texture] : runtimeRenderTextureBaselines_) renderTextureCache_.insert_or_assign(id, std::move(texture));
 	runtimeMaterialBaselines_.clear();
+	for (const AssetID id : runtimeMaterialInstances_) InvalidateMaterial(id);
+	runtimeMaterialInstances_.clear();
 	runtimeRenderTextureBaselines_.clear();
 }

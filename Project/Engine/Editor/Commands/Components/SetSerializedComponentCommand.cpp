@@ -84,6 +84,15 @@ bool Engine::SetSerializedComponentCommand::Apply(EditorCommandContext& context,
 
 	if (textOnly_) {
 		if (!SetTextRendererText(*world, target, data.at("text").get_ref<const std::string&>())) return false;
+	} else if (typeName_ == "MeshRenderer" && world->HasComponent<MeshRendererComponent>(target)) {
+
+		auto edited = world->GetComponent<MeshRendererComponent>(target);
+		MeshRendererComponent::DeserializeECS(*world, target, data, edited);
+		auto& renderer = world->GetComponent<MeshRendererComponent>(target);
+		if (renderer != edited) {
+			renderer = edited;
+			world->MarkComponentModified<MeshRendererComponent>(target);
+		}
 	} else if (typeName_ == "UISelectable" && world->HasComponent<UISelectableComponent>(target)) {
 
 		const UISelectableComponent authoring = data.get<UISelectableComponent>();

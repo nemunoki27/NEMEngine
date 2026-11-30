@@ -16,7 +16,7 @@
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 
@@ -58,6 +58,12 @@ void Engine::SetMaterialPaintPreview(const ECSWorld& world, Entity entity, const
 		found->component = component;
 	else
 		previews.push_back({entity, component});
+}
+
+bool Engine::HasMaterialPaintPreview(const ECSWorld& world, Entity entity) {
+
+	return !previews.empty() && previewWorld.lock() == world.GetLifetime() &&
+		std::ranges::find(previews, entity, &PreviewReceiver::entity) != previews.end();
 }
 
 void Engine::ClearMaterialPaintPreviews(const ECSWorld& world) {
@@ -297,7 +303,7 @@ void Engine::MaterialPaintScene::Prepare(GraphicsCore& graphics, ECSWorld* world
 				const auto* overrides = mesh && i < subMeshes.size() ? &subMeshes[i].materialInstance : primitive ? &primitive->materialInstance : nullptr;
 				MaterialParameterSet filtered;
 				if (mesh && i < subMeshes.size() && MeshDrawPathCommon::UsesFoliageMaterial(profile, mesh, subMeshes[i])) {
-					const auto* resource = meshes ? meshes->FindMeshResource(mesh->mesh) : nullptr;
+					const auto* resource = meshes ? meshes->FindMeshResource(ResolveMeshAsset(*world, receiver.entity, *mesh)) : nullptr;
 					if (resource && assets.GetDatabase()) {
 						const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(*assets.GetDatabase(), *resource);
 						filtered = MeshDrawPathCommon::ResolveFoliageOverrides(subMeshes[i], i < imported.size() ? &imported[i] : nullptr);

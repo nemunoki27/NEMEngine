@@ -69,7 +69,7 @@ namespace {
 			});
 		}
 		const auto collisionOutput = ShaderGraphCompiler::Compile(collisionGraph, "KeywordIDCollision.surface.hlsli");
-		if (!collisionOutput.Succeeded() || collisionOutput.parameters.size() != 2 ||
+		if (!collisionOutput.Succeeded() || collisionOutput.parameters.size() != 3 ||
 			collisionOutput.parameters[0].shaderName == collisionOutput.parameters[1].shaderName) {
 			return false;
 		}
@@ -128,7 +128,7 @@ namespace {
 					const auto output = ShaderGraphCompiler::Compile(parent, "Keyword.surface.hlsli", resolve);
 					const auto repeated = ShaderGraphCompiler::Compile(parent, "Keyword.surface.hlsli", resolve);
 					if (!output.Succeeded() || !repeated.Succeeded() || output.surfaceHLSL != repeated.surfaceHLSL ||
-						output.parameters.size() != (runtime ? 2 : 0) ||
+						output.parameters.size() != (runtime ? 3 : 1) ||
 						output.defaultParameters.GetRecords().size() != (runtime ? 2 : 0)) {
 						return false;
 					}
@@ -149,6 +149,7 @@ namespace {
 					auto material = ShaderGraphArtifactCache::CreateMaterial(parent, parentID);
 					ShaderGraphArtifactCache::ApplyToMaterial(artifact, material);
 					for (const auto& parameter : output.parameters) {
+						if (!parameter.exposed) continue;
 						const auto* value = material.parameters.Find(parameter.id);
 						if (!value || (enumeration ? std::get<int32_t>(value->value) != 1 : !std::get<bool>(value->value))) {
 							return false;

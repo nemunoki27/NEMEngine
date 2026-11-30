@@ -408,6 +408,8 @@ internal static unsafe class NativeAPI {
     internal static delegate* unmanaged[Cdecl]<NativeEntity, byte*, byte*, int> SetTimelineStringParameter;
     internal static delegate* unmanaged[Cdecl]<AssetGUID, ulong, byte*, NativeMaterialParameterValue*, int> SetAssetRuntimeParameter;
     internal static delegate* unmanaged[Cdecl]<AssetGUID, ulong, int> ClearAssetRuntimeParameter;
+    internal static delegate* unmanaged[Cdecl]<NativeEntity, int, int, int, AssetGUID*, int> ManageRendererMaterialAsset;
+    internal static delegate* unmanaged[Cdecl]<NativeEntity, int, int, int, byte*, int, int> TransferRendererPropertyBlock;
     internal static delegate* unmanaged[Cdecl]<byte*, byte*, int, int> CopyParticleModuleDefaults;
     internal static void SetCallbacks(NativeAPITable* callbacks) {
         BeginScriptSample = callbacks->beginScriptSample;
@@ -617,6 +619,8 @@ internal static unsafe class NativeAPI {
         SetTimelineStringParameter = callbacks->setTimelineStringParameter;
         SetAssetRuntimeParameter = callbacks->setAssetRuntimeParameter;
         ClearAssetRuntimeParameter = callbacks->clearAssetRuntimeParameter;
+        ManageRendererMaterialAsset = callbacks->manageRendererMaterialAsset;
+        TransferRendererPropertyBlock = callbacks->transferRendererPropertyBlock;
         CopyParticleModuleDefaults = callbacks->copyParticleModuleDefaults;
         CopyTextAssetBytes = callbacks->copyTextAssetBytes;
         ResolveCameraRenderPass = callbacks->resolveCameraRenderPass;

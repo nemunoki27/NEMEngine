@@ -39,31 +39,19 @@ Engine::ShaderGraphCompileOutput Engine::ShaderGraphCompiler::Compile(const Shad
 		});
 		return output;
 	}
-	// Scene Textureを参照できる描画方式を確認する
-	if (expandedGraph.domain == ShaderGraphDomain::Surface &&
-		expandedGraph.surfaceMode != ShaderGraphSurfaceMode::Transparent) {
-
-		for (const ShaderGraphNode& node : expandedGraph.nodes) {
-			if (node.kind < ShaderGraphNodeKind::SceneColor || node.kind > ShaderGraphNodeKind::SceneFlags) {
-				continue;
-			}
-			output.diagnostics.emplace_back(ShaderGraphDiagnostic{
-				.severity = ShaderGraphDiagnosticSeverity::Error,
-				.stage = ShaderGraphStage::Fragment,
-				.node = node.id,
-				.port = UINT32_MAX,
-				.message = "Scene TextureはTransparent Surfaceでのみ使用できます",
-			});
-		}
-		if (!output.Succeeded()) {
-			return output;
-		}
-	}
 	// 共通IRの検証結果を生成処理へ渡す
 	output.ir = ShaderGraphIRBuilder::Build(expandedGraph);
 	output.diagnostics = output.ir.diagnostics;
 	if (!output.ir.Succeeded()) {
 		return output;
+	}
+	if (expandedGraph.domain == ShaderGraphDomain::Surface && expandedGraph.surfaceMode != ShaderGraphSurfaceMode::Transparent) {
+		for (const auto& instruction : output.ir.fragmentInstructions) {
+			if (instruction.kind < ShaderGraphNodeKind::SceneColor || instruction.kind > ShaderGraphNodeKind::SceneFlags) continue;
+			output.diagnostics.push_back({.stage = ShaderGraphStage::Fragment, .node = instruction.sourceNode,
+				.message = "Scene Textureの参照にはTransparent Surfaceが必要です"});
+		}
+		if (!output.Succeeded()) return output;
 	}
 	if (expandedGraph.domain == ShaderGraphDomain::Surface && expandedGraph.target == ShaderGraphTarget::Decal) {
 		output.decalGraph = std::make_shared<DecalGraphProgram>();
@@ -82,9 +70,6 @@ Engine::ShaderGraphCompileOutput Engine::ShaderGraphCompiler::Compile(const Shad
 	ShaderGraphExpressionCompiler context(expandedGraph, output);
 	if (expandedGraph.domain == ShaderGraphDomain::PostProcess) {
 		output.computeHLSL = BuildPostProcessSource(expandedGraph, context);
-	} else if (expandedGraph.domain == ShaderGraphDomain::RayTracingEffect) {
-
-		output.rayTracingHLSL = BuildRayTracingEffectSource(expandedGraph, context);
 	} else {
 		output.surfaceHLSL = BuildSurfaceSource(expandedGraph, context);
 		if (!output.Succeeded()) {
@@ -121,10 +106,12 @@ Engine::ShaderGraphCompileOutput Engine::ShaderGraphCompiler::Compile(const Shad
 			output.vertexHLSL = BuildPrimitiveVertexSource(expandedGraph, surfaceIncludeFile, vertexContext);
 			ShaderGraphExpressionCompiler meshContext(expandedGraph, output);
 			output.meshHLSL = BuildPrimitiveMeshShaderSource(expandedGraph, surfaceIncludeFile, meshContext);
-		} else if (expandedGraph.target == ShaderGraphTarget::Primitive2D && expandedGraph.vertexOutputNode) {
+		} else if (IsShaderGraphSpriteTarget(expandedGraph.target) && expandedGraph.vertexOutputNode) {
 
 			ShaderGraphExpressionCompiler vertexContext(expandedGraph, output);
-			output.vertexHLSL = BuildPrimitive2DVertexSource(expandedGraph, surfaceIncludeFile, vertexContext);
+			output.vertexHLSL = expandedGraph.target == ShaderGraphTarget::Sprite ?
+				BuildSpriteVertexSource(expandedGraph, surfaceIncludeFile, vertexContext) :
+				BuildPrimitive2DVertexSource(expandedGraph, surfaceIncludeFile, vertexContext);
 		}
 	}
 	if (!output.Succeeded()) {

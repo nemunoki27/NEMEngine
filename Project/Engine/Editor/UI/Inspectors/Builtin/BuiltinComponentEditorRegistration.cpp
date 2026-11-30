@@ -26,6 +26,7 @@
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/LineRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/DecalProjectorInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/SkyboxRendererInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Builtin/Render/MeshFilterInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/MeshRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/PrimitiveRendererInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/ParticleSystemInspectorDrawer.h>
@@ -36,6 +37,7 @@
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/InvertedHullOutlineInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Render/ScreenSpaceOutlineInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Light/LightInspectorDrawers.h>
+#include <Engine/Editor/UI/Inspectors/Builtin/Light/Light2DInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Animation/SkinnedAnimationInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Animation/AnimationClipPlayerInspectorDrawer.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/Animation/TextCharAnimationInspectorDrawer.h>
@@ -118,6 +120,8 @@ void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
 	}
 	// 描画系
 	{
+		registry.Register(MakeComponentEditorDescriptor<MeshFilterInspectorDrawer>(
+			"Mesh Filter", "MeshFilter", "Rendering", "UI/Inspectors/Builtin/Render/MeshFilterInspectorDrawer.cpp"));
 		meshRendererDrawer = static_cast<MeshRendererInspectorDrawer*>(registry.Register(MakeComponentEditorDescriptor<
 			MeshRendererInspectorDrawer>("Mesh Renderer", "MeshRenderer", "Rendering",
 				"UI/Inspectors/Builtin/Render/MeshRendererInspectorDrawer.cpp")));
@@ -136,7 +140,7 @@ void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
 		registry.Register(MakeComponentEditorDescriptor<BeamRendererInspectorDrawer>(
 			"Beam Renderer", "BeamRenderer", "Rendering", "UI/Inspectors/Builtin/Render/BeamRendererInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<PrimitiveRendererInspectorDrawer>(
-			"Primitive Renderer", "PrimitiveRenderer", "Rendering",
+			"Primitive Renderer 2D", "PrimitiveRenderer", "Rendering",
 			"UI/Inspectors/Builtin/Render/PrimitiveRendererInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<FoliageMotionInspectorDrawer>(
 			"Foliage Motion", "FoliageMotion", "Rendering", "UI/Inspectors/Builtin/Render/FoliageInspectorDrawer.cpp"));
@@ -212,6 +216,8 @@ void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
 			"PointLight", "PointLight", "Lighting", "UI/Inspectors/Builtin/Light/LightInspectorDrawers.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<RectLightInspectorDrawer>(
 			"RectLight", "RectLight", "Lighting", "UI/Inspectors/Builtin/Light/LightInspectorDrawers.cpp"));
+		registry.Register(MakeComponentEditorDescriptor<Light2DInspectorDrawer>(
+			"Light2D", "Light2D", "Lighting", "UI/Inspectors/Builtin/Light/Light2DInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<SpotLightInspectorDrawer>(
 			"SpotLight", "SpotLight", "Lighting", "UI/Inspectors/Builtin/Light/LightInspectorDrawers.cpp"));
 	}

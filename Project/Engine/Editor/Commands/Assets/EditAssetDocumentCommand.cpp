@@ -6,6 +6,7 @@
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Database/AssetDocumentPublication.h>
 #include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
+#include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
@@ -64,6 +65,7 @@ bool Engine::EditAssetDocumentCommand::Apply(EditorCommandContext& context, cons
 		throw std::runtime_error(error);
 	}
 
+	PublishedAssetChanges::RecordDocumentWrite(*database, asset_);
 	const auto* systems = context.editorContext->systemContext;
 	if (type_ == AssetType::Foliage) {
 		if (auto* world = context.GetWorld()) world->MarkRenderDataModified();

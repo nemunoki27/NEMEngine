@@ -14,6 +14,10 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericMathNode(const S
 	using Kind = ShaderGraphNodeKind;
 	using Type = ShaderGraphValueType;
 	switch (node.kind) {
+	case Kind::IsInfinite:
+		return { Type::Boolean, "isinf(" + EmitInputCode(node, 0, Type::Float) + ")" };
+	case Kind::IsNaN:
+		return { Type::Boolean, "isnan(" + EmitInputCode(node, 0, Type::Float) + ")" };
 	case Kind::Reciprocal:
 	case Kind::ReciprocalSquareRoot:
 	case Kind::DDX:
@@ -34,8 +38,6 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericMathNode(const S
 	case Kind::Tangent:
 	case Kind::All:
 	case Kind::Any:
-	case Kind::IsInfinite:
-	case Kind::IsNaN:
 	case Kind::Preview:
 	case Kind::SquareWave:
 	case Kind::TriangleWave:
@@ -67,8 +69,6 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericMathNode(const S
 		case Kind::Tangent: return { a.type, "tan(" + a.code + ")" };
 		case Kind::All: return { Type::Boolean, "all(" + a.code + ")" };
 		case Kind::Any: return { Type::Boolean, "any(" + a.code + ")" };
-		case Kind::IsInfinite: return { Type::Boolean, "any(isinf(" + a.code + "))" };
-		case Kind::IsNaN: return { Type::Boolean, "any(isnan(" + a.code + "))" };
 		case Kind::Preview: return a;
 		case Kind::Exponential: {
 			const char* function = node.settings.mathBase == ShaderGraphMathBase::Base2 ? "exp2" : "exp";
@@ -136,7 +136,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericMathNode(const S
 		const auto radius = EmitInputCode(node, 2, Type::Float);
 		const auto hardness = EmitInputCode(node, 3, Type::Float);
 		return { Type::Float, "(1.0f - saturate((distance(" + v[0].code + ", " + v[1].code + ") - " + radius +
-			") / max(1.0f - " + hardness + ", 0.00001f)))" };
+			") / (1.0f - " + hardness + ")))" };
 	}
 	case Kind::Comparison: {
 		const auto a = EmitInputCode(node, 0, Type::Float);

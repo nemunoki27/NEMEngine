@@ -147,12 +147,10 @@ void Engine::from_json(const nlohmann::json& in, PrimitiveCubeParams& params) {
 	params.pivot = Vector3::FromJson(in.value("pivot", nlohmann::json()));
 }
 
-void Engine::from_json(const nlohmann::json& in, PrimitiveRendererComponent& component) {
+void Engine::from_json(const nlohmann::json& in, PrimitiveMeshShape& component) {
 
 	component.type = EnumAdapter<PrimitiveType>::FromString(
 		in.value("type", "Plane")).value_or(PrimitiveType::Plane);
-	component.renderSpace = EnumAdapter<PrimitiveRenderSpace>::FromString(
-		in.value("renderSpace", "World3D")).value_or(PrimitiveRenderSpace::World3D);
 
 	if (const auto it = in.find("plane"); it != in.end()) { from_json(*it, component.plane); }
 	if (const auto it = in.find("crossPlane"); it != in.end()) { from_json(*it, component.crossPlane); }
@@ -161,6 +159,14 @@ void Engine::from_json(const nlohmann::json& in, PrimitiveRendererComponent& com
 	if (const auto it = in.find("sphere"); it != in.end()) { from_json(*it, component.sphere); }
 	if (const auto it = in.find("hemisphere"); it != in.end()) { from_json(*it, component.hemisphere); }
 	if (const auto it = in.find("cube"); it != in.end()) { from_json(*it, component.cube); }
+
+}
+
+void Engine::from_json(const nlohmann::json& in, PrimitiveRendererComponent& component) {
+
+	from_json(in, static_cast<PrimitiveMeshShape&>(component));
+	component.renderSpace = EnumAdapter<PrimitiveRenderSpace>::FromString(
+		in.value("renderSpace", "Screen2D")).value_or(PrimitiveRenderSpace::Screen2D);
 
 	component.material = ParseAssetID(in, "material");
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), component.materialInstance);
@@ -175,10 +181,9 @@ void Engine::from_json(const nlohmann::json& in, PrimitiveRendererComponent& com
 		kRenderingLayerMaskBits;
 }
 
-void Engine::to_json(nlohmann::json& out, const PrimitiveRendererComponent& component) {
+void Engine::to_json(nlohmann::json& out, const PrimitiveMeshShape& component) {
 
 	out["type"] = EnumAdapter<PrimitiveType>::ToString(component.type);
-	out["renderSpace"] = EnumAdapter<PrimitiveRenderSpace>::ToString(component.renderSpace);
 
 	out["plane"] = component.plane;
 	out["crossPlane"] = component.crossPlane;
@@ -187,6 +192,13 @@ void Engine::to_json(nlohmann::json& out, const PrimitiveRendererComponent& comp
 	out["sphere"] = component.sphere;
 	out["hemisphere"] = component.hemisphere;
 	out["cube"] = component.cube;
+
+}
+
+void Engine::to_json(nlohmann::json& out, const PrimitiveRendererComponent& component) {
+
+	to_json(out, static_cast<const PrimitiveMeshShape&>(component));
+	out["renderSpace"] = EnumAdapter<PrimitiveRenderSpace>::ToString(component.renderSpace);
 
 	out["material"] = ToAssetReferenceJson(component.material);
 	out["materialInstance"] = WriteMaterialInstance(component.materialInstance);

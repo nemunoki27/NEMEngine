@@ -908,6 +908,16 @@
       "managedType": "delegate* unmanaged[Cdecl]<int, byte*, int, int>"
     },
     {
+      "name": "transferRendererPropertyBlock",
+      "nativeType": "TransferRendererPropertyBlockCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int, int, byte*, int, int>"
+    },
+    {
+      "name": "manageRendererMaterialAsset",
+      "nativeType": "ManageRendererMaterialAssetCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int, int, AssetGUID*, int>"
+    },
+    {
       "name": "copyTextAssetBytes",
       "nativeType": "CopyTextAssetBytesCallback",
       "managedType": "delegate* unmanaged[Cdecl]<AssetGUID, byte*, int, int>"

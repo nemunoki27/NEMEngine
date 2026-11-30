@@ -28,6 +28,7 @@
 #include <Engine/Core/World/Components/Animation/TimelinePlayerComponent.h>
 #include <Engine/Core/World/Components/Time/TimerComponent.h>
 #include <Engine/Core/World/Components/Lighting/DayNightCycleComponent.h>
+#include <Engine/Core/World/Components/Lighting/Light2DComponent.h>
 #include <Engine/Core/World/Components/Animation/SimpleAnimationComponent.h>
 #include <Engine/Core/World/Components/UI/UISelectableComponent.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
@@ -225,6 +226,10 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 			data = *component;
 		} else if (type == 72) {
 			if (!ReadMotionAnimationSettings(*world, target, data)) return -1;
+		} else if (type == 87) {
+			const auto* component = world->TryGetComponentForBinding<Light2DComponent>(target);
+			if (!component) return -1;
+			data = *component;
 		} else if (type == 81) {
 			auto* component = world->TryGetComponentForBinding<TextCharAnimationComponent>(target);
 			if (!component) return -1;
@@ -273,6 +278,22 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 		}
 		if (type == 81 && data.contains("sourceSlot")) {
 			if (!SetTextSource(*world, target, GetCurrentContext(), data)) return 0;
+			world->MarkComponentModified(target, type);
+			return 1;
+		}
+		if (type == 87) {
+			auto* light = world->TryGetComponentForBinding<Light2DComponent>(target);
+			if (!light) return 0;
+			const auto& shape = data.at("shape");
+			if (!shape.is_array() || shape.size() < 3 || Light2DComponent::kMaxShapePoints < shape.size()) return 0;
+			std::vector<Vector2> points;
+			points.reserve(shape.size());
+			for (const auto& value : shape) {
+				const Vector2 point = Vector2::FromJson(value);
+				if (!std::isfinite(point.x) || !std::isfinite(point.y)) return 0;
+				points.push_back(point);
+			}
+			light->shape = std::move(points);
 			world->MarkComponentModified(target, type);
 			return 1;
 		}

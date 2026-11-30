@@ -91,6 +91,14 @@ void Engine::SpriteRenderBackend::BeginFrame([[maybe_unused]] GraphicsCore& grap
 	// フレーム開始時にプールをリセットする
 	resourcePool_.BeginFrame();
 	BeginFrameCommon();
+	light2DBindings_.BeginFrame();
+}
+
+bool Engine::SpriteRenderBackend::CanBatch(const RenderItem& first, const RenderItem& next,
+	const GraphicsRuntimeFeatures& features) const {
+
+	return first.world == next.world && first.sceneInstanceID == next.sceneInstanceID &&
+		first.renderingLayerMask == next.renderingLayerMask && BuiltinRenderBackendBase::CanBatch(first, next, features);
 }
 
 void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
@@ -117,7 +125,7 @@ void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
 			DefaultMaterialSlot::Sprite, { MaterialPassKind::EditorPicking }, resolvedPass)) return;
 	} else if (IsOutlineMaskPass(context.passKind)) {
 		if (const MaterialPassBinding* graphPass = sourcePass.material ?
-			FindPass(*sourcePass.material, context.passKind) : nullptr) {
+			FindPass(*sourcePass.material, context.passKind, MaterialPassTarget::Sprite) : nullptr) {
 
 			resolvedPass.pass = graphPass;
 		} else if (!ResolveSpriteOutlinePass(context, resolvedPass)) {
@@ -169,6 +177,10 @@ void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
 	{
 		// レジストリのオートバインドとスロット解決をまとめて行う
 		SyncAndBindRegistry(*pipelineState, context, commandList, items.front()->cameraDomain);
+		if (perDrawBindCache_.Has(light2DCBVSlot_)) {
+			const auto address = light2DBindings_.GetAddress(context, *items.front(), constantBufferAllocator_);
+			if (address) RootBindingCommand::SetGraphicsCBV(commandList, perDrawBindCache_.Get(light2DCBVSlot_), address);
+		}
 		if (perDrawBindCache_.Has(viewCBVSlot_)) {
 			RootBindingCommand::SetGraphicsCBV(commandList, perDrawBindCache_.Get(viewCBVSlot_),
 				resources.GetViewGPUAddress());
@@ -225,6 +237,7 @@ namespace Engine {
 
 		vsInstSRVSlot_ = perDrawBindCache_.AddSlot("gVSInstances", ShaderBindingKind::SRV);
 		psInstSRVSlot_ = perDrawBindCache_.AddSlot("gPSInstances", ShaderBindingKind::SRV);
+		light2DCBVSlot_ = perDrawBindCache_.AddSlot("SpriteLightConstants", ShaderBindingKind::CBV);
 		outlineMaskCBVSlot_ = perDrawBindCache_.AddSlotByRegister(
 			ShaderBindingKind::CBV,
 			kScreenSpaceOutlineMaskCBVRegister,

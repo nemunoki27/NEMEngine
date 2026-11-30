@@ -12,6 +12,32 @@
 
 namespace {
 
+	using namespace Engine;
+
+	bool HasSameSubMeshLayout(const SubMeshMaterial& a, const SubMeshMaterial& b) {
+
+		return a.name == b.name && a.stableID == b.stableID && a.sourceSubMeshIndex == b.sourceSubMeshIndex &&
+			a.visible == b.visible && a.material == b.material && a.surfaceMode == b.surfaceMode &&
+			a.sourceSurfaceMode == b.sourceSurfaceMode && a.alphaCutoff == b.alphaCutoff && a.uvPos == b.uvPos &&
+			a.uvRotation == b.uvRotation && a.uvScale == b.uvScale && a.localPos == b.localPos &&
+			a.localRotation == b.localRotation && a.localScale == b.localScale && a.sourcePivot == b.sourcePivot;
+	}
+
+	bool HasSameTextureParameters(const MaterialParameterSet& a, const MaterialParameterSet& b) {
+
+		const auto matches = [](const MaterialParameterSet& source, const MaterialParameterSet& destination) {
+			for (const auto& record : source.GetRecords()) {
+				const auto* asset = std::get_if<AssetID>(&record.namedValue.second.value);
+				if (!asset) continue;
+				const auto* value = destination.Find(record.id);
+				const auto* other = value ? std::get_if<AssetID>(&value->value) : nullptr;
+				if (!other || *asset != *other) return false;
+			}
+			return true;
+		};
+		return matches(a, b) && matches(b, a);
+	}
+
 	void ReadMeshRendererSettings(const nlohmann::json& in,
 		Engine::MeshRendererComponent& component) {
 
@@ -210,8 +236,16 @@ bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,
 		return false;
 	}
 
-	buffer.GetSpan()[subMeshIndex] = subMesh;
-	// Buffer要素の変更は構造変更を伴わないため明示的に通知する
+	auto& current = buffer.GetSpan()[subMeshIndex];
+	if (HasSameSubMeshLayout(current, subMesh)) {
+		if (current.materialInstance.GetContentHash() == subMesh.materialInstance.GetContentHash()) return true;
+		if (HasSameTextureParameters(current.materialInstance, subMesh.materialInstance)) {
+			current.materialInstance = subMesh.materialInstance;
+			world.MarkMeshMaterialModified(entity);
+			return true;
+		}
+	}
+	current = subMesh;
 	world.MarkComponentModified<SubMeshMaterial>(entity);
 	return true;
 }
@@ -219,7 +253,20 @@ bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,
 void Engine::SetMeshSubMeshes(ECSWorld& world, const Entity& entity,
 	std::span<const SubMeshMaterial> subMeshes) {
 
-	// 自身のSubMesh列を渡した場合も変更前の値を保持する
+	const auto current = GetMeshSubMeshes(world, entity);
+	if (current.size() == subMeshes.size() && std::ranges::equal(current, subMeshes,
+		[](const SubMeshMaterial& a, const SubMeshMaterial& b) {
+			return HasSameSubMeshLayout(a, b) && HasSameTextureParameters(a.materialInstance, b.materialInstance);
+		})) {
+		bool changed = false;
+		for (size_t i = 0; i < current.size(); ++i) {
+			if (current[i].materialInstance.GetContentHash() == subMeshes[i].materialInstance.GetContentHash()) continue;
+			current[i].materialInstance = subMeshes[i].materialInstance;
+			changed = true;
+		}
+		if (changed) world.MarkMeshMaterialModified(entity);
+		return;
+	}
 	world.SetBuffer<SubMeshMaterial>(entity, subMeshes);
 }
 

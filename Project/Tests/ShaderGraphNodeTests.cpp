@@ -140,7 +140,9 @@ namespace NEMTests {
 				const char* textureName = kind == Engine::ShaderGraphNodeKind::SceneMaterial ? "gShaderGraphSceneMaterial" :
 					kind == Engine::ShaderGraphNodeKind::SceneEmissive ? "gShaderGraphSceneEmissive" :
 					postProcess ? "gSourceColor" : "gShaderGraphSceneColor";
-				if (!output.Succeeded() || source.find(std::string(textureName) + ".SampleLevel(") == std::string::npos) {
+				const std::string sample = std::string(textureName) + ".SampleLevel(gSampler, ShaderGraphSceneUV(" +
+					textureName + ", ShaderGraphScreenPosition(graphInput, 0u).xy, graphInput.viewport)";
+				if (!output.Succeeded() || source.find(sample) == std::string::npos) {
 					return false;
 				}
 			}

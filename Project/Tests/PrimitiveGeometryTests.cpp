@@ -18,7 +18,8 @@
 #include <Engine/Core/Rendering/Raytracing/RaytracingSceneGeometryUtility.h>
 #include <Engine/Core/Rendering/Meshes/Import/MeshFileImporter.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
+#include <Engine/Core/Rendering/Meshes/MeshImportService.h>
 
 // c++
 #include <cmath>
@@ -84,6 +85,47 @@ namespace {
 		low.plane.pivot.x = -0.0f;
 		normalized.plane.pivot.x = 0.0f;
 		return sameGeometry(low, normalized);
+	}
+
+	bool TestProceduralMeshFilter() {
+
+		using namespace Engine;
+		MeshFilterComponent filter;
+		filter.procedural = true;
+		filter.shape.type = PrimitiveType::Plane;
+		filter.shape.plane.divideX = 3;
+		filter.shape.plane.divideY = 4;
+		const nlohmann::json json = filter;
+		const auto restored = json.get<MeshFilterComponent>();
+		const AssetID asset = MakeProceduralMeshID(filter.shape);
+		if (!restored.procedural || !IsProceduralMeshID(asset) || asset != MakeProceduralMeshID(restored.shape)) return false;
+
+		MeshImportService importer;
+		importer.Init(1);
+		if (!importer.RequestProceduralMesh(asset, restored.shape)) return false;
+		importer.WaitAll();
+		ImportedMeshAsset mesh;
+		if (!importer.TakeImported(asset, mesh) || mesh.subMeshes.size() != 1 ||
+			mesh.vertices.size() != 20 || mesh.indices.size() != 72 || mesh.meshletPrimitiveIndices.empty()) return false;
+
+		const auto position = [](const MeshVertex& vertex) {
+			return Vector3(vertex.position.x, vertex.position.y, vertex.position.z);
+		};
+		for (auto type : {PrimitiveType::Sphere, PrimitiveType::Cube}) {
+			filter.shape.type = type;
+			const auto id = MakeProceduralMeshID(filter.shape);
+			if (!importer.RequestProceduralMesh(id, filter.shape)) return false;
+			importer.WaitAll();
+			if (!importer.TakeImported(id, mesh)) return false;
+			for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+				const auto& a = mesh.vertices[mesh.indices[i]];
+				const auto& b = mesh.vertices[mesh.indices[i + 1]];
+				const auto& c = mesh.vertices[mesh.indices[i + 2]];
+				const auto face = Vector3::Cross(position(b) - position(a), position(c) - position(a));
+				if (Vector3::Dot(face, a.normal + b.normal + c.normal) < -1e-6f) return false;
+			}
+		}
+		return true;
 	}
 
 	bool TestFiniteParameters() {
@@ -297,6 +339,7 @@ namespace {
 			const auto owner = owners[i];
 			world.AddComponent<TransformComponent>(owner);
 			auto& plane = world.AddComponent<PrimitiveRendererComponent>(owner);
+			plane.renderSpace = PrimitiveRenderSpace::World3D;
 			plane.plane.divideX = 12;
 			plane.plane.divideY = 8;
 			world.AddComponent<ClothComponent>(owner);
@@ -438,7 +481,7 @@ bool NEMTests::TestPrimitiveTangents() {
 			!std::isfinite(vertex.tangent.z) || std::fabs(Vector3::Dot(vertex.normal, vertex.tangent)) > 0.001f ||
 			std::fabs(vertex.tangent.Length() - 1.0f) > 0.001f) return false;
 	}
-	return TestNormalizedGeometryKeys() && TestFiniteParameters() && TestGeometryKeyCollision() &&
+	return TestNormalizedGeometryKeys() && TestProceduralMeshFilter() && TestFiniteParameters() && TestGeometryKeyCollision() &&
 		TestGeometryCapacity() && TestTriangleWinding() && TestRaytracingCullFlags() && TestImportedMeshWinding();
 }
 
@@ -455,6 +498,7 @@ bool NEMTests::TestClothGeometryGPU() {
 	const std::array owners{world.CreateEntity(), world.CreateEntity()};
 	for (Entity owner : owners) {
 		auto& plane = world.AddComponent<PrimitiveRendererComponent>(owner);
+		plane.renderSpace = PrimitiveRenderSpace::World3D;
 		plane.plane.divideX = 12;
 		plane.plane.divideY = 8;
 		world.AddComponent<ClothComponent>(owner);

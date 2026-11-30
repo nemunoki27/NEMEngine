@@ -54,6 +54,8 @@ namespace {
 	bool ExpandSubGraphs(ShaderGraphAsset& graph, const ShaderGraphAssetResolver& resolver,
 		std::vector<ShaderGraphDiagnostic>& diagnostics, std::unordered_set<AssetID>& resolving, bool reachableOutputsOnly) {
 
+		// 中継点の未接続入力は公開パラメータの既定値へ戻す
+		if (!ShaderGraphReachability::ResolveRedirects(graph, diagnostics)) return false;
 		// 展開前に公開値のIDを確認する
 		if (!ShaderGraphIRBuilder::ValidatePublicIdentifiers(graph, diagnostics)) {
 			return false;

@@ -1,4 +1,5 @@
 #include "PipelineDescriptionBuilder.h"
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAsset.h>
 #include <Engine/Core/Rendering/Renderer/RenderTargets/DepthTexture2D.h>
 
 //============================================================================
@@ -66,6 +67,9 @@ namespace Engine::PipelineDescriptionBuilder {
 		outDesc.rasterizer = variant.rasterizer;
 		outDesc.depthStencil = variant.depthStencil;
 		outDesc.disableNormalBlending = variant.disableNormalBlending;
+		const auto surfaceBlendID = Engine::MaterialParameterID::FromName(Engine::kShaderGraphSurfaceBlendParameter);
+		outDesc.useShaderGraphBlend = std::any_of(shaderAsset.parameters.begin(), shaderAsset.parameters.end(),
+			[&](const Engine::ShaderParameterMetadata& parameter) { return parameter.id == surfaceBlendID; });
 		outDesc.sampleDesc = variant.sampleDesc;
 		outDesc.topologyType = variant.topologyType;
 

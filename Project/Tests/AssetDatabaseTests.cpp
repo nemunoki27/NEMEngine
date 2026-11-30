@@ -86,6 +86,29 @@ namespace {
 		watcher.Stop();
 		return changed && !consume();
 	}
+
+	bool CheckAssetWatcherStaging() {
+
+		NEMTests::TestDirectory directory("AssetWatcherStaging");
+		const auto staging = directory.GetPath() / ".nem-copy-0123456789abcdef0123456789abcdef";
+		const auto external = directory.GetPath() / "changed.material.json";
+		Engine::AssetChangeWatcher watcher;
+		if (!watcher.Start(directory.GetPath())) return false;
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		while (std::chrono::steady_clock::now() < deadline) {
+			std::filesystem::create_directory(staging);
+			std::ofstream(staging / "retired") << "staged";
+			std::ofstream(external) << "{}";
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			std::vector<std::filesystem::path> changes;
+			watcher.DrainChanges(changes);
+			for (const auto& path : changes) {
+				if (path != external) return false;
+			}
+			if (!changes.empty()) return true;
+		}
+		return false;
+	}
 }
 
 namespace NEMTests {
@@ -103,7 +126,7 @@ namespace NEMTests {
 		}
 		// C#監視も同じ停止と再開始の契約を使う
 		Engine::ManagedSourceWatcher sourceWatcher;
-		return CheckWatcherLifetime(sourceWatcher, [&]() { return sourceWatcher.ConsumeChanged(); });
+		return CheckWatcherLifetime(sourceWatcher, [&]() { return sourceWatcher.ConsumeChanged(); }) && CheckAssetWatcherStaging();
 	}
 
 	bool TestAssetDatabaseTransactions() {

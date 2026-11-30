@@ -13,18 +13,15 @@ std::vector<ShaderGraphExpression> ShaderGraphExpressionCompiler::EmitNumericInp
 	const ShaderGraphNode& node, uint32_t count) {
 
 	std::vector<ShaderGraphExpression> inputs;
-	uint32_t width = 1;
 	for (uint32_t i = 0; i < count; ++i) {
 		ShaderGraphExpression value = EmitDynamicInput(node, i, {});
 		if (!IsNumeric(value.type)) {
 			AddDiagnostic(node.id, "演算ノードには数値を接続してください");
 			return {};
 		}
-		width = std::max(width, ComponentCount(value.type));
 		inputs.emplace_back(std::move(value));
 	}
-	const auto type = width == 4 ? ShaderGraphValueType::Float4 :
-		(width == 3 ? ShaderGraphValueType::Float3 : (width == 2 ? ShaderGraphValueType::Float2 : ShaderGraphValueType::Float));
+	const auto type = ResolveDynamicVectorType(inputs);
 	for (ShaderGraphExpression& value : inputs) { value = ConvertExpression(std::move(value), type); }
 	return inputs;
 }

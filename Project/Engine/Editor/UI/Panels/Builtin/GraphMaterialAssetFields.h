@@ -3,7 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
-#include <Engine/Core/Rendering/Materials/MaterialParameter.h>
+#include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Assets/AssetTypes.h>
 
 // c++
@@ -34,6 +34,7 @@ namespace Engine {
 		uint64_t structureRevision_ = 0;
 		uint64_t graphRevision_ = 0;
 		MaterialParameterSet defaults_;
+		MaterialRenderState surfaceDefaults_{};
 		std::vector<MaterialParameterID> exposed_;
 		std::string graphName_;
 		std::string diagnostic_;

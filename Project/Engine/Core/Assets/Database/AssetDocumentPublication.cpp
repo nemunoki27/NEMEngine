@@ -161,8 +161,10 @@ bool Engine::AssetDocumentPublication::Commit(AssetDatabase& database, std::span
 
 void Engine::AssetDocumentPublication::SwapDatabaseState(AssetDatabase& database, AssetDatabase& prepared) noexcept {
 
-	// 旧索引の借用と派生cacheを同時に失効させる
-	database.cacheLifetime_.identity.swap(prepared.cacheLifetime_.identity);
+	// 内容の更新は個別リビジョンで通知し、アセット集合の変更時だけ索引の識別子を差し替える
+	if (database.structureRevision_ != prepared.structureRevision_) {
+		database.cacheLifetime_.identity.swap(prepared.cacheLifetime_.identity);
+	}
 	database.projectRoot_.swap(prepared.projectRoot_);
 	database.assetsRoot_.swap(prepared.assetsRoot_);
 	database.guidToMeta_.swap(prepared.guidToMeta_);

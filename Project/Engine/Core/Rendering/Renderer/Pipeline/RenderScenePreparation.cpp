@@ -52,6 +52,7 @@ void RenderScenePreparation::RequestMeshes(GraphicsCore& graphicsCore, AssetData
 	// GPUに可視なメッシュの情報を要求して、必要なリソースを準備
 	if (meshBackend && !visibleMeshes_.empty()) {
 
+		meshBackend->RequestProceduralMeshes(graphicsCore, renderBatch_, visibleMeshes_);
 		meshBackend->RequestMeshes(graphicsCore, *assetDatabase, visibleMeshes_);
 	}
 

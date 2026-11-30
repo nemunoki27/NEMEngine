@@ -42,6 +42,7 @@ void Engine::ShaderGraphNodeInspector::Draw(
 	ShaderGraphNode& node = *found;
 	ImGui::SeparatorText("選択ノード");
 	ImGui::TextUnformatted(GetShaderGraphNodeName(node.kind).data());
+	if (node.kind == ShaderGraphNodeKind::Redirect) return;
 	DrawPreviewSettings(session, node);
 	ShaderGraphGenericNodeInspector::Draw(session, node);
 	if (node.kind != ShaderGraphNodeKind::SamplerState) {
@@ -204,7 +205,7 @@ void Engine::ShaderGraphNodeInspector::DrawPreviewSettings(ShaderGraphEditSessio
 	std::vector<std::string> outputs;
 	outputs.reserve(outputCount);
 	for (uint32_t slot = 0; slot < outputCount; ++slot) {
-		const std::string name(ShaderGraphNodePreviewUtility::OutputPinLabel(node, slot));
+		const std::string name(GetShaderGraphOutputName(node, slot));
 		const bool duplicate = std::any_of(outputs.begin(), outputs.end(),
 			[&](const std::string& value) { return value == name; });
 		outputs.emplace_back(duplicate || name.empty() ? name + " [" + std::to_string(slot + 1) + "]" : name);

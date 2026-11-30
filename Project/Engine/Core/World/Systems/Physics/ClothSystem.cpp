@@ -42,7 +42,7 @@ namespace {
 		return coord == (slot * end + intervals / 2) / intervals;
 	}
 
-	void BuildGrid(ClothRuntime& r, const ClothSettings& s, const PrimitiveRendererComponent& renderer,
+	void BuildGrid(ClothRuntime& r, const ClothSettings& s, const PrimitiveMeshShape& renderer,
 		const ResolvedWorldTransform& transform, bool editing) {
 
 		const auto revision = r.revision;
@@ -201,11 +201,11 @@ void ClothSystem::Update(ECSWorld& world, SystemContext& context) {
 		if (!record) return;
 		auto& r = record->runtime;
 		const auto& s = record->settings;
-		const auto* renderer = world.TryGetComponentForBinding<PrimitiveRendererComponent>(owner);
+		const auto* renderer = FindClothShape(world, owner);
 		const bool editing = context.mode == WorldMode::Edit;
 		ResolvedWorldTransform transform;
 		Matrix4x4 inverse;
-		if (!s.enabled || !IsClothPlane(renderer) ||
+		if (!s.enabled || !renderer ||
 			!IsEntityActiveInHierarchy(world, owner) || !TransformWorldUtility::ResolveWorldTransform(world, owner, transform) ||
 			!Matrix4x4::TryInverse(transform.matrix, inverse)) {
 			if (!r.mesh.vertices.empty()) ResetCloth(world, owner);
@@ -277,8 +277,8 @@ void ClothSystem::DispatchGPU(ECSWorld& world, GraphicsCore& graphics, RenderAss
 		auto& r = record->runtime;
 		auto update = std::move(*r.pendingGPU);
 		r.pendingGPU.reset();
-		const auto* renderer = world.TryGetComponentForBinding<PrimitiveRendererComponent>(owner);
-		if (!record->settings.enabled || !IsClothPlane(renderer) || !IsEntityActiveInHierarchy(world, owner)) return;
+		const auto* renderer = FindClothShape(world, owner);
+		if (!record->settings.enabled || !renderer || !IsEntityActiveInHierarchy(world, owner)) return;
 		if (!r.gpu) r.gpu = std::make_shared<ClothGPUSolver>();
 		if (!r.gpu->Update(graphics, assets, pipelines, r, record->settings, renderer->plane, update.world,
 			update.inverse, update.steps, update.startTime, *update.environment)) {

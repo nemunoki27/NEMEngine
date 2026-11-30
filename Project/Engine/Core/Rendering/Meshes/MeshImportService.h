@@ -5,12 +5,14 @@
 //============================================================================
 #include <Engine/Core/Assets/Async/AssetWorkerPool.h>
 #include <Engine/Core/Rendering/Meshes/GPUResource/MeshResourceTypes.h>
+#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 
 // c++
 #include <unordered_map>
 #include <unordered_set>
 #include <mutex>
 #include <filesystem>
+#include <optional>
 
 namespace Engine {
 
@@ -34,6 +36,7 @@ namespace Engine {
 
 		// メッシュアセットの非同期読み込み要求
 		bool RequestLoadAsync(AssetDatabase& assetDatabase, AssetID meshAssetID);
+		bool RequestProceduralMesh(AssetID meshAssetID, const PrimitiveMeshShape& shape);
 		// 読み込み待ちのジョブがすべて完了するまで待機
 		void WaitAll();
 
@@ -63,6 +66,7 @@ namespace Engine {
 
 			AssetID assetID{};
 			std::filesystem::path fullPath;
+			std::optional<PrimitiveMeshShape> shape;
 		};
 
 		//--------- variables ----------------------------------------------------
@@ -83,6 +87,7 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// 要求を実行し、成功と失敗を別々に保持する
+		bool Enqueue(MeshLoadJob&& job);
 		void LoadJob(MeshLoadJob&& job);
 	};
 } // Engine

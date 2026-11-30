@@ -62,6 +62,7 @@ namespace Engine {
 
 		//--------- functions ----------------------------------------------------
 
+		void DrawRedirectNode(const ShaderGraphNode& node);
 		// Nodeの入出力Pinを表示する
 		void DrawNodePins(const ShaderGraphNode& node, float nodeWidth);
 		// Node内の区切り線を描く

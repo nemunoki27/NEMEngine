@@ -12,6 +12,8 @@ namespace Engine::PublishedAssetChanges {
 
 	// エディターで生成したファイルとmetaを登録する
 	AssetID Import(AssetDatabase& database, const std::string& path, AssetType type);
+	// エディター内で確定した文書の保存通知を記録する
+	void RecordDocumentWrite(AssetDatabase& database, AssetID asset);
 	// 索引に反映済みのmetaを監視側で再処理しない
 	void RecordMetadataWrite(AssetDatabase& database, AssetID asset);
 	bool Matches(const AssetDatabase& database, const std::filesystem::path& path);

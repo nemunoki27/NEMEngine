@@ -1,4 +1,5 @@
 #include "MeshGPUResourceManager.h"
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 //============================================================================
 //	include
@@ -99,7 +100,7 @@ void Engine::MeshGPUResourceManager::RequestMesh(AssetDatabase& assetDatabase, A
 	assetDatabase_ = &assetDatabase;
 
 	// 無効なIDは無視
-	if (!meshAssetID) {
+	if (!meshAssetID || IsProceduralMeshID(meshAssetID)) {
 		return;
 	}
 
@@ -109,6 +110,17 @@ void Engine::MeshGPUResourceManager::RequestMesh(AssetDatabase& assetDatabase, A
 		return;
 	}
 	BeginRequest(meshAssetID);
+}
+
+void Engine::MeshGPUResourceManager::RequestProceduralMesh(AssetID meshAssetID, const PrimitiveMeshShape& shape) {
+
+	std::scoped_lock lock(mutex_);
+	meshAccessTimes_[meshAssetID] = std::chrono::steady_clock::now();
+	if (gpuMeshes_.contains(meshAssetID) || requested_.contains(meshAssetID)) return;
+	const uint64_t revision = ++requestRevisions_[meshAssetID];
+	if (importService_.RequestProceduralMesh(meshAssetID, shape)) {
+		requested_.emplace(meshAssetID, revision);
+	}
 }
 
 void Engine::MeshGPUResourceManager::RequestReload(AssetID meshAssetID) {

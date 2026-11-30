@@ -246,7 +246,9 @@ MeshVertex LoadMeshVertexAtPose(uint instanceID, uint vertexIndex, bool previous
 
 	MeshInstance instance = gMeshInstances[instanceID];
 	MeshVertex vertex;
-	if ((instance.flags & MESH_INSTANCE_FLAG_SKINNED) != 0u) {
+	if ((instance.flags & MESH_INSTANCE_FLAG_CLOTH) != 0u) {
+		vertex = gSkinnedVertices[vertexIndex];
+	} else if ((instance.flags & MESH_INSTANCE_FLAG_SKINNED) != 0u) {
 
 		vertex = DecodePackedVertex(
 			gSkinnedPackedVertices[instance.skinnedVertexOffset + vertexIndex]);

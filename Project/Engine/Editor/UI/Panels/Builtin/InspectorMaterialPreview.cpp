@@ -7,13 +7,14 @@
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/World/Components/Lighting/DirectionalLightComponent.h>
+#include <Engine/Core/World/Components/Lighting/Light2DComponent.h>
 #include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
 #include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
 #include <Engine/Core/Rendering/Particle/Structures/ParticleMaterialCompatibility.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/Materials/MaterialRenderPolicy.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
@@ -31,11 +32,6 @@ namespace {
 
 	constexpr int kWidth = 480;
 	constexpr int kHeight = 300;
-	constexpr Engine::AssetID kPreviewMeshes[] = {
-		{0xd5da6a84963e4926, 0xa217b683acb6ec0e},
-		{0xd5089662500843d1, 0x9d9e21d761d57e6f},
-		{0x522eff67a5284d07, 0x9128206abb3198c7},
-	};
 
 	Engine::MaterialUsage ResolvePreviewUsage(const Engine::MaterialAsset& material) {
 
@@ -71,14 +67,26 @@ namespace {
 			Engine::IsTrailMaterialPass(material, *pass);
 	}
 
-	void ApplyStandardAppearance(Engine::PrimitiveRendererComponent& renderer, const Engine::MaterialAsset& material) {
+	Engine::MeshFilterComponent& AddProceduralMesh(Engine::ECSWorld& world, Engine::Entity entity,
+		Engine::PrimitiveType shape, Engine::AssetID material = {}) {
 
-		renderer.material = Engine::BuiltinAssets::Materials::DefaultPrimitive;
+		auto& filter = world.AddComponent<Engine::MeshFilterComponent>(entity);
+		filter.procedural = true;
+		filter.shape.type = shape;
+		world.AddComponent<Engine::MeshRendererComponent>(entity).material = material;
+		return world.GetComponent<Engine::MeshFilterComponent>(entity);
+	}
+
+	void ApplyStandardAppearance(Engine::ECSWorld& world, Engine::Entity entity, const Engine::MaterialAsset& material) {
+
+		world.GetComponent<Engine::MeshRendererComponent>(entity).material = Engine::BuiltinAssets::Materials::DefaultMesh;
+		Engine::SubMeshMaterial surface;
 		const auto sample = MakePaintMaterialSample(material);
-		renderer.materialInstance.Set(Engine::MaterialParameterIDs::BaseColor, Engine::MaterialParameterNames::BaseColor,
+		surface.materialInstance.Set(Engine::MaterialParameterIDs::BaseColor, Engine::MaterialParameterNames::BaseColor,
 			Engine::MaterialParameterSemantic::BaseColor, {.value = sample.baseColor});
-		renderer.materialInstance.Set(Engine::MaterialParameterIDs::BaseColorTexture, Engine::MaterialParameterNames::BaseColorTexture,
+		surface.materialInstance.Set(Engine::MaterialParameterIDs::BaseColorTexture, Engine::MaterialParameterNames::BaseColorTexture,
 			Engine::MaterialParameterSemantic::BaseColorTexture, {.value = sample.baseColorTexture});
+		Engine::SetMeshSubMeshes(world, entity, std::span(&surface, 1));
 	}
 
 	void SamplePreviewTrail(Engine::TrailRendererRecord& trail, float deltaTime) {
@@ -115,9 +123,7 @@ void Engine::InspectorMaterialPreview::Rebuild(const EditorPanelContext& context
 	const Entity subject = create({});
 	subject_ = subject;
 	if (material.domain == MaterialDomain::Decal) {
-		auto& receiver = world_->AddComponent<PrimitiveRendererComponent>(subject);
-		receiver.type = PrimitiveType::Cube;
-		receiver.cube.size = {2.6f, 2.6f, 0.16f};
+		AddProceduralMesh(*world_, subject, PrimitiveType::Cube).shape.cube.size = {2.6f, 2.6f, 0.16f};
 		const Entity projector = create({});
 		auto& decal = world_->AddComponent<DecalProjectorComponent>(projector);
 		decal.material = material.guid;
@@ -168,9 +174,8 @@ void Engine::InspectorMaterialPreview::Rebuild(const EditorPanelContext& context
 		warmup.deltaTime = warmup.unscaledDeltaTime = 1.0f / 60.0f;
 		for (int i = 0; i < 60; ++i) particles_.Update(*world_, warmup);
 	} else if (usage == MaterialUsage::Line) {
-		auto& sphere = world_->AddComponent<PrimitiveRendererComponent>(subject);
-		sphere.type = PrimitiveType::Sphere;
-		ApplyStandardAppearance(sphere, material);
+		AddProceduralMesh(*world_, subject, PrimitiveType::Sphere);
+		ApplyStandardAppearance(*world_, subject, material);
 	} else if (usage == MaterialUsage::Text) {
 		auto& text = world_->AddComponent<TextRendererComponent>(subject);
 		text.font = kPreviewFont;
@@ -183,35 +188,34 @@ void Engine::InspectorMaterialPreview::Rebuild(const EditorPanelContext& context
 		auto& sprite = world_->AddComponent<SpriteRendererComponent>(subject);
 		sprite.material = material.guid;
 		sprite.size = Vector2::AnyInit(208.0f);
-	} else if (usage == MaterialUsage::Mesh) {
-		auto& mesh = world_->AddComponent<MeshRendererComponent>(subject);
-		mesh.mesh = kPreviewMeshes[shape_];
-		mesh.material = material.guid;
+	} else if (!flat) {
+		const AssetID surface = !paintSample_ && material.domain == MaterialDomain::Surface ? material.guid : AssetID{};
+		const PrimitiveType type = shape_ == 2 ? PrimitiveType::Plane : shape_ == 0 ? PrimitiveType::Sphere : PrimitiveType::Cube;
+		auto& shape = AddProceduralMesh(*world_, subject, type, surface).shape;
+		shape.plane.size = Vector2::AnyInit(2.0f);
+		shape.cube.size = Vector3::AnyInit(1.44f);
 	} else {
 		auto& primitive = world_->AddComponent<PrimitiveRendererComponent>(subject);
-		if (!paintSample_ && (material.domain == MaterialDomain::Surface || flat)) primitive.material = material.guid;
-		primitive.type = flat || shape_ == 2 ? PrimitiveType::Plane : shape_ == 0 ? PrimitiveType::Sphere : PrimitiveType::Cube;
-		primitive.renderSpace = flat ? PrimitiveRenderSpace::Screen2D : PrimitiveRenderSpace::World3D;
-		primitive.plane.size = Vector2::AnyInit(flat ? 208.0f : 2.0f);
-		primitive.cube.size = Vector3::AnyInit(1.44f);
-		if (flat) {
-			primitive.queue = RenderPhase::ScreenUI;
-			// XY平面の表とUVの上端を正射影カメラに合わせる
-			auto& transform = world_->GetComponent<TransformComponent>(subject);
-			transform.localRotation = Quaternion::FromEulerDegrees({180.0f, 0.0f, 0.0f});
-			transform.worldMatrix = MakeLocalMatrix(transform);
-		}
+		if (!paintSample_) primitive.material = material.guid;
+		primitive.type = PrimitiveType::Plane;
+		primitive.renderSpace = PrimitiveRenderSpace::Screen2D;
+		primitive.plane.size = Vector2::AnyInit(208.0f);
+		primitive.queue = RenderPhase::ScreenUI;
+		// XY平面の表とUVの上端を正射影カメラに合わせる
+		auto& transform = world_->GetComponent<TransformComponent>(subject);
+		transform.localRotation = Quaternion::FromEulerDegrees({180.0f, 0.0f, 0.0f});
+		transform.worldMatrix = MakeLocalMatrix(transform);
 	}
 
 	// 背景の縦縞と床の境目で透過と屈折を比較する
 	const auto backdrop = [&](Vector3 position, Vector3 size, Color4 color) {
 		const Entity entity = create(position);
-		auto& block = world_->AddComponent<PrimitiveRendererComponent>(entity);
-		block.type = PrimitiveType::Cube;
-		block.cube.size = size;
-		block.materialInstance.Set(MaterialParameterIDs::BaseColor, MaterialParameterNames::BaseColor,
+		AddProceduralMesh(*world_, entity, PrimitiveType::Cube).shape.cube.size = size;
+		SubMeshMaterial surface;
+		surface.materialInstance.Set(MaterialParameterIDs::BaseColor, MaterialParameterNames::BaseColor,
 			MaterialParameterSemantic::BaseColor, MaterialParameterValue{.value = color});
-		block.receiveDecals = false;
+		SetMeshSubMeshes(*world_, entity, std::span(&surface, 1));
+		world_->GetComponent<MeshRendererComponent>(entity).receiveDecals = false;
 	};
 	if (!thumbnail || material.domain == MaterialDomain::Fullscreen || material.domain == MaterialDomain::Compute ||
 		material.domain == MaterialDomain::RayTracing) {
@@ -226,6 +230,7 @@ void Engine::InspectorMaterialPreview::Rebuild(const EditorPanelContext& context
 	sun.direction = Vector3(0.4f, -0.6f, 0.7f).Normalize();
 	sun.intensity = 2.4f;
 	sun.shadowStrength = 0.0f;
+	if (flat) world_->AddComponent<Light2DComponent>(light);
 	rendered_ = false;
 }
 
@@ -255,8 +260,7 @@ bool Engine::InspectorMaterialPreview::RenderThumbnail(const EditorPanelContext&
 		// 専用の頂点・インスタンス入力を球へ流用せず、標準色とテクスチャを表示する
 		const MaterialAsset sphere{};
 		Rebuild(context, sphere, true);
-		auto& renderer = world_->GetComponent<PrimitiveRendererComponent>(subject_);
-		ApplyStandardAppearance(renderer, material);
+		ApplyStandardAppearance(*world_, subject_, material);
 		return RenderSample(context, sphere, output, EntityPreviewKind::MaterialThumbnail, 0.0f, background, nullptr);
 	}
 	Rebuild(context, material, true);

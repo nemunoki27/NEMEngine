@@ -41,6 +41,19 @@ namespace {
 		std::vector<std::pair<std::filesystem::path, FileVersion>> files;
 	};
 	std::deque<Publication> publications;
+
+	// 保存で更新されたファイルと親フォルダーを記録する
+	void RecordFiles(Publication& publication, const std::filesystem::path& full, const std::filesystem::path& root) {
+
+		const auto record = [&](const std::filesystem::path& file) {
+			if (auto version = GetVersion(file)) publication.files.emplace_back(file, *version);
+		};
+		record(full);
+		record(AssetMetaStorage::MetaPathOf(full));
+		for (auto dir = full.parent_path(); !dir.empty() && dir != root && dir != dir.root_path(); dir = dir.parent_path()) {
+			record(dir);
+		}
+	}
 }
 
 Engine::AssetID Engine::PublishedAssetChanges::Import(AssetDatabase& database, const std::string& path, AssetType type) {
@@ -51,16 +64,21 @@ Engine::AssetID Engine::PublishedAssetChanges::Import(AssetDatabase& database, c
 
 	Publication publication{asset, database.GetStructureRevision(), database.GetCacheLifetime(), {}};
 	const auto full = database.ResolveFullPath(asset).lexically_normal();
-	const auto record = [&](const std::filesystem::path& file) {
-		if (auto version = GetVersion(file)) publication.files.emplace_back(file, *version);
-	};
-	record(full);
-	record(AssetMetaStorage::MetaPathOf(full));
 	const auto root = (path.starts_with("Library/PaintData/") ? RuntimePaths::GetLibraryRoot() : RuntimePaths::GetGameAssetsRoot()).lexically_normal();
-	for (auto dir = full.parent_path(); !dir.empty() && dir != root && dir != dir.root_path(); dir = dir.parent_path()) record(dir);
+	RecordFiles(publication, full, root);
 	publications.emplace_back(std::move(publication));
 	if (publications.size() > 128) publications.pop_front();
 	return asset;
+}
+
+void Engine::PublishedAssetChanges::RecordDocumentWrite(AssetDatabase& database, AssetID asset) {
+
+	const auto path = database.ResolveFullPath(asset).lexically_normal();
+	if (path.empty()) return;
+	Publication publication{{}, 0, database.GetCacheLifetime(), {}};
+	RecordFiles(publication, path, RuntimePaths::GetGameAssetsRoot().lexically_normal());
+	publications.emplace_back(std::move(publication));
+	if (publications.size() > 128) publications.pop_front();
 }
 
 void Engine::PublishedAssetChanges::RecordMetadataWrite(AssetDatabase& database, AssetID asset) {

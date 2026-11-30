@@ -31,17 +31,23 @@ bool NEMTests::TestShaderGraphNodePreviewDependencies(ShaderGraphNodePreviewGPUF
 		if (!output.usesScene || !ExpectShaderGraphPreview(fixture, scene, {.25f, .5f, .75f, 1})) return false;
 	}
 	auto depth = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SceneDepth);
-	if (!ExpectShaderGraphPreview(fixture, depth, {.25f, .25f, .25f, 1})) return false;
+	const float eyeDepth = 100.0f / 750.025f;
+	const float normalized = eyeDepth / 1000.0f;
+	if (!ExpectShaderGraphPreview(fixture, depth, {normalized, normalized, normalized, 1})) return false;
+	depth.graph.nodes.front().settings.sceneDepth = ShaderGraphSceneDepthMode::Raw;
+	if (!ExpectShaderGraphPreview(fixture, depth, {.75f, .75f, .75f, 1})) return false;
+	depth.graph.nodes.front().settings.sceneDepth = ShaderGraphSceneDepthMode::Eye;
+	if (!ExpectShaderGraphPreview(fixture, depth, {eyeDepth, eyeDepth, eyeDepth, 1})) return false;
 	auto normal = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SceneNormal);
 	if (!ExpectShaderGraphPreview(fixture, normal, {-std::sqrt(.5f), 0, std::sqrt(.5f), 1})) return false;
 	auto flags = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SceneFlags);
 	ConnectShaderGraphPreviewValue(flags, 0, ShaderGraphValueType::Float2, {Vector2(.75f, .25f)});
-	if (!ExpectShaderGraphPreview(fixture, flags, {216, 216, 216, 1})) return false;
+	if (!ExpectShaderGraphPreview(fixture, flags, {600, 600, 600, 1})) return false;
 	flags.graph.domain = ShaderGraphDomain::PostProcess;
-	if (!ExpectShaderGraphPreview(fixture, flags, {216, 216, 216, 1})) return false;
+	if (!ExpectShaderGraphPreview(fixture, flags, {600, 600, 600, 1})) return false;
 	auto outsideFlags = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SceneFlags);
 	ConnectShaderGraphPreviewValue(outsideFlags, 0, ShaderGraphValueType::Float2, {Vector2(1.5f, -.5f)});
-	if (!ExpectShaderGraphPreview(fixture, outsideFlags, {31, 31, 31, 1})) return false;
+	if (!ExpectShaderGraphPreview(fixture, outsideFlags, {767, 767, 767, 1})) return false;
 	auto defaultFlags = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SceneFlags);
 	const auto flagImage = fixture.Render(ShaderGraphNodePreviewCompiler::Compile(defaultFlags.graph, defaultFlags.nodeID,
 		0, {.rawOutput = true}));

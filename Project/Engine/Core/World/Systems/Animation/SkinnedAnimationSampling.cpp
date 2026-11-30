@@ -9,6 +9,7 @@
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 // c++
 #include <algorithm>
@@ -33,21 +34,22 @@ std::shared_ptr<const SkinnedMeshAnimationSet> Engine::PrepareSkinnedAnimation(E
 	auto* animation = world.TryGetComponentForBinding<SkinnedAnimationComponent>(entity);
 	auto* runtime = TryGetSkinnedAnimationRuntime(world, entity);
 	if (!renderer || !animation || !runtime || !context.skinnedAnimationManager || !context.assetDatabase) return {};
-	if (!renderer->mesh) {
+	const AssetID mesh = ResolveMeshAsset(world, entity, *renderer);
+	if (!mesh || IsProceduralMeshID(mesh)) {
 		runtime->palette.clear();
 		runtime->availableClips.clear();
 		runtime->initialized = false;
 		runtime->currentDuration = 0;
 		return {};
 	}
-	context.skinnedAnimationManager->RequestLoadAsync(*context.assetDatabase, renderer->mesh);
-	auto animationSet = context.skinnedAnimationManager->Find(renderer->mesh);
+	context.skinnedAnimationManager->RequestLoadAsync(*context.assetDatabase, mesh);
+	auto animationSet = context.skinnedAnimationManager->Find(mesh);
 	if (!animationSet || !animationSet->valid || animationSet->clips.empty()) return {};
-	definitionChanged = !runtime->initialized || runtime->mesh != renderer->mesh ||
+	definitionChanged = !runtime->initialized || runtime->mesh != mesh ||
 		runtime->definitionGeneration != animationSet->generation;
 	if (!definitionChanged) return animationSet;
 	runtime->currentClip = ResolveSkinnedAnimationClip(*animationSet, animation->clip);
-	runtime->mesh = renderer->mesh;
+	runtime->mesh = mesh;
 	runtime->definitionGeneration = animationSet->generation;
 	runtime->initialized = true;
 	runtime->bindSkeleton = animationSet->skeleton;

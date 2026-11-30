@@ -25,6 +25,20 @@ public sealed partial class Material {
 
 	// 同じAssetを参照する全Rendererへ反映する
 	public MaterialInstance parameters => new(this);
+	public bool SetFloat(string name, float value) => parameters.SetFloat(name, value);
+	public bool SetInt(string name, int value) => parameters.SetInt(name, value);
+	public bool SetUInt(string name, uint value) => parameters.SetUInt(name, value);
+	public bool SetBool(string name, bool value) => parameters.SetBool(name, value);
+	public bool SetColor(string name, Color4 value) => parameters.SetColor(name, value);
+	public bool SetVector(string name, Vector4 value) => parameters.SetVector(name, value);
+	public bool SetTexture(string name, Texture? value) => parameters.SetTexture(name, value);
+	public float GetFloat(string name) => parameters.TryGetFloat(name, out var value) ? value : 0f;
+	public int GetInt(string name) => parameters.TryGetInt(name, out var value) ? value : 0;
+	public uint GetUInt(string name) => parameters.TryGetUInt(name, out var value) ? value : 0u;
+	public bool GetBool(string name) => parameters.TryGetBool(name, out var value) && value;
+	public Color4 GetColor(string name) => parameters.TryGetColor(name, out var value) ? value : new Color4(0, 0, 0, 0);
+	public Vector4 GetVector(string name) => parameters.TryGetVector4(name, out var value) ? value : new Vector4(0, 0, 0, 0);
+	public Texture? GetTexture(string name) => parameters.TryGetTexture(name, out var value) ? value : null;
 }
 
 public sealed partial class RenderTexture {

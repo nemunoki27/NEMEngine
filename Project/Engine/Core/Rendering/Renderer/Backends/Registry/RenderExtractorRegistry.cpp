@@ -19,7 +19,7 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 	}
 	if (batch.MatchesExtractors(GetRevision()) && batch.MatchesExtractorContents(contentRevisions_) &&
 		batch.MatchesStructure(&world, renderRevision)) {
-		batch.SetMaterialSource(world.GetMeshColorRevision());
+		batch.SetMaterialSource(world.GetMeshMaterialRevision());
 
 		if (batch.MatchesTransforms(transformRevision)) {
 			return;
@@ -49,5 +49,5 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 	// 描画アイテムをソートする
 	batch.Sort();
 	batch.SetSource(&world, renderRevision, transformRevision, GetRevision(), contentRevisions_);
-	batch.SetMaterialSource(world.GetMeshColorRevision());
+	batch.SetMaterialSource(world.GetMeshMaterialRevision());
 }

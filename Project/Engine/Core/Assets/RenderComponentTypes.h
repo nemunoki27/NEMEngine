@@ -59,6 +59,13 @@ namespace Engine {
 	};
 	static constexpr const uint32_t kBlendModeCount = static_cast<uint32_t>(BlendMode::Premultiplied) + 1;
 
+	enum class MaterialDepthWriteMode : uint8_t { Auto, ForceEnabled, ForceDisabled };
+
+	constexpr bool ResolveMaterialDepthWrite(MaterialDepthWriteMode mode, bool transparent) {
+
+		return mode == MaterialDepthWriteMode::Auto ? !transparent : mode == MaterialDepthWriteMode::ForceEnabled;
+	}
+
 	// Renderer固有の疎なマテリアル値
 	using MaterialInstanceParameters = MaterialParameterSet;
 

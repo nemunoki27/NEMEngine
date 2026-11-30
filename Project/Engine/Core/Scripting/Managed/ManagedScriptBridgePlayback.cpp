@@ -8,6 +8,7 @@
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/Components/Audio/AudioSourceComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/Rendering/Meshes/Animation/SkinnedMeshAnimationManager.h>
 
@@ -40,11 +41,12 @@ namespace Engine {
 		const Entity resolved = ResolveEntity(entity);
 		const MeshRendererComponent* renderer = world->IsAlive(resolved) ?
 			world->TryGetComponent<MeshRendererComponent>(resolved) : nullptr;
-		if (!renderer || !renderer->mesh) {
+		const AssetID mesh = renderer ? ResolveMeshAsset(*world, resolved, *renderer) : AssetID{};
+		if (!mesh || IsProceduralMeshID(mesh)) {
 			return 0.0f;
 		}
 		// 指定Clipの再生時間を取得
-		const auto animationSet = context->skinnedAnimationManager->Find(renderer->mesh);
+		const auto animationSet = context->skinnedAnimationManager->Find(mesh);
 		if (!animationSet || !animationSet->valid) {
 			return 0.0f;
 		}

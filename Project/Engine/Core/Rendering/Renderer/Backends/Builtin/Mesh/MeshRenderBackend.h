@@ -15,6 +15,7 @@
 #include <Engine/Core/Rendering/Pipelines/Bind/PipelineBindingCache.h>
 #include <Engine/Core/Rendering/Pipelines/Bind/RegistryAutoBindTable.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterBinder.h>
+#include <Engine/Core/Rendering/Primitive/PrimitiveGeometryManager.h>
 #include <Engine/Core/Rendering/DxObject/Buffers/FrameConstantBufferAllocator.h>
 
 // c++
@@ -37,6 +38,7 @@ namespace Engine {
 		uint64_t bufferGeneration = 0;
 		std::shared_ptr<const std::vector<MeshSurfaceGeometry::PoseBounds>> bounds;
 		size_t boundsOffset = 0;
+		Vector4 clothBounds{0.0f, 0.0f, 0.0f, -1.0f};
 	};
 
 	//============================================================================
@@ -55,6 +57,7 @@ namespace Engine {
 
 		// 可視メッシュのGPUアップロード
 		void RequestMeshes(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase, std::span<const AssetID> meshAssets);
+		void RequestProceduralMeshes(GraphicsCore& graphicsCore, const RenderSceneBatch& batch, std::span<const AssetID> meshes);
 		// 指定メッシュがすべてGPUへ反映済みか
 		bool AreMeshesReady(std::span<const AssetID> meshAssets) const;
 		// 全メッシュのGPUリソースを同期作成する
@@ -77,6 +80,9 @@ namespace Engine {
 
 		// スキニング頂点のGPUリソースを検索する
 		bool FindSkinnedVertexSource(ECSWorld* world, Entity entity, AssetID mesh, SkinnedVertexSource& outSource) const;
+
+		bool ResolveClothVertices(GraphicsCore& graphicsCore, const ECSWorld* world, Entity entity,
+			const MeshGPUResource& mesh, SkinnedVertexSource& outSource);
 
 		const MeshGPUResource* FindMeshResource(AssetID meshAssetID) const { return meshResourceManager_.Find(meshAssetID); }
 		uint64_t GetMeshResourceRevision() const { return meshResourceManager_.GetResourceRevision(); }
@@ -158,6 +164,7 @@ namespace Engine {
 
 		// メッシュのGPUリソース管理クラス
 		MeshGPUResourceManager meshResourceManager_{};
+		PrimitiveGeometryManager clothGeometryManager_{};
 
 		// バッファレジストリ→ Graphicsパイプラインスロットの対応キャッシュ
 		MeshGraphicsBinding graphicsBinding_{};

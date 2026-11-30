@@ -8,11 +8,76 @@
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/Meshes/Import/MeshFileImporter.h>
+#include <Engine/Core/Rendering/Meshes/GPUResource/MeshletBuilder.h>
+#include <Engine/Core/Rendering/Primitive/PrimitiveMeshGenerator.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 // c++
 #include <algorithm>
+#include <cmath>
 #include <utility>
+
+namespace {
+
+	Engine::ImportedMeshAsset BuildProceduralMesh(Engine::AssetID id, const Engine::PrimitiveMeshShape& shape) {
+
+		using namespace Engine;
+		PrimitiveMeshData primitive;
+		PrimitiveMeshGenerator::Generate(shape, primitive);
+
+		ImportedMeshAsset mesh{};
+		mesh.assetID = id;
+		mesh.vertices.reserve(primitive.vertices.size());
+		for (const auto& vertex : primitive.vertices) {
+			const auto& position = vertex.position;
+			mesh.vertices.push_back({vertex.normal, vertex.tangent, vertex.tangentSign, vertex.texcoord,
+				{position.x, position.y, position.z, 1.0f}});
+		}
+		mesh.indices = std::move(primitive.indices);
+		if (mesh.vertices.empty() || mesh.indices.empty()) return mesh;
+
+		// Meshの背面カリングに合わせて形状の法線と三角形の向きを揃える
+		for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+			const auto& a = primitive.vertices[mesh.indices[i]];
+			const auto& b = primitive.vertices[mesh.indices[i + 1]];
+			const auto& c = primitive.vertices[mesh.indices[i + 2]];
+			const auto normal = Vector3::Cross(b.position - a.position, c.position - a.position);
+			if (Vector3::Dot(normal, a.normal + b.normal + c.normal) < 0.0f) {
+				std::swap(mesh.indices[i + 1], mesh.indices[i + 2]);
+			}
+		}
+
+		auto& subMesh = mesh.subMeshes.emplace_back();
+		subMesh.name = "Surface";
+		subMesh.indexCount = static_cast<uint32_t>(mesh.indices.size());
+		subMesh.vertexCount = static_cast<uint32_t>(mesh.vertices.size());
+		mesh.vertexSubMeshIndices.resize(mesh.vertices.size(), 0);
+
+		if (shape.type == PrimitiveType::Cylinder) {
+			const auto& cylinder = shape.cylinder;
+			const auto mix = [](const Color4& a, const Color4& b, float t) {
+				return Vector4(std::lerp(a.r, b.r, t), std::lerp(a.g, b.g, t),
+					std::lerp(a.b, b.b, t), std::lerp(a.a, b.a, t));
+			};
+			const float height = std::isfinite(cylinder.height) ? std::abs(cylinder.height) : 2.0f;
+			mesh.vertexColors.reserve(mesh.vertices.size());
+			for (const auto& vertex : mesh.vertices) {
+				const float heightT = std::clamp(vertex.position.y / (std::max)(height, 0.00001f) + 0.5f, 0.0f, 1.0f);
+				const bool upper = 0.5f < heightT;
+				const float weight = upper ? cylinder.topRadiusWeight : cylinder.bottomRadiusWeight;
+				const float exponent = 1.0f + 3.0f * (std::isfinite(weight) ? std::clamp(weight, 0.0f, 1.0f) : 0.0f);
+				const float t = heightT * 2.0f - (upper ? 1.0f : 0.0f);
+				const float eased = t * t * (3.0f - 2.0f * t);
+				mesh.vertexColors.push_back(upper ? mix(cylinder.centerColor, cylinder.topColor,
+					1.0f - std::pow(1.0f - eased, exponent)) :
+					mix(cylinder.bottomColor, cylinder.centerColor, std::pow(eased, exponent)));
+			}
+		}
+
+		MeshletBuilder{}.Build(mesh);
+		return mesh;
+	}
+}
 
 //============================================================================
 //	MeshImportService classMethods
@@ -63,27 +128,28 @@ bool Engine::MeshImportService::RequestLoadAsync(AssetDatabase& assetDatabase, A
 		return false;
 	}
 
+	return Enqueue({.assetID = meshAssetID, .fullPath = std::move(fullPath)});
+}
+
+bool Engine::MeshImportService::RequestProceduralMesh(AssetID meshAssetID, const PrimitiveMeshShape& shape) {
+
+	return Enqueue({.assetID = meshAssetID, .shape = shape});
+}
+
+bool Engine::MeshImportService::Enqueue(MeshLoadJob&& job) {
+
+	const AssetID id = job.assetID;
 	{
 		std::scoped_lock lock(mutex_);
-		if (imported_.contains(meshAssetID) || queued_.contains(meshAssetID) || loading_.contains(meshAssetID)) {
-			return false;
-		}
-		queued_.insert(meshAssetID);
-		failed_.erase(meshAssetID);
+		if (imported_.contains(id) || queued_.contains(id) || loading_.contains(id)) return false;
+		queued_.insert(id);
+		failed_.erase(id);
 	}
+	if (workerPool_.Enqueue(std::move(job))) return true;
 
-	// ジョブをワーカープールに追加
-	if (!workerPool_.Enqueue(MeshLoadJob{
-			.assetID = meshAssetID,
-			.fullPath = std::move(fullPath),
-		})) {
-		// 受付を断った要求を待機中として残さない
-		std::scoped_lock lock(mutex_);
-		queued_.erase(meshAssetID);
-		return false;
-	}
-
-	return true;
+	std::scoped_lock lock(mutex_);
+	queued_.erase(id);
+	return false;
 }
 
 bool Engine::MeshImportService::TakeImported(AssetID meshAssetID, ImportedMeshAsset& outImported) {
@@ -134,7 +200,8 @@ void Engine::MeshImportService::LoadJob(MeshLoadJob&& job) {
 	ImportedMeshAsset imported{};
 	bool succeeded = false;
 	try {
-		imported = MeshFileImporter::ImportFile(job.assetID, job.fullPath);
+		imported = job.shape ? BuildProceduralMesh(job.assetID, *job.shape) :
+			MeshFileImporter::ImportFile(job.assetID, job.fullPath);
 		succeeded = !imported.vertices.empty() && !imported.indices.empty();
 		if (succeeded) {
 			// 圧縮頂点やIndex変換もworkerで完了する

@@ -9,7 +9,7 @@
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Camera/CameraComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
@@ -100,9 +100,11 @@ void Engine::CreateEntityCommand::ApplyPreset(ECSWorld& world, const Entity& ent
 		}
 		break;
 	case EntityCreationPreset::StaticMesh:
+		world.AddComponent<MeshFilterComponent>(entity);
 		world.AddComponent<MeshRendererComponent>(entity);
 		break;
 	case EntityCreationPreset::SkinnedMesh:
+		world.AddComponent<MeshFilterComponent>(entity);
 		world.AddComponent<MeshRendererComponent>(entity);
 		world.AddComponent<SkinnedAnimationComponent>(entity);
 		break;
@@ -113,42 +115,52 @@ void Engine::CreateEntityCommand::ApplyPreset(ECSWorld& world, const Entity& ent
 	case EntityCreationPreset::PrimitiveSphere:
 	case EntityCreationPreset::PrimitiveHemisphere:
 	case EntityCreationPreset::PrimitiveCube: {
-		auto& primitive = world.AddComponent<PrimitiveRendererComponent>(entity);
+		PrimitiveMeshShape shape;
 		switch (preset_) {
 		case EntityCreationPreset::PrimitivePlane:
-			primitive.type = PrimitiveType::Plane;
+			shape.type = PrimitiveType::Plane;
 			break;
 		case EntityCreationPreset::PrimitiveCrossPlane:
-			primitive.type = PrimitiveType::CrossPlane;
+			shape.type = PrimitiveType::CrossPlane;
 			break;
 		case EntityCreationPreset::PrimitiveRing:
-			primitive.type = PrimitiveType::Ring;
+			shape.type = PrimitiveType::Ring;
 			break;
 		case EntityCreationPreset::PrimitiveCylinder:
-			primitive.type = PrimitiveType::Cylinder;
+			shape.type = PrimitiveType::Cylinder;
 			break;
 		case EntityCreationPreset::PrimitiveSphere:
-			primitive.type = PrimitiveType::Sphere;
+			shape.type = PrimitiveType::Sphere;
 			break;
 		case EntityCreationPreset::PrimitiveHemisphere:
-			primitive.type = PrimitiveType::Hemisphere;
+			shape.type = PrimitiveType::Hemisphere;
 			break;
 		case EntityCreationPreset::PrimitiveCube:
-			primitive.type = PrimitiveType::Cube;
+			shape.type = PrimitiveType::Cube;
 			break;
 		default:
 			break;
 		}
 		if (dimension_ == Dimension::Type2D) {
+			auto& primitive = world.AddComponent<PrimitiveRendererComponent>(entity);
+			static_cast<PrimitiveMeshShape&>(primitive) = shape;
 			primitive.renderSpace = PrimitiveRenderSpace::Screen2D;
 			primitive.material = BuiltinAssets::Materials::DefaultPrimitive2D;
 			primitive.queue = RenderPhase::ScreenUI;
-			if (primitive.type == PrimitiveType::Plane) {
+			if (shape.type == PrimitiveType::Plane) {
 				primitive.plane.size = Vector2::AnyInit(128.0f);
-			} else if (primitive.type == PrimitiveType::Ring) {
+			} else if (shape.type == PrimitiveType::Ring) {
 				primitive.ring.outerRadius = 64.0f;
 				primitive.ring.innerRadius = 32.0f;
 			}
+		} else {
+			auto& filter = world.AddComponent<MeshFilterComponent>(entity);
+			filter.shape = shape;
+			filter.procedural = true;
+			world.AddComponent<MeshRendererComponent>(entity);
+			SubMeshMaterial surface;
+			surface.name = "Surface";
+			SetMeshSubMeshes(world, entity, std::span(&surface, 1));
 		}
 		break;
 	}

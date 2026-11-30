@@ -59,6 +59,7 @@ void Engine::RaytracingSceneBuilder::Finalize() {
 	state.cachedTLASInstances.clear();
 	state.cachedTLASInstanceIndices.clear();
 	state.cachedMeshInstances.clear();
+	state.cachedMeshMaterials.clear();
 	state.publishedBLASKeys.clear();
 	state.buildingMeshOwnerships.clear();
 	state.publishedMeshOwnerships.clear();
@@ -82,7 +83,7 @@ void Engine::RaytracingSceneBuilder::Finalize() {
 	state.cachedExtractorRevision.reset();
 	state.cachedSceneInstanceID = {};
 	state.cachedRenderRevision = 0;
-	state.cachedMeshColorRevision = 0;
+	state.cachedMeshMaterialRevision = 0;
 	state.cachedTransformRevision = 0;
 	state.cachedMeshResourceRevision = 0;
 	state.cachedGeometryContentHash = 0;
@@ -167,7 +168,6 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		renderBatch.MatchesExtractors(state.cachedExtractorRevision) &&
 		state.cachedSceneInstanceID == context.sceneInstance->instanceID &&
 		state.cachedRenderRevision == renderBatch.GetSourceRenderRevision() &&
-		state.cachedMeshColorRevision == context.world->GetMeshColorRevision() &&
 		state.cachedMeshResourceRevision == meshResourceRevision && state.tlasState.IsBuilt();
 	if (matchesStaticScene) {
 		for (const auto& key : state.publishedBLASKeys) {
@@ -215,6 +215,11 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 			}
 			entry->second.lastUsedFrame = currentFrame;
 		}
+	}
+
+	if (matchesStaticScene && state.cachedMeshMaterialRevision != context.world->GetMeshMaterialRevision()) {
+		matchesStaticScene = RefreshMeshMaterials(graphicsCore, assetDatabase, assetLibrary, state,
+			context.world->GetMeshMaterialRevision());
 	}
 
 	// 静的Sceneの構築結果とTransform差分を再利用する
@@ -277,6 +282,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		return;
 	}
 	state.cachedStaticScene = false;
+	state.cachedMeshMaterials.clear();
 
 	state.result.scenePickRecords_.clear();
 	state.result.scenePickRecordOffsets_.clear();
@@ -416,23 +422,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		graphicsCore, tlasInstances, state.cachedTLASInstances, state.cachedTLASInstanceCount, requireTLASRebuild, blasContentsChanged);
 
 	// 構築済みにする
-	uint64_t sceneMaterialHash = ComputeSceneMaterialHash(state.result.sceneSubMeshScratch_);
-	for (const auto& bounds : state.result.sceneGeometryBounds_) {
-		if (bounds.emissiveTriangleCount) Algorithm::HashCombine(sceneMaterialHash, bounds.emitterFaceFlags);
-	}
-	for (const auto& hit : state.result.hitMaterials_) {
-		Algorithm::HashCombine(sceneMaterialHash, std::hash<AssetID>{}(hit.shader));
-		Algorithm::HashCombine(sceneMaterialHash, std::hash<AssetID>{}(hit.pipeline));
-	}
-	for (uint32_t word : state.result.materialParameterWords_) Algorithm::HashCombine(sceneMaterialHash, word);
-	if (state.cachedSceneMaterialHash != sceneMaterialHash || state.sceneMaterialGeneration == 0) {
-
-		state.cachedSceneMaterialHash = sceneMaterialHash;
-		++state.sceneMaterialGeneration;
-		if (state.sceneMaterialGeneration == 0) {
-			state.sceneMaterialGeneration = 1;
-		}
-	}
+	UpdateSceneMaterialGeneration(state);
 	recordBuiltScene();
 	state.cachedStaticScene = staticScene;
 	state.cachedWorld = context.world;
@@ -440,7 +430,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 	state.cachedExtractorRevision = renderBatch.GetExtractorRevision();
 	state.cachedSceneInstanceID = context.sceneInstance->instanceID;
 	state.cachedRenderRevision = renderBatch.GetSourceRenderRevision();
-	state.cachedMeshColorRevision = context.world ? context.world->GetMeshColorRevision() : 0;
+	state.cachedMeshMaterialRevision = context.world ? context.world->GetMeshMaterialRevision() : 0;
 	state.cachedTransformRevision = renderBatch.GetSourceTransformRevision();
 	state.cachedMeshResourceRevision = meshResourceRevision;
 	state.cachedBLASGeometryCount = blasGeometryCount;

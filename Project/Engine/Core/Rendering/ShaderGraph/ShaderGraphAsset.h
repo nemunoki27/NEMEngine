@@ -23,8 +23,9 @@ namespace Engine {
 
 		Surface,
 		PostProcess,
-		RayTracingEffect,
 	};
+
+	enum class ShaderGraphLightingModel : uint8_t { Lit, Unlit };
 
 	enum class ShaderGraphSurfaceMode : uint8_t {
 
@@ -40,7 +41,6 @@ namespace Engine {
 		Fragment,
 		Compute,
 		RayClosestHit,
-		RayGeneration,
 	};
 
 	// 演算精度
@@ -117,7 +117,6 @@ namespace Engine {
 		SurfaceOutput,
 		UnlitOutput,
 		PostProcessOutput,
-		RayTracingOutput,
 		Parameter,
 		Constant,
 		UV,
@@ -148,7 +147,6 @@ namespace Engine {
 		SceneMaterial,
 		SceneEmissive,
 		SceneFlags,
-		RayTrace,
 		VertexColor,
 		ViewDirection,
 		ScreenPosition,
@@ -279,6 +277,8 @@ namespace Engine {
 		ParallaxOcclusionMapping,
 		Twirl,
 		DecalOutput,
+		Redirect,
+		SpriteLitOutput,
 	};
 
 	struct ShaderGraphPort {
@@ -365,7 +365,8 @@ namespace Engine {
 	// Surfaceの描画状態
 	struct ShaderGraphRenderState {
 
-		bool depthWrite = true;
+		bool allowMaterialOverride = false;
+		MaterialDepthWriteMode depthWriteMode = MaterialDepthWriteMode::Auto;
 		bool depthTest = true;
 		bool alphaClipping = false;
 		bool castShadows = true;
@@ -400,14 +401,16 @@ namespace Engine {
 	ShaderGraphAsset CreateDefaultSurfaceShaderGraph(
 		std::string_view name,
 		ShaderGraphTarget target = ShaderGraphTarget::Mesh);
+	ShaderGraphAsset CreateDefaultSurfaceShaderGraph(std::string_view name, ShaderGraphTarget target, ShaderGraphLightingModel lighting);
 	// 入力カラーをそのまま出力するPostProcessグラフを生成
 	ShaderGraphAsset CreateDefaultPostProcessShaderGraph(
 		std::string_view name);
 	// Scene Colorを維持する最小構成のDXR Featureグラフを生成する
-	ShaderGraphAsset CreateDefaultRayTracingEffectShaderGraph(
-		std::string_view name);
 	bool IsShaderGraph3DTarget(ShaderGraphTarget target);
+	bool IsShaderGraphSpriteTarget(ShaderGraphTarget target);
 	bool SupportsShaderGraphVertexOutput(ShaderGraphTarget target);
+	bool UsesShaderGraphSurfaceBlend(const ShaderGraphAsset& graph);
+	inline constexpr std::string_view kShaderGraphSurfaceBlendParameter = "nemSurfaceBlendMode";
 
 	// ノードUIとコンパイラが共有する固定ピン情報
 	std::string_view GetShaderGraphNodeName(ShaderGraphNodeKind kind);
@@ -432,6 +435,6 @@ namespace magic_enum::customize {
 	struct enum_range<Engine::ShaderGraphNodeKind> {
 
 		static constexpr int min = 0;
-		static constexpr int max = static_cast<int>(Engine::ShaderGraphNodeKind::DecalOutput);
+		static constexpr int max = static_cast<int>(Engine::ShaderGraphNodeKind::SpriteLitOutput);
 	};
 }

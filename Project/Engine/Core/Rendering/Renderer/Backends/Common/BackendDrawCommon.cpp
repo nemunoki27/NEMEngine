@@ -21,10 +21,10 @@
 //============================================================================
 
 const  Engine::MaterialPassBinding* Engine::BackendDrawCommon::FindFirstPass(const MaterialAsset& material,
-	const std::initializer_list<MaterialPassKind>& passKinds) {
+	const std::initializer_list<MaterialPassKind>& passKinds, MaterialPassTarget target) {
 
 	for (MaterialPassKind passKind : passKinds) {
-		if (const auto* pass = FindPass(material, passKind)) {
+		if (const auto* pass = FindPass(material, passKind, target)) {
 			return pass;
 		}
 	}
@@ -50,7 +50,9 @@ bool Engine::BackendDrawCommon::ResolveMaterialPass(const RenderDrawContext& con
 	}
 
 	// 指定候補のパスを順に探す
-	const MaterialPassBinding* pass = FindFirstPass(*material, passKinds);
+	const auto target = defaultSlot == DefaultMaterialSlot::Sprite ? MaterialPassTarget::Sprite :
+		(defaultSlot == DefaultMaterialSlot::Primitive2D ? MaterialPassTarget::Primitive2D : MaterialPassTarget::Any);
+	const MaterialPassBinding* pass = FindFirstPass(*material, passKinds, target);
 	if (!pass) {
 		return false;
 	}

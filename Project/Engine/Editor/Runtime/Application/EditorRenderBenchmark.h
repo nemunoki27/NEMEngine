@@ -115,6 +115,7 @@ namespace Engine {
 		// 比較する機能と段階数を検証環境から読み込む
 		void InitComparisonConditions();
 		void ApplyObjectEdits();
+		void ApplyMaterialDrag();
 		std::chrono::steady_clock::time_point lastEditFrame_{};
 		// 表示出力を通常の設定窓口から切り替える
 		void BeginDisplayOutputPhase(GraphicsCore& graphicsCore);

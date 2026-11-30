@@ -17,6 +17,7 @@
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphMaterialBuilder.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 
 // c++
@@ -33,7 +34,6 @@ namespace {
 			(IsShaderGraph3DTarget(graph.target) && graph.surfaceMode == ShaderGraphSurfaceMode::Transparent);
 		const ShaderAsset* shader = transparent ? &artifact.transparentShader : &artifact.opaqueShader;
 		if (graph.domain == ShaderGraphDomain::PostProcess) shader = &artifact.computeShader;
-		if (graph.domain == ShaderGraphDomain::RayTracingEffect) shader = &artifact.rayTracingShader;
 
 		for (const ShaderStageEntry& stage : shader->stages) {
 			const auto profile = Algorithm::ConvertString(stage.profile);
@@ -45,7 +45,6 @@ namespace {
 			ShaderGraphStage graphStage = ShaderGraphStage::Fragment;
 			if (stage.stage == ShaderStage::VS || stage.stage == ShaderStage::MS) graphStage = ShaderGraphStage::Vertex;
 			if (stage.stage == ShaderStage::CS) graphStage = ShaderGraphStage::Compute;
-			if (stage.stage == ShaderStage::Lib) graphStage = ShaderGraphStage::RayGeneration;
 			status = "プレビューのシェーダーをコンパイルできませんでした: " + stage.profile;
 			diagnostics.push_back({.stage = graphStage, .node = graphStage == ShaderGraphStage::Vertex ? graph.vertexOutputNode : graph.outputNode,
 				.message = compiled.diagnostics.empty() ? status : compiled.diagnostics});
@@ -75,7 +74,8 @@ namespace {
 
 	// 完成したShaderとPipelineを描画側へ渡す
 	void PublishShaderGraphArtifact(
-		const Engine::EditorToolContext& context, Engine::ShaderGraphArtifact artifact, Engine::MaterialAsset material) {
+		const Engine::EditorToolContext& context, const Engine::ShaderGraphAsset& graph,
+		Engine::ShaderGraphArtifact artifact, Engine::MaterialAsset material) {
 
 		if (!context.panelContext || !context.panelContext->renderPipeline) {
 			return;
@@ -85,43 +85,31 @@ namespace {
 		Engine::RenderAssetLibrary& library = renderPipeline.GetRenderAssetLibrary();
 		library.Init(context.toolContext.assetDatabase);
 		renderPipeline.ReloadMaterial(material.guid);
-		if (artifact.opaqueShaderID) {
-			renderPipeline.ReloadShader(artifact.opaqueShaderID);
-		}
-		if (artifact.transparentShaderID) {
-			renderPipeline.ReloadShader(artifact.transparentShaderID);
-		}
-		if (artifact.depthShaderID) {
-			renderPipeline.ReloadShader(artifact.depthShaderID);
-		}
-		if (artifact.pickingShaderID) {
-			renderPipeline.ReloadShader(artifact.pickingShaderID);
-		}
-		if (artifact.outlineShaderID) {
-			renderPipeline.ReloadShader(artifact.outlineShaderID);
-		}
-		if (artifact.computeShaderID) {
-			renderPipeline.ReloadShader(artifact.computeShaderID);
-		}
-		if (artifact.rayTracingShaderID) {
-			renderPipeline.ReloadShader(artifact.rayTracingShaderID);
-		}
-		if (artifact.particleGPUShaderID) context.panelContext->renderPipeline->ReloadShader(artifact.particleGPUShaderID);
-		library.RegisterDerivedShader(std::move(artifact.opaqueShader));
-		library.RegisterDerivedShader(std::move(artifact.transparentShader));
-		library.RegisterDerivedShader(std::move(artifact.particleGPUShader));
-		library.RegisterDerivedShader(std::move(artifact.depthShader));
-		library.RegisterDerivedShader(std::move(artifact.pickingShader));
-		library.RegisterDerivedShader(std::move(artifact.outlineShader));
-		library.RegisterDerivedShader(std::move(artifact.computeShader));
-		library.RegisterDerivedShader(std::move(artifact.rayTracingShader));
-		library.RegisterDerivedPipeline(std::move(artifact.opaquePipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.transparentPipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.depthPipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.pickingPipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.outlinePipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.computePipeline));
-		library.RegisterDerivedPipeline(std::move(artifact.rayTracingPipeline));
+		artifact.ForEachTarget([&](auto& target) {
+			if (target.opaqueShaderID) {
+				renderPipeline.ReloadShader(target.opaqueShaderID);
+			}
+			if (target.transparentShaderID) {
+				renderPipeline.ReloadShader(target.transparentShaderID);
+			}
+			if (target.depthShaderID) {
+				renderPipeline.ReloadShader(target.depthShaderID);
+			}
+			if (target.pickingShaderID) {
+				renderPipeline.ReloadShader(target.pickingShaderID);
+			}
+			if (target.outlineShaderID) {
+				renderPipeline.ReloadShader(target.outlineShaderID);
+			}
+			if (target.computeShaderID) {
+				renderPipeline.ReloadShader(target.computeShaderID);
+			}
+			if (target.rayTracingShaderID) {
+				renderPipeline.ReloadShader(target.rayTracingShaderID);
+			}
+			if (target.particleGPUShaderID) context.panelContext->renderPipeline->ReloadShader(target.particleGPUShaderID);
+		});
+		library.RegisterCompiledShaderGraph(material.shaderGraph, graph, std::move(artifact));
 		library.RegisterDerivedMaterial(std::move(material));
 	}
 }
@@ -210,8 +198,13 @@ bool Engine::ShaderGraphPublication::CompileAndPublish(const EditorToolContext& 
 				}
 			}
 			ShaderGraphParameterDefaults::RestoreOverrides(graph, previous, material);
+			if (material.renderState.allowSurfaceOverride && previous.renderState.surfaceOverride) {
+				material.renderState = previous.renderState;
+				material.renderState.allowSurfaceOverride = true;
+			}
 		}
 	}
+	ShaderGraphMaterialBuilder::ApplyRenderDefaults(graph, material);
 	changes[0].document = ToJson(material);
 	changes[1].document = ToJson(graph);
 
@@ -226,7 +219,7 @@ bool Engine::ShaderGraphPublication::CompileAndPublish(const EditorToolContext& 
 
 		material.guid = materialID;
 		ShaderGraphArtifactCache::ApplyToMaterial(artifact, material);
-		PublishShaderGraphArtifact(context, std::move(artifact), std::move(material));
+		PublishShaderGraphArtifact(context, graph, std::move(artifact), std::move(material));
 	}
 	return true;
 }
@@ -261,7 +254,7 @@ bool Engine::ShaderGraphPublication::CompileAndPublishPreview(const EditorToolCo
 	ShaderGraphArtifactCache::ApplyToMaterial(artifact, material);
 	materialID = ShaderGraphArtifactCache::MakeDerivedID(assetID, 0x505245564945574dull);
 	material.guid = materialID;
-	PublishShaderGraphArtifact(context, std::move(artifact), std::move(material));
+	PublishShaderGraphArtifact(context, graph, std::move(artifact), std::move(material));
 	status = "プレビューを更新しました";
 	return true;
 }

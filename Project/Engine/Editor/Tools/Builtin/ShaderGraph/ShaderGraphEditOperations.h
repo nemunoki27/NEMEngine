@@ -14,6 +14,8 @@ namespace Engine::ShaderGraphEditOperations {
 	// 保存済みのVector4とColorを色として読み取る
 	Color4 GetColorValue(const MaterialParameterValue& value);
 
+	UUID InsertRedirect(ShaderGraphAsset& graph, UUID linkID, Vector2 position);
+	bool WouldCreateCycle(const ShaderGraphAsset& graph, UUID inputNode, UUID outputNode);
 	// Nodeとその接続を削除する
 	void RemoveNode(ShaderGraphAsset& graph, UUID nodeID);
 	// 複製したNodeとPortへ新しいIDを割り当てる

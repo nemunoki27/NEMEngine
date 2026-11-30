@@ -21,6 +21,8 @@
 namespace Engine {
 
 	struct FontSourceSnapshot;
+	struct ShaderGraphAsset;
+	struct ShaderGraphArtifact;
 
 	//============================================================================
 	//	RenderAssetLibrary class
@@ -50,13 +52,19 @@ namespace Engine {
 		std::shared_ptr<const FontSourceSnapshot> LoadFontSource(AssetID assetID);
 		const RenderTextureAsset* LoadRenderTexture(AssetID assetID);
 		const RenderPassesAsset* LoadRenderPasses(AssetID assetID);
+		// 生成済みGraphを参照するMaterial間で共有する
+		void RegisterCompiledShaderGraph(AssetID id, const ShaderGraphAsset& graph, ShaderGraphArtifact artifact);
 		// Library内の派生Shaderを実行時キャッシュへ登録
 		void RegisterDerivedShader(ShaderAsset shader);
 		void RegisterDerivedPipeline(RenderPipelineAsset pipeline);
 		// プレビュー用の派生Materialを実行時キャッシュへ登録
 		void RegisterDerivedMaterial(MaterialAsset material);
+		// Variantのローカル値だけをプレビューする
+		void RegisterPreviewMaterialVariant(MaterialAsset variant);
 		// Scriptの共有Asset変更は元ファイルへ保存しない
 		void SetRuntimeMaterial(MaterialAsset material);
+		AssetID InstantiateMaterial(const MaterialAsset& source);
+		bool IsMaterialInstance(AssetID assetID) const { return runtimeMaterialInstances_.contains(assetID); }
 		void SetRuntimeRenderTexture(RenderTextureAsset texture);
 		const MaterialAsset* GetRuntimeMaterialBaseline(AssetID assetID) const;
 		void ResetRuntimeAssets();
@@ -69,7 +77,7 @@ namespace Engine {
 		void InvalidateMaterial(AssetID assetID);
 		// シェーダーとパイプラインのアセットキャッシュを破棄する
 		void InvalidateShader(AssetID assetID) { shaderCache_.erase(assetID); }
-		void InvalidatePipeline(AssetID assetID) { pipelineCache_.erase(assetID); }
+		void InvalidatePipeline(AssetID assetID);
 		// 次回の読込を予約し、失敗時は旧Fontを保持する
 		void InvalidateFont(AssetID assetID);
 		// パーティクルエフェクトのキャッシュを破棄する、実行中の編集反映に使う
@@ -94,6 +102,8 @@ namespace Engine {
 
 		//--------- variables ----------------------------------------------------
 
+		struct CachedShaderGraph;
+
 		AssetDatabase* database_ = nullptr;
 		// フォントレイアウトキャッシュの世代判定に使うリビジョン
 		uint64_t nextFontContentRevision_ = 1;
@@ -107,12 +117,17 @@ namespace Engine {
 		std::unordered_map<AssetID, ShaderAsset> shaderCache_;
 		std::unordered_map<AssetID, RenderPipelineAsset> pipelineCache_;
 		std::unordered_map<AssetID, MaterialAsset> materialCache_;
+		std::unordered_map<AssetID, std::shared_ptr<CachedShaderGraph>> shaderGraphCache_;
+		std::unordered_map<AssetID, MaterialAsset> materialVariantPreviews_;
+		std::unordered_map<AssetID, std::unordered_set<AssetID>> materialVariantChildren_;
+		std::unordered_set<AssetID> loadingMaterials_;
 		std::unordered_map<AssetID, std::shared_ptr<const FontSourceSnapshot>> fontCache_;
 		std::unordered_set<AssetID> invalidatedFonts_;
 		std::unordered_map<AssetID, RenderTextureAsset> renderTextureCache_;
 		std::unordered_map<AssetID, RenderPassesAsset> renderPassesCache_;
 		std::unordered_map<AssetID, RenderPassesAsset> renderPassesPreviews_;
 		std::unordered_map<AssetID, MaterialAsset> runtimeMaterialBaselines_;
+		std::unordered_set<AssetID> runtimeMaterialInstances_;
 		std::unordered_map<AssetID, RenderTextureAsset> runtimeRenderTextureBaselines_;
 
 		//--------- functions ----------------------------------------------------
@@ -125,5 +140,7 @@ namespace Engine {
 		void ResolveRuntimeReferences(ShaderAsset& asset);
 		// Shader Graph参照を派生Shaderへ解決する
 		void ResolveRuntimeReferences(MaterialAsset& asset);
+		void InvalidateMaterialVariants(AssetID parent);
+		void ForgetMaterialParent(AssetID id);
 	};
 } // namespace Engine

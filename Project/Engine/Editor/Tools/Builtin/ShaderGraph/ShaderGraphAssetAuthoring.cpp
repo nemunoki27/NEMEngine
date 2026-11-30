@@ -33,10 +33,8 @@ AssetID Engine::ShaderGraphAssetAuthoring::Create(
 	ShaderGraphAsset graph{};
 	if (request.domain == ShaderGraphDomain::PostProcess) {
 		graph = CreateDefaultPostProcessShaderGraph(name);
-	} else if (request.domain == ShaderGraphDomain::RayTracingEffect) {
-		graph = CreateDefaultRayTracingEffectShaderGraph(name);
 	} else {
-		graph = CreateDefaultSurfaceShaderGraph(name, request.target);
+		graph = CreateDefaultSurfaceShaderGraph(name, request.target, request.lighting);
 	}
 	// 文書・meta・索引を一括で作成する
 	const AssetID assetID = SaveGraph(database, graph, path, {}, status);

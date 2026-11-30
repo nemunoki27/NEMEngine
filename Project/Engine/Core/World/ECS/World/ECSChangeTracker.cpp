@@ -48,8 +48,8 @@ void ECSChangeTracker::MarkRenderDataModified() {
 	IncrementRevision(renderDataRevision_);
 	renderResetRevision_ = renderDataRevision_;
 	entityRenderRevisions_.clear();
-	meshColorRevisions_.clear();
-	IncrementRevision(meshColorRevision_);
+	meshMaterialRevisions_.clear();
+	IncrementRevision(meshMaterialRevision_);
 }
 
 void ECSChangeTracker::MarkRenderDataModified(const Entity& entity) {
@@ -59,12 +59,12 @@ void ECSChangeTracker::MarkRenderDataModified(const Entity& entity) {
 	entityRenderRevisions_[key] = renderDataRevision_;
 }
 
-void ECSChangeTracker::MarkMeshColorModified(const Entity& entity) {
+void ECSChangeTracker::MarkMeshMaterialModified(const Entity& entity) {
 
-	// 色の差分と保存用の変更世代を進める
-	IncrementRevision(meshColorRevision_);
+	// マテリアル値と保存用の変更世代を進める
+	IncrementRevision(meshMaterialRevision_);
 	const uint64_t key = (static_cast<uint64_t>(entity.generation) << 32) | entity.index;
-	meshColorRevisions_[key] = meshColorRevision_;
+	meshMaterialRevisions_[key] = meshMaterialRevision_;
 	MarkDataModified();
 }
 
@@ -75,11 +75,11 @@ uint64_t ECSChangeTracker::GetEntityRenderRevision(const Entity& entity) const {
 	return found == entityRenderRevisions_.end() ? 0 : found->second;
 }
 
-uint64_t ECSChangeTracker::GetMeshColorRevision(const Entity& entity) const {
+uint64_t ECSChangeTracker::GetMeshMaterialRevision(const Entity& entity) const {
 
 	const uint64_t key = (static_cast<uint64_t>(entity.generation) << 32) | entity.index;
-	const auto found = meshColorRevisions_.find(key);
-	return found == meshColorRevisions_.end() ? 0 : found->second;
+	const auto found = meshMaterialRevisions_.find(key);
+	return found == meshMaterialRevisions_.end() ? 0 : found->second;
 }
 
 void ECSChangeTracker::MarkTransformConsumersModified(ComponentChangeChannel channels,
@@ -191,7 +191,7 @@ void ECSChangeTracker::Notify(ECSWorld& world, const Entity& entity, uint32_t ty
 	// 破棄通知で作られた世代記録もここで回収する
 	if (kind == ComponentMutationKind::EntityDestroyed) {
 		const uint64_t key = (static_cast<uint64_t>(entity.generation) << 32) | entity.index;
-		meshColorRevisions_.erase(key);
+		meshMaterialRevisions_.erase(key);
 		entityRenderRevisions_.erase(key);
 	}
 	// 通知開始時の件数までを対象にし、削除済み購読は呼ばない

@@ -8,6 +8,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Primitive/PrimitiveBatchResources.h>
 #include <Engine/Core/Rendering/Primitive/PrimitiveGeometryManager.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/FrameBatchResourcePool.h>
+#include <Engine/Core/Rendering/Renderer/Lighting/GPU/Light2DDrawBindings.h>
 #include <Engine/Core/Rendering/Renderer/Outline/ScreenSpaceOutlineGPUTypes.h>
 
 // c++
@@ -32,6 +33,7 @@ namespace Engine {
 		void BeginFrame(GraphicsCore& graphicsCore) override;
 
 		void DrawBatch(const RenderDrawContext& context, std::span<const RenderItem* const> items) override;
+		bool CanBatch(const RenderItem& first, const RenderItem& next, const GraphicsRuntimeFeatures& features) const override;
 
 		//--------- accessor -----------------------------------------------------
 
@@ -56,6 +58,8 @@ namespace Engine {
 		PipelineBindingCache::SlotID verticesSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID instancesSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID indicesSRVSlot_ = PipelineBindingCache::kInvalidSlot;
+		Light2DDrawBindings light2DBindings_;
+		PipelineBindingCache::SlotID light2DCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID outlineMaskCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 
 		//--------- functions ----------------------------------------------------

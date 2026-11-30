@@ -42,11 +42,6 @@ namespace {
 		if (!descriptor || descriptor->inputs.empty()) { return; }
 		MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphGenericInputs");
 		for (uint32_t i = 0; i < descriptor->inputs.size(); ++i) {
-			if (node.kind == ShaderGraphNodeKind::DielectricSpecular) {
-				const auto material = node.settings.dielectricMaterial;
-				if ((i == 0 && material != ShaderGraphDielectricMaterial::Common) ||
-					(i == 1 && material != ShaderGraphDielectricMaterial::Custom)) { continue; }
-			}
 			const auto& descriptorPort = descriptor->inputs[i];
 			const auto defaults = GetShaderGraphInputDefault(node, i);
 			const auto type = defaults.type;
@@ -146,12 +141,42 @@ void Engine::ShaderGraphGenericNodeInspector::Draw(ShaderGraphEditSession& sessi
 	case Kind::Log: session.MarkDirty(MyGUI::EnumCombo("Base", settings.mathBase).valueChanged); break;
 	case Kind::Comparison: session.MarkDirty(MyGUI::EnumCombo("Comparison", settings.comparison).valueChanged); break;
 	case Kind::Blend: session.MarkDirty(MyGUI::EnumCombo("Blend", settings.blend).valueChanged); break;
-	case Kind::DielectricSpecular: session.MarkDirty(MyGUI::EnumCombo("Material", settings.dielectricMaterial).valueChanged); break;
+	case Kind::DielectricSpecular:
+		session.MarkDirty(MyGUI::EnumCombo("Material", settings.dielectricMaterial).valueChanged);
+		if (settings.dielectricMaterial == ShaderGraphDielectricMaterial::Common) {
+			session.MarkDirty(MyGUI::DragFloat("Range", settings.dielectricRange, { .minValue = 0, .maxValue = 1 }).valueChanged);
+		} else if (settings.dielectricMaterial == ShaderGraphDielectricMaterial::Custom) {
+			session.MarkDirty(MyGUI::DragFloat("Index of Refraction", settings.dielectricIndexOfRefraction).valueChanged);
+		}
+		break;
+	case Kind::ChannelMixer:
+		session.MarkDirty(MyGUI::DragVector3("Red", settings.channelMix[0]).valueChanged);
+		session.MarkDirty(MyGUI::DragVector3("Green", settings.channelMix[1]).valueChanged);
+		session.MarkDirty(MyGUI::DragVector3("Blue", settings.channelMix[2]).valueChanged);
+		break;
+	case Kind::Flipbook:
+		session.MarkDirty(MyGUI::Checkbox("Invert X", settings.flipbookInvertX));
+		session.MarkDirty(MyGUI::Checkbox("Invert Y", settings.flipbookInvertY));
+		break;
 	case Kind::MetalReflectance: session.MarkDirty(MyGUI::EnumCombo("Material", settings.metalMaterial).valueChanged); break;
 	case Kind::NormalBlend: session.MarkDirty(MyGUI::EnumCombo("Mode", settings.normalBlend).valueChanged); break;
 	case Kind::NormalFromHeight: session.MarkDirty(MyGUI::EnumCombo("Space", settings.normalSpace).valueChanged); break;
+	case Kind::SimpleNoise:
+	case Kind::GradientNoise:
+	case Kind::Voronoi: {
+		const char* names[] = { "Deterministic", node.kind == Kind::GradientNoise ? "Legacy Mod" : "Legacy Sine" };
+		int hash = settings.legacyNoiseHash ? 1 : 0;
+		if (ImGui::Combo("Hash Type", &hash, names, 2)) {
+			settings.legacyNoiseHash = hash == 1;
+			session.MarkDirty();
+		}
+		break;
+	}
+	case Kind::SceneDepth: session.MarkDirty(MyGUI::EnumCombo("Mode", settings.sceneDepth).valueChanged); break;
+	case Kind::ScreenPosition: session.MarkDirty(MyGUI::EnumCombo("Mode", settings.screenPosition).valueChanged); break;
 	case Kind::Triplanar: session.MarkDirty(MyGUI::Checkbox("Normal Map", settings.normalMap)); break;
 	case Kind::Hue:
+	case Kind::Rotate:
 	case Kind::RotateAboutAxis: session.MarkDirty(MyGUI::Checkbox("Degrees", settings.degrees)); break;
 	case Kind::ColorspaceConversion:
 		session.MarkDirty(MyGUI::EnumCombo("From", settings.colorFrom).valueChanged);

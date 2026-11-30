@@ -17,6 +17,8 @@ namespace Engine {
 	//============================================================================
 	enum class ShaderGraphMathBase : uint8_t { BaseE, Base2, Base10 };
 	enum class ShaderGraphComparison : uint8_t { Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual };
+	enum class ShaderGraphSceneDepthMode : uint8_t { Linear01, Raw, Eye };
+	enum class ShaderGraphScreenPositionMode : uint8_t { Default, Raw, Center, Tiled, Pixel };
 	enum class ShaderGraphMatrixAxis : uint8_t { Row, Column };
 	enum class ShaderGraphNormalBlend : uint8_t { Default, Reoriented };
 	enum class ShaderGraphNormalSpace : uint8_t { Tangent, World };
@@ -43,6 +45,8 @@ namespace Engine {
 
 		ShaderGraphMathBase mathBase = ShaderGraphMathBase::BaseE;
 		ShaderGraphComparison comparison = ShaderGraphComparison::Equal;
+		ShaderGraphSceneDepthMode sceneDepth = ShaderGraphSceneDepthMode::Linear01;
+		ShaderGraphScreenPositionMode screenPosition = ShaderGraphScreenPositionMode::Default;
 		ShaderGraphMatrixAxis matrixAxis = ShaderGraphMatrixAxis::Row;
 		ShaderGraphNormalBlend normalBlend = ShaderGraphNormalBlend::Default;
 		ShaderGraphNormalSpace normalSpace = ShaderGraphNormalSpace::Tangent;
@@ -61,6 +65,14 @@ namespace Engine {
 		bool degrees = false;
 		bool normalize = true;
 		bool normalMap = false;
+		bool legacyNoiseHash = false;
+		bool flipbookInvertX = false;
+		bool flipbookInvertY = true;
+		float dielectricRange = 0.5f;
+		float dielectricIndexOfRefraction = 1.0f;
+		std::array<Vector3, 3> channelMix{
+			Vector3{ 1, 0, 0 }, Vector3{ 0, 1, 0 }, Vector3{ 0, 0, 1 },
+		};
 		std::array<Vector4, 4> matrixRows{
 			Vector4{ 1, 0, 0, 0 }, Vector4{ 0, 1, 0, 0 },
 			Vector4{ 0, 0, 1, 0 }, Vector4{ 0, 0, 0, 1 },

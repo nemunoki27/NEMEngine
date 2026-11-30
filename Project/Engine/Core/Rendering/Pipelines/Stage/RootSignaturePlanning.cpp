@@ -309,6 +309,8 @@ Engine::RootSignaturePlan Engine::RootSignaturePlanning::Build(PipelineType pipe
 		const bool paintTable = paintInputs && (binding.name == "gMaterialPaintScene" || binding.name == "gMaterialPaintAtlas" ||
 			binding.name == "gLightClusterHeaders" || binding.name == "gLightClusterIndices");
 		const bool lightTable = reflectionLights && (binding.name == "gWorldLightNodes" || binding.name == "gDirectionalLights" ||
+			binding.name == "gRaytracingSceneInstances" || binding.name == "gRaytracingGeometries" ||
+			binding.name == "gRaytracingSubMeshes" ||
 			binding.name == "gPointLights" || binding.name == "gSpotLights" || binding.name == "gRectLights");
 		binding.parameterType = ((particleResources && binding.space >= 2) || binding.name == "gParticlePaintReceivers" || paintTable || lightTable) &&
 			(binding.kind == ShaderBindingKind::SRV || binding.kind == ShaderBindingKind::UAV) ?

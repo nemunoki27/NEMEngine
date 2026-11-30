@@ -17,6 +17,7 @@ namespace {
 	constexpr std::array kPorts0{
 		Port{ "In", Type::Invalid },
 	};
+	constexpr std::array kFloatIn{ Port{ "In", Type::Float } };
 	constexpr std::array kPorts1{
 		Port{ "Out", Type::Invalid },
 	};
@@ -48,7 +49,7 @@ namespace {
 		Port{ "Out", Type::Float3 },
 	};
 	constexpr std::array kPorts10{
-		Port{ "Coordinates", Type::Invalid }, Port{ "Center", Type::Invalid },
+		Port{ "Coords", Type::Invalid }, Port{ "Center", Type::Invalid },
 		Port{ "Radius", Type::Float }, Port{ "Hardness", Type::Float },
 	};
 	constexpr std::array kPorts11{
@@ -75,8 +76,7 @@ namespace {
 		Port{ "In", Type::Matrix4 },
 	};
 	constexpr std::array kPorts18{
-		Port{ "In", Type::Float3 }, Port{ "Red", Type::Float3 },
-		Port{ "Green", Type::Float3 }, Port{ "Blue", Type::Float3 },
+		Port{ "In", Type::Float3 },
 	};
 	constexpr std::array kPorts19{
 		Port{ "In", Type::Float3 }, Port{ "Contrast", Type::Float },
@@ -124,9 +124,6 @@ namespace {
 	};
 	constexpr std::array kPorts32{
 		Port{ "Out", Type::Float4 },
-	};
-	constexpr std::array kPorts33{
-		Port{ "Range", Type::Float }, Port{ "IOR", Type::Float },
 	};
 	constexpr std::array kPorts35{
 		Port{ "Position", Type::Float3 }, Port{ "Direction", Type::Float3 },
@@ -200,7 +197,6 @@ namespace {
 	constexpr std::array kPorts53{
 		Port{ "UV", Type::Float2 }, Port{ "Width", Type::Float },
 		Port{ "Height", Type::Float }, Port{ "Tile", Type::Float },
-		Port{ "Invert", Type::Float2 },
 	};
 	constexpr std::array kPorts54{
 		Port{ "Out", Type::Float2 },
@@ -361,7 +357,7 @@ namespace {
 		Node{ Kind::SampleGradient, "Sample Gradient", "Input", Stage::Any,
 			kPorts31, kPorts32, false, true },
 		Node{ Kind::DielectricSpecular, "Dielectric Specular", "Input", Stage::Any,
-			kPorts33, kPorts7, false, true },
+			{}, kPorts7, false, true },
 		Node{ Kind::MetalReflectance, "Metal Reflectance", "Input", Stage::Any,
 			{}, kPorts9, false, true },
 		Node{ Kind::Camera, "Camera", "Scene", Stage::Any,
@@ -397,9 +393,9 @@ namespace {
 		Node{ Kind::Any, "Any", "Logic", Stage::Any,
 			kPorts0, kPorts39, false, true },
 		Node{ Kind::IsInfinite, "Is Infinite", "Logic", Stage::Any,
-			kPorts0, kPorts39, false, true },
-		Node{ Kind::IsNaN, "Is Na N", "Logic", Stage::Any,
-			kPorts0, kPorts39, false, true },
+			kFloatIn, kPorts39, false, true },
+		Node{ Kind::IsNaN, "Is NaN", "Logic", Stage::Any,
+			kFloatIn, kPorts39, false, true },
 		Node{ Kind::And, "And", "Logic", Stage::Any,
 			kPorts50, kPorts39, false, true },
 		Node{ Kind::Nand, "Nand", "Logic", Stage::Any,

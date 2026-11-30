@@ -60,7 +60,7 @@ const Engine::MaterialAsset* Engine::MaterialRenderPolicy::ResolveMaterialPaintS
 	const MeshSubMeshRenderState& state, DefaultMaterialSlot slot) {
 
 	const auto* material = assets.LoadMaterial(MaterialResolver{}.ResolveORDefault(database, state.material, slot));
-	const auto mode = material && material->renderState.overridesRenderer && !state.surfaceModeOverridden ?
+	const auto mode = material && material->renderState.overridesRenderer ?
 		material->renderState.surfaceMode : state.surfaceMode;
 	return material && mode == MaterialSurfaceMode::Opaque && GetMaterialPaintUnsupportedReason(*material).empty() ? material : nullptr;
 }

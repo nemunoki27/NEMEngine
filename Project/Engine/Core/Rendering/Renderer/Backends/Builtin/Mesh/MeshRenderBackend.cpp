@@ -1,4 +1,5 @@
 #include "MeshRenderBackend.h"
+#include <Engine/Core/World/Components/Physics/ClothComponent.h>
 
 //============================================================================
 //	include
@@ -21,6 +22,7 @@
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Foundation/Diagnostics/Assert.h>
@@ -28,7 +30,10 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
 // c++
+#include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <unordered_set>
 
 //============================================================================
 //	MeshRenderBackend classMethods
@@ -49,6 +54,7 @@ void Engine::MeshRenderBackend::EnsureInitialized(GraphicsCore& graphicsCore) {
 
 	// メッシュ描画リソースデータ初期化
 	meshResourceManager_.Init(graphicsCore);
+	clothGeometryManager_.Init(graphicsCore);
 	initialized_ = true;
 }
 
@@ -107,6 +113,24 @@ void Engine::MeshRenderBackend::RequestMeshes(GraphicsCore& graphicsCore,
 	}
 	// このフレーム中に読み込み完了しているものをGPUへ反映
 	meshResourceManager_.FlushUploads();
+}
+
+void Engine::MeshRenderBackend::RequestProceduralMeshes(GraphicsCore& graphicsCore, const RenderSceneBatch& batch,
+	std::span<const AssetID> meshes) {
+
+	if (std::ranges::none_of(meshes, IsProceduralMeshID)) return;
+	EnsureInitialized(graphicsCore);
+	std::unordered_set<AssetID> requested;
+	for (const auto& item : batch.GetItems()) {
+		if (item.backendID != RenderBackendID::Mesh) continue;
+		const auto* payload = batch.GetPayload<MeshRenderPayload>(item);
+		if (!payload || !IsProceduralMeshID(payload->mesh) || !item.world || !item.world->IsAlive(item.entity)) continue;
+		const auto* filter = std::as_const(*item.world).TryGetComponent<MeshFilterComponent>(item.entity);
+		if (filter && filter->procedural && std::ranges::find(meshes, payload->mesh) != meshes.end() &&
+			requested.insert(payload->mesh).second) {
+			meshResourceManager_.RequestProceduralMesh(payload->mesh, filter->shape);
+		}
+	}
 }
 
 bool Engine::MeshRenderBackend::AreMeshesReady(
@@ -206,8 +230,31 @@ void Engine::MeshRenderBackend::BeginFrame(GraphicsCore& graphicsCore) {
 	graphicsBinding_.BeginFrame();
 	// マテリアルパラメータCBVのアップロード位置を戻す
 
+	clothGeometryManager_.BeginFrame();
 	meshResourceManager_.BeginFrame(graphicsCore);
 	meshResourceManager_.FlushUploads();
+}
+
+bool Engine::MeshRenderBackend::ResolveClothVertices(GraphicsCore& graphicsCore, const ECSWorld* world,
+	Entity entity, const MeshGPUResource& mesh, SkinnedVertexSource& outSource) {
+
+	if (!world || !IsProceduralMeshID(mesh.assetID)) return false;
+	const auto* cloth = TryGetCloth(*world, entity);
+	if (!cloth || !cloth->settings.enabled) return false;
+	const auto* shape = FindClothShape(*world, entity);
+	if (!shape) return false;
+	const auto* geometry = clothGeometryManager_.ResolveCloth(graphicsCore, *shape, world, entity, false);
+	if (!geometry || geometry->vertexCount != mesh.vertexCount) return false;
+	ID3D12Resource* vertices = geometry->GetVertexResource();
+	if (!vertices) return false;
+	outSource.resource = vertices;
+	outSource.gpuAddress = vertices->GetGPUVirtualAddress();
+	outSource.srvIndex = geometry->GetVertexDescriptorIndex();
+	outSource.poseGeneration = cloth->runtime.revision;
+	outSource.bufferGeneration = outSource.gpuAddress;
+	outSource.clothBounds = {geometry->boundsCenter.x, geometry->boundsCenter.y,
+		geometry->boundsCenter.z, geometry->boundsRadius};
+	return true;
 }
 
 void Engine::MeshRenderBackend::DrawBatch(const RenderDrawContext& context,
@@ -228,8 +275,18 @@ void Engine::MeshRenderBackend::DrawBatch(const RenderDrawContext& context,
 	// スキニング更新フォロースルー
 	prepared.resources->SetSkinningAvailable(skinningDispatcher_.Dispatch(context, prepared));
 	RegisterSkinnedSources(prepared.batchMesh, *prepared.resources, prepared.items);
+	// 変形前のバウンドでは布をカリングしない
+	std::optional<RenderDrawContext> clothContext;
+	if (prepared.clothVertices) {
+		clothContext = context;
+		clothContext->runtimeFeatures.useFrustumCulling = false;
+		clothContext->runtimeFeatures.useContributionCulling = false;
+		clothContext->runtimeFeatures.useNormalConeCulling = false;
+		clothContext->runtimeFeatures.useOcclusionCulling = false;
+	}
+	const RenderDrawContext& drawContext = clothContext ? *clothContext : context;
 	// スキニング履歴の確定後にパスごとの描画定数を転送する
-	prepared.resources->UpdateDrawConstants(context, *prepared.gpuMesh, prepared.subMeshIndex,
+	prepared.resources->UpdateDrawConstants(drawContext, *prepared.gpuMesh, prepared.subMeshIndex,
 		prepared.subMeshGroupIndex, prepared.material, prepared.normalConeAllowed);
 
 	// パイプラインを設定
@@ -244,14 +301,14 @@ void Engine::MeshRenderBackend::DrawBatch(const RenderDrawContext& context,
 	// 経路固有のセットアップ
 	MeshPathSetupContext setupContext{};
 	setupContext.commandList = commandList;
-	setupContext.drawContext = &context;
+	setupContext.drawContext = &drawContext;
 	setupContext.prepared = &prepared;
 	path.Setup(setupContext);
 	// 経路固有の描画
 	MeshPathDrawContext drawPathContext{};
 	drawPathContext.graphicsCore = &graphicsCore;
 	drawPathContext.commandList = commandList;
-	drawPathContext.drawContext = &context;
+	drawPathContext.drawContext = &drawContext;
 	drawPathContext.prepared = &prepared;
 	path.Draw(drawPathContext);
 }

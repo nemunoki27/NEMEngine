@@ -12,6 +12,7 @@
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 
 // c++
 #include <iostream>
@@ -100,12 +101,12 @@ bool NEMTests::TestShaderGraphPublication() {
 		if (!previewID || previewID == originalMaterialID || session.NeedsCompile()) return false;
 
 		// 不正な編集でも前回の画像を保ち、次の編集まで同じ失敗を繰り返さない
-		const auto previous = session.GetDraft().nodes[1].kind;
-		session.GetDraft().nodes[1].kind = ShaderGraphNodeKind::SceneColor;
+		const auto previous = session.GetDraft().outputNode;
+		session.GetDraft().outputNode = {};
 		session.Commit();
 		if (!session.NeedsCompile() || session.CompilePreview(context) || session.NeedsCompile() ||
 			session.GetDiagnostics().empty() || session.GetPreviewMaterialID() != previewID) return false;
-		session.GetDraft().nodes[1].kind = previous;
+		session.GetDraft().outputNode = previous;
 		session.Commit();
 		if (!session.NeedsCompile() || !session.CompilePreview(context) || !session.GetDiagnostics().empty() ||
 			session.GetPreviewMaterialID() != previewID || StorageFileUtility::FileRevision(graphPath) != graphRevision ||
@@ -225,10 +226,10 @@ bool NEMTests::TestShaderGraphPublication() {
 		return false;
 	}
 
-	// 成功時に既存GUIDを保持して両文書を公開する
+	// 既存GUIDと索引の識別子を保って両文書を公開する
 	if (!ShaderGraphPublication::CompileAndPublish(
 			context, database, graph, graphID, graphPath, materialID, diagnostics, status) ||
-		materialID != originalMaterialID || !lifetime.expired() || database.GetContentRevision(graphID) == 0 ||
+		materialID != originalMaterialID || lifetime.expired() || database.GetContentRevision(graphID) == 0 ||
 		database.GetContentRevision(materialID) == 0) {
 		return false;
 	}
@@ -282,6 +283,25 @@ bool NEMTests::TestShaderGraphPublication() {
 	const auto* enabled = edited.parameters.Find(highlight);
 	if (!opacity || !enabled || std::get<float>(opacity->value) != 0.75f || !std::get<bool>(enabled->value) ||
 		!edited.parameters.FindByName("Opacity") || edited.graphOverrides.size() != 2) return false;
+
+	// マテリアルの値だけを再読込しても生成Shaderを更新しない
+	RenderAssetLibrary library;
+	library.Init(&database);
+	if (!library.LoadMaterial(materialID)) return false;
+	const auto cacheMarker = StorageFileUtility::ReadVerifiedBytes(retained.surfacePath,
+		StorageFileUtility::FileRevision(retained.surfacePath)) + "\n// 生成結果の再利用を確認\n";
+	if (!StorageFileUtility::WriteBytes(retained.surfacePath, cacheMarker)) return false;
+	const auto shaderRevision = StorageFileUtility::FileRevision(retained.surfacePath);
+	edited.parameters.Set(weight, "Opacity", MaterialParameterSemantic::None, {.value = 0.9f});
+	if (!JsonFile::Save(materialPath, ToJson(edited))) return false;
+	library.InvalidateMaterial(materialID);
+	const auto* updated = library.LoadMaterial(materialID);
+	const auto* updatedValue = updated ? updated->parameters.Find(weight) : nullptr;
+	if (!updatedValue || std::get<float>(updatedValue->value) != 0.9f ||
+		StorageFileUtility::FileRevision(retained.surfacePath) != shaderRevision) return false;
+	database.NotifyContentChanged(graphID);
+	library.InvalidateMaterial(materialID);
+	if (!library.LoadMaterial(materialID) || StorageFileUtility::FileRevision(retained.surfacePath) == shaderRevision) return false;
 
 	// 新規作成の登録失敗では文書を残さない
 	ShaderGraphCreationRequest request;

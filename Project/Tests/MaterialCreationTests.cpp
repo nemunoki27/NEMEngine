@@ -19,6 +19,8 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAsset.h>
 #include <Engine/Core/Rendering/Pipelines/Stage/ShaderReflection.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Assets/Watch/AssetWatchService.h>
+#include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
 #include <Engine/Core/Assets/Database/AssetDocumentPublication.h>
 #include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
@@ -28,7 +30,10 @@
 
 // c++
 #include <algorithm>
+#include <chrono>
+#include <fstream>
 #include <iostream>
+#include <thread>
 #include <variant>
 
 bool NEMTests::TestMaterialReflectionCache() {
@@ -212,13 +217,39 @@ bool NEMTests::TestMaterialAssetHistory() {
 	const auto undo = [&](EditorCommandContext& edit) { return state.commandHistory.Undo(edit); };
 	const auto redo = [&](EditorCommandContext& edit) { return state.commandHistory.Redo(edit); };
 	const auto revision = database.GetContentRevision(id);
+	const auto structure = database.GetStructureRevision();
+	const auto lifetime = database.GetCacheLifetime();
+	AssetWatchService watcher;
+	watcher.Start(&database, nullptr, {directory.GetPath()});
+	uint32_t reloads = 0;
+	watcher.SetRenderAssetReloadCallback([&](AssetID changed) {
+		if (changed == id) ++reloads;
+	});
+	const auto waitForWatch = [&](std::chrono::milliseconds duration) {
+		const auto deadline = std::chrono::steady_clock::now() + duration;
+		while (reloads == 0 && std::chrono::steady_clock::now() < deadline) {
+			for (uint32_t i = 0; i < 20; ++i) watcher.Update();
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+	};
 	if (!id || !nameMatches(before) || !run([&](EditorCommandContext& edit) {
 			return state.commandHistory.Execute(std::make_unique<EditAssetDocumentCommand>(
 				AssetType::Material, id, database.GetProjectRoot(), before, after), edit);
 		}) || database.GetContentRevision(id) == revision || state.commandHistory.GetUndoCount() != 1 ||
-		!nameMatches(after) || !run(undo) || !nameMatches(before) || !run(redo) || !nameMatches(after)) {
+		!nameMatches(after) || !PublishedAssetChanges::Matches(database, file) ||
+		!run(undo) || !nameMatches(before) || !PublishedAssetChanges::Matches(database, file) ||
+		!run(redo) || !nameMatches(after) || !PublishedAssetChanges::Matches(database, file) ||
+		database.GetStructureRevision() != structure || lifetime.expired()) {
 		return false;
 	}
+	// 内部保存の再処理を防ぎ、同じファイルへの外部編集は検出する
+	waitForWatch(std::chrono::milliseconds(550));
+	if (reloads || database.GetStructureRevision() != structure) return false;
+	std::ofstream(file) << before.dump();
+	waitForWatch(std::chrono::seconds(2));
+	watcher.Stop();
+	if (reloads != 1 || database.GetStructureRevision() != structure || !JsonFile::Save(file, after)) return false;
+
 	const auto foliageFile = directory.GetPath() / "Tree.foliage";
 	FoliageAsset tree;
 	tree.kind = FoliageKind::Tree;
@@ -235,10 +266,55 @@ bool NEMTests::TestMaterialAssetHistory() {
 		}) || world.GetRenderDataRevision() == renderRevision || JsonFile::Load(foliageFile, false) != edited ||
 		!run(undo) || JsonFile::Load(foliageFile, false) != original ||
 		!run(redo) || JsonFile::Load(foliageFile, false) != edited || !run(undo)) return false;
+	// Variantは親の見た目と公開値を引き継ぎ、追加で編集した値だけを保存する
+	const auto assetRoot = directory.GetPath();
+	const auto parentFile = assetRoot / "Parent.material.json";
+	const auto variantFile = assetRoot / "Variant.material.json";
+	MaterialAsset parent = CreateDefaultMeshMaterialAsset("Parent");
+	const auto speedID = MaterialParameterID::FromName("speed");
+	const auto amountID = MaterialParameterID::FromName("amount");
+	parent.parameters.Set(speedID, "speed", MaterialParameterSemantic::None, MaterialParameterValue{.value = 2.0f});
+	parent.parameters.Set(amountID, "amount", MaterialParameterSemantic::None, MaterialParameterValue{.value = 1.0f});
+	parent.renderState.overridesRenderer = true;
+	parent.renderState.allowSurfaceOverride = true;
+	parent.renderState.surfaceOverride = true;
+	parent.renderState.raster.depthWrite = false;
+	if (!JsonFile::Save(parentFile, ToJson(parent))) return false;
+	const AssetID parentID = database.ImportOrGet(RuntimePaths::ToAssetPath(parentFile), AssetType::Material);
+	MaterialAsset variant;
+	variant.name = "Variant";
+	variant.parent = parentID;
+	variant.parameters.Set(speedID, "speed", MaterialParameterSemantic::None, MaterialParameterValue{.value = 3.0f});
+	const auto sparse = ToJson(variant);
+	if (!parentID || sparse.contains("passes") || sparse.contains("renderState") ||
+		sparse.at("parameters").size() != 1 || !JsonFile::Save(variantFile, sparse)) return false;
+	const AssetID variantID = database.ImportOrGet(RuntimePaths::ToAssetPath(variantFile), AssetType::Material);
+	const auto valuesMatch = [&](AssetID asset, float speed, float amount) {
+		const auto* material = library.LoadMaterial(asset);
+		if (!material || !material->renderState.surfaceOverride || material->renderState.raster.depthWrite ||
+			material->passes.empty()) return false;
+		const auto* inherited = material->parameters.Find(amountID);
+		const auto* overridden = material->parameters.Find(speedID);
+		return inherited && overridden && std::get<float>(inherited->value) == amount &&
+			std::get<float>(overridden->value) == speed;
+	};
+	if (!variantID || !valuesMatch(variantID, 3.0f, 1.0f)) return false;
+	const AssetID instanceID = library.InstantiateMaterial(*library.LoadMaterial(variantID));
+	parent.parameters.Set(amountID, "amount", MaterialParameterSemantic::None, MaterialParameterValue{.value = 4.0f});
+	if (!JsonFile::Save(parentFile, ToJson(parent))) return false;
+	library.InvalidateMaterial(parentID);
+	if (!valuesMatch(variantID, 3.0f, 4.0f) || !valuesMatch(instanceID, 3.0f, 1.0f)) return false;
+	parent.parent = variantID;
+	if (!JsonFile::Save(parentFile, ToJson(parent))) return false;
+	library.InvalidateMaterial(parentID);
+	if (library.LoadMaterial(variantID) || library.LoadMaterial(parentID)) return false;
+	library.ResetRuntimeAssets();
+	if (library.IsMaterialInstance(instanceID) || library.LoadMaterial(instanceID)) return false;
+
 	// 外部編集と競合したUndoは文書と履歴を残す
 	auto external = after;
 	external["name"] = "外部で変更";
-	return JsonFile::Save(file, external) && !run(undo) && JsonFile::Load(file, false) == external &&
+	return JsonFile::Save(file, external) && !PublishedAssetChanges::Matches(database, file) && !run(undo) && JsonFile::Load(file, false) == external &&
 		state.commandHistory.GetUndoCount() == 1 && state.commandHistory.CanRedo() && !dirty.HasDirtyScenes();
 }
 
@@ -384,8 +460,9 @@ bool NEMTests::TestMaterialCreationFailures() {
 		}
 	}
 
-	// 成功した場合だけ新しい文書と索引を公開する
-	if (!AssetDocumentPublication::Commit(database, changes, scope, diagnostic) || !savedLifetime.expired() ||
+	// 既存Assetの更新では索引の識別子を保って内容を公開する
+	if (!AssetDocumentPublication::Commit(database, changes, scope, diagnostic) ||
+		savedLifetime.expired() || database.GetCacheLifetime().lock() != savedLifetime.lock() ||
 		database.FindByPath(RuntimePaths::ToAssetPath(shaderPath))->guid != shaderID ||
 		database.FindByPath(RuntimePaths::ToAssetPath(pipelinePath))->guid != pipelineID ||
 		database.FindByPath(RuntimePaths::ToAssetPath(targetMaterialPath))->guid != targetMaterialID ||
@@ -442,7 +519,9 @@ bool NEMTests::TestMaterialCreationFailures() {
 		return fail(__LINE__);
 	}
 	changes.front().document = externalMaterial;
+	const auto unregisteredLifetime = unregistered.GetCacheLifetime();
 	if (!AssetDocumentPublication::Commit(unregistered, changes, scope, diagnostic) || !unregistered.Find(targetMaterialID) ||
+		!unregisteredLifetime.expired() ||
 		StorageFileUtility::FileRevision(targetMaterialPath) != externalRevision) {
 		return fail(__LINE__);
 	}

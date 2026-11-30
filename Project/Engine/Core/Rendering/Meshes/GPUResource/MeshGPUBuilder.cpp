@@ -109,7 +109,7 @@ Engine::MeshGPUResource Engine::MeshGPUBuilder::Create(const ImportedMeshAsset& 
 	}
 
 	// サブメッシュのテクスチャアセットIDを解決
-	ResolveSubMeshDefaultTextureAssets(*assetDatabase, mesh);
+	if (assetDatabase) ResolveSubMeshDefaultTextureAssets(*assetDatabase, mesh);
 
 	// 頂点SRVリソース
 	{

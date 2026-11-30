@@ -100,7 +100,8 @@ namespace {
 				context.assetLibrary->LoadMaterial(requestedMaterial)) {
 
 				if (const Engine::MaterialPassBinding* pass =
-					Engine::FindPass(*source, context.passKind)) {
+					Engine::FindPass(*source, context.passKind,
+						is2D ? Engine::MaterialPassTarget::Primitive2D : Engine::MaterialPassTarget::Any)) {
 
 					outResolved.materialID = requestedMaterial;
 					outResolved.material = source;
@@ -184,6 +185,7 @@ void Engine::PrimitiveRenderBackend::BeginFrame(GraphicsCore& graphicsCore) {
 	geometryManager_.BeginFrame();
 	resourcePool_.BeginFrame();
 	BeginFrameCommon();
+	light2DBindings_.BeginFrame();
 }
 
 void Engine::PrimitiveRenderBackend::CollectInstances(const RenderDrawContext& context,
@@ -236,6 +238,13 @@ void Engine::PrimitiveRenderBackend::CollectInstances(const RenderDrawContext& c
 		if (item->world && item->world->TryGetComponent<MaterialPaintComponent>(item->entity)) instance.flags |= 1u << 7;
 		outInstances.emplace_back(instance);
 	}
+}
+
+bool Engine::PrimitiveRenderBackend::CanBatch(const RenderItem& first, const RenderItem& next,
+	const GraphicsRuntimeFeatures& features) const {
+
+	return first.world == next.world && first.sceneInstanceID == next.sceneInstanceID &&
+		first.renderingLayerMask == next.renderingLayerMask && BuiltinRenderBackendBase::CanBatch(first, next, features);
 }
 
 void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
@@ -331,6 +340,10 @@ void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
 
 	// ルートパラメータをバインドする
 	SyncAndBindRegistry(*pipelineState, context, commandList, item->cameraDomain);
+	if (perDrawBindCache_.Has(light2DCBVSlot_)) {
+		const auto address = light2DBindings_.GetAddress(context, *item, constantBufferAllocator_);
+		if (address) RootBindingCommand::SetGraphicsCBV(commandList, perDrawBindCache_.Get(light2DCBVSlot_), address);
+	}
 	BackendDrawCommon::BindTransparentFog(context, *pipelineState, *item, constantBufferAllocator_, commandList);
 	if (perDrawBindCache_.Has(viewCBVSlot_)) {
 		RootBindingCommand::SetGraphicsCBV(
@@ -422,6 +435,7 @@ namespace Engine {
 		instancesSRVSlot_ = perDrawBindCache_.AddSlot("gInstances", ShaderBindingKind::SRV);
 		indicesSRVSlot_ = perDrawBindCache_.AddSlot("gIndices", ShaderBindingKind::SRV);
 		// 選択アウトラインのマスク描画で使うStyle ID
+		light2DCBVSlot_ = perDrawBindCache_.AddSlot("SpriteLightConstants", ShaderBindingKind::CBV);
 		outlineMaskCBVSlot_ = perDrawBindCache_.AddSlotByRegister(ShaderBindingKind::CBV,
 			kScreenSpaceOutlineMaskCBVRegister, kScreenSpaceOutlineMaskCBVSpace);
 	}

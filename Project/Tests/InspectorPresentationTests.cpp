@@ -167,6 +167,22 @@ namespace {
 		world.SerializeComponentToJson(entity, "MeshRenderer", actual);
 		if (actual != after) return false;
 
+		// 数値だけのマテリアル編集では描画構造を更新しない
+		auto materialEdit = edited;
+		materialEdit.materialInstance.Set(MaterialParameterNames::Roughness, MaterialParameterValue{.value = 0.75f});
+		nlohmann::json materialAfter;
+		SerializeMeshRenderer(world.GetComponent<MeshRendererComponent>(entity), std::span(&materialEdit, 1), materialAfter);
+		const auto renderRevision = world.GetRenderDataRevision();
+		const auto materialRevision = world.GetMeshMaterialRevision(entity);
+		SetSerializedComponentCommand materialCommand(entity, "MeshRenderer", after, materialAfter);
+		if (!materialCommand.Execute(commands) || world.GetRenderDataRevision() != renderRevision ||
+			world.GetMeshMaterialRevision(entity) == materialRevision) return false;
+		materialCommand.Undo(commands);
+		world.SerializeComponentToJson(entity, "MeshRenderer", actual);
+		if (actual != after || world.GetRenderDataRevision() != renderRevision || !materialCommand.Redo(commands)) return false;
+		world.SerializeComponentToJson(entity, "MeshRenderer", actual);
+		if (actual != materialAfter || world.GetRenderDataRevision() != renderRevision) return false;
+
 		// 配列位置が変わっても安定IDから同じ所有元を解決する
 		state.selectedSubMeshIndex = 8;
 		if (!state.HasValidSubMeshSelection(&world) || state.ResolveComponentSelection(&world) != entity) return false;

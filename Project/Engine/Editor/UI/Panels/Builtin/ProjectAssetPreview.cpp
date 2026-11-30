@@ -172,10 +172,7 @@ void Engine::ProjectAssetPreview::Prepare(const EditorPanelContext& context, Ass
 	const Color4 background = EditorPalette::RGBA("Panels.Model.projectBackground");
 	if (thumbnailBackground_ != background) {
 		thumbnailBackground_ = background;
-		for (auto& [asset, entry] : entries_) {
-			resources_.DestroyRenderTexture(MakeTextureName(asset));
-			entry.rendered = false;
-		}
+		for (auto& [asset, entry] : entries_) entry.rendered = false;
 	}
 	const uint64_t textureRevision = context.graphicsCore->GetTextureUploadService().GetContentRevision();
 	textureQuietFrames_ = observedTextureRevision_ == textureRevision ? (std::min)(textureQuietFrames_ + 1, 8u) : 0;

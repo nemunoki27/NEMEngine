@@ -5,6 +5,7 @@
 //============================================================================
 
 // c++
+#include <array>
 #include <utility>
 
 using namespace Engine;
@@ -30,7 +31,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 			AddDiagnostic(node.id, "Powerノードには数値を接続してください");
 			return {};
 		}
-		const ShaderGraphValueType resultType = ComponentCount(a.type) >= ComponentCount(b.type) ? a.type : b.type;
+		const ShaderGraphValueType resultType = ResolveDynamicVectorType(std::array{a, b});
 		a = ConvertExpression(std::move(a), resultType);
 		b = ConvertExpression(std::move(b), resultType);
 		return ShaderGraphExpression{
@@ -38,10 +39,14 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 			"pow(" + a.code + ", " + b.code + ")",
 		};
 	}
+	case ShaderGraphNodeKind::Cross: {
+		const auto a = EmitInput(node, 0, ShaderGraphValueType::Float3, "0.0f.xxx");
+		const auto b = EmitInput(node, 1, ShaderGraphValueType::Float3, "float3(0.0f, 1.0f, 0.0f)");
+		return {ShaderGraphValueType::Float3, "cross(" + a.code + ", " + b.code + ")"};
+	}
 	case ShaderGraphNodeKind::Minimum:
 	case ShaderGraphNodeKind::Maximum:
 	case ShaderGraphNodeKind::Dot:
-	case ShaderGraphNodeKind::Cross:
 	case ShaderGraphNodeKind::Distance:
 	case ShaderGraphNodeKind::Reflect: {
 		ShaderGraphExpression a = EmitDynamicInput(node, 0, "0.0f");
@@ -50,7 +55,7 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 			AddDiagnostic(node.id, "ベクトル演算ノードには数値を接続してください");
 			return {};
 		}
-		const ShaderGraphValueType resultType = ComponentCount(a.type) >= ComponentCount(b.type) ? a.type : b.type;
+		const ShaderGraphValueType resultType = ResolveDynamicVectorType(std::array{a, b});
 		a = ConvertExpression(std::move(a), resultType);
 		b = ConvertExpression(std::move(b), resultType);
 		if (node.kind == ShaderGraphNodeKind::Dot || node.kind == ShaderGraphNodeKind::Distance) {
@@ -59,30 +64,14 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 				std::string(node.kind == ShaderGraphNodeKind::Dot ? "dot(" : "distance(") + a.code + ", " + b.code + ")",
 			};
 		}
-		if (node.kind == ShaderGraphNodeKind::Cross) {
-			a = ConvertExpression(std::move(a), ShaderGraphValueType::Float3);
-			b = ConvertExpression(std::move(b), ShaderGraphValueType::Float3);
-			return {ShaderGraphValueType::Float3, "cross(" + a.code + ", " + b.code + ")"};
-		}
 		const char* functionName =
 			node.kind == ShaderGraphNodeKind::Minimum ? "min" : (node.kind == ShaderGraphNodeKind::Maximum ? "max" : "reflect");
 		return {resultType, std::string(functionName) + "(" + a.code + ", " + b.code + ")"};
 	}
 	case ShaderGraphNodeKind::Lerp: {
-		ShaderGraphExpression a = EmitDynamicInput(node, 0, "0.0f");
-		ShaderGraphExpression b = EmitDynamicInput(node, 1, "0.0f");
-		const ShaderGraphValueType resultType = ComponentCount(a.type) >= ComponentCount(b.type) ? a.type : b.type;
-		a = ConvertExpression(std::move(a), resultType);
-		b = ConvertExpression(std::move(b), resultType);
-		ShaderGraphExpression t = EmitInput(node, 2, ShaderGraphValueType::Float, "0.5f");
-		return a.type != ShaderGraphValueType::Invalid &&
-			b.type != ShaderGraphValueType::Invalid ?
-			ShaderGraphExpression{
-				resultType,
-				"lerp(" + a.code + ", " + b.code +
-					", " + t.code + ")",
-			} :
-			ShaderGraphExpression{};
+		const auto values = EmitNumericInputs(node, 3);
+		if (values.empty()) return {};
+		return {values[0].type, "lerp(" + values[0].code + ", " + values[1].code + ", " + values[2].code + ")"};
 	}
 	case ShaderGraphNodeKind::OneMinus:
 	case ShaderGraphNodeKind::Saturate:
@@ -129,24 +118,16 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 	}
 	case ShaderGraphNodeKind::Clamp:
 	case ShaderGraphNodeKind::Smoothstep: {
-		ShaderGraphExpression input = EmitDynamicInput(node, node.kind == ShaderGraphNodeKind::Clamp ? 0u : 2u, "0.0f");
-		if (!IsNumeric(input.type)) {
-			AddDiagnostic(node.id, "範囲演算ノードには数値を接続してください");
-			return {};
-		}
-		const uint32_t firstSlot = node.kind == ShaderGraphNodeKind::Clamp ? 1u : 0u;
-		ShaderGraphExpression minimum = ConvertExpression(EmitDynamicInput(node, firstSlot, "0.0f"), input.type);
-		ShaderGraphExpression maximum = ConvertExpression(EmitDynamicInput(node, firstSlot + 1u, "1.0f"), input.type);
-		if (node.kind == ShaderGraphNodeKind::Clamp) {
-			return {input.type, "clamp(" + input.code + ", " + minimum.code + ", " + maximum.code + ")"};
-		}
-		return {input.type, "smoothstep(" + minimum.code + ", " + maximum.code + ", " + input.code + ")"};
+		const auto values = EmitNumericInputs(node, 3);
+		if (values.empty()) return {};
+		const char* function = node.kind == ShaderGraphNodeKind::Clamp ? "clamp" : "smoothstep";
+		return {values[0].type, std::string(function) + "(" + values[0].code + ", " + values[1].code + ", " + values[2].code + ")"};
 	}
 	case ShaderGraphNodeKind::Step: {
 		ShaderGraphExpression edge = EmitDynamicInput(node, 0, "0.5f");
 		ShaderGraphExpression input = EmitDynamicInput(node, 1, "0.0f");
-		const ShaderGraphValueType resultType =
-			ComponentCount(edge.type) >= ComponentCount(input.type) ? edge.type : input.type;
+		const ShaderGraphValueType resultType = ResolveDynamicVectorType(std::array{edge, input});
+		if (resultType == ShaderGraphValueType::Invalid) return {};
 		edge = ConvertExpression(std::move(edge), resultType);
 		input = ConvertExpression(std::move(input), resultType);
 		return {resultType, "step(" + edge.code + ", " + input.code + ")"};
@@ -155,8 +136,8 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitMathNode(const ShaderGr
 		ShaderGraphExpression predicate = EmitDynamicInput(node, 0, "0.0f");
 		ShaderGraphExpression trueValue = EmitDynamicInput(node, 1, "0.0f");
 		ShaderGraphExpression falseValue = EmitDynamicInput(node, 2, "0.0f");
-		const ShaderGraphValueType resultType =
-			ComponentCount(trueValue.type) >= ComponentCount(falseValue.type) ? trueValue.type : falseValue.type;
+		const ShaderGraphValueType resultType = ResolveDynamicVectorType(std::array{trueValue, falseValue});
+		if (resultType == ShaderGraphValueType::Invalid) return {};
 		trueValue = ConvertExpression(std::move(trueValue), resultType);
 		falseValue = ConvertExpression(std::move(falseValue), resultType);
 		return {resultType, "((" + predicate.code + ") != 0 ? " + trueValue.code + " : " + falseValue.code + ")"};

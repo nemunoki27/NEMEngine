@@ -63,7 +63,7 @@ namespace Engine::ShaderGraphStageSource {
 				  "\tgraphInput.objectNormal = vertex.normal;\n"
 				  "\tgraphInput.objectTangent = vertex.tangent;\n"
 				  "\tgraphInput.viewDirection = normalize(cameraPosition - originalWorldPosition.xyz);\n"
-				  "\tgraphInput.screenPosition = mul(originalWorldPosition, shaderGraphWorldToClip);\n"
+				  "\tgraphInput.screenPosition = ShaderGraphRasterPositionFromClip(mul(originalWorldPosition, shaderGraphWorldToClip), graphInput.viewport);\n"
 				  "\tgraphInput.vertexColor = vertexColor;\n"
 				  "\tgraphInput.tangentToWorld = float3x3(originalWorldTangent, cross(originalWorldNormal, "
 				  "originalWorldTangent) * vertex.tangentSign, originalWorldNormal);\n" +
@@ -202,7 +202,7 @@ namespace Engine::ShaderGraphStageSource {
 				  "\tgraphInput.objectNormal = vertex.normal;\n"
 				  "\tgraphInput.objectTangent = vertex.tangent;\n"
 				  "\tgraphInput.viewDirection = normalize(cameraPosition - originalWorldPosition.xyz);\n"
-				  "\tgraphInput.screenPosition = mul(originalWorldPosition, shaderGraphWorldToClip);\n"
+				  "\tgraphInput.screenPosition = ShaderGraphRasterPositionFromClip(mul(originalWorldPosition, shaderGraphWorldToClip), graphInput.viewport);\n"
 				  "\tgraphInput.vertexColor = 1.0f.xxxx;\n"
 				  "\tgraphInput.tangentToWorld = float3x3(originalWorldTangent, cross(originalWorldNormal, "
 				  "originalWorldTangent) * vertex.tangentSign, originalWorldNormal);\n" +
@@ -225,6 +225,60 @@ namespace Engine::ShaderGraphStageSource {
 				  "\toutput.uvCoordinates.xy = vertex.position.xy;\n"
 				  "\treturn output;\n"
 				  "}\n";
+		return source;
+	}
+
+	std::string BuildSpriteVertexSource(
+		const ShaderGraphAsset& graph, std::string_view surfaceIncludeFile, ShaderGraphExpressionCompiler& context) {
+
+		const ShaderGraphNode* output = context.FindNode(graph.vertexOutputNode);
+		if (!output || output->kind != ShaderGraphNodeKind::VertexOutput) {
+			context.AddDiagnostic(graph.vertexOutputNode, "Vertex出力ノードが見つかりません");
+			return {};
+		}
+		const auto position = context.EmitInput(*output, 0, ShaderGraphValueType::Float3, "localPosition");
+		std::string source = "// Shader Graph generated Sprite vertex file\n"
+			"#define NEM_SHADER_GRAPH_EXPLICIT_LOD 1\n"
+			"#include \"Builtin/Sprite/defaultSprite.hlsli\"\n"
+			"SamplerState gSampler : register(s0);\n"
+			"#include \"" + std::string(surfaceIncludeFile) + "\"\n"
+			"StructuredBuffer<PSInstance> gPSInstances : register(t2);\n";
+		source += context.BuildMaterialConstantBuffer();
+		source += "\n" + context.BuildMaterialParameterGetter();
+		source += "\nstruct VSInput { float2 position : POSITION; float2 texcoord : TEXCOORD0; };\n"
+			"VSOutput main(VSInput input, uint instanceID : SV_InstanceID, uint vertexID : SV_VertexID) {\n\n"
+			"\tVSInstance instance = gVSInstances[instanceID];\n"
+			"\tfloat3 localPosition = float3((input.position - instance.pivot) * instance.size, 0.0f);\n"
+			"\tfloat4 worldPosition = mul(float4(localPosition, 1.0f), instance.worldMatrix);\n"
+			"\tShaderGraphSurfaceInput graphInput = (ShaderGraphSurfaceInput)0;\n" +
+			BuildFrameInputAssignments() +
+			BuildObjectInputAssignments("instance.worldMatrix", "0.0f.xxx", "0.0f.xxx") +
+			BuildBoxBoundsAssignments("float3(-instance.pivot * instance.size, 0.0f)",
+				"float3((1.0f - instance.pivot) * instance.size, 0.0f)", "instance.worldMatrix") +
+			"\tgraphInput.uv = mul(float4(input.texcoord, 0.0f, 1.0f), gPSInstances[instanceID].uvMatrix).xy;\n"
+			"\tgraphInput.objectPosition = localPosition;\n"
+			"\tgraphInput.objectNormal = float3(0.0f, 0.0f, -1.0f);\n"
+			"\tgraphInput.objectTangent = float3(1.0f, 0.0f, 0.0f);\n"
+			"\tgraphInput.worldPosition = worldPosition.xyz;\n"
+			"\tgraphInput.worldNormal = normalize(mul(graphInput.objectNormal, transpose((float3x3)graphInput.worldToObject)));\n"
+			"\tfloat3 T = normalize(mul(graphInput.objectTangent, (float3x3)graphInput.objectToWorld));\n"
+			"\tgraphInput.viewDirection = normalize(graphInput.cameraPosition - graphInput.worldPosition);\n"
+			"\tgraphInput.screenPosition = ShaderGraphRasterPositionFromClip(mul(worldPosition, shaderGraphWorldToClip), graphInput.viewport);\n"
+			"\tgraphInput.vertexColor = 1.0f.xxxx;\n"
+			"\tgraphInput.tangentToWorld = float3x3(T, cross(graphInput.worldNormal, T), graphInput.worldNormal);\n"
+			"\tgraphInput.vertexID = vertexID;\n"
+			"\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n";
+		source += context.GetEvaluationStatements();
+		source += "\tfloat4 position = float4(" + position.code + ", 1.0f);\n"
+			"\tworldPosition = mul(position, instance.worldMatrix);\n"
+			"\tVSOutput output;\n"
+			"\toutput.position = mul(worldPosition, viewProjection);\n"
+			"\toutput.currentClipPosition = mul(worldPosition, unjitteredViewProjection);\n"
+			"\toutput.previousClipPosition = mul(mul(position, instance.previousWorldMatrix), previousViewProjection);\n"
+			"\toutput.texcoord = input.texcoord;\n"
+			"\toutput.instanceID = instanceID;\n"
+			"\treturn output;\n"
+			"}\n";
 		return source;
 	}
 

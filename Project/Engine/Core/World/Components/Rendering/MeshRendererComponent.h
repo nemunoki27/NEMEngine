@@ -129,6 +129,8 @@ namespace Engine {
 		// 投影デカールを受けるか
 		bool receiveDecals = true;
 
+		bool operator==(const MeshRendererComponent&) const = default;
+
 		// Registryから呼ばれるワールド依存Storageフック
 		static void OnAdded(ECSWorld& world, const Entity& entity, MeshRendererComponent& component);
 		static void OnRemoved(ECSWorld& world, const Entity& entity);

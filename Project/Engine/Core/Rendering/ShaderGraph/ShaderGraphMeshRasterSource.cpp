@@ -72,6 +72,9 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tsurface.emissive = graph.emissive;\n"
 					  "\tsurface.motion = ComputeGBufferMotion(input.currentClipPosition, input.previousClipPosition);\n"
 					  "\tsurface.flags = BuildMaterialFlags(gMeshInstances[input.instanceID].flags);\n"
+					  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
+					  "\tsurface.flags &= ~kMaterialFlagLighting;\n"
+					  "#endif\n"
 					  "\tMeshInstance instance = gMeshInstances[input.instanceID];\n"
 					  "\tif (HasMaterialPaint(instance.flags)) {\n"
 					  "\t\tfloat2 paintUV=mul(float4(input.uv,0,1),GetInstanceSubMesh(input.instanceID,input.subMeshIndex).uvMatrix).xy;\n"
@@ -98,8 +101,13 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tmaterial.ao = graph.ambientOcclusion;\n"
 					  "\tmaterial.emissive = graph.emissive;\n"
 					  "\tTransparentPSOutput output;\n"
+					  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
+					  "\toutput.color = ApplyTransparentFog(float4(graph.baseColor.rgb, alpha), input.position);\n"
+					  "#else\n"
 					  "\toutput.color = ApplyTransparentFog(float4(EvaluateMeshSurfaceLighting(input, material, graph.transmission), alpha), input.position);\n"
 					  "\tif (graph.refraction) output.color = ApplyGlassRefraction(output.color, graph, input.position.xy, input.worldPos);\n"
+					  "#endif\n"
+					  "\toutput.color = EncodeShaderGraphBlend(output.color, GetShaderGraphParameters(input.instanceID, input.subMeshIndex).nemSurfaceBlendMode);\n"
 					  "\treturn output;\n"
 					  "}\n";
 		}
@@ -219,7 +227,7 @@ namespace Engine::ShaderGraphStageSource {
 			"\tgraphInput.objectNormal = vertex.normal;\n"
 			"\tgraphInput.objectTangent = vertex.tangent;\n"
 			"\tgraphInput.viewDirection = normalize(renderCameraPos - originalWorldPosition);\n"
-			"\tgraphInput.screenPosition = mul(float4(originalWorldPosition, 1.0f), shaderGraphWorldToClip);\n"
+			"\tgraphInput.screenPosition = ShaderGraphRasterPositionFromClip(mul(float4(originalWorldPosition, 1.0f), shaderGraphWorldToClip), graphInput.viewport);\n"
 			"\tgraphInput.vertexColor = 1.0f.xxxx;\n"
 			"\tgraphInput.tangentToWorld = float3x3(originalWorldTangent, cross(originalWorldNormal, originalWorldTangent) * "
 			"vertex.tangentSign, originalWorldNormal);\n" +

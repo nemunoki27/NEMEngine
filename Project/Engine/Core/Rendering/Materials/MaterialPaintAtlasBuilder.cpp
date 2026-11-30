@@ -13,7 +13,7 @@
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Externals/xatlas/xatlas.h>
 
 #include <algorithm>
@@ -69,14 +69,10 @@ namespace {
 		return true;
 	}
 
-	bool ReadGeometry(const std::filesystem::path& path, AssetID meshID, const PrimitiveRendererComponent* primitive,
+	bool ReadGeometry(const std::filesystem::path& path, AssetID meshID, const PrimitiveMeshShape* primitive,
 		PaintGeometry& geometry, std::string& error) {
 
 		if (primitive) {
-			if (primitive->renderSpace != PrimitiveRenderSpace::World3D) {
-				error = "3Dの図形を選択してください";
-				return false;
-			}
 			PrimitiveMeshData mesh{};
 			PrimitiveMeshGenerator::Generate(*primitive, mesh);
 			geometry.positions.reserve(mesh.vertices.size());
@@ -134,7 +130,7 @@ namespace {
 	};
 
 	// アセット変更時か図形パラメータ変更時だけ面の対応を作り直す
-	std::string& CachedGeometryKey(const AssetDatabase& database, AssetID mesh, const PrimitiveRendererComponent* primitive) {
+	std::string& CachedGeometryKey(const AssetDatabase& database, AssetID mesh, const PrimitiveMeshShape* primitive) {
 
 		thread_local GeometryCache cache;
 		const auto lifetime = database.GetCacheLifetime();
@@ -211,7 +207,7 @@ namespace {
 }
 
 std::shared_ptr<const Engine::MaterialPaintAtlas> Engine::ResolveMaterialPaintAtlas(AssetDatabase& database,
-	AssetID mesh, const PrimitiveRendererComponent* primitive, AssetID& atlasID, std::string& error, bool* preparing) {
+	AssetID mesh, const PrimitiveMeshShape* primitive, AssetID& atlasID, std::string& error, bool* preparing) {
 
 	if (preparing) *preparing = false;
 	error = "ペイント対象の形状を読み込めません";
@@ -238,7 +234,7 @@ std::shared_ptr<const Engine::MaterialPaintAtlas> Engine::ResolveMaterialPaintAt
 		database.GetContentRevision(mesh), atlasID);
 	auto [it, added] = requests.jobs.try_emplace(key);
 	if (added) {
-		const auto meshPath = mesh ? database.ResolveFullPath(mesh) : std::filesystem::path{};
+		const auto meshPath = !primitive && mesh ? database.ResolveFullPath(mesh) : std::filesystem::path{};
 		const auto shape = primitive ? std::optional(*primitive) : std::nullopt;
 		const bool writable = RuntimePaths::CanWritePath(folder / "atlas.paintatlas");
 		std::packaged_task<AtlasResult()> job([mesh, meshPath, shape, folder, writable, atlasID] {
@@ -293,13 +289,15 @@ bool Engine::MaterialPaintGeometryMatches(const AssetDatabase& database, const E
 	const auto* primitive = world.TryGetComponent<PrimitiveRendererComponent>(entity);
 	const auto* renderer = world.TryGetComponent<MeshRendererComponent>(entity);
 	if (primitive && renderer) return false;
-	const auto mesh = renderer ? renderer->mesh : AssetID{};
-	if ((!primitive && !mesh) || (primitive && primitive->renderSpace != PrimitiveRenderSpace::World3D)) return false;
-	auto& cached = CachedGeometryKey(database, mesh, primitive);
+	const auto mesh = renderer ? ResolveMeshAsset(world, entity, *renderer) : AssetID{};
+	if ((!primitive && !mesh) || (primitive && IsPrimitiveScreen2D(*primitive))) return false;
+	const auto* filter = renderer ? world.TryGetComponent<MeshFilterComponent>(entity) : nullptr;
+	const PrimitiveMeshShape* shape = filter && filter->procedural ? &filter->shape : primitive;
+	auto& cached = CachedGeometryKey(database, mesh, shape);
 	if (cached.empty()) {
 		PaintGeometry geometry;
 		std::string error;
-		cached = ReadGeometry(mesh ? database.ResolveFullPath(mesh) : std::filesystem::path{}, mesh, primitive, geometry, error) ?
+		cached = ReadGeometry(!shape && mesh ? database.ResolveFullPath(mesh) : std::filesystem::path{}, mesh, shape, geometry, error) ?
 			std::to_string(GeometryHash(geometry)) : "invalid";
 	}
 	return cached == paint.geometryKey;

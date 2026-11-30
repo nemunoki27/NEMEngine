@@ -28,6 +28,7 @@ namespace Engine::AssetDependencyScanner {
 
 		static const std::unordered_map<std::string, Engine::AssetType> kMap = {
 			{ "mesh", Engine::AssetType::Mesh },
+			{ "sharedMesh", Engine::AssetType::Mesh },
 			{ "model", Engine::AssetType::Mesh },
 			{ "foliage", Engine::AssetType::Foliage },
 			{ "material", Engine::AssetType::Material },
@@ -46,6 +47,7 @@ namespace Engine::AssetDependencyScanner {
 			{ "field", Engine::AssetType::Unknown },
 			{ "heightmap", Engine::AssetType::Texture },
 			{ "baseColorTexture", Engine::AssetType::Texture },
+			{ "spriteTexture", Engine::AssetType::Texture },
 			{ "normalTexture", Engine::AssetType::Texture },
 			{ "metallicRoughnessTexture", Engine::AssetType::Texture },
 			{ "metallicTexture", Engine::AssetType::Texture },

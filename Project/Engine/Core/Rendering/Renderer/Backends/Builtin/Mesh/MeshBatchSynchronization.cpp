@@ -27,6 +27,7 @@
 #include <cmath>
 #include <bit>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 //============================================================================
@@ -79,7 +80,7 @@ bool Engine::MeshBatchResources::RefreshSkinningPose(const RenderSceneBatch& bat
 	return true;
 }
 
-uint32_t Engine::MeshBatchResources::RefreshMaterialColors() {
+uint32_t Engine::MeshBatchResources::RefreshMaterialParameters() {
 
 	FrameProfiler::ScopedSample total(FrameProfiler::Category::MeshBatchUpload);
 	FrameProfiler::ScopedSample build(FrameProfiler::Category::MeshMaterialBuild);
@@ -90,8 +91,8 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialColors() {
 		if (!cached.world || !cached.worldLifetime->IsAlive() || !cached.world->IsAlive(cached.entity)) {
 			continue;
 		}
-		const uint64_t revision = cached.world->GetMeshColorRevision(cached.entity);
-		if (revision == cached.colorRevision) {
+		const uint64_t revision = cached.world->GetMeshMaterialRevision(cached.entity);
+		if (revision == cached.materialParameterRevision) {
 			continue;
 		}
 		const auto subMeshes = GetMeshSubMeshes(*cached.world, cached.entity);
@@ -101,16 +102,19 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialColors() {
 			if (source >= subMeshes.size()) {
 				continue;
 			}
-			const auto* value = subMeshes[source].materialInstance.Find(MaterialParameterIDs::BaseColor);
-			if (!value) {
-				continue;
-			}
 			const uint32_t destination = instance.subMeshDataOffset + local;
-			subMeshParamScratch_[destination].Set(MaterialParameterIDs::BaseColor,
-				MaterialParameterNames::BaseColor, MaterialParameterSemantic::BaseColor, *value);
+			auto& previous = subMeshParamScratch_[destination];
+			auto values = subMeshes[source].materialInstance;
+			// 描画方式で確定したクリップしきい値を保持する
+			if (const auto* clip = previous.Find(MaterialParameterIDs::AlphaClip)) {
+				values.Set(MaterialParameterIDs::AlphaClip,
+					MaterialParameterNames::AlphaClip, MaterialParameterSemantic::AlphaClip, *clip);
+			}
+			if (previous.GetContentHash() == values.GetContentHash()) continue;
+			previous = std::move(values);
 			subMeshParamGenerations_[destination] = ++parameterGeneration_;
 		}
-		cached.colorRevision = revision;
+		cached.materialParameterRevision = revision;
 		++changed;
 	}
 	if (changed) {

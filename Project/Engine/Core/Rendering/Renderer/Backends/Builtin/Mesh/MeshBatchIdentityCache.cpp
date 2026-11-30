@@ -50,8 +50,8 @@ bool Engine::MeshBatchIdentityCache::Matches(const RenderSceneBatch& batch,
 			return false;
 		}
 		if (items[i]->foliageProfile && items[i]->foliageInstance == UINT32_MAX && expected.world &&
-			expected.colorRevision != expected.world->GetMeshColorRevision(expected.entity)) return false;
-		expected.colorRevision = 0;
+			expected.materialParameterRevision != expected.world->GetMeshMaterialRevision(expected.entity)) return false;
+		expected.materialParameterRevision = 0;
 		if (expected != MakeInstance(batch, *items[i])) {
 			return false;
 		}
@@ -68,7 +68,7 @@ void Engine::MeshBatchIdentityCache::Capture(const RenderSceneBatch& batch,
 	cachedInstances_.clear();
 	for (const auto* item : items) {
 		auto entry = MakeInstance(batch, *item);
-		entry.colorRevision = item->world ? item->world->GetMeshColorRevision(item->entity) : 0;
+		entry.materialParameterRevision = item->world ? item->world->GetMeshMaterialRevision(item->entity) : 0;
 		cachedInstances_.push_back(entry);
 	}
 }

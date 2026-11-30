@@ -6,6 +6,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Core/BuiltinRenderBackendBase.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Sprite/SpriteBatchResources.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/FrameBatchResourcePool.h>
+#include <Engine/Core/Rendering/Renderer/Lighting/GPU/Light2DDrawBindings.h>
 #include <Engine/Core/Rendering/Pipelines/Bind/PipelineBindingCache.h>
 #include <Engine/Core/Rendering/Renderer/Outline/ScreenSpaceOutlineGPUTypes.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderCameraHistory.h>
@@ -29,6 +30,7 @@ namespace Engine {
 		void BeginFrame(GraphicsCore& graphicsCore) override;
 
 		void DrawBatch(const RenderDrawContext& context, std::span<const RenderItem* const> items) override;
+		bool CanBatch(const RenderItem& first, const RenderItem& next, const GraphicsRuntimeFeatures& features) const override;
 
 		//--------- accessor -----------------------------------------------------
 
@@ -47,6 +49,8 @@ namespace Engine {
 
 		PipelineBindingCache::SlotID vsInstSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID psInstSRVSlot_ = PipelineBindingCache::kInvalidSlot;
+		Light2DDrawBindings light2DBindings_;
+		PipelineBindingCache::SlotID light2DCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID outlineMaskCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 	};
 } // Engine

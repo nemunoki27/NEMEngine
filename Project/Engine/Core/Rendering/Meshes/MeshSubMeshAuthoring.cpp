@@ -1,4 +1,5 @@
 #include "MeshSubMeshAuthoring.h"
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 //============================================================================
 //	include
@@ -227,7 +228,7 @@ bool Engine::MeshSubMeshAuthoring::SyncEntity(AssetDatabase* assetDatabase,
 	const std::span<const SubMeshMaterial> source =
 		GetMeshSubMeshes(world, entity);
 	std::vector<SubMeshMaterial> subMeshes(source.begin(), source.end());
-	if (!SyncComponent(assetDatabase, renderer->mesh, subMeshes, preserveOverrides)) {
+	if (!SyncComponent(assetDatabase, ResolveMeshAsset(world, entity, *renderer), subMeshes, preserveOverrides)) {
 		return false;
 	}
 	SetMeshSubMeshes(world, entity, subMeshes);

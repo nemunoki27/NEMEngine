@@ -122,8 +122,9 @@ bool Engine::FromJson(const nlohmann::json& data, ShaderGraphAsset& outAsset) {
 	if (schemaVersion > 9) return false;
 	outAsset = ShaderGraphAsset{};
 	outAsset.name = data.value("name", "NewShaderGraph");
-	outAsset.domain =
-		EnumAdapter<ShaderGraphDomain>::FromString(data.value("domain", "Surface")).value_or(ShaderGraphDomain::Surface);
+	const auto domain = EnumAdapter<ShaderGraphDomain>::FromString(data.value("domain", "Surface"));
+	if (!domain) return false;
+	outAsset.domain = *domain;
 	outAsset.surfaceMode = EnumAdapter<ShaderGraphSurfaceMode>::FromString(data.value("surfaceMode", "Opaque"))
 							   .value_or(ShaderGraphSurfaceMode::Opaque);
 	outAsset.target =
@@ -133,7 +134,10 @@ bool Engine::FromJson(const nlohmann::json& data, ShaderGraphAsset& outAsset) {
 	if (data.contains("renderState") && data["renderState"].is_object()) {
 
 		const nlohmann::json& renderState = data["renderState"];
-		outAsset.renderState.depthWrite = renderState.value("depthWrite", true);
+		outAsset.renderState.allowMaterialOverride = renderState.value("allowMaterialOverride", false);
+		outAsset.renderState.depthWriteMode =
+			EnumAdapter<MaterialDepthWriteMode>::FromString(renderState.value("depthWriteMode", "Auto"))
+				.value_or(MaterialDepthWriteMode::Auto);
 		outAsset.renderState.depthTest = renderState.value("depthTest", true);
 		outAsset.renderState.alphaClipping = renderState.value("alphaClipping", false);
 		outAsset.renderState.castShadows = renderState.value("castShadows", true);
@@ -333,7 +337,8 @@ nlohmann::json Engine::ToJson(const ShaderGraphAsset& asset) {
 		{"defaultPrecision", EnumAdapter<ShaderGraphPrecision>::ToString(asset.defaultPrecision)},
 		{"renderState",
 			{
-				{"depthWrite", asset.renderState.depthWrite},
+				{"allowMaterialOverride", asset.renderState.allowMaterialOverride},
+				{"depthWriteMode", EnumAdapter<MaterialDepthWriteMode>::ToString(asset.renderState.depthWriteMode)},
 				{"depthTest", asset.renderState.depthTest},
 				{"alphaClipping", asset.renderState.alphaClipping},
 				{"castShadows", asset.renderState.castShadows},

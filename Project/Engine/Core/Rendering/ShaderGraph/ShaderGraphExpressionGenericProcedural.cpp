@@ -13,7 +13,8 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericProceduralNode(c
 	using Type = ShaderGraphValueType;
 	const auto uv = EmitInputCode(node, 0, Type::Float2);
 	if (node.kind == Kind::GradientNoise) {
-		return { Type::Float, "ShaderGraphGradientNoise(" + uv + " * " + EmitInputCode(node, 1, Type::Float) + ")" };
+		return { Type::Float, "ShaderGraphGradientNoise(" + uv + " * " + EmitInputCode(node, 1, Type::Float) +
+			(node.settings.legacyNoiseHash ? ", true)" : ", false)") };
 	}
 	if (node.kind == Kind::Checkerboard) {
 		const auto a = EmitInputCode(node, 1, Type::Float3);

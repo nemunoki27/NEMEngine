@@ -19,9 +19,9 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitGenericColorNode(const 
 	switch (node.kind) {
 	case Kind::ChannelMixer: {
 		const auto color = input(0, Type::Float3);
-		const auto red = input(1, Type::Float3);
-		const auto green = input(2, Type::Float3);
-		const auto blue = input(3, Type::Float3);
+		const auto red = MakeLiteral(MaterialParameterValue{ node.settings.channelMix[0] }, Type::Float3);
+		const auto green = MakeLiteral(MaterialParameterValue{ node.settings.channelMix[1] }, Type::Float3);
+		const auto blue = MakeLiteral(MaterialParameterValue{ node.settings.channelMix[2] }, Type::Float3);
 		return { Type::Float3, "float3(dot(" + color + ", " + red + "), dot(" + color + ", " + green +
 			"), dot(" + color + ", " + blue + "))" };
 	}

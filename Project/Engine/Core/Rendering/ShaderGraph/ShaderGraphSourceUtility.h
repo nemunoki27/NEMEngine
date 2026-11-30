@@ -6,6 +6,7 @@
 #include "ShaderGraphAsset.h"
 
 // c++
+#include <span>
 #include <string_view>
 #include <unordered_set>
 
@@ -25,6 +26,8 @@ namespace Engine {
 		uint32_t ComponentCount(ShaderGraphValueType type);
 		// 数値型か判定する
 		bool IsNumeric(ShaderGraphValueType type);
+		// スカラーを除いた最小成分数へ動的ポートをそろえる
+		ShaderGraphValueType ResolveDynamicVectorType(std::span<const ShaderGraphExpression> values);
 		// HLSLの型名を取得する
 		std::string HLSLType(ShaderGraphValueType type);
 		// 公開値の識別子を作る

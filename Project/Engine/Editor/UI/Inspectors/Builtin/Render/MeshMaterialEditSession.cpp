@@ -116,19 +116,20 @@ Engine::ValueEditResult Engine::MeshMaterialEditSession::DrawMaterialFields(
 			"マテリアル", subMesh.material, context.editorContext->assetDatabase, {AssetType::Material}, setting);
 	});
 	editResult.Merge(MaterialParameterEditor::DrawReload(subMesh.materialInstance));
-	InspectorDrawerCommon::DrawFieldEdit(editResult, [&]() { return DrawSurfaceModeCombo("表面方式", subMesh.surfaceMode); });
-
-	MyGUI::Text("モデル判定", SurfaceModeLabel(subMesh.sourceSurfaceMode));
+	const AssetID materialID = subMesh.material ? subMesh.material : renderer.material;
+	const auto* material = context.renderPipeline ?
+		context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(materialID) : nullptr;
+	if (material && material->renderState.overridesRenderer) {
+		MyGUI::Text("表面方式", "マテリアル設定");
+	} else {
+		InspectorDrawerCommon::DrawFieldEdit(editResult, [&]() { return DrawSurfaceModeCombo("表面方式", subMesh.surfaceMode); });
+		MyGUI::Text("モデル判定", SurfaceModeLabel(subMesh.sourceSurfaceMode));
+	}
 	const MaterialSurfaceMode resolvedMode = ResolveSubMeshSurfaceMode(context, renderer, subMesh);
 	MyGUI::Text("描画方式", SurfaceModeLabel(resolvedMode));
 
 	if (resolvedMode == MaterialSurfaceMode::Masked) {
 
-		const AssetID materialID = subMesh.material ? subMesh.material : renderer.material;
-		const MaterialAsset* material = nullptr;
-		if (context.renderPipeline) {
-			material = context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(materialID);
-		}
 		if (material && material->shaderGraph) {
 			MyGUI::Text("アルファ破棄閾値", "Shader Graph出力");
 			return editResult;
@@ -379,10 +380,6 @@ Engine::ValueEditResult Engine::MeshMaterialEditSession::DrawParameters(
 Engine::MaterialSurfaceMode Engine::MeshMaterialEditSession::ResolveSubMeshSurfaceMode(
 	const EditorPanelContext& context, const MeshRendererComponent& renderer, const SubMeshMaterial& subMesh) {
 
-	if (subMesh.surfaceMode != MaterialSurfaceMode::Auto) {
-		return subMesh.surfaceMode;
-	}
-
 	const AssetID materialID = subMesh.material ? subMesh.material : renderer.material;
 	if (materialID && context.renderPipeline) {
 
@@ -391,6 +388,7 @@ Engine::MaterialSurfaceMode Engine::MeshMaterialEditSession::ResolveSubMeshSurfa
 			return material->renderState.surfaceMode;
 		}
 	}
+	if (subMesh.surfaceMode != MaterialSurfaceMode::Auto) return subMesh.surfaceMode;
 	if (subMesh.sourceSurfaceMode != MaterialSurfaceMode::Auto) {
 		return subMesh.sourceSurfaceMode;
 	}

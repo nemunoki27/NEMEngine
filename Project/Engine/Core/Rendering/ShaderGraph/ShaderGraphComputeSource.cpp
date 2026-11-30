@@ -52,6 +52,8 @@ namespace Engine::ShaderGraphStageSource {
 			"\tif (any(dispatchThreadID.xy >= uint2(resolution))) return;\n"
 			"\tShaderGraphSurfaceInput graphInput = (ShaderGraphSurfaceInput)0;\n" +
 			BuildFrameInputAssignments() +
+			"\tgraphInput.viewport = float4(0.0f, 0.0f, resolution);\n"
+			"\tgraphInput.screenSize = resolution;\n"
 			"\tgraphInput.uv = (float2(dispatchThreadID.xy) + 0.5f) * invResolution;\n"
 			"\tgraphInput.worldPosition = gShaderGraphScenePosition.SampleLevel(gSampler, graphInput.uv, 0.0f).xyz;\n"
 			"\tgraphInput.worldNormal = ShaderGraphDecodeSceneNormal(gShaderGraphSceneNormal.SampleLevel(gSampler, graphInput.uv, 0.0f).xyz);\n"

@@ -78,7 +78,7 @@ namespace Engine::ShaderGraphStageSource {
 				  "\tgraphInput.viewDirection = normalize(-WorldRayDirection());\n"
 				  "\tfloat4 hitClip = mul(float4(graphInput.worldPosition, 1.0f), shaderGraphWorldToClip);\n"
 				  "\tfloat3 ndc = hitClip.xyz / (abs(hitClip.w) > 1e-6f ? hitClip.w : 1e-6f);\n"
-				  "\tgraphInput.screenPosition = float4(shaderGraphViewport.xy + (ndc.xy * float2(0.5f, -0.5f) + 0.5f) * shaderGraphViewport.zw, ndc.z, 1.0f);\n"
+				  "\tgraphInput.screenPosition = float4(shaderGraphViewport.xy + (ndc.xy * float2(0.5f, -0.5f) + 0.5f) * shaderGraphViewport.zw, ndc.z, rcp(max(hitClip.w, 1e-8f)));\n"
 				  "\tgraphInput.vertexColor = 1.0f.xxxx;\n"
 				  "\tgraphInput.tangentToWorld = float3x3(\n"
 				  "\t\tworldTangent, worldBitangent, worldNormal);\n"
@@ -122,8 +122,12 @@ namespace Engine::ShaderGraphStageSource {
 				  "\tmaterial.ao = graph.ambientOcclusion;\n"
 				  "\tmaterial.emissive = graph.emissive;\n"
 				  "\tpayload.hit = 1u;\n"
+				  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
+				  "\tpayload.color = graph.baseColor.rgb;\n"
+				  "#else\n"
 				  "\tpayload.color = EvaluateRaytracingSurfaceLighting(\n"
 				  "\t\tworldPosition, material, instanceData.renderFlags, (subMesh._materialPad >> 16u) == 3u ? graph.transmission : 0.0f);\n"
+				  "#endif\n"
 				  "\tif ((subMesh._materialPad >> 16u) == 3u) {\n"
 				  "\t\tpayload.color = ResolveReflectionTransparency(payload.color, graph.baseColor.a * graph.opacity,\n"
 				  "\t\t\tgraph.transmission, graph.transmissionColor, graph.refraction, graph.normal, worldPosition,\n"
@@ -133,75 +137,6 @@ namespace Engine::ShaderGraphStageSource {
 				  "\tpayload.hitDistance = RayTCurrent();\n"
 				  "\tpayload.worldNormal = graph.normal;\n"
 				  "}\n";
-		return source;
-	}
-
-	// RayTracingのShaderを生成する
-	std::string BuildRayTracingEffectSource(const ShaderGraphAsset& graph, ShaderGraphExpressionCompiler& context) {
-
-		const ShaderGraphNode* output = context.FindNode(graph.outputNode);
-		if (!output || output->kind != ShaderGraphNodeKind::RayTracingOutput) {
-			context.AddDiagnostic(graph.outputNode, "Ray Tracing Effect出力ノードが見つかりません");
-			return {};
-		}
-		const ShaderGraphExpression color = context.EmitInput(
-			*output, 0, ShaderGraphValueType::Float4, "gSourceColor.SampleLevel(gSampler, graphInput.uv, 0.0f)");
-
-		std::string source = "// Shader Graph generated RayTracing Feature\n"
-			"#define NEM_REFLECTION_CUSTOM_RAY_GENERATION\n"
-			"#define NEM_SHADER_GRAPH_EXPLICIT_LOD 1\n"
-			"#include \"Builtin/Raytracing/reflection.RT.hlsl\"\n"
-			"#define gShaderGraphSceneColor gSourceColor\n"
-			"#define gShaderGraphSceneDepth gSourceDepth\n"
-			"#define gShaderGraphSceneNormal gSourceNormal\n"
-			"#define gShaderGraphScenePosition gSourcePosition\n"
-			"#define gShaderGraphSceneMaterial gSourceMaterial\n"
-			"#define gShaderGraphSceneFlags gSourceFlags\n"
-			"Texture2D<float4> gShaderGraphSceneEmissive : register(t17);\n";
-		source += BuildCommonSource(graph, context, true, false);
-		source += context.BuildMaterialConstantBuffer(5, "RayTracingParameters");
-		source += context.BuildMaterialParameterGetter();
-		source += "struct ShaderGraphRayResult {\n"
-			"\tfloat3 color;\n\tfloat hit;\n\tfloat distance;\n\tfloat3 position;\n\tfloat3 normal;\n};\n"
-			"ShaderGraphRayResult ShaderGraphTraceScene(float3 origin, float3 direction, float minDistance, float maxDistance, uint mask) {\n"
-			"\tRayDesc ray;\n"
-			"\tray.Origin = origin;\n"
-			"\tray.Direction = SafeNormalize(direction, float3(0.0f, 0.0f, 1.0f));\n"
-			"\tray.TMin = max(minDistance, 0.0001f);\n"
-			"\tray.TMax = max(maxDistance, ray.TMin);\n"
-			"\tReflectionPayload payload = (ReflectionPayload)0;\n"
-			"\tTraceRay(gSceneTLAS, RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES, mask, 0, 1, 0, ray, payload);\n"
-			"\tShaderGraphRayResult result;\n"
-			"\tresult.color = payload.hit != 0u ? payload.color : EvaluateReflectionEnvironment(ray.Direction, 0.0f);\n"
-			"\tresult.hit = payload.hit != 0u ? 1.0f : 0.0f;\n"
-			"\tresult.distance = payload.hitDistance;\n"
-			"\tresult.position = payload.worldPosition;\n"
-			"\tresult.normal = payload.worldNormal;\n"
-			"\treturn result;\n}\n"
-			"[shader(\"raygeneration\")]\n"
-			"void RenderFeatureRayGeneration() {\n"
-			"\tuint2 pixel = DispatchRaysIndex().xy;\n"
-			"\tuint2 dim = DispatchRaysDimensions().xy;\n"
-			"\tif (any(pixel >= dim)) return;\n"
-			"\tShaderGraphSurfaceInput graphInput = (ShaderGraphSurfaceInput)0;\n" +
-			BuildFrameInputAssignments() +
-			"\tgraphInput.screenSize = float2(dim);\n"
-			"\tgraphInput.uv = (float2(pixel) + 0.5f) / float2(dim);\n"
-			"\tgraphInput.worldPosition = gSourcePosition.Load(int3(pixel, 0)).xyz;\n"
-			"\tgraphInput.worldNormal = ShaderGraphDecodeSceneNormal(gSourceNormal.Load(int3(pixel, 0)).xyz);\n"
-			"\tgraphInput.objectPosition = graphInput.worldPosition;\n"
-			"\tgraphInput.objectNormal = graphInput.worldNormal;\n"
-			"\tgraphInput.objectTangent = float3(1.0f, 0.0f, 0.0f);\n"
-			"\tgraphInput.viewDirection = SafeNormalize(graphInput.cameraPosition - graphInput.worldPosition, float3(0,0,1));\n"
-			"\tgraphInput.screenPosition = float4(float2(pixel) + 0.5f, 0.0f, 1.0f);\n"
-			"\tgraphInput.vertexColor = 1.0f.xxxx;\n"
-			"\tgraphInput.isFrontFace = true;\n"
-			"\tgraphInput.tangentToWorld = float3x3(1,0,0,0,1,0,0,0,1);\n" +
-			BuildObjectInputAssignments("float4x4(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
-				"graphInput.worldPosition", "graphInput.worldPosition") +
-			"\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n";
-		source += context.GetEvaluationStatements();
-		source += "\tgDestColor[pixel] = " + color.code + ";\n}\n";
 		return source;
 	}
 } // Engine::ShaderGraphStageSource

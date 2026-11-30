@@ -88,7 +88,22 @@ namespace {
 	bool TestGradientValues(NEMTests::ShaderGraphNodePreviewGPUFixture& fixture) {
 
 		using namespace NEMTests;
-		auto gradient = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SampleGradient);
+		auto channelMixer = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::ChannelMixer);
+	channelMixer.graph.nodes.front().settings.channelMix[0] = {0, 0, 1};
+	ConnectShaderGraphPreviewValue(channelMixer, 0, ShaderGraphValueType::Float3, {Vector3(.25f, .5f, .75f)});
+	if (!ExpectShaderGraphPreview(fixture, channelMixer, {.75f, .5f, .75f, 1})) return false;
+
+	auto flipbook = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::Flipbook);
+	ConnectShaderGraphPreviewValue(flipbook, 0, ShaderGraphValueType::Float2, {Vector2(.5f, .5f)});
+	ConnectShaderGraphPreviewValue(flipbook, 1, ShaderGraphValueType::Float, {4.0f});
+	ConnectShaderGraphPreviewValue(flipbook, 2, ShaderGraphValueType::Float, {2.0f});
+	ConnectShaderGraphPreviewValue(flipbook, 3, ShaderGraphValueType::Float, {1.0f});
+	if (!ExpectShaderGraphPreview(fixture, flipbook, {.375f, .75f, 0, 1})) return false;
+	flipbook.graph.nodes.front().settings.flipbookInvertX = true;
+	flipbook.graph.nodes.front().settings.flipbookInvertY = false;
+	if (!ExpectShaderGraphPreview(fixture, flipbook, {.625f, .25f, 0, 1})) return false;
+
+	auto gradient = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::SampleGradient);
 		ConnectShaderGraphPreviewValue(gradient, 1, ShaderGraphValueType::Float, {.25f});
 		ShaderGraphNode source{.id = Engine::UUID::New(), .kind = ShaderGraphNodeKind::Gradient};
 		source.settings.gradientColors = {{1, 0, 0, 0}, {0, 1, 0, .5f}, {0, 0, 1, 1}};
@@ -120,7 +135,7 @@ namespace {
 		for (const float ior : {1.0f, 1.5f, 2.0f}) {
 			auto testCase = CreateShaderGraphNodePreviewCase(ShaderGraphNodeKind::DielectricSpecular);
 			testCase.graph.nodes.front().settings.dielectricMaterial = ShaderGraphDielectricMaterial::Custom;
-			ConnectShaderGraphPreviewValue(testCase, 1, ShaderGraphValueType::Float, {ior});
+			testCase.graph.nodes.front().settings.dielectricIndexOfRefraction = ior;
 			const float ratio = (ior - 1) / (ior + 1), expected = ratio * ratio;
 			if (!ExpectShaderGraphPreview(fixture, testCase, {expected, expected, expected, 1})) return false;
 		}

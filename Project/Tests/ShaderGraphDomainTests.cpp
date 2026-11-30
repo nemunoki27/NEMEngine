@@ -6,9 +6,76 @@
 //============================================================================
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphCompiler.h>
+#include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
+#include <Engine/Core/Rendering/Pipelines/Stage/RootSignaturePlanning.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
 // c++
 #include <algorithm>
+
+using namespace Engine;
+
+namespace {
+
+	bool CheckHeatDistortionReflection(const std::filesystem::path& graphShader) {
+
+		const auto builtin = RuntimePaths::GetEngineAssetPath("Rendering/Builtin/Raytracing/reflection.RT.hlsl");
+		DxShaderCompiler compiler;
+		compiler.Init();
+		const auto rayGen = compiler.CompileShader(builtin.wstring(), L"lib_6_6", L"ReflectionRayGen", ShaderStage::Lib);
+		const auto miss = compiler.CompileShader(builtin.wstring(), L"lib_6_6", L"ReflectionMiss", ShaderStage::Lib);
+		const auto closest = compiler.CompileShader(builtin.wstring(), L"lib_6_6", L"ReflectionClosestHit", ShaderStage::Lib);
+		const auto anyHit = compiler.CompileShader(builtin.wstring(), L"lib_6_6", L"ReflectionAnyHit", ShaderStage::Lib);
+		const auto graphClosest = compiler.CompileShader(graphShader.wstring(), L"lib_6_6", L"ReflectionClosestHit", ShaderStage::Lib);
+		const auto graphAnyHit = compiler.CompileShader(graphShader.wstring(), L"lib_6_6", L"ReflectionAnyHit", ShaderStage::Lib);
+		const std::vector<const CompiledShader*> shaders{&rayGen, &miss, &closest, &anyHit, &graphClosest, &graphAnyHit};
+		if (!std::ranges::all_of(shaders, [](const auto* shader) { return shader->IsValid(); })) return false;
+		std::vector<D3D12_STATIC_SAMPLER_DESC> samplers(2);
+		samplers[1].ShaderRegister = 1;
+		return RootSignaturePlanning::Build(PipelineType::Raytracing, shaders, samplers).IsValid();
+	}
+
+	// 画面座標を歪ませる透明Graphを生成してコンパイルする
+	bool TestHeatDistortionGraph(const NEMTests::ShaderGraphCompileFixture& fixture) {
+
+		auto graph = CreateDefaultSurfaceShaderGraph("HeatDistortion", ShaderGraphTarget::Mesh, ShaderGraphLightingModel::Unlit);
+		graph.surfaceMode = ShaderGraphSurfaceMode::Transparent;
+		std::erase_if(graph.links, [&](const ShaderGraphLink& link) {
+			return link.inputNode == graph.outputNode && link.inputSlot == 0;
+		});
+
+		const auto addNode = [&](ShaderGraphNodeKind kind) {
+			return graph.nodes.emplace_back(ShaderGraphNode{ .id = Engine::UUID::New(), .kind = kind }).id;
+		};
+		const auto connect = [&](Engine::UUID source, Engine::UUID target, uint32_t slot) {
+			graph.links.emplace_back(ShaderGraphLink{
+				.id = Engine::UUID::New(), .outputNode = source, .inputNode = target, .inputSlot = slot,
+			});
+		};
+		const Engine::UUID screen = addNode(ShaderGraphNodeKind::ScreenPosition);
+		const Engine::UUID noise = addNode(ShaderGraphNodeKind::SimpleNoise);
+		const Engine::UUID strength = addNode(ShaderGraphNodeKind::Constant);
+		graph.nodes.back().valueType = ShaderGraphValueType::Float;
+		graph.nodes.back().value.value = 0.02f;
+		const Engine::UUID offset = addNode(ShaderGraphNodeKind::Multiply);
+		const Engine::UUID uv = addNode(ShaderGraphNodeKind::Add);
+		const Engine::UUID scene = addNode(ShaderGraphNodeKind::SceneColor);
+		connect(noise, offset, 0);
+		connect(strength, offset, 1);
+		connect(screen, uv, 0);
+		connect(offset, uv, 1);
+		connect(uv, scene, 0);
+		connect(scene, graph.outputNode, 0);
+
+		const auto output = ShaderGraphCompiler::Compile(graph, "surface.hlsli");
+		return output.Succeeded() &&
+			output.surfaceHLSL.find("ShaderGraphSceneUV") != std::string::npos &&
+			output.surfaceHLSL.find("ShaderGraphScreenPosition(graphInput, 0u)") != std::string::npos &&
+			fixture.WriteGeneratedGraph(graph, "HeatDistortion") &&
+			fixture.CompileRasterShaders("HeatDistortion") &&
+			CheckHeatDistortionReflection(fixture.GetGeneratedRoot() / "HeatDistortion/rayTracing.RT.hlsl");
+	}
+}
 
 namespace NEMTests {
 
@@ -16,7 +83,7 @@ namespace NEMTests {
 	bool TestShaderGraphDefaultDomains(const ShaderGraphCompileFixture& fixture, const Engine::ShaderGraphAsset& graph) {
 
 		const Engine::ShaderGraphCompileOutput output = Engine::ShaderGraphCompiler::Compile(graph, "NEMTest.surface.hlsli");
-		if (!output.Succeeded() || output.parameters.size() != graph.parameters.size() || !graph.parameters.empty() ||
+		if (!output.Succeeded() || output.parameters.size() != graph.parameters.size() + 1 || output.parameters.back().exposed || !graph.parameters.empty() ||
 			graph.nodes.size() != 8 || output.surfaceHLSL.find("EvaluateShaderGraphSurface") == std::string::npos ||
 			output.surfaceHLSL.find("ShaderGraphTimeConstants") == std::string::npos ||
 			output.opaquePixelHLSL.find("EncodeGBuffer") == std::string::npos ||
@@ -75,7 +142,7 @@ namespace NEMTests {
 			Engine::ShaderGraphCompiler::Compile(keywordGraph, "NEMKeywordTest.surface.hlsli");
 		const std::string runtimeKeywordName =
 			runtimeKeywordOutput.parameters.empty() ? std::string{} : runtimeKeywordOutput.parameters.front().shaderName;
-		if (!runtimeKeywordOutput.Succeeded() || runtimeKeywordOutput.parameters.size() != 1 ||
+		if (!runtimeKeywordOutput.Succeeded() || runtimeKeywordOutput.parameters.size() != 2 ||
 			runtimeKeywordOutput.surfaceHLSL.find("uint " + runtimeKeywordName + ";") == std::string::npos ||
 			runtimeKeywordOutput.surfaceHLSL.find("graphParameters." + runtimeKeywordName) == std::string::npos) {
 			return false;
@@ -86,7 +153,7 @@ namespace NEMTests {
 		keywordGraph.keywords.front().runtimeToggle = false;
 		const Engine::ShaderGraphCompileOutput staticKeywordOutput =
 			Engine::ShaderGraphCompiler::Compile(keywordGraph, "NEMKeywordTest.surface.hlsli");
-		if (!staticKeywordOutput.Succeeded() || !staticKeywordOutput.parameters.empty() ||
+		if (!staticKeywordOutput.Succeeded() || staticKeywordOutput.parameters.size() != 1 || staticKeywordOutput.parameters.back().exposed ||
 			staticKeywordOutput.surfaceHLSL.find("uint " + runtimeKeywordName + ";") != std::string::npos ||
 			staticKeywordOutput.surfaceHLSL.find("1u") == std::string::npos) {
 			return false;
@@ -104,22 +171,23 @@ namespace NEMTests {
 			return false;
 		}
 
-		const Engine::ShaderGraphAsset rayTracingGraph =
-			Engine::CreateDefaultRayTracingEffectShaderGraph("NEMRayTracingFeature");
-		const Engine::ShaderGraphCompileOutput rayTracingOutput =
-			Engine::ShaderGraphCompiler::Compile(rayTracingGraph, "NEMRayTracingFeature.generated.hlsli");
-		Engine::ShaderGraphAsset restoredRayTracing{};
-		if (!rayTracingOutput.Succeeded() ||
-			rayTracingOutput.rayTracingHLSL.find("RenderFeatureRayGeneration") == std::string::npos ||
-			rayTracingOutput.rayTracingHLSL.find("TraceRay(") == std::string::npos ||
-			!Engine::FromJson(Engine::ToJson(rayTracingGraph), restoredRayTracing) ||
-			restoredRayTracing.domain != Engine::ShaderGraphDomain::RayTracingEffect ||
-			!fixture.WriteGeneratedGraph(rayTracingGraph, "RayTracingFeature")) {
-
-			return false;
+		for (const auto target : {Engine::ShaderGraphTarget::Mesh, Engine::ShaderGraphTarget::Primitive3D}) {
+			auto unlit = Engine::CreateDefaultSurfaceShaderGraph("Unlit", target, Engine::ShaderGraphLightingModel::Unlit);
+			unlit.surfaceMode = Engine::ShaderGraphSurfaceMode::Transparent;
+			const auto unlitOutput = Engine::ShaderGraphCompiler::Compile(unlit, "unlit.hlsli");
+			if (!unlitOutput.Succeeded() || unlitOutput.surfaceHLSL.find("#define NEM_SHADER_GRAPH_UNLIT") == std::string::npos ||
+				unlitOutput.transparentPixelHLSL.find("float4(graph.baseColor.rgb, alpha)") == std::string::npos ||
+				unlitOutput.rayTracingHLSL.find("payload.color = graph.baseColor.rgb") == std::string::npos ||
+				!fixture.WriteGeneratedGraph(unlit, target == Engine::ShaderGraphTarget::Mesh ? "MeshUnlit" : "PrimitiveUnlit")) {
+				return false;
+			}
 		}
 
-		return true;
+		auto removedDomain = Engine::ToJson(postProcessGraph);
+		removedDomain["domain"] = "RayTracingEffect";
+		if (Engine::FromJson(removedDomain, restoredPostProcess)) return false;
+
+		return TestHeatDistortionGraph(fixture);
 	}
 
 } // NEMTests

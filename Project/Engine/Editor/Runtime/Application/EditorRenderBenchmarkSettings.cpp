@@ -11,6 +11,7 @@
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/World/Components/Camera/CameraComponent.h>
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Editor/Commands/Components/SetSerializedComponentCommand.h>
 #include <Engine/Editor/Commands/Entity/DeleteEntityCommand.h>
 #include <Engine/Editor/Commands/Entity/EntityPropertyCommands.h>
@@ -54,9 +55,48 @@ void Engine::EditorRenderBenchmark::ApplyObjectEdits() {
 	}
 }
 
+void Engine::EditorRenderBenchmark::ApplyMaterialDrag() {
+
+	if (phase_ == 0 || !report_.contains("materialDrag")) return;
+	auto& world = *application_->GetActiveWorld();
+	const auto& settings = report_.at("materialDrag");
+	const auto& target = settings.at("object").get_ref<const std::string&>();
+	const uint32_t slot = settings.value("slot", 0u);
+	Entity entity = Entity::Null();
+	world.ForEach<NameComponent, MeshRendererComponent>([&](Entity candidate, const NameComponent& name, const MeshRendererComponent&) {
+		if (name.name == target) entity = candidate;
+	});
+	if (entity == Entity::Null()) throw std::runtime_error("マテリアル計測対象がありません: " + target);
+	auto meshes = GetMeshSubMeshes(world, entity);
+	if (meshes.size() <= slot) throw std::runtime_error("マテリアル計測対象のスロットがありません");
+	auto candidate = meshes[slot];
+	const float value = 1u & frames_.size() ? 0.75f : 0.25f;
+	candidate.materialInstance.Set(MaterialParameterIDs::Roughness, MaterialParameterNames::Roughness,
+		MaterialParameterSemantic::Roughness, {value});
+	if (phase_ == 1) {
+		// 変更前のコンポーネント通知を再現する
+		meshes[slot] = candidate;
+		world.MarkComponentModified<MeshRendererComponent>(entity);
+		world.MarkComponentModified<SubMeshMaterial>(entity);
+	} else {
+		SetMeshSubMesh(world, entity, slot, candidate);
+	}
+}
+
 void Engine::EditorRenderBenchmark::InitComparisonConditions() {
 
 	InitCaptureSettings();
+	const auto materialDrag = Algorithm::GetEnvironmentPath(L"NEM_RENDER_BENCHMARK_MATERIAL_DRAG");
+	if (!materialDrag.empty()) {
+		const auto settings = JsonFile::Load(materialDrag, false);
+		if (!settings.is_object() || !settings.contains("object") || !settings["object"].is_string()) {
+			throw std::runtime_error("マテリアル計測対象の指定が不正です");
+		}
+		phaseCount_ = 3;
+		report_["materialDrag"] = settings;
+		report_["comparison"] = "MaterialDrag";
+		report_["phaseCount"] = phaseCount_;
+	}
 	const auto edits = Algorithm::GetEnvironmentPath(L"NEM_RENDER_BENCHMARK_OBJECT_EDITS");
 	if (!edits.empty()) {
 		auto sequence = JsonFile::Load(edits, false);

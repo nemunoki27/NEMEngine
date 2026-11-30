@@ -210,6 +210,26 @@ namespace {
 		return !RootSignaturePlanning::Build(PipelineType::Compute, {&shader}, {}).IsValid();
 	}
 
+	bool CheckReflectionBindingPolicy() {
+
+		using namespace Engine;
+		auto shader = MakeShader(ShaderStage::Lib);
+		for (UINT index = 0; index < 29; ++index) {
+			shader.reflection.resources.push_back(MakeBinding("Constant" + std::to_string(index),
+				ShaderBindingKind::CBV, D3D_SIT_CBUFFER, index, 0, 1, ShaderStage::Lib));
+		}
+		constexpr const char* names[] = {"gWorldLightNodes", "gLightClusterHeaders", "gRaytracingSceneInstances",
+			"gRaytracingGeometries", "gRaytracingSubMeshes"};
+		for (UINT index = 0; index < std::size(names); ++index) {
+			shader.reflection.resources.push_back(MakeBinding(names[index], ShaderBindingKind::SRV,
+				D3D_SIT_STRUCTURED, index, 0, 1, ShaderStage::Lib));
+		}
+		const auto plan = RootSignaturePlanning::Build(PipelineType::Raytracing, {&shader}, {});
+		return plan.IsValid() && std::ranges::count_if(plan.bindings, [](const auto& binding) {
+			return binding.parameterType == D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		}) == 4;
+	}
+
 	// 粒子の省略可能な入力だけTableへ移し、既存Materialの配置を保つ
 	bool CheckParticleBindingPolicy() {
 
@@ -253,7 +273,7 @@ namespace {
 bool NEMTests::TestRootSignaturePlanning() {
 
 	return CheckLayoutAndOwnership() && CheckInvalidBindings() && CheckSamplersAndRootCost() &&
-		CheckSamplerVisibility() && CheckParticleBindingPolicy();
+		CheckSamplerVisibility() && CheckParticleBindingPolicy() && CheckReflectionBindingPolicy();
 }
 
 bool NEMTests::CheckRootSignaturePlanning(ID3D12Device* device) {

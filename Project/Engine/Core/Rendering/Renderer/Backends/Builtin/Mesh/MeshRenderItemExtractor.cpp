@@ -1,9 +1,10 @@
 #include "MeshRenderItemExtractor.h"
+#include <Engine/Core/World/Components/Physics/ClothComponent.h>
 
 //============================================================================
 //	include
 //============================================================================
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
@@ -52,6 +53,9 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			return;
 		}
 
+		const AssetID mesh = ResolveMeshAsset(world, entity, renderer);
+		if (!mesh) return;
+
 		const auto* foliage = world.TryGetComponent<FoliageMotionComponent>(entity);
 		const auto* profile = foliage && foliage->enabled ? MeshDrawPathCommon::FindFoliageProfile(database, foliage->foliage) : nullptr;
 		const Matrix4x4 entityWorldMatrix = RenderItemExtract::GetWorldMatrix(world, entity);
@@ -59,7 +63,7 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 		std::span<const SubMeshMaterial> subMeshes = GetMeshSubMeshes(std::as_const(world), entity);
 		std::vector<SubMeshMaterial> modelSlots;
 		if (profile && subMeshes.empty()) {
-			modelSlots = GetModelSlots(database, renderer.mesh);
+			modelSlots = GetModelSlots(database, mesh);
 			subMeshes = modelSlots;
 		}
 		auto addItem = [&](uint32_t subMeshIndex,
@@ -68,7 +72,7 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			const MeshSubMeshRenderState* renderState) {
 
 			MeshRenderPayload payload{};
-			payload.mesh = renderer.mesh;
+			payload.mesh = mesh;
 			payload.subMeshIndex = subMeshIndex;
 			payload.subMeshGroupIndex = subMeshGroupIndex;
 			payload.enableZPrepass = renderer.enableZPrepass;
@@ -103,11 +107,15 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			item.blendMode = ResolveMaterialBlendMode(
 				item.surfaceMode, item.blendMode);
 
-			uint64_t batchKey = std::hash<AssetID>{}(renderer.mesh);
+			uint64_t batchKey = std::hash<AssetID>{}(mesh);
 			Algorithm::HashCombine(batchKey,
 				static_cast<uint64_t>(subMeshIndex));
 			Algorithm::HashCombine(batchKey,
 				static_cast<uint64_t>(subMeshGroupIndex));
+			if (IsProceduralMeshID(mesh) && world.HasComponent<ClothComponent>(entity)) {
+				Algorithm::HashCombine(batchKey, entity.index);
+				Algorithm::HashCombine(batchKey, entity.generation);
+			}
 			item.batchKey = batchKey;
 			item.payload = batch.PushPayload(payload);
 			batch.Add(std::move(item));

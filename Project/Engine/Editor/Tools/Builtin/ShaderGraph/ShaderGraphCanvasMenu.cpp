@@ -180,13 +180,9 @@ void Engine::ShaderGraphCanvasMenu::DrawNodeCreationMenu(ImTextureID searchIcon)
 	const auto isCreatable = [this](const ShaderGraphNodeDescriptor& descriptor) {
 		const auto& graph = editSession_.GetDraft();
 		if (graph.domain == ShaderGraphDomain::Surface && graph.target == ShaderGraphTarget::Decal &&
-			!SupportsDecalGraphNode(descriptor.kind)) return false;
-		if (descriptor.kind == ShaderGraphNodeKind::RayTrace) {
-			return editSession_.GetDraft().domain == ShaderGraphDomain::RayTracingEffect;
-		}
-		return descriptor.kind != ShaderGraphNodeKind::DecalOutput && descriptor.kind != ShaderGraphNodeKind::SurfaceOutput && descriptor.kind != ShaderGraphNodeKind::UnlitOutput &&
+			descriptor.kind != ShaderGraphNodeKind::Redirect && !SupportsDecalGraphNode(descriptor.kind)) return false;
+		return descriptor.kind != ShaderGraphNodeKind::DecalOutput && descriptor.kind != ShaderGraphNodeKind::SurfaceOutput && descriptor.kind != ShaderGraphNodeKind::UnlitOutput && descriptor.kind != ShaderGraphNodeKind::SpriteLitOutput &&
 			   descriptor.kind != ShaderGraphNodeKind::PostProcessOutput &&
-			   descriptor.kind != ShaderGraphNodeKind::RayTracingOutput &&
 			   descriptor.kind != ShaderGraphNodeKind::VertexOutput && descriptor.kind != ShaderGraphNodeKind::Parameter &&
 			   descriptor.kind != ShaderGraphNodeKind::Constant && descriptor.kind != ShaderGraphNodeKind::Keyword;
 	};

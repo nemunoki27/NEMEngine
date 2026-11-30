@@ -53,9 +53,9 @@ ShaderGraphExpression ShaderGraphExpressionCompiler::EmitCustomNode(const Shader
 		AddDiagnostic(node.id, "Sub Graphがコンパイル前に展開されていません");
 		return {};
 	case ShaderGraphNodeKind::SurfaceOutput:
+	case ShaderGraphNodeKind::SpriteLitOutput:
 	case ShaderGraphNodeKind::UnlitOutput:
 	case ShaderGraphNodeKind::PostProcessOutput:
-	case ShaderGraphNodeKind::RayTracingOutput:
 	case ShaderGraphNodeKind::VertexOutput:
 		AddDiagnostic(node.id, "Outputノードは値として接続できません");
 		return {};

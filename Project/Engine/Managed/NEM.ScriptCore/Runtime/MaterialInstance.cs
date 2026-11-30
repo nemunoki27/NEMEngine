@@ -1,5 +1,6 @@
 using System.Text;
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace NEMEngine;
 
@@ -106,6 +107,64 @@ public static class MaterialParameterIDs {
         MaterialParameterID.FromName(MaterialParameterNames.Opacity);
     public static readonly MaterialParameterID AlphaClip =
         MaterialParameterID.FromName(MaterialParameterNames.AlphaClip);
+}
+
+// Rendererへの一時的なマテリアル上書きをまとめる
+public sealed class MaterialPropertyBlock {
+
+	internal JsonArray values = new();
+
+	public bool isEmpty => values.Count == 0;
+	public void Clear() => values.Clear();
+	public void SetFloat(string name, float value) => Set(name, FloatValue(value));
+	public void SetInt(string name, int value) => Set(name, JsonValue.Create(value));
+	public void SetUInt(string name, uint value) => Set(name, new JsonObject { ["valueType"] = "uint", ["value"] = value });
+	public void SetBool(string name, bool value) => Set(name, JsonValue.Create(value));
+	public void SetVector(string name, Vector2 value) => Set(name, new JsonArray(value.x, value.y));
+	public void SetVector(string name, Vector3 value) => Set(name, new JsonArray(value.x, value.y, value.z));
+	public void SetVector(string name, Vector4 value) => Set(name, new JsonArray(value.x, value.y, value.z, value.w));
+	public void SetColor(string name, Color4 value) => Set(name,
+		new JsonObject { ["r"] = value.r, ["g"] = value.g, ["b"] = value.b, ["a"] = value.a });
+	public void SetTexture(string name, Texture? value) => Set(name, JsonValue.Create(value?.assetID.ToString() ?? ""));
+
+	public float GetFloat(string name) => ReadValue<float>(Read(name));
+	public int GetInt(string name) => ReadValue<int>(Read(name));
+	public uint GetUInt(string name) => Read(name) is JsonObject data ? ReadValue<uint>(data["value"]) : 0u;
+	public bool GetBool(string name) => ReadValue<bool>(Read(name));
+	public Vector4 GetVector(string name) {
+		return Read(name) is JsonArray value ? new Vector4(ReadComponent(value, 0), ReadComponent(value, 1),
+			ReadComponent(value, 2), ReadComponent(value, 3)) : new Vector4(0, 0, 0, 0);
+	}
+	public Color4 GetColor(string name) {
+		return Read(name) is JsonObject value && value.ContainsKey("r") ? new Color4(ReadValue<float>(value["r"]),
+			ReadValue<float>(value["g"]), ReadValue<float>(value["b"]), ReadValue<float>(value["a"])) : new Color4(0, 0, 0, 0);
+	}
+	public Texture? GetTexture(string name) {
+		AssetGUID id = AssetGUID.Parse(ReadValue<string?>(Read(name)));
+		return id.isValid ? new Texture(id) : null;
+	}
+
+	private void Set(string name, JsonNode? value) {
+		ArgumentException.ThrowIfNullOrEmpty(name);
+		var record = Find(name);
+		if (record == null) {
+			record = new JsonObject { ["name"] = name, ["id"] = MaterialParameterID.FromName(name).value.ToString("x16") };
+			values.Add(record);
+		}
+		record["value"] = value;
+	}
+	private JsonObject? Find(string name) => values.OfType<JsonObject>().FirstOrDefault(record => record["name"]?.GetValue<string>() == name);
+	private JsonNode? Read(string name) => Find(name)?["value"];
+	private static float ReadComponent(JsonArray value, int index) => index < value.Count ? ReadValue<float>(value[index]) : 0f;
+
+	private static T ReadValue<T>(JsonNode? node) =>
+		node is JsonValue value && value.TryGetValue<T>(out var result) ? result : default!;
+	private static JsonNode FloatValue(float value) {
+		if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
+		string number = value.ToString("R", CultureInfo.InvariantCulture);
+		if (!number.Contains('.') && !number.Contains('E')) number += ".0";
+		return JsonNode.Parse(number)!;
+	}
 }
 
 // Renderer上のMaterial Assetへ重ねるGameObject固有パラメータ

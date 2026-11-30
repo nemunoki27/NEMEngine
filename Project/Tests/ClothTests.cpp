@@ -83,7 +83,7 @@ namespace {
 		shape.type = ColliderShapeType::AABB3D;
 		shape.halfExtents3D = {2, 0.2f, 2};
 		world.AddComponent<TransformComponent>(owner);
-		world.AddComponent<PrimitiveRendererComponent>(owner);
+		world.AddComponent<PrimitiveRendererComponent>(owner).renderSpace = PrimitiveRenderSpace::World3D;
 		world.AddComponent<ClothComponent>(owner);
 		auto& plane = world.GetComponent<PrimitiveRendererComponent>(owner).plane;
 		plane.axis = PrimitivePlaneAxis::XZ;
@@ -124,7 +124,7 @@ namespace {
 			world.AddComponent<TransformComponent>(cloth);
 			world.AddComponent<HierarchyComponent>(cloth);
 			world.GetComponent<HierarchyComponent>(cloth).parent = parent;
-			world.AddComponent<PrimitiveRendererComponent>(cloth);
+			world.AddComponent<PrimitiveRendererComponent>(cloth).renderSpace = PrimitiveRenderSpace::World3D;
 			auto& plane = world.GetComponent<PrimitiveRendererComponent>(cloth).plane;
 			plane.divideX = 24;
 			plane.divideY = 16;
@@ -182,7 +182,7 @@ namespace {
 			vector.intensity = 25;
 			vector.layerMask = 4;
 			world.AddComponent<TransformComponent>(cloth);
-			world.AddComponent<PrimitiveRendererComponent>(cloth);
+			world.AddComponent<PrimitiveRendererComponent>(cloth).renderSpace = PrimitiveRenderSpace::World3D;
 			world.AddComponent<ClothComponent>(cloth);
 			ClothSettings s;
 			s.gravityScale = 0;
@@ -214,7 +214,7 @@ namespace {
 		ECSWorld world;
 		const Entity owner = world.CreateEntity();
 		world.AddComponent<TransformComponent>(owner);
-		world.AddComponent<PrimitiveRendererComponent>(owner);
+		world.AddComponent<PrimitiveRendererComponent>(owner).renderSpace = PrimitiveRenderSpace::World3D;
 		world.AddComponent<ClothComponent>(owner);
 		auto& plane = world.GetComponent<PrimitiveRendererComponent>(owner);
 		plane.plane.divideX = 8;

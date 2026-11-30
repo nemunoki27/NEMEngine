@@ -17,7 +17,7 @@ void Engine::ViewportClothGizmo::Draw(const EditorPanelContext& context, ImVec2 
 	const Entity owner = context.editorState->selectedEntity;
 	if (!world->IsAlive(owner) || !IsEntityActiveInHierarchy(*world, owner)) return;
 	const auto* cloth = TryGetCloth(static_cast<const ECSWorld&>(*world), owner);
-	if (!cloth || !cloth->settings.enabled || !IsClothPlane(world->TryGetComponent<PrimitiveRendererComponent>(owner))) return;
+	if (!cloth || !cloth->settings.enabled || !FindClothShape(*world, owner)) return;
 	const auto& runtime = cloth->runtime;
 	const auto* transform = world->TryGetComponent<TransformComponent>(owner);
 	const auto* camera = context.sceneRenderView->FindCamera(RenderCameraDomain::Perspective);

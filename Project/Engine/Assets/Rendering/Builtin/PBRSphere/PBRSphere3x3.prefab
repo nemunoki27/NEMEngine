@@ -46,12 +46,102 @@
     {
       "LocalFileID": "0000000000000002",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.000  Metallic 0.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 0
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.000  Metallic 0.000"
         },
         "SceneObject": {
           "localFileId": "0000000000000002",
@@ -77,62 +167,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000003",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.500  Metallic 0.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 1
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0.5
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.500  Metallic 0.000"
         },
         "SceneObject": {
           "localFileId": "0000000000000003",
@@ -158,62 +294,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.5
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000004",
       "Components": {
-        "Name": {
-          "name": "Roughness 1.000  Metallic 0.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 2
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 1
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 1.000  Metallic 0.000"
         },
         "SceneObject": {
           "localFileId": "0000000000000004",
@@ -239,62 +421,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 1.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000005",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.000  Metallic 0.500"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 3
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0.5
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.000  Metallic 0.500"
         },
         "SceneObject": {
           "localFileId": "0000000000000005",
@@ -320,62 +548,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.5
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000006",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.500  Metallic 0.500"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 4
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0.5
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0.5
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.500  Metallic 0.500"
         },
         "SceneObject": {
           "localFileId": "0000000000000006",
@@ -401,62 +675,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.5
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.5
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000007",
       "Components": {
-        "Name": {
-          "name": "Roughness 1.000  Metallic 0.500"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 5
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 1
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 0.5
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 1.000  Metallic 0.500"
         },
         "SceneObject": {
           "localFileId": "0000000000000007",
@@ -482,62 +802,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 1.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 0.5
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000008",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.000  Metallic 1.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 6
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 1
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.000  Metallic 1.000"
         },
         "SceneObject": {
           "localFileId": "0000000000000008",
@@ -563,62 +929,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 1.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "0000000000000009",
       "Components": {
-        "Name": {
-          "name": "Roughness 0.500  Metallic 1.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 7
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 0.5
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 1
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 0.500  Metallic 1.000"
         },
         "SceneObject": {
           "localFileId": "0000000000000009",
@@ -644,62 +1056,108 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 0.5
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 1.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     },
     {
       "LocalFileID": "000000000000000a",
       "Components": {
-        "Name": {
-          "name": "Roughness 1.000  Metallic 1.000"
-        },
         "Hierarchy": {
           "parentLocalFileID": "0000000000000001",
           "siblingOrder": 8
+        },
+        "MeshFilter": {
+          "procedural": true,
+          "shape": {
+            "sphere": {
+              "radius": 0.5,
+              "latitudeDivide": 32,
+              "longitudeDivide": 32
+            },
+            "type": "Sphere"
+          },
+          "sharedMesh": ""
+        },
+        "MeshRenderer": {
+          "blendMode": "Normal",
+          "lighting": true,
+          "material": "",
+          "queue": "Opaque",
+          "subMeshes": [
+            {
+              "alphaCutoff": 0.5,
+              "localPos": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "localScale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "material": "",
+              "materialInstance": [
+                {
+                  "id": "77f5c18e246c6638",
+                  "name": "color",
+                  "semantic": "BaseColor",
+                  "value": {
+                    "r": 1,
+                    "g": 1,
+                    "b": 1,
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "c65b493a4e9d7f55",
+                  "name": "roughness",
+                  "semantic": "Roughness",
+                  "value": 1
+                },
+                {
+                  "id": "df9e0c473a8555c8",
+                  "name": "metallic",
+                  "semantic": "Metallic",
+                  "value": 1
+                },
+                {
+                  "id": "31d4f90ec37c453f",
+                  "name": "emissiveIntensity",
+                  "semantic": "EmissiveIntensity",
+                  "value": 0
+                }
+              ],
+              "name": "Surface",
+              "sourcePivot": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "sourceSubMeshIndex": 0,
+              "stableID": "",
+              "surfaceMode": "Auto",
+              "sourceSurfaceMode": "Auto",
+              "uvPos": {
+                "x": 0,
+                "y": 0
+              },
+              "uvRotation": 0,
+              "uvScale": {
+                "x": 1,
+                "y": 1
+              },
+              "visible": true
+            }
+          ]
+        },
+        "Name": {
+          "name": "Roughness 1.000  Metallic 1.000"
         },
         "SceneObject": {
           "localFileId": "000000000000000a",
@@ -725,50 +1183,6 @@
             "y": 1,
             "z": 1
           }
-        },
-        "PrimitiveRenderer": {
-          "renderSpace": "World3D",
-          "type": "Sphere",
-          "sphere": {
-            "radius": 0.5,
-            "latitudeDivide": 32,
-            "longitudeDivide": 32
-          },
-          "lighting": true,
-          "material": "",
-          "queue": "Opaque",
-          "blendMode": "Normal",
-          "materialInstance": [
-            {
-              "id": "77f5c18e246c6638",
-              "name": "color",
-              "semantic": "BaseColor",
-              "value": {
-                "r": 1,
-                "g": 1,
-                "b": 1,
-                "a": 1
-              }
-            },
-            {
-              "id": "c65b493a4e9d7f55",
-              "name": "roughness",
-              "semantic": "Roughness",
-              "value": 1.0
-            },
-            {
-              "id": "df9e0c473a8555c8",
-              "name": "metallic",
-              "semantic": "Metallic",
-              "value": 1.0
-            },
-            {
-              "id": "31d4f90ec37c453f",
-              "name": "emissiveIntensity",
-              "semantic": "EmissiveIntensity",
-              "value": 0.0
-            }
-          ]
         }
       }
     }

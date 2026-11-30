@@ -142,6 +142,18 @@ namespace Engine {
 		using SceneEntityKey = WorldEntityKey;
 		using SceneEntityKeyHash = WorldEntityKeyHash;
 
+		struct CachedMeshMaterial {
+
+			WorldEntityKey key{};
+			AssetID material{};
+			uint32_t slot = 0;
+			uint32_t geometry = 0;
+			uint32_t indexCount = 0;
+			uint32_t wordOffset = 0;
+			uint32_t wordCount = 0;
+			uint64_t revision = 0;
+			bool hasFoliageOverrides = false;
+		};
 		// TLASと転送結果の再利用条件を保持する
 		struct SceneState {
 
@@ -161,6 +173,7 @@ namespace Engine {
 			std::vector<WorldEntityKey> shadowInstanceEntities;
 			std::unordered_multimap<SceneEntityKey, uint32_t, SceneEntityKeyHash> cachedTLASInstanceIndices;
 			std::vector<CachedMeshInstance> cachedMeshInstances;
+			std::vector<CachedMeshMaterial> cachedMeshMaterials;
 			bool builtThisFrame = false;
 			const ECSWorld* builtWorld = nullptr;
 			std::shared_ptr<const ECSWorldLifetime> builtWorldLifetime;
@@ -174,7 +187,7 @@ namespace Engine {
 			std::shared_ptr<const RegistryRevision> cachedExtractorRevision;
 			UUID cachedSceneInstanceID{};
 			uint64_t cachedRenderRevision = 0;
-			uint64_t cachedMeshColorRevision = 0;
+			uint64_t cachedMeshMaterialRevision = 0;
 			uint64_t cachedTransformRevision = 0;
 			uint64_t cachedMeshResourceRevision = 0;
 			uint64_t cachedGeometryContentHash = 0;
@@ -221,6 +234,10 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// ジオメトリに対応する命中Shaderと個別Material値を記録する
+		// 描画設定と形状が同じ場合は値の転送だけを更新する
+		bool RefreshMeshMaterials(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase,
+			RenderAssetLibrary& assetLibrary, SceneState& state, uint64_t revision);
+		void UpdateSceneMaterialGeneration(SceneState& state);
 		void AppendHitMaterial(SceneBuildWork& work, const MaterialAsset* material,
 			const MaterialParameterSet* overrides, RaytracingGeometryShaderData& geometry);
 		// MeshのBLASとインスタンスを構築する

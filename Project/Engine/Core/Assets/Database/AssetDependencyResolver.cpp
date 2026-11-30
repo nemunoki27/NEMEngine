@@ -103,16 +103,18 @@ std::vector<Engine::AssetID> AssetDependencyResolver::ExtractDependencies(const 
 						}
 					}
 				};
-				for (const AssetID id : { artifact.opaqueShaderID, artifact.transparentShaderID, artifact.particleGPUShaderID,
-					artifact.depthShaderID, artifact.pickingShaderID, artifact.computeShaderID,
-					artifact.rayTracingShaderID }) {
-					removeGenerated(id, AssetType::Shader);
-				}
-				for (const AssetID id : { artifact.opaquePipelineID, artifact.transparentPipelineID,
-					artifact.depthPipelineID, artifact.pickingPipelineID, artifact.computePipelineID,
-					artifact.rayTracingPipelineID }) {
-					removeGenerated(id, AssetType::RenderPipeline);
-				}
+				artifact.ForEachTarget([&](auto& target) {
+					for (const AssetID id : { target.opaqueShaderID, target.transparentShaderID, target.particleGPUShaderID,
+						target.depthShaderID, target.pickingShaderID, target.outlineShaderID, target.computeShaderID,
+						target.rayTracingShaderID }) {
+						removeGenerated(id, AssetType::Shader);
+					}
+					for (const AssetID id : { target.opaquePipelineID, target.transparentPipelineID,
+						target.depthPipelineID, target.pickingPipelineID, target.outlinePipelineID, target.computePipelineID,
+						target.rayTracingPipelineID }) {
+						removeGenerated(id, AssetType::RenderPipeline);
+					}
+				});
 			}
 		}
 	}

@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/Components/Physics/ClothComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/Rendering/Primitive/PrimitiveGeometryManager.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxCommand.h>
@@ -163,6 +164,14 @@ namespace {
 			const Engine::MeshGPUResource* mesh = payload ? meshBackend->FindMeshResource(payload->mesh) : nullptr;
 			if (!mesh) {
 				return false;
+			}
+			if (item.world && Engine::IsProceduralMeshID(mesh->assetID) && Engine::FindClothShape(*item.world, item.entity)) {
+				const auto* cloth = Engine::TryGetCloth(*item.world, item.entity);
+				if (cloth && cloth->settings.enabled && !cloth->runtime.mesh.vertices.empty()) {
+					center = Engine::Vector3::Transform(cloth->runtime.boundsCenter, item.worldMatrix);
+					radius *= cloth->runtime.boundsRadius;
+					return true;
+				}
 			}
 			center = Engine::Vector3::Transform(mesh->boundsCenter, item.worldMatrix);
 			radius *= mesh->boundsRadius;

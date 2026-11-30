@@ -6,14 +6,74 @@
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEditorTool.h>
+#include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEnumWidget.h>
 #include <Engine/Core/Tools/Registry/ToolRegistry.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphMaterialBuilder.h>
 
 // c++
 #include <algorithm>
+#include <array>
+
+namespace {
+
+	using namespace Engine;
+
+	ValueEditResult DrawSurfaceOptions(MaterialRenderState& state, const MaterialRenderState& defaults, bool readOnly) {
+
+		ValueEditResult result{};
+		if (!defaults.allowSurfaceOverride || !state.surfaceOverride) state = defaults;
+		if (!defaults.allowSurfaceOverride || !MyGUI::CollapsingHeader("表面設定", true)) return result;
+		ImGui::BeginDisabled(readOnly);
+		bool overwrite = state.surfaceOverride;
+		auto enable = MyGUI::CheckboxField("表面設定を上書き", overwrite);
+		if (enable.valueChanged) {
+			state = defaults;
+			state.surfaceOverride = overwrite;
+			state.raster.inheritMaterial = !overwrite;
+		}
+		result.Merge(enable);
+		ImGui::BeginDisabled(!state.surfaceOverride);
+		int transparent = state.surfaceMode == MaterialSurfaceMode::Transparent ? 1 : 0;
+		constexpr const char* surfaceTypes[]{"Opaque", "Transparent"};
+		if (MyGUI::BeginPropertyRow("Surface Type")) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+			const bool changed = ImGui::Combo("##SurfaceType", &transparent, surfaceTypes, 2);
+			result.Merge({changed, false, changed});
+			MyGUI::EndPropertyRow();
+		}
+		if (transparent != 0) result.Merge(ShaderGraphWidgets::DrawSurfaceBlendMode("Blending Mode", state.blendMode));
+		result.Merge(MyGUI::CheckboxField("Alpha Clipping", state.alphaClipping));
+		constexpr std::array cullModes{RendererCullMode::BACK, RendererCullMode::FRONT, RendererCullMode::NONE};
+		constexpr const char* faces[]{"Front", "Back", "Both"};
+		const auto cullMode = std::ranges::find(cullModes, state.raster.cullMode);
+		int face = cullMode == cullModes.end() ? 0 : static_cast<int>(cullMode - cullModes.begin());
+		if (MyGUI::BeginPropertyRow("Render Face")) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+			const bool changed = ImGui::Combo("##RenderFace", &face, faces, IM_ARRAYSIZE(faces));
+			if (changed) state.raster.cullMode = cullModes[face];
+			result.Merge({changed, false, changed});
+			MyGUI::EndPropertyRow();
+		}
+		result.Merge(MyGUI::EnumCombo("Depth Write", state.depthWriteMode));
+		result.Merge(MyGUI::CheckboxField("Depth Test", state.raster.depthTest));
+		if (state.raster.depthTest) result.Merge(MyGUI::EnumCombo("Depth Comparison", state.raster.depthComparison));
+		result.Merge(MyGUI::CheckboxField("Cast Shadows", state.castShadows));
+		result.Merge(MyGUI::CheckboxField("Receive Shadows", state.receiveShadows));
+		if (state.surfaceOverride) {
+			state.surfaceMode = transparent ? MaterialSurfaceMode::Transparent :
+				(state.alphaClipping ? MaterialSurfaceMode::Masked : MaterialSurfaceMode::Opaque);
+			state.phase = transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
+			state.raster.depthWrite = ResolveMaterialDepthWrite(state.depthWriteMode, transparent != 0);
+		}
+		ImGui::EndDisabled();
+		ImGui::EndDisabled();
+		return result;
+	}
+}
 
 //============================================================================
 //	GraphMaterialAssetFields classMethods
@@ -36,6 +96,9 @@ bool Engine::GraphMaterialAssetFields::Refresh(const AssetDatabase& database, As
 			graphName_ = graph.name.empty() ? meta->assetPath : graph.name;
 			defaults_ = ShaderGraphParameterDefaults::Build(graph);
 			exposed_ = ShaderGraphParameterDefaults::CollectExposed(graph);
+			MaterialAsset preview;
+			ShaderGraphMaterialBuilder::ApplyRenderDefaults(graph, preview);
+			surfaceDefaults_ = preview.renderState;
 		}
 		return true;
 	}
@@ -83,6 +146,9 @@ Engine::ValueEditResult Engine::GraphMaterialAssetFields::Draw(
 		}
 		MyGUI::EndPropertyRow();
 	}
+	const auto surface = DrawSurfaceOptions(material.renderState, surfaceDefaults_, readOnly);
+	if (surface.valueChanged) ShaderGraphMaterialBuilder::ApplySurfaceBlend(material);
+	result.Merge(surface);
 	if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return result;
 	if (exposed_.empty()) ImGui::TextDisabled("公開パラメータはありません");
 	ImGui::BeginDisabled(readOnly);

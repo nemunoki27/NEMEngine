@@ -17,6 +17,9 @@ void Engine::ReadShaderGraphNodeSettings(const nlohmann::json& data, ShaderGraph
 		.value_or(settings.mathBase);
 	settings.comparison = EnumAdapter<ShaderGraphComparison>::FromString(data.value("comparison", ""))
 		.value_or(settings.comparison);
+	settings.sceneDepth = EnumAdapter<ShaderGraphSceneDepthMode>::FromString(data.value("sceneDepth", "")).value_or(settings.sceneDepth);
+	settings.screenPosition = EnumAdapter<ShaderGraphScreenPositionMode>::FromString(data.value("screenPosition", ""))
+		.value_or(settings.screenPosition);
 	settings.matrixAxis = EnumAdapter<ShaderGraphMatrixAxis>::FromString(data.value("matrixAxis", ""))
 		.value_or(settings.matrixAxis);
 	settings.normalBlend = EnumAdapter<ShaderGraphNormalBlend>::FromString(data.value("normalBlend", ""))
@@ -47,6 +50,16 @@ void Engine::ReadShaderGraphNodeSettings(const nlohmann::json& data, ShaderGraph
 	settings.degrees = data.value("degrees", settings.degrees);
 	settings.normalize = data.value("normalize", settings.normalize);
 	settings.normalMap = data.value("normalMap", settings.normalMap);
+	settings.legacyNoiseHash = data.value("legacyNoiseHash", settings.legacyNoiseHash);
+	settings.flipbookInvertX = data.value("flipbookInvertX", settings.flipbookInvertX);
+	settings.flipbookInvertY = data.value("flipbookInvertY", settings.flipbookInvertY);
+	settings.dielectricRange = data.value("dielectricRange", settings.dielectricRange);
+	settings.dielectricIndexOfRefraction = data.value("dielectricIndexOfRefraction", settings.dielectricIndexOfRefraction);
+	if (data.contains("channelMix") && data["channelMix"].is_array()) {
+		for (size_t i = 0; i < settings.channelMix.size() && i < data["channelMix"].size(); ++i) {
+			settings.channelMix[i] = Vector3::FromJson(data["channelMix"][i]);
+		}
+	}
 	if (data.contains("swizzle") && data["swizzle"].is_array()) {
 		for (size_t i = 0; i < settings.swizzle.size() && i < data["swizzle"].size(); ++i) {
 			settings.swizzle[i] = std::min(data["swizzle"][i].get<uint32_t>(), 3u);
@@ -86,6 +99,8 @@ nlohmann::json Engine::WriteShaderGraphNodeSettings(const ShaderGraphNodeSetting
 	nlohmann::json data{
 		{ "mathBase", EnumAdapter<decltype(settings.mathBase)>::ToString(settings.mathBase) },
 		{ "comparison", EnumAdapter<decltype(settings.comparison)>::ToString(settings.comparison) },
+		{ "sceneDepth", EnumAdapter<ShaderGraphSceneDepthMode>::ToString(settings.sceneDepth) },
+		{ "screenPosition", EnumAdapter<ShaderGraphScreenPositionMode>::ToString(settings.screenPosition) },
 		{ "matrixAxis", EnumAdapter<decltype(settings.matrixAxis)>::ToString(settings.matrixAxis) },
 		{ "normalBlend", EnumAdapter<decltype(settings.normalBlend)>::ToString(settings.normalBlend) },
 		{ "colorFrom", EnumAdapter<decltype(settings.colorFrom)>::ToString(settings.colorFrom) },
@@ -104,10 +119,22 @@ nlohmann::json Engine::WriteShaderGraphNodeSettings(const ShaderGraphNodeSetting
 		{ "degrees", settings.degrees },
 		{ "normalize", settings.normalize },
 		{ "normalMap", settings.normalMap },
+		{ "legacyNoiseHash", settings.legacyNoiseHash },
 		{ "matrixRows", nlohmann::json::array() },
 		{ "gradientColors", nlohmann::json::array() },
 		{ "gradientAlphas", nlohmann::json::array() },
 	};
+	const ShaderGraphNodeSettings defaults{};
+	if (settings.flipbookInvertX != defaults.flipbookInvertX) { data["flipbookInvertX"] = settings.flipbookInvertX; }
+	if (settings.flipbookInvertY != defaults.flipbookInvertY) { data["flipbookInvertY"] = settings.flipbookInvertY; }
+	if (settings.dielectricRange != defaults.dielectricRange) { data["dielectricRange"] = settings.dielectricRange; }
+	if (settings.dielectricIndexOfRefraction != defaults.dielectricIndexOfRefraction) {
+		data["dielectricIndexOfRefraction"] = settings.dielectricIndexOfRefraction;
+	}
+	if (settings.channelMix != defaults.channelMix) {
+		data["channelMix"] = nlohmann::json::array();
+		for (const Vector3& channel : settings.channelMix) { data["channelMix"].push_back(channel.ToJson()); }
+	}
 	for (const Vector4& row : settings.matrixRows) { data["matrixRows"].push_back(row.ToJson()); }
 	for (const Vector4& key : settings.gradientColors) { data["gradientColors"].push_back(key.ToJson()); }
 	for (const Vector2& key : settings.gradientAlphas) { data["gradientAlphas"].push_back(key.ToJson()); }

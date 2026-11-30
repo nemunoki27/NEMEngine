@@ -1,4 +1,6 @@
 #include "MeshBatchResources.h"
+#include <Engine/Core/World/Components/Physics/ClothComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 
 //============================================================================
@@ -224,6 +226,10 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			instance.color = Color4::White();
 			instance.subMeshDataOffset = sharedPlacement ? 0u : static_cast<uint32_t>(subMeshScratch_.size());
 			instance.subMeshCount = subMeshCountPerInstance;
+
+			if (renderer && IsProceduralMeshID(gpuMesh.assetID) && item->world->HasComponent<ClothComponent>(item->entity)) {
+				instance.flags |= kMeshInstanceFlagCloth;
+			}
 
 			// PixelShaderへ渡す描画フラグを設定
 			MeshRenderFlags renderFlags = renderer ? renderer->renderFlags : MeshRenderFlags::Default;

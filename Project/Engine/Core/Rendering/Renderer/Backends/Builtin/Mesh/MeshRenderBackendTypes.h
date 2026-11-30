@@ -35,6 +35,8 @@ namespace Engine {
 
 		MeshBatchResources* resources = nullptr;
 		const MeshGPUResource* gpuMesh = nullptr;
+		ID3D12Resource* clothVertices = nullptr;
+		uint32_t clothVertexDescriptor = UINT32_MAX;
 
 		const PipelineVariantDesc* variant = nullptr;
 		const PipelineState* pipelineState = nullptr;

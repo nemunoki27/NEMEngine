@@ -73,7 +73,7 @@ namespace NEMTests {
 					masked->shaderOverride != ditherArtifact.opaqueShaderID) {
 					return false;
 				}
-				std::string positionCode = "graphInput.screenPosition";
+				std::string positionCode = "ShaderGraphScreenPosition(graphInput, 0u)";
 				if (explicitPosition) {
 					const auto position = addNode(Engine::ShaderGraphNodeKind::ScreenPosition);
 					connect(position, dither, 1);
@@ -88,7 +88,7 @@ namespace NEMTests {
 					return false;
 				}
 				if (!compiled.Succeeded() ||
-					compiled.surfaceHLSL.find("ShaderGraphDitherThreshold((" + positionCode + ").xy)") ==
+					compiled.surfaceHLSL.find("ShaderGraphDitherThreshold((" + positionCode + ").xy * graphInput.screenSize)") ==
 						std::string::npos ||
 					compiled.surfaceHLSL.find("cell.x * 4u + cell.y") == std::string::npos ||
 					compiled.surfaceHLSL.find(" / 17.0f") == std::string::npos ||

@@ -1,4 +1,5 @@
 #include "PrimitiveRendererInspectorDrawer.h"
+#include "PrimitiveMeshShapeFields.h"
 
 //============================================================================
 //	include
@@ -44,18 +45,22 @@ void Engine::PrimitiveRendererInspectorDrawer::DrawFields(const EditorPanelConte
 
 	auto& draft = GetDraft();
 
-	// 形状の選択
-	{
-		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("形状", draft.type);
-			});
+	if (!IsPrimitiveScreen2D(draft)) {
+		ImGui::TextUnformatted("3D形状はMesh FilterとMesh Rendererで設定してください");
+		return;
 	}
-	// 描画空間、Plane/Ringのみ2D描画に切り替えられる
-	if (draft.type == PrimitiveType::Plane || draft.type == PrimitiveType::Ring) {
-		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("描画空間", draft.renderSpace);
-			});
-	}
+	DrawField(anyItemActive, [&]() {
+		ValueEditResult result{};
+		if (!MyGUI::BeginPropertyRow("形状")) return result;
+		const char* const names[] = {"Plane", "Ring"};
+		int selected = draft.type == PrimitiveType::Ring ? 1 : 0;
+		result.valueChanged = ImGui::Combo("##PrimitiveShape", &selected, names, 2);
+		result.editFinished = result.valueChanged;
+		result.anyItemActive = ImGui::IsItemActive();
+		if (result.valueChanged) draft.type = selected == 1 ? PrimitiveType::Ring : PrimitiveType::Plane;
+		MyGUI::EndPropertyRow();
+		return result;
+	});
 	// マテリアル
 	{
 		DrawField(anyItemActive, [&]() {
@@ -95,58 +100,7 @@ void Engine::PrimitiveRendererInspectorDrawer::DrawFields(const EditorPanelConte
 	ImGui::SeparatorText("形状別パラメータ");
 
 	// 形状ごとのパラメータ
-	switch (draft.type) {
-	case PrimitiveType::Plane:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector2("大きさ", draft.plane.size, { .dragSpeed = 0.01f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector2("基準点", draft.plane.pivot, { .dragSpeed = 0.01f }); });
-		DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawEnumComboField("軸", draft.plane.axis); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("分割X", draft.plane.divideX, { .minValue = 1,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("分割Y", draft.plane.divideY, { .minValue = 1,.maxValue = kMaxPrimitiveDivide }); });
-		break;
-	case PrimitiveType::CrossPlane:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector2("大きさ", draft.crossPlane.size, { .dragSpeed = 0.01f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector2("基準点", draft.crossPlane.pivot, { .dragSpeed = 0.01f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("枚数", draft.crossPlane.planeCount, { .minValue = 2,.maxValue = 8 }); });
-		break;
-	case PrimitiveType::Ring:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("外周半径", draft.ring.outerRadius, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("内周半径", draft.ring.innerRadius, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("開始角", draft.ring.startAngle, { .dragSpeed = 0.5f,.minValue = 0.0f,.maxValue = 360.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("終了角", draft.ring.endAngle, { .dragSpeed = 0.5f,.minValue = 0.0f,.maxValue = 360.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("分割数", draft.ring.divide, { .minValue = 3,.maxValue = kMaxPrimitiveDivide }); });
-		break;
-	case PrimitiveType::Cylinder:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("上面半径", draft.cylinder.topRadius, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("中心半径", draft.cylinder.centerRadius, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("下面半径", draft.cylinder.bottomRadius, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("上面の重み", draft.cylinder.topRadiusWeight, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("下面の重み", draft.cylinder.bottomRadiusWeight, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::ColorEdit("上面色", draft.cylinder.topColor); });
-		DrawField(anyItemActive, [&]() { return MyGUI::ColorEdit("中心色", draft.cylinder.centerColor); });
-		DrawField(anyItemActive, [&]() { return MyGUI::ColorEdit("底面色", draft.cylinder.bottomColor); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("高さ", draft.cylinder.height, { .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("展開角", draft.cylinder.maxAngle, { .dragSpeed = 0.5f,.minValue = 0.0f,.maxValue = 360.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("円周分割", draft.cylinder.radialDivide, { .minValue = 3,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("高さ分割", draft.cylinder.heightDivide, { .minValue = 2,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawEnumComboField("フタ", draft.cylinder.cap); });
-		DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawEnumComboField("UVモード", draft.cylinder.uvMode); });
-		break;
-	case PrimitiveType::Sphere:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("半径", draft.sphere.radius, { .dragSpeed = 0.01f,.minValue = 0.001f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("経度分割", draft.sphere.longitudeDivide, { .minValue = 3,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("緯度分割", draft.sphere.latitudeDivide, { .minValue = 2,.maxValue = kMaxPrimitiveDivide }); });
-		break;
-	case PrimitiveType::Hemisphere:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("半径", draft.hemisphere.radius, { .dragSpeed = 0.01f,.minValue = 0.001f,.maxValue = 10000.0f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("経度分割", draft.hemisphere.longitudeDivide, { .minValue = 3,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragInt("緯度分割", draft.hemisphere.latitudeDivide, { .minValue = 2,.maxValue = kMaxPrimitiveDivide }); });
-		DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawCheckboxField("底面のフタ", draft.hemisphere.bottomCap); });
-		break;
-	case PrimitiveType::Cube:
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector3("大きさ", draft.cube.size, { .dragSpeed = 0.01f }); });
-		DrawField(anyItemActive, [&]() { return MyGUI::DragVector3("基準点", draft.cube.pivot, { .dragSpeed = 0.01f }); });
-		break;
-	}
+	PrimitiveMeshShapeFields::DrawParameters(draft, [&](auto&& field) { DrawField(anyItemActive, field); });
 
 	// マテリアルのPBRパラメータをシェーダーreflection駆動で編集する
 	DrawReflectedParameters(context, draft, anyItemActive);

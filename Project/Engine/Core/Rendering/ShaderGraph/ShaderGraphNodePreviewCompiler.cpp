@@ -132,6 +132,10 @@ ShaderGraphNodePreviewCompileOutput ShaderGraphNodePreviewCompiler::Compile(cons
 		result.pixelHLSL = ShaderGraphNodePreviewSource::Build(reachable, compiler, expression, options);
 	}
 	BuildParameterBindings(reachable, compiled);
+	// ノード単体のPreviewはSurfaceの描画設定を使用しない
+	std::erase_if(compiled.parameters, [](const ShaderParameterMetadata& parameter) {
+		return parameter.shaderName == kShaderGraphSurfaceBlendParameter;
+	});
 	result.parameters = std::move(compiled.parameters);
 	result.defaultParameters = std::move(compiled.defaultParameters);
 	result.samplers = std::move(compiled.samplers);

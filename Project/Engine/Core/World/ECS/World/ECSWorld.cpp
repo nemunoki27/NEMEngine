@@ -204,12 +204,12 @@ void Engine::ECSWorld::MarkRenderDataModified(const Entity& entity) {
 	changes_.MarkRenderDataModified(entity);
 }
 
-void Engine::ECSWorld::MarkMeshColorModified(const Entity& entity) {
+void Engine::ECSWorld::MarkMeshMaterialModified(const Entity& entity) {
 
 	if (!IsAlive(entity)) {
 		return;
 	}
-	changes_.MarkMeshColorModified(entity);
+	changes_.MarkMeshMaterialModified(entity);
 }
 
 uint64_t Engine::ECSWorld::GetEntityRenderRevision(const Entity& entity) const {
@@ -217,9 +217,9 @@ uint64_t Engine::ECSWorld::GetEntityRenderRevision(const Entity& entity) const {
 	return changes_.GetEntityRenderRevision(entity);
 }
 
-uint64_t Engine::ECSWorld::GetMeshColorRevision(const Entity& entity) const {
+uint64_t Engine::ECSWorld::GetMeshMaterialRevision(const Entity& entity) const {
 
-	return changes_.GetMeshColorRevision(entity);
+	return changes_.GetMeshMaterialRevision(entity);
 }
 
 void Engine::ECSWorld::MarkTransformConsumersModified(

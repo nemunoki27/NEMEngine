@@ -81,7 +81,9 @@ std::vector<Engine::ShaderGraphCanvasCommand> Engine::ShaderGraphCanvasView::Dra
 
 				const ShaderGraphPinAddress& input = first->second.input ? first->second : second->second;
 				const ShaderGraphPinAddress& output = first->second.input ? second->second : first->second;
-				if (ed::AcceptNewItem(linkColor, appearanceEditor_.GetSettings().linkThickness)) {
+				if (ShaderGraphEditOperations::WouldCreateCycle(editSession_.GetDraft(), input.node, output.node)) {
+					ed::RejectNewItem(EditorPalette::Get("Graph.rejectedLink"), appearanceEditor_.GetSettings().linkThickness);
+				} else if (ed::AcceptNewItem(linkColor, appearanceEditor_.GetSettings().linkThickness)) {
 
 					std::erase_if(editSession_.GetDraft().links, [&](const ShaderGraphLink& link) {
 						return link.inputNode == input.node && link.inputSlot == input.slot;
@@ -148,6 +150,14 @@ std::vector<Engine::ShaderGraphCanvasCommand> Engine::ShaderGraphCanvasView::Dra
 	canvasMenu_.Draw(searchIcon);
 	ed::Resume();
 	ed::End();
+	if (const auto link = ed::GetDoubleClickedLink(); link && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
+		const Vector2 position(canvasMousePosition.x - 13.0f, canvasMousePosition.y - 6.5f);
+		const UUID redirect = ShaderGraphEditOperations::InsertRedirect(editSession_.GetDraft(), UUID{static_cast<uint64_t>(link.Get())}, position);
+		if (redirect) {
+			ed::SetNodePosition(ed::NodeId(ToNodeEditorID(redirect)), ImVec2(position.x, position.y));
+			editSession_.MarkDirty();
+		}
+	}
 	const ImGuiIO& io = ImGui::GetIO();
 	if (commandPanelFocused && !io.WantTextInput && !ImGui::IsAnyItemActive() && io.KeyCtrl) {
 		if (!io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_C, false)) {

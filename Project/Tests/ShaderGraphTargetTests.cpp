@@ -12,6 +12,7 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactBuilder.h>
 #include <Engine/Core/Rendering/Shaders/ShaderCookStorage.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterBufferBuilder.h>
+#include <Engine/Core/World/Components/Lighting/Light2DComponent.h>
 
 // c++
 #include <algorithm>
@@ -112,11 +113,10 @@ namespace NEMTests {
 		const ShaderAsset pixel = ShaderGraphArtifactBuilder::MakePixelShader("Pixel", shaderID, path, "shade", parameters);
 		const ShaderAsset compute = ShaderGraphArtifactBuilder::MakeComputeShader("Compute", shaderID, path, parameters);
 		const ShaderAsset surface =
-			ShaderGraphArtifactBuilder::MakeRayTracingShader("Surface", shaderID, path, parameters, false);
-		const ShaderAsset effect = ShaderGraphArtifactBuilder::MakeRayTracingShader("Effect", shaderID, path, parameters, true);
+			ShaderGraphArtifactBuilder::MakeRayTracingShader("Surface", shaderID, path, parameters);
 
 		// 各段階で安定IDと編集属性を引き継ぐ
-		for (const ShaderAsset* shader : {&pixel, &compute, &surface, &effect}) {
+		for (const ShaderAsset* shader : {&pixel, &compute, &surface}) {
 			if (shader->guid != shaderID || shader->parameters.size() != 2 ||
 				shader->colorParameters != std::vector<std::string>{"Tint"} || shader->parameters[0].id != parameters[0].id ||
 				!shader->parameters[0].isColor || shader->parameters[1].id != parameters[1].id ||
@@ -137,23 +137,73 @@ namespace NEMTests {
 		}
 		// ShaderTableで使うExport順を維持する
 		const std::vector<std::string> surfaceEntries{"ReflectionClosestHit", "ReflectionAnyHit"};
-		const std::vector<std::string> effectEntries{"RenderFeatureRayGeneration", "ReflectionMiss", "ReflectionClosestHit", "ReflectionAnyHit"};
-		for (const auto& [shader, entries] : {std::pair{&surface, &surfaceEntries}, std::pair{&effect, &effectEntries}}) {
-			if (shader->stages.size() != entries->size()) {
+
+		if (surface.stages.size() != surfaceEntries.size()) {
+			return false;
+		}
+		for (size_t index = 0; index < surfaceEntries.size(); ++index) {
+			if (surface.stages[index].stage != ShaderStage::Lib || surface.stages[index].profile != "lib_6_6" ||
+				surface.stages[index].entry != surfaceEntries[index]) {
 				return false;
-			}
-			for (size_t index = 0; index < entries->size(); ++index) {
-				if (shader->stages[index].stage != ShaderStage::Lib || shader->stages[index].profile != "lib_6_6" ||
-					shader->stages[index].entry != (*entries)[index]) {
-					return false;
-				}
 			}
 		}
 		return true;
 	}
 
+	// 2D Materialは頂点配置に合った描画経路を選ぶ
+	bool TestSpriteLightingTargets(const ShaderGraphCompileFixture& fixture) {
+
+		using namespace Engine;
+		Light2DComponent light;
+		light.type = Light2DType::Sprite;
+		light.spriteTexture = {73, 79};
+		light.blend = Light2DBlend::Additive;
+		light.overlap = Light2DOverlap::AlphaBlend;
+		light.renderingLayerMask = 4u;
+		light.useNormalMap = true;
+		Light2DComponent loaded;
+		from_json(nlohmann::json(light), loaded);
+		if (loaded.type != light.type || loaded.spriteTexture != light.spriteTexture || loaded.blend != light.blend ||
+			loaded.overlap != light.overlap || loaded.renderingLayerMask != light.renderingLayerMask ||
+			!loaded.useNormalMap || loaded.shape.size() != light.shape.size()) return false;
+
+		const AssetID graphID{67, 71};
+		const auto lit = CreateDefaultSurfaceShaderGraph("SharedSpriteLit", ShaderGraphTarget::Sprite, ShaderGraphLightingModel::Lit);
+		const auto unlit = CreateDefaultSurfaceShaderGraph("SharedSpriteUnlit", ShaderGraphTarget::Sprite, ShaderGraphLightingModel::Unlit);
+		const auto litSource = ShaderGraphCompiler::Compile(lit, "surface.hlsli");
+		const auto unlitSource = ShaderGraphCompiler::Compile(unlit, "surface.hlsli");
+		if (!litSource.Succeeded() || !unlitSource.Succeeded() ||
+			litSource.surfaceHLSL.find("#define NEM_SHADER_GRAPH_SPRITE_LIT") == std::string::npos ||
+			unlitSource.surfaceHLSL.find("#define NEM_SHADER_GRAPH_SPRITE_LIT") != std::string::npos) return false;
+
+		const auto references = ShaderGraphArtifactCache::DescribeReferences(lit, graphID);
+		auto material = ShaderGraphArtifactCache::CreateMaterial(lit, graphID);
+		ShaderGraphArtifactCache::ApplyToMaterial(references, material);
+		MaterialAsset restored;
+		if (!FromJson(ToJson(material), restored)) return false;
+		for (const auto kind : {MaterialPassKind::Draw, MaterialPassKind::ScreenSpaceOutlineMask,
+			MaterialPassKind::ScreenSpaceOutlineCoverageMask}) {
+			const auto* sprite = FindPass(restored, kind, MaterialPassTarget::Sprite);
+			const auto* primitive = FindPass(restored, kind, MaterialPassTarget::Primitive2D);
+			if (!sprite || !primitive || !sprite->pipeline || !primitive->pipeline ||
+				sprite->pipeline == primitive->pipeline || sprite->shaderOverride == primitive->shaderOverride) return false;
+		}
+
+		auto sprite = lit;
+		sprite.vertexOutputNode = Engine::UUID::New();
+		sprite.nodes.emplace_back(ShaderGraphNode{.id = sprite.vertexOutputNode, .kind = ShaderGraphNodeKind::VertexOutput});
+		auto primitive = sprite;
+		primitive.target = ShaderGraphTarget::Primitive2D;
+		return fixture.WriteGeneratedGraph(sprite, "SpriteLit") &&
+			fixture.CompileRasterShaders("SpriteLit", ShaderGraphTarget::Sprite) &&
+			fixture.WriteGeneratedGraph(primitive, "Primitive2DLit") &&
+			fixture.CompileRasterShaders("Primitive2DLit", ShaderGraphTarget::Primitive2D);
+	}
+
 	// 描画対象ごとのShaderと保存値を確認する
 	bool TestShaderGraphRasterTargets(const ShaderGraphCompileFixture& fixture) {
+
+		if (!TestSpriteLightingTargets(fixture)) return false;
 
 		constexpr std::array targetIncludes{
 			std::pair{Engine::ShaderGraphTarget::Primitive3D, "Builtin/Primitive/primitive.hlsli"},

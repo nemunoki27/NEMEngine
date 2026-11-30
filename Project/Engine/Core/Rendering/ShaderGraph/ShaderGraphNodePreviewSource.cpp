@@ -46,6 +46,8 @@ std::string Engine::ShaderGraphNodePreviewSource::Build(const ShaderGraphAsset& 
 		"\tgraphInput.particleLifetime = 1.0f;\n"
 		"\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n";
 	source += ShaderGraphStageSource::BuildFrameInputAssignments();
+	source += "\tgraphInput.viewport = float4(0.0f, 0.0f, previewSettings.zz);\n"
+		"\tgraphInput.screenSize = previewSettings.zz;\n";
 	source += ShaderGraphStageSource::BuildObjectInputAssignments(
 		"float4x4(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)", "float3(-1,-1,-1)", "float3(1,1,1)");
 	source += "\tgraphInput.isFrontFace = true;\n";

@@ -7,6 +7,8 @@
 
 // c++
 #include <filesystem>
+#include <memory>
+#include <utility>
 
 namespace Engine {
 
@@ -59,6 +61,21 @@ namespace Engine {
 		RenderPipelineAsset outlinePipeline{};		// 輪郭Pipelineの構成
 		RenderPipelineAsset computePipeline{};		// Compute Pipelineの構成
 		RenderPipelineAsset rayTracingPipeline{};	// DXR Pipelineの構成
+		ShaderGraphTarget target = ShaderGraphTarget::Mesh;
+		std::unique_ptr<ShaderGraphArtifact> alternate2D;
+
+		template<typename Fn>
+		void ForEachTarget(Fn&& fn) {
+			fn(*this);
+			if (alternate2D) fn(*alternate2D);
+		}
+
+		template<typename Fn>
+		void ForEachTarget(Fn&& fn) const {
+			fn(*this);
+			if (alternate2D) fn(std::as_const(*alternate2D));
+		}
+
 		ShaderGraphCompileOutput compileOutput{};	// 解析とShader生成の結果
 	};
 
@@ -90,5 +107,10 @@ namespace Engine {
 		// GPU粒子用のPixel Shaderを同じ派生規則で参照する
 		static AssetID MakeParticleGPUShaderID(AssetID graphID);
 		static AssetID MakeTransparentPipelineID(AssetID graphID, ShaderGraphTarget target);
+
+	private:
+		static bool CompileTarget(const ShaderGraphAsset& graph, AssetID graphID, ShaderGraphArtifact& outArtifact,
+			AssetDatabase* database, std::vector<ShaderGraphDiagnostic>* diagnostics, bool includeEditorPicking);
+		static ShaderGraphArtifact DescribeTarget(const ShaderGraphAsset& graph, AssetID graphID);
 	};
 }

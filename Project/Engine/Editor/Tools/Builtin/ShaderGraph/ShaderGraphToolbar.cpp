@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include "ShaderGraphEditSession.h"
+#include "ShaderGraphEnumWidget.h"
 #include <Engine/Editor/Tools/Core/EditorToolContext.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
@@ -33,7 +34,8 @@ void Engine::ShaderGraphToolbar::Draw(
 
 		MyGUI::EnumCombo("作成種類", creation_.domain);
 		if (creation_.domain == ShaderGraphDomain::Surface) {
-			MyGUI::EnumCombo("作成対象", creation_.target);
+			ShaderGraphWidgets::SurfaceTargetCombo("作成対象", creation_.target);
+			if (IsShaderGraph3DTarget(creation_.target) || IsShaderGraphSpriteTarget(creation_.target)) MyGUI::EnumCombo("ライティング", creation_.lighting);
 		}
 	}
 	const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;

@@ -329,6 +329,7 @@ namespace NEMTests {
 		{
 			using namespace Engine;
 			PrimitiveRendererComponent primitive;
+			primitive.renderSpace = PrimitiveRenderSpace::World3D;
 			const auto bounded = [&] { return RenderColorPrecisionPolicy::HasBoundedPrimitiveColors(primitive); };
 			if (!bounded()) return false;
 			primitive.type = PrimitiveType::Cylinder;

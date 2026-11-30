@@ -9,6 +9,7 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Assets/AssetTypes.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Scripting/Managed/Diagnostics/ManagedScriptExceptionStore.h>
@@ -144,7 +145,8 @@ namespace Engine {
 		if (!context || !context->assetDatabase || !resolvedID) {
 			return 0;
 		}
-		return context->assetDatabase->Find(resolvedID) != nullptr ? 1 : 0;
+		return context->assetDatabase->Find(resolvedID) ||
+			(context->renderAssetLibrary && context->renderAssetLibrary->IsMaterialInstance(resolvedID)) ? 1 : 0;
 	}
 
 	int32_t ManagedScriptRuntime::CopyAssetDisplayNameCallback(ManagedAssetGUID assetID, char* buffer, int32_t capacity) {
@@ -155,6 +157,8 @@ namespace Engine {
 		if (context && context->assetDatabase && resolvedID && context->assetDatabase->Find(resolvedID)) {
 			// 表示名はasset pathのstemつまり拡張子なしファイル名で、path自体はC#へ渡さない
 			name = context->assetDatabase->ResolveFullPath(resolvedID).stem().string();
+		} else if (context && context->renderAssetLibrary && context->renderAssetLibrary->IsMaterialInstance(resolvedID)) {
+			if (const auto* material = context->renderAssetLibrary->LoadMaterial(resolvedID)) name = material->name;
 		}
 		return CopyStringToBuffer(name, buffer, capacity);
 	}

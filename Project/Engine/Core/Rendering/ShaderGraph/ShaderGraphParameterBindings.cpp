@@ -47,6 +47,15 @@ namespace Engine::ShaderGraphStageSource {
 				.componentCount = 1,
 			});
 		}
+		if (UsesShaderGraphSurfaceBlend(graph)) {
+			output.parameters.emplace_back(ShaderParameterMetadata{
+				.shaderName = std::string(kShaderGraphSurfaceBlendParameter),
+				.id = MaterialParameterID::FromName(kShaderGraphSurfaceBlendParameter),
+				.exposed = false,
+				.valueType = D3D_SVT_UINT,
+				.componentCount = 1,
+			});
+		}
 		// 展開後の初期値を生成Materialへ渡す
 		output.defaultParameters = ShaderGraphParameterDefaults::Build(graph);
 	}

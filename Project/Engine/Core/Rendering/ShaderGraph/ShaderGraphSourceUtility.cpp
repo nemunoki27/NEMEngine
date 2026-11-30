@@ -7,6 +7,8 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/HashUtility.h>
 
 // c++
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <iomanip>
 #include <sstream>
@@ -57,6 +59,19 @@ namespace Engine::ShaderGraphSourceUtility {
 	bool IsNumeric(ShaderGraphValueType type) {
 
 		return ComponentCount(type) > 0;
+	}
+
+	ShaderGraphValueType ResolveDynamicVectorType(std::span<const ShaderGraphExpression> values) {
+
+		uint32_t width = 5;
+		for (const auto& value : values) {
+			const uint32_t components = ComponentCount(value.type);
+			if (components == 0) return ShaderGraphValueType::Invalid;
+			if (1 < components) width = (std::min)(width, components);
+		}
+		constexpr std::array types{ShaderGraphValueType::Float, ShaderGraphValueType::Float2,
+			ShaderGraphValueType::Float3, ShaderGraphValueType::Float4};
+		return types[width == 5 ? 0 : width - 1];
 	}
 
 	// HLSLの型名を取得する

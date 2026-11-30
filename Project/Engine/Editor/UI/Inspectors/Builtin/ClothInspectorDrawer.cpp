@@ -27,10 +27,10 @@ void ClothInspectorDrawer::ApplyPreview(ECSWorld& world, const Entity& entity, c
 
 void ClothInspectorDrawer::DrawFields(const EditorPanelContext& context, ECSWorld& world, const Entity& entity, bool& active) {
 
-	const auto* renderer = world.TryGetComponent<PrimitiveRendererComponent>(entity);
-	if (!IsClothPlane(renderer)) {
+	const auto* renderer = FindClothShape(world, entity);
+	if (!renderer) {
 		ImGui::PushStyleColor(ImGuiCol_Text, Engine::EditorPalette::Get("Panels.warning"));
-		MyGUI::Text("PrimitiveRendererで3DPlaneを設定してください");
+		MyGUI::Text("Mesh FilterとMesh RendererでPlaneを設定してください");
 		ImGui::PopStyleColor();
 		return;
 	}

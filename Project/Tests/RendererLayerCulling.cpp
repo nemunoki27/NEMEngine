@@ -33,7 +33,7 @@ namespace NEMTests {
 		const Entity entity = world.CreateEntity();
 		world.AddComponent<SceneObjectComponent>(entity);
 		world.AddComponent<MeshRendererComponent>(entity);
-		world.AddComponent<PrimitiveRendererComponent>(entity);
+		world.AddComponent<PrimitiveRendererComponent>(entity).renderSpace = PrimitiveRenderSpace::World3D;
 		world.AddComponent<SpriteRendererComponent>(entity);
 		world.AddComponent<TextRendererComponent>(entity);
 		world.AddComponent<LineRendererComponent>(entity);

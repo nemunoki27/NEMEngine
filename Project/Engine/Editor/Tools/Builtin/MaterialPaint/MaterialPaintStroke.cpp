@@ -12,7 +12,7 @@
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
@@ -87,7 +87,10 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 		const auto* mesh = world.TryGetComponent<MeshRendererComponent>(object);
 		const auto* primitive = world.TryGetComponent<PrimitiveRendererComponent>(object);
 		if (!transform || (!mesh && !primitive) || (mesh && primitive) || world.HasComponent<SkinnedAnimationComponent>(object)) continue;
-		if ((mesh && (!mesh->visible || !mesh->mesh)) || (primitive && (!primitive->visible || IsPrimitiveScreen2D(*primitive)))) continue;
+		const AssetID meshAsset = mesh ? ResolveMeshAsset(world, object, *mesh) : AssetID{};
+		if ((mesh && (!mesh->visible || !meshAsset)) || (primitive && (!primitive->visible || IsPrimitiveScreen2D(*primitive)))) continue;
+		const auto* filter = mesh ? world.TryGetComponent<MeshFilterComponent>(object) : nullptr;
+		const PrimitiveMeshShape* shape = filter && filter->procedural ? &filter->shape : primitive;
 
 		PaintTarget target;
 		target.edit.object = world.GetUUID(object);
@@ -112,7 +115,7 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 		}
 		if (std::none_of(target.allowed.begin(), target.allowed.end(), [](bool value) { return value; })) continue;
 		bool preparing = false;
-		target.atlas = ResolveMaterialPaintAtlas(db, mesh ? mesh->mesh : AssetID{}, primitive, paint.atlas, diagnostic_, &preparing);
+		target.atlas = ResolveMaterialPaintAtlas(db, meshAsset, shape, paint.atlas, diagnostic_, &preparing);
 		if (preparing) { pendingPress_ = preparingStroke_ = true; return; }
 		if (!target.atlas) continue;
 		target.worldBatches.reserve(target.atlas->batches.size());

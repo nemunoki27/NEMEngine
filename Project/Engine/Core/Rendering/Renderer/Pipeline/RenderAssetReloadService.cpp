@@ -35,44 +35,9 @@ RenderAssetReloadService::RenderAssetReloadService(RenderAssetLibrary& renderAss
 
 void RenderAssetReloadService::ReloadMaterial(AssetID materialAssetID) {
 
-	AssetID oldPipeline{};
-	AssetID oldShader{};
-	if (const MaterialAsset* oldMaterial =
-		renderAssetLibrary_.LoadMaterial(materialAssetID)) {
-
-		if (const MaterialPassBinding* oldPass =
-			FindPass(*oldMaterial, MaterialPassKind::RayTracing)) {
-
-			oldPipeline = oldPass->pipeline;
-			oldShader = oldPass->shaderOverride;
-		}
-	}
-
-	// Materialが参照する旧/新DXR構成だけを無効化し、無関係なState Objectを保持する
+	// Material値とPassの参照だけを再読込する
 	renderAssetLibrary_.InvalidateMaterial(materialAssetID);
 	materialRenderStateCache_.erase(materialAssetID);
-	if (oldPipeline) {
-		raytracingPipelineStateCache_.InvalidateByPipelineAsset(oldPipeline);
-	}
-	if (oldShader) {
-		raytracingPipelineStateCache_.InvalidateByShaderAsset(oldShader);
-	}
-	if (const MaterialAsset* newMaterial =
-		renderAssetLibrary_.LoadMaterial(materialAssetID)) {
-
-		if (const MaterialPassBinding* newPass =
-			FindPass(*newMaterial, MaterialPassKind::RayTracing)) {
-
-			if (newPass->pipeline) {
-				raytracingPipelineStateCache_.InvalidateByPipelineAsset(
-					newPass->pipeline);
-			}
-			if (newPass->shaderOverride) {
-				raytracingPipelineStateCache_.InvalidateByShaderAsset(
-					newPass->shaderOverride);
-			}
-		}
-	}
 	RenderFeatureProfileService::GetInstance().ClearReflection(
 		materialAssetID);
 }
@@ -227,51 +192,25 @@ void RenderAssetReloadService::ReloadAsset(AssetDatabase& assetDatabase, AssetID
 
 				continue;
 			}
-			const std::array shaderIDs{
-				artifact.opaqueShaderID,
-				artifact.transparentShaderID,
-				artifact.particleGPUShaderID,
-				artifact.depthShaderID,
-				artifact.pickingShaderID,
-				artifact.outlineShaderID,
-				artifact.computeShaderID,
-				artifact.rayTracingShaderID,
-			};
-			for (AssetID shaderID : shaderIDs) {
-				if (shaderID) {
-					pipelineStateCache_.InvalidateByShaderAsset(shaderID);
-					raytracingPipelineStateCache_.InvalidateByShaderAsset(shaderID);
+			artifact.ForEachTarget([&](auto& target) {
+				const std::array shaderIDs{
+					target.opaqueShaderID,
+					target.transparentShaderID,
+					target.particleGPUShaderID,
+					target.depthShaderID,
+					target.pickingShaderID,
+					target.outlineShaderID,
+					target.computeShaderID,
+					target.rayTracingShaderID,
+				};
+				for (AssetID shaderID : shaderIDs) {
+					if (shaderID) {
+						pipelineStateCache_.InvalidateByShaderAsset(shaderID);
+						raytracingPipelineStateCache_.InvalidateByShaderAsset(shaderID);
+					}
 				}
-			}
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.opaqueShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.transparentShader));
-			renderAssetLibrary_.RegisterDerivedShader(std::move(artifact.particleGPUShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.depthShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.pickingShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.outlineShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.computeShader));
-			renderAssetLibrary_.RegisterDerivedShader(
-				std::move(artifact.rayTracingShader));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.opaquePipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.transparentPipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.depthPipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.pickingPipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.outlinePipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.computePipeline));
-			renderAssetLibrary_.RegisterDerivedPipeline(
-				std::move(artifact.rayTracingPipeline));
+			});
+			renderAssetLibrary_.RegisterCompiledShaderGraph(graphID, graph, std::move(artifact));
 		}
 
 		for (AssetID referencer : referencers) {
@@ -336,10 +275,9 @@ bool RenderAssetReloadService::ApplyMaterialRenderStates(RenderSceneBatch& rende
 		const BlendMode previousBlendMode = item.blendMode;
 		const MaterialRenderState& state = found->second;
 		if (state.overridesRenderer) {
-			if (!item.surfaceModeOverridden) {
-				item.surfaceMode = state.surfaceMode;
-			}
+			item.surfaceMode = state.surfaceMode;
 			item.blendMode = state.blendMode;
+			if (state.allowSurfaceOverride && state.surfaceOverride) item.renderSettings = state.raster;
 			item.castShadows = state.castShadows;
 			item.receiveShadows = state.receiveShadows;
 		}

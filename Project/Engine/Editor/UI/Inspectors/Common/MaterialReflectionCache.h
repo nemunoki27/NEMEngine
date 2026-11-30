@@ -6,8 +6,9 @@
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 
 // c++
-#include <memory>
 #include <cstdint>
+#include <memory>
+#include <unordered_map>
 
 namespace Engine {
 
@@ -34,8 +35,8 @@ namespace Engine {
 
 		//--------- accessor -----------------------------------------------------
 
-		const MaterialAsset& GetMaterial() const { return cachedMaterial_; }
-		const std::vector<MaterialParameterID>* GetGraphParameters() const { return hasGraphParameters_ ? &graphParameters_ : nullptr; }
+		const MaterialAsset& GetMaterial() const;
+		const std::vector<MaterialParameterID>* GetGraphParameters() const;
 	private:
 		//========================================================================
 		//	private Methods
@@ -46,12 +47,18 @@ namespace Engine {
 		// 同じIDでも索引の切替と内容更新を区別する
 		std::weak_ptr<const uint8_t> cachedDatabaseLifetime_;
 		uint64_t cachedDatabaseRevision_ = 0;
-		uint64_t cachedMaterialRevision_ = 0;
-		AssetID cachedMaterialID_{};
-		MaterialAsset cachedMaterial_{};
-		std::vector<MaterialParameterID> graphParameters_;
-		uint64_t graphRevision_ = 0;
-		bool hasGraphParameters_ = false;
-		bool cachedMaterialValid_ = false;
+		struct Entry {
+
+			MaterialAsset material{};
+			std::vector<MaterialParameterID> graphParameters;
+			uint64_t materialRevision = 0;
+			uint64_t graphRevision = 0;
+			std::weak_ptr<const uint64_t> materialLibraryRevision;
+			bool variant = false;
+			bool hasGraphParameters = false;
+			bool valid = false;
+		};
+		std::unordered_map<AssetID, Entry> entries_;
+		const Entry* current_ = nullptr;
 	};
 }

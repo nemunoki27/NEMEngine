@@ -29,7 +29,7 @@ namespace Engine::ShaderGraphStageSource {
 		} else {
 			source += BuildSphereBoundsAssignments("geometryBounds.xyz", "geometryBounds.w", "graphInput.objectToWorld");
 		}
-		source += "\tgraphInput.worldPosition = ShaderGraphWorldPositionFromPixel(input.position, graphInput);\n"
+		source += "\tgraphInput.worldPosition = ShaderGraphWorldPositionFromPixel(SceneRasterPositionToForward(input.position, shaderGraphReversedDepth), graphInput);\n"
 			"\tgraphInput.objectPosition = mul(float4(graphInput.worldPosition, 1.0f), graphInput.worldToObject).xyz;\n"
 			"\tgraphInput.objectNormal = float3(0.0f, 0.0f, -1.0f);\n"
 			"\tgraphInput.objectTangent = float3(1.0f, 0.0f, 0.0f);\n"
@@ -63,7 +63,7 @@ namespace Engine::ShaderGraphStageSource {
 				"\tif (geometryMode == 2.0f) { boundsCenter = 0.0f.xxx; boundsRadius = length(float2(max(max(abs(geometry.shapeParams0.x), abs(geometry.shapeParams0.y)), abs(geometry.shapeParams0.z)), abs(geometry.shapeParams0.w) * 0.5f)); }\n";
 			source += BuildSphereBoundsAssignments("boundsCenter", "boundsRadius", "geometry.worldMatrix");
 		}
-		source += "\tgraphInput.worldPosition = ShaderGraphWorldPositionFromPixel(input.position, graphInput);\n"
+		source += "\tgraphInput.worldPosition = ShaderGraphWorldPositionFromPixel(SceneRasterPositionToForward(input.position, shaderGraphReversedDepth), graphInput);\n"
 			"\tgraphInput.objectPosition = mul(float4(graphInput.worldPosition, 1.0f), graphInput.worldToObject).xyz;\n"
 			"\tfloat3 dpdx = ddx(graphInput.worldPosition);\n"
 			"\tfloat3 dpdy = ddy(graphInput.worldPosition);\n"
@@ -140,6 +140,9 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tsurface.emissive = graph.emissive;\n"
 					  "\tsurface.motion = ComputeGBufferMotion(input.currentClipPosition, input.previousClipPosition);\n"
 					  "\tsurface.flags = BuildMaterialFlags(input.flags);\n"
+					  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
+					  "\tsurface.flags &= ~kMaterialFlagLighting;\n"
+					  "#endif\n"
 					  "\tif (HasMaterialPaint(input.flags)) {\n"
 					  "\t\tfloat2 paintUV=ResolvePrimitivePixelUV(input.texcoord,input.uvCoordinates,input.ringParams,input.uvBasis);\n"
 					  "\t\tPaintFootprint footprint={ddx(input.worldPos),ddy(input.worldPos),0};\n"
@@ -156,6 +159,10 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tShaderGraphSurface graph = EvaluatePrimitiveShaderGraph(input, isFrontFace);\n"
 					  "\tfloat alpha = graph.baseColor.a * graph.opacity;\n"
 					  "\tclip(alpha - graph.alphaClip);\n"
+					  "TransparentPSOutput output;\n"
+					  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
+					  "\toutput.color = ApplyTransparentFog(float4(graph.baseColor.rgb, alpha), input.position);\n"
+					  "#else\n"
 					  "\tfloat3 V = normalize(cameraPosition - input.worldPos);\n"
 					  "\tfloat3 F0 = lerp(0.04f.xxx, graph.baseColor.rgb, graph.metallic);\n"
 					  "\tfloat3 lighting = 0.0f.xxx;\n"
@@ -170,9 +177,10 @@ namespace Engine::ShaderGraphStageSource {
 					  "input.worldPos, graph.normal, V, graph.baseColor.rgb, graph.metallic, graph.roughness, F0, 1.0f - graph.transmission); }\n"
 					  "\tfloat3 ambient = ((input.flags & MESH_INSTANCE_FLAG_RECEIVE_IBL) != 0u) ? 0.03f * graph.baseColor.rgb "
 					  "* graph.ambientOcclusion : 0.0f.xxx;\n"
-					  "\tTransparentPSOutput output;\n"
 					  "\toutput.color = ApplyTransparentFog(float4(lighting + ambient * (1.0f - graph.transmission) + graph.emissive, alpha), input.position);\n"
 					  "\tif (graph.refraction) output.color = ApplyGlassRefraction(output.color, graph, input.position.xy, input.worldPos);\n"
+					  "#endif\n"
+					  "\toutput.color = EncodeShaderGraphBlend(output.color, nemSurfaceBlendMode);\n"
 					  "\treturn output;\n"
 					  "}\n";
 		}
@@ -198,6 +206,11 @@ namespace Engine::ShaderGraphStageSource {
 			source += "StructuredBuffer<PSInstance> gPSInstances : register(t2);\n";
 		}
 		source += "#include \"" + std::string(surfaceIncludeFile) + "\"\n\n";
+		if (!text) {
+			source += "#if defined(NEM_SHADER_GRAPH_SPRITE_LIT)\n"
+				"#include \"Builtin/Common/spriteLighting.hlsli\"\n"
+				"#endif\n";
+		}
 		source += context.BuildMaterialConstantBuffer();
 		source += "\n" + context.BuildMaterialParameterGetter();
 		if (text) {
@@ -240,6 +253,12 @@ namespace Engine::ShaderGraphStageSource {
 		source += "\tclip(alpha - max(graph.alphaClip, 1.0f / 255.0f));\n"
 				  "\tPSOutput output;\n"
 				  "\toutput.color = float4(graph.baseColor.rgb, alpha);\n";
+		if (!text) {
+			source += "#if defined(NEM_SHADER_GRAPH_SPRITE_LIT)\n"
+				"\toutput.color.rgb = EvaluateSpriteLighting(output.color.rgb, graphInput.worldPosition, graph.normal,\n"
+				"\t\tgraphInput.tangentToWorld, graph.spriteMask, gSampler);\n"
+				"#endif\n";
+		}
 		if (sprite) {
 			source += "\toutput.color = ApplyShineHighlight(output.color, input.texcoord, instance.shine);\n";
 		} else if (!text) {
@@ -248,6 +267,7 @@ namespace Engine::ShaderGraphStageSource {
 			source += "\toutput.color = ApplyShineHighlight(output.color, input.layoutTexcoord, instance.shine);\n"
 					  "\toutput.color = ApplyTransparentFog(output.color, input.position);\n";
 		}
+		if (!text) source += "\toutput.color = EncodeShaderGraphBlend(output.color, nemSurfaceBlendMode);\n";
 		source += "\treturn output;\n"
 				  "}\n";
 		return source;

@@ -19,7 +19,7 @@ namespace Engine {
 	struct PrimitiveCylinderParams;
 	struct PrimitiveHemisphereParams;
 	struct PrimitivePlaneParams;
-	struct PrimitiveRendererComponent;
+	struct PrimitiveMeshShape;
 	struct PrimitiveRingParams;
 	struct PrimitiveSphereParams;
 
@@ -64,13 +64,13 @@ namespace Engine {
 		//========================================================================
 
 		// componentのtypeに応じて形状を生成する
-		static void Generate(const PrimitiveRendererComponent& renderer, PrimitiveMeshData& out);
+		static void Generate(const PrimitiveMeshShape& renderer, PrimitiveMeshData& out);
 
 		// 形状とパラメータからジオメトリの一意性を表すハッシュを求める
-		static uint64_t ComputeHash(const PrimitiveRendererComponent& renderer);
+		static uint64_t ComputeHash(const PrimitiveMeshShape& renderer);
 
 		// 形状生成へ使う値を正規化したcacheキーを求める
-		static PrimitiveGeometryKey ComputeKey(const PrimitiveRendererComponent& renderer);
+		static PrimitiveGeometryKey ComputeKey(const PrimitiveMeshShape& renderer);
 
 		// cacheキーのハッシュを求める
 		static uint64_t ComputeHash(const PrimitiveGeometryKey& key);

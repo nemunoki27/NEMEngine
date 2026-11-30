@@ -11,7 +11,7 @@
 #include <Engine/Core/World/Components/Physics/ClothComponent.h>
 #include <Engine/Core/World/Components/Physics/CollisionComponent.h>
 #include <Engine/Core/World/Components/Physics/ParticleFieldComponents.h>
-#include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Systems/Physics/ClothSystem.h>
 
@@ -28,7 +28,10 @@ namespace {
 
 		const auto owner = world.CreateEntity();
 		world.AddComponent<TransformComponent>(owner);
-		auto& plane = world.AddComponent<PrimitiveRendererComponent>(owner).plane;
+		auto& filter = world.AddComponent<MeshFilterComponent>(owner);
+		filter.procedural = true;
+		world.AddComponent<MeshRendererComponent>(owner);
+		auto& plane = world.GetComponent<MeshFilterComponent>(owner).shape.plane;
 		plane.axis = PrimitivePlaneAxis::XY;
 		plane.size = {2.2f, 1.6f};
 		plane.divideX = nx;

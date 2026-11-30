@@ -4,6 +4,16 @@ namespace NEMEngine;
 // マテリアルの color を C# から get/set する。パラメータ名は color→baseColor→albedo の順で自動解決する。
 public sealed partial class MeshRenderer {
 
+	private RendererMaterialAccess materialAccess => new(native, RendererMaterialTarget.Mesh, 1);
+	private RendererMaterialAccess materialArrayAccess => new(native, RendererMaterialTarget.Mesh, Math.Max(GetSubMeshes().Count, 1));
+	public Material? sharedMaterial { get => materialAccess.Read(0, false); set => materialAccess.Write(0, value); }
+	public Material? material { get => materialAccess.Read(0, true); set => materialAccess.Write(0, value); }
+	public Material?[] sharedMaterials { get => materialArrayAccess.ReadAll(false); set => materialArrayAccess.WriteAll(value); }
+	public Material?[] materials { get => materialArrayAccess.ReadAll(true); set => materialArrayAccess.WriteAll(value); }
+	public void SetPropertyBlock(MaterialPropertyBlock? block, int materialIndex = -1) => materialAccess.WriteBlock(block, materialIndex);
+	public void GetPropertyBlock(MaterialPropertyBlock block, int materialIndex = -1) => materialAccess.ReadBlock(block, materialIndex);
+
+
     // subMeshIndex -1は全サブメッシュへ同じ値を設定する
     public MaterialInstance MaterialInstance =>
         new(gameObject, RendererMaterialTarget.Mesh);

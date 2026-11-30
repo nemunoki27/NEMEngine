@@ -55,7 +55,7 @@ namespace Engine {
 			uint64_t batchKey = 0;
 			uint64_t renderRevision = 0;
 			uint64_t resetRevision = 0;
-			uint64_t colorRevision = 0;
+			uint64_t materialParameterRevision = 0;
 			uint32_t subMeshIndex = kAllMeshSubMeshes;
 			uint32_t subMeshGroupIndex = UINT32_MAX;
 			MaterialSurfaceMode surfaceMode = MaterialSurfaceMode::Opaque;

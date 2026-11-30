@@ -56,7 +56,7 @@ namespace {
 		using namespace Engine;
 		ECSWorld world(ECSWorldKind::Runtime);
 		const Entity entity = SceneAuthoring::CreateGameObject(world, "RendererSettings");
-		world.AddComponent<PrimitiveRendererComponent>(entity);
+		world.AddComponent<PrimitiveRendererComponent>(entity).renderSpace = PrimitiveRenderSpace::World3D;
 		RenderExtractorRegistry extractors;
 		extractors.Register(std::make_unique<PrimitiveRenderItemExtractor>());
 		RenderSceneBatch batch;
@@ -100,7 +100,7 @@ namespace {
 		};
 		ECSWorld world(ECSWorldKind::Runtime);
 		const Entity entity = SceneAuthoring::CreateGameObject(world, "Flipbook");
-		world.AddComponent<PrimitiveRendererComponent>(entity);
+		world.AddComponent<PrimitiveRendererComponent>(entity).renderSpace = PrimitiveRenderSpace::World3D;
 		world.AddComponent<UVTransformComponent>(entity);
 		world.AddComponent<FlipbookAnimationComponent>(entity);
 		world.AddComponent<TimeScaleComponent>(entity);
@@ -374,11 +374,11 @@ namespace NEMTests {
 		rainCache.Capture(batch, items, mesh);
 		stageCache.Capture(batch, stageItems, mesh);
 		const uint64_t renderRevision = world.GetRenderDataRevision();
-		world.MarkMeshColorModified(rain);
-		const uint64_t colorRevision = world.GetMeshColorRevision(rain);
-		world.MarkMeshColorModified(rain);
-		if (world.GetRenderDataRevision() != renderRevision || world.GetMeshColorRevision(rain) <= colorRevision ||
-			world.GetMeshColorRevision(stage) != 0 || !rainCache.Matches(batch, items, mesh) ||
+		world.MarkMeshMaterialModified(rain);
+		const uint64_t materialParameterRevision = world.GetMeshMaterialRevision(rain);
+		world.MarkMeshMaterialModified(rain);
+		if (world.GetRenderDataRevision() != renderRevision || world.GetMeshMaterialRevision(rain) <= materialParameterRevision ||
+			world.GetMeshMaterialRevision(stage) != 0 || !rainCache.Matches(batch, items, mesh) ||
 			!stageCache.Matches(batch, stageItems, mesh)) {
 			return false;
 		}
@@ -422,15 +422,29 @@ namespace NEMTests {
 		++mesh.reloadGeneration;
 		if (rainCache.Matches(batch, items, mesh)) { return false; }
 		--mesh.reloadGeneration;
-		// 色だけの更新もRaytracingが参照する内容世代へ伝える
-		batch.SetMaterialSource(world.GetMeshColorRevision());
+		// 値だけの更新もRaytracingが参照する内容世代へ伝える
+		batch.SetMaterialSource(world.GetMeshMaterialRevision());
 		const uint64_t contents = batch.GetSourceRevision();
-		world.MarkMeshColorModified(rain);
-		batch.SetMaterialSource(world.GetMeshColorRevision());
+		world.MarkMeshMaterialModified(rain);
+		batch.SetMaterialSource(world.GetMeshMaterialRevision());
 		if (batch.GetSourceRevision() == contents) { return false; }
 		const uint64_t unchanged = batch.GetSourceRevision();
-		batch.SetMaterialSource(world.GetMeshColorRevision());
+		batch.SetMaterialSource(world.GetMeshMaterialRevision());
 		if (batch.GetSourceRevision() != unchanged) { return false; }
+		// スロットの値変更と形状側の変更を区別する
+		world.AddComponent<MeshRendererComponent>(other);
+		SubMeshMaterial slot;
+		SetMeshSubMeshes(world, other, std::span(&slot, 1));
+		const auto layoutRevision = world.GetEntityRenderRevision(other);
+		slot.materialInstance.Set(MaterialParameterIDs::Roughness, MaterialParameterNames::Roughness,
+			MaterialParameterSemantic::Roughness, {0.25f});
+		if (!SetMeshSubMesh(world, other, 0, slot) || world.GetEntityRenderRevision(other) != layoutRevision ||
+			world.GetMeshMaterialRevision(other) == 0) return false;
+		const auto valueRevision = world.GetMeshMaterialRevision(other);
+		if (!SetMeshSubMesh(world, other, 0, slot) || world.GetMeshMaterialRevision(other) != valueRevision) return false;
+		slot.materialInstance.Set(MaterialParameterIDs::BaseColorTexture, MaterialParameterNames::BaseColorTexture,
+			MaterialParameterSemantic::BaseColorTexture, {AssetID::New()});
+		if (!SetMeshSubMesh(world, other, 0, slot) || world.GetEntityRenderRevision(other) == layoutRevision) return false;
 		// 解除後は古い構成を使わず再登録する
 		rainCache.Clear();
 		if (rainCache.Matches(batch, items, mesh)) return false;
@@ -438,6 +452,6 @@ namespace NEMTests {
 		if (!rainCache.Matches(batch, items, mesh)) return false;
 		world.DestroyEntity(rain);
 		world.FlushPendingDestroyEntities();
-		return world.GetMeshColorRevision(rain) == 0 && world.GetEntityRenderRevision(rain) == 0;
+		return world.GetMeshMaterialRevision(rain) == 0 && world.GetEntityRenderRevision(rain) == 0;
 	}
 }

@@ -70,7 +70,7 @@ namespace Engine {
 		// メッシュアセットからサブメッシュ名キャッシュを更新する
 		void RefreshSubMeshLayoutCache(AssetDatabase* assetDatabase, AssetID meshAssetID);
 		// ドラフトのサブメッシュリストをワールドの内容と同期する
-		void SyncDraftSubMeshes(const EditorPanelContext& context, MeshRendererComponent& draft, bool preserveOverrides);
+		void SyncDraftSubMeshes(const EditorPanelContext& context, AssetID meshAssetID, bool preserveOverrides);
 		// サブメッシュの選択状態をワールドの内容と照らし合わせて確認する
 		bool TryGetSelectedSubMeshIndex(const EditorPanelContext& context, ECSWorld& world, const Entity& entity,
 			const MeshRendererComponent& draft, uint32_t& outSubMeshIndex) const;
@@ -78,6 +78,6 @@ namespace Engine {
 		void DrawSubMeshFields(const EditorPanelContext& context, ECSWorld& world, const Entity& entity,
 			SubMeshMaterial& subMesh, bool& anyItemActive);
 		// モデルファイルのマテリアル係数とテクスチャを現shaderのmaterialInstanceへ再適用する
-		void ApplyModelMaterialParameters(const EditorPanelContext& context, MeshRendererComponent& draft);
+		void ApplyModelMaterialParameters(const EditorPanelContext& context, AssetID meshAssetID);
 	};
 } // Engine

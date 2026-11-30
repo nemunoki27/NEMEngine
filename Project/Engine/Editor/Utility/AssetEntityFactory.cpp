@@ -14,7 +14,7 @@
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
 #include <Engine/Core/World/Components/Transform/HierarchyComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
@@ -109,8 +109,8 @@ Engine::AssetSpawnResult Engine::AssetEntityFactory::Spawn(ECSWorld& world, Asse
 	case AssetType::Mesh: {
 		// モデルはMeshRendererを持つ3Dエンティティにする
 		const Entity entity = CreateBaseEntity(world, payload.assetPath, sceneInstanceID, Dimension::Type3D);
+		world.AddComponent<MeshFilterComponent>(entity).sharedMesh = payload.assetID;
 		auto& renderer = world.AddComponent<MeshRendererComponent>(entity);
-		renderer.mesh = payload.assetID;
 		renderer.material = {};
 		renderer.queue = RenderPhase::Opaque;
 		renderer.visible = true;

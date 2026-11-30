@@ -7,6 +7,7 @@
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphMaterialBuilder.h>
 #include <Engine/Core/Rendering/Shaders/ShaderCook.h>
 
 // c++
@@ -16,6 +17,13 @@
 //============================================================================
 //	RenderAssetLibrary templateMethods
 //============================================================================
+struct Engine::RenderAssetLibrary::CachedShaderGraph {
+
+	uint64_t revision = 0;
+	ShaderGraphAsset settings;
+	ShaderGraphArtifact artifact;
+};
+
 template <typename T>
 const T* Engine::RenderAssetLibrary::LoadCachedAsset(std::unordered_map<AssetID, T>& cache, AssetID assetID) {
 
@@ -70,9 +78,14 @@ void Engine::RenderAssetLibrary::Clear() {
 	const auto fontIdentity = std::make_shared<const uint64_t>(*fontCacheIdentity_ + 1);
 	shaderCache_.clear();
 	runtimeMaterialBaselines_.clear();
+	runtimeMaterialInstances_.clear();
 	runtimeRenderTextureBaselines_.clear();
 	pipelineCache_.clear();
 	materialCache_.clear();
+	shaderGraphCache_.clear();
+	materialVariantPreviews_.clear();
+	materialVariantChildren_.clear();
+	loadingMaterials_.clear();
 	fontCache_.clear();
 	invalidatedFonts_.clear();
 	fontCacheIdentity_ = fontIdentity;
@@ -119,45 +132,66 @@ void Engine::RenderAssetLibrary::ResolveRuntimeReferences(
 		return;
 	}
 	if (!asset.shaderGraph) return;
-	ShaderGraphAsset graph{};
-	if (!ShaderGraphAssetReferences::LoadSource(asset.shaderGraph, database_, graph)) {
-		return;
+	const AssetID id = asset.shaderGraph;
+	const auto revision = database_->GetContentRevision(id);
+	auto found = shaderGraphCache_.find(id);
+	if (found == shaderGraphCache_.end() || found->second->revision != revision) {
+		ShaderGraphAsset graph;
+		ShaderGraphArtifact artifact;
+		if (!ShaderGraphAssetReferences::LoadSource(id, database_, graph) ||
+			!ShaderGraphArtifactCache::Compile(graph, id, artifact, database_)) return;
+		RegisterCompiledShaderGraph(id, graph, std::move(artifact));
+		found = shaderGraphCache_.find(id);
+		if (found == shaderGraphCache_.end()) return;
 	}
-	ShaderGraphArtifact artifact{};
-	if (!ShaderGraphArtifactCache::Compile(
-		graph, asset.shaderGraph, artifact, database_)) {
-		return;
-	}
-	RegisterDerivedShader(std::move(artifact.opaqueShader));
-	RegisterDerivedShader(std::move(artifact.transparentShader));
-	RegisterDerivedShader(std::move(artifact.particleGPUShader));
-	RegisterDerivedShader(std::move(artifact.depthShader));
-	RegisterDerivedShader(std::move(artifact.pickingShader));
-	RegisterDerivedShader(std::move(artifact.outlineShader));
-	RegisterDerivedShader(std::move(artifact.computeShader));
-	RegisterDerivedShader(std::move(artifact.rayTracingShader));
-	RegisterDerivedPipeline(std::move(artifact.opaquePipeline));
-	RegisterDerivedPipeline(std::move(artifact.transparentPipeline));
-	RegisterDerivedPipeline(std::move(artifact.depthPipeline));
-	RegisterDerivedPipeline(std::move(artifact.pickingPipeline));
-	RegisterDerivedPipeline(std::move(artifact.outlinePipeline));
-	RegisterDerivedPipeline(std::move(artifact.computePipeline));
-	RegisterDerivedPipeline(std::move(artifact.rayTracingPipeline));
-	ShaderGraphArtifactCache::ApplyToMaterial(artifact, asset);
+	const auto& cached = *found->second;
+	ShaderGraphArtifactCache::ApplyToMaterial(cached.artifact, asset);
+	ShaderGraphMaterialBuilder::ApplyRenderDefaults(cached.settings, asset);
+}
 
-	// Material側の上書きを維持しつつ新規公開値だけ補完する
-	for (const ShaderGraphParameter& parameter : graph.parameters) {
-		const MaterialParameterID parameterID =
-			MaterialParameterID::FromUUID(parameter.id);
-		if (!parameter.exposed ||
-			parameter.scope == ShaderGraphParameterScope::Global ||
-			asset.parameters.Find(parameterID)) {
-			continue;
-		}
-		asset.parameters.Set(parameterID,
-			parameter.name, parameter.semantic,
-			parameter.defaultValue);
-	}
+void Engine::RenderAssetLibrary::RegisterCompiledShaderGraph(AssetID id, const ShaderGraphAsset& graph,
+	ShaderGraphArtifact artifact) {
+
+	artifact.ForEachTarget([&](auto& target) {
+		RegisterDerivedShader(std::move(target.opaqueShader));
+		RegisterDerivedShader(std::move(target.transparentShader));
+		RegisterDerivedShader(std::move(target.particleGPUShader));
+		RegisterDerivedShader(std::move(target.depthShader));
+		RegisterDerivedShader(std::move(target.pickingShader));
+		RegisterDerivedShader(std::move(target.outlineShader));
+		RegisterDerivedShader(std::move(target.computeShader));
+		RegisterDerivedShader(std::move(target.rayTracingShader));
+		RegisterDerivedPipeline(std::move(target.opaquePipeline));
+		RegisterDerivedPipeline(std::move(target.transparentPipeline));
+		RegisterDerivedPipeline(std::move(target.depthPipeline));
+		RegisterDerivedPipeline(std::move(target.pickingPipeline));
+		RegisterDerivedPipeline(std::move(target.outlinePipeline));
+		RegisterDerivedPipeline(std::move(target.computePipeline));
+		RegisterDerivedPipeline(std::move(target.rayTracingPipeline));
+	});
+	if (!database_ || !database_->Find(id)) return;
+	artifact.ForEachTarget([](auto& target) {
+		ShaderGraphCompileOutput retained;
+		retained.decalGraph = std::move(target.compileOutput.decalGraph);
+		retained.paintGraph = std::move(target.compileOutput.paintGraph);
+		retained.parameters = std::move(target.compileOutput.parameters);
+		retained.defaultParameters = std::move(target.compileOutput.defaultParameters);
+		target.compileOutput = std::move(retained);
+	});
+	auto cached = std::make_shared<CachedShaderGraph>();
+	cached->revision = database_->GetContentRevision(id);
+	cached->settings.domain = graph.domain;
+	cached->settings.target = graph.target;
+	cached->settings.surfaceMode = graph.surfaceMode;
+	cached->settings.renderState = graph.renderState;
+	cached->artifact = std::move(artifact);
+	shaderGraphCache_.insert_or_assign(id, std::move(cached));
+}
+
+void Engine::RenderAssetLibrary::InvalidatePipeline(AssetID assetID) {
+
+	pipelineCache_.erase(assetID);
+	shaderGraphCache_.clear();
 }
 
 const Engine::ShaderAsset* Engine::RenderAssetLibrary::LoadShader(AssetID assetID) {
@@ -190,7 +224,33 @@ const Engine::RenderPipelineAsset* Engine::RenderAssetLibrary::LoadPipeline(Asse
 
 const Engine::MaterialAsset* Engine::RenderAssetLibrary::LoadMaterial(AssetID assetID) {
 
-	return LoadCachedAsset(materialCache_, assetID);
+	if (!database_ || !assetID) return nullptr;
+	if (const auto cached = materialCache_.find(assetID); cached != materialCache_.end()) return &cached->second;
+	if (!loadingMaterials_.insert(assetID).second) return nullptr;
+	struct LoadingGuard {
+		std::unordered_set<AssetID>& ids;
+		AssetID id;
+		~LoadingGuard() { ids.erase(id); }
+	} guard{loadingMaterials_, assetID};
+
+	MaterialAsset material;
+	if (const auto preview = materialVariantPreviews_.find(assetID); preview != materialVariantPreviews_.end()) {
+		material = preview->second;
+	} else {
+		const auto path = database_->ResolveFullPath(assetID);
+		if (path.empty() || !FromJson(JsonAdapter::Load(path, true), material)) return nullptr;
+	}
+	material.guid = assetID;
+	if (material.parent) {
+		const auto* meta = database_->Find(material.parent);
+		const auto* parent = meta && meta->type == AssetType::Material ? LoadMaterial(material.parent) : nullptr;
+		if (!parent) return nullptr;
+		material = ComposeMaterialVariant(*parent, material);
+		materialVariantChildren_[material.parent].insert(assetID);
+	} else {
+		ResolveRuntimeReferences(material);
+	}
+	return &materialCache_.emplace(assetID, std::move(material)).first->second;
 }
 
 const Engine::RenderTextureAsset* Engine::RenderAssetLibrary::LoadRenderTexture(AssetID assetID) {
@@ -234,6 +294,9 @@ void Engine::RenderAssetLibrary::RegisterDerivedMaterial(
 	MaterialAsset material) {
 
 	if (material.guid) {
+		InvalidateMaterialVariants(material.guid);
+		ForgetMaterialParent(material.guid);
+		if (material.parent) materialVariantChildren_[material.parent].insert(material.guid);
 		const auto previous = materialCache_.find(material.guid);
 		if (material.domain == MaterialDomain::Decal &&
 			(previous == materialCache_.end() || previous->second.domain == MaterialDomain::Decal)) {
@@ -266,11 +329,47 @@ void Engine::RenderAssetLibrary::DiscardPreviewRenderPasses(AssetID assetID) {
 	}
 }
 
+void Engine::RenderAssetLibrary::RegisterPreviewMaterialVariant(MaterialAsset variant) {
+
+	if (!variant.guid || !variant.parent) return;
+	const AssetID id = variant.guid;
+	InvalidateMaterial(id);
+	materialVariantPreviews_.insert_or_assign(id, std::move(variant));
+}
+
+void Engine::RenderAssetLibrary::InvalidateMaterialVariants(AssetID parent) {
+
+	std::vector<AssetID> pending{parent};
+	while (!pending.empty()) {
+		const AssetID current = pending.back();
+		pending.pop_back();
+		const auto children = materialVariantChildren_.extract(current);
+		if (children.empty()) continue;
+		for (const AssetID child : children.mapped()) {
+			pending.push_back(child);
+			materialCache_.erase(child);
+		}
+	}
+}
+
+void Engine::RenderAssetLibrary::ForgetMaterialParent(AssetID id) {
+
+	const auto material = materialCache_.find(id);
+	if (material == materialCache_.end() || !material->second.parent) return;
+	const auto siblings = materialVariantChildren_.find(material->second.parent);
+	if (siblings == materialVariantChildren_.end()) return;
+	siblings->second.erase(id);
+	if (siblings->second.empty()) materialVariantChildren_.erase(siblings);
+}
+
 void Engine::RenderAssetLibrary::InvalidateMaterial(AssetID assetID) {
 
 	// 静的な描画結果にもMaterialの再読込を伝える
 	const auto revision = std::make_shared<const uint64_t>(*materialRevision_ + 1);
+	InvalidateMaterialVariants(assetID);
+	ForgetMaterialParent(assetID);
 	materialCache_.erase(assetID);
+	materialVariantPreviews_.erase(assetID);
 	materialRevision_ = revision;
 }
 

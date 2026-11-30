@@ -219,6 +219,8 @@ Engine::ManagedNativeAPITable Engine::ManagedScriptRuntime::CreateNativeCallback
 	callbacks.applyComponentSettings = &ManagedScriptRuntime::ApplyComponentSettingsCallback;
 	callbacks.getAssetRuntimeParameter = &ManagedScriptRuntime::GetAssetRuntimeParameterCallback;
 	callbacks.setAssetRuntimeParameter = &ManagedScriptRuntime::SetAssetRuntimeParameterCallback;
+	callbacks.transferRendererPropertyBlock = &ManagedScriptRuntime::TransferRendererPropertyBlockCallback;
+	callbacks.manageRendererMaterialAsset = &ManagedScriptRuntime::ManageRendererMaterialAssetCallback;
 	callbacks.clearAssetRuntimeParameter = &ManagedScriptRuntime::ClearAssetRuntimeParameterCallback;
 	callbacks.copyParticleModuleDefaults = &ManagedScriptRuntime::CopyParticleModuleDefaultsCallback;
 	callbacks.timelineCommand = &ManagedScriptRuntime::TimelineCommandCallback;

@@ -67,13 +67,23 @@ const Engine::ClothRuntime* Engine::FindClothGeometry(const PrimitiveRendererCom
 Engine::PrimitiveGeometry* Engine::PrimitiveGeometryManager::Resolve(GraphicsCore& graphicsCore,
 	const PrimitiveRendererComponent& renderer, const ECSWorld* world, Entity owner) {
 
-	const auto* cloth = FindClothGeometry(renderer, world, owner);
-	if (!cloth) return GetOrCreate(graphicsCore, renderer);
+	if (IsClothPlane(&renderer)) {
+		if (auto* geometry = ResolveCloth(graphicsCore, renderer, world, owner, true)) return geometry;
+	}
+	return GetOrCreate(graphicsCore, renderer);
+}
+
+Engine::PrimitiveGeometry* Engine::PrimitiveGeometryManager::ResolveCloth(GraphicsCore& graphicsCore,
+	const PrimitiveMeshShape& shape, const ECSWorld* world, Entity owner, bool needsIndices) {
+
+	const auto* record = world ? TryGetCloth(*world, owner) : nullptr;
+	if (!record || !record->settings.enabled || record->runtime.mesh.vertices.empty()) return nullptr;
+	const auto* cloth = &record->runtime;
 	const auto& mesh = cloth->mesh;
 	const auto handle = world->TryGetComponent<ClothComponent>(owner)->handle;
 	auto& geometry = clothGeometries_[{world, owner}];
 	if (!geometry.clothVertices || geometry.vertexCount != mesh.vertices.size() ||
-		geometry.clothVertices->divideX != renderer.plane.divideX || geometry.clothVertices->lifetime != world->GetLifetime() ||
+		geometry.clothVertices->divideX != shape.plane.divideX || geometry.clothVertices->lifetime != world->GetLifetime() ||
 		geometry.clothVertices->generation != handle.generation || geometry.clothVertices->index != handle.index) {
 
 		PrimitiveGeometry replacement;
@@ -81,10 +91,10 @@ Engine::PrimitiveGeometry* Engine::PrimitiveGeometryManager::Resolve(GraphicsCor
 		replacement.clothVertices->lifetime = world->GetLifetime();
 		replacement.clothVertices->generation = handle.generation;
 		replacement.clothVertices->index = handle.index;
-		replacement.clothVertices->divideX = renderer.plane.divideX;
+		replacement.clothVertices->divideX = shape.plane.divideX;
 		replacement.vertexCount = static_cast<uint32_t>(mesh.vertices.size());
 		replacement.indexCount = static_cast<uint32_t>(mesh.indices.size());
-		PrimitiveGPUBuilder::CreateIndices(graphicsCore, *srvDescriptor_, mesh, replacement);
+		if (needsIndices) PrimitiveGPUBuilder::CreateIndices(graphicsCore, *srvDescriptor_, mesh, replacement);
 		geometry = std::move(replacement);
 	}
 
