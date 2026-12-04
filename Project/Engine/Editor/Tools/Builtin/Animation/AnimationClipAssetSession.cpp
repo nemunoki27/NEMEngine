@@ -35,7 +35,7 @@ void AnimationClipEditSession::SaveClipToSelectedAsset(const EditorToolContext& 
 
 	clipErrorText_.clear();
 	if (!hasClip_ || !clipAssetID_) {
-		clipErrorText_ = "アニメーションクリップが設定されていません";
+		clipErrorText_ = "No animation clip assigned";
 		return;
 	}
 	StoreSelectedTrackEditorView();
@@ -73,7 +73,7 @@ bool AnimationClipEditSession::ImportSettings(const EditorToolContext& context, 
 	AnimationClipAsset loaded;
 	if (!hasClip_ || !clipAssetID_ || sourceAsset == clipAssetID_ || !meta || meta->type != AssetType::AnimationClip ||
 		!LoadAnimationClipAsset(database.ResolveFullPath(sourceAsset), loaded)) {
-		clipErrorText_ = "取り込み元のアニメーションクリップを読み込めません";
+		clipErrorText_ = "Could not load the source animation clip.";
 		return false;
 	}
 	EndPreviewAndRestore();

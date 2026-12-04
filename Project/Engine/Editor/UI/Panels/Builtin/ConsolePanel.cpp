@@ -50,7 +50,7 @@ namespace {
 				ImGui::SetClipboardText(log.message.c_str());
 			}
 			if (ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("クリックでコピー");
+				ImGui::SetTooltip("Click to Copy");
 			}
 		} else {
 			ImGui::Dummy(size);
@@ -101,7 +101,7 @@ void Engine::ConsolePanel::DrawLogs() {
 	RefreshLogs(width);
 
 	if (logs_.empty()) {
-		ImGui::TextDisabled("ログはありません");
+		ImGui::TextDisabled("No logs");
 	}
 
 	for (size_t index = logs_.size(); index > 0; --index) {
@@ -111,7 +111,7 @@ void Engine::ConsolePanel::DrawLogs() {
 	ImGui::SetWindowFontScale(1.0f);
 	// ログ欄の右クリックから保存先を開く
 	if (ImGui::BeginPopupContextWindow("LogContextMenu", ImGuiPopupFlags_MouseButtonRight)) {
-		if (ImGui::MenuItem("ログをエクスプローラーで開く")) {
+		if (ImGui::MenuItem("Open Log Folder")) {
 			EditorShell::OpenDirectory(Logger::GetLogDir());
 		}
 		ImGui::EndPopup();

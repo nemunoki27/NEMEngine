@@ -8,7 +8,6 @@
 #include <Engine/Editor/Tools/Builtin/Timeline/TimelineTool.h>
 #include <Engine/Editor/Tools/Builtin/Collision/CollisionManagerTool.h>
 #include <Engine/Editor/Tools/Builtin/RenderFeatures/RenderFeatureProfileTool.h>
-#include <Engine/Editor/Tools/Builtin/Material/MaterialEditorTool.h>
 #include <Engine/Editor/Tools/Builtin/MaterialPaint/MaterialPaintTool.h>
 #include <Engine/Editor/Tools/Builtin/Foliage/FoliagePlacementTool.h>
 #include <Engine/Editor/Tools/Builtin/Texture/SeamlessTextureTool.h>
@@ -59,7 +58,6 @@ void Engine::RegisterBuiltinEditorTools() {
 	RegisterBuiltinEditorTool<AnimationClipTool>();
 	RegisterBuiltinEditorTool<TimelineTool>();
 	RegisterBuiltinEditorTool<RenderFeatureProfileTool>();
-	RegisterBuiltinEditorTool<MaterialEditorTool>();
 	RegisterBuiltinEditorTool<MaterialPaintTool>();
 	RegisterBuiltinEditorTool<FoliagePlacementTool>();
 	RegisterBuiltinEditorTool<SeamlessTextureTool>();

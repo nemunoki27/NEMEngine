@@ -1,7 +1,7 @@
 {
   "Graph.canvasBackground": {
-    "label": "キャンバス背景",
-    "group": "シェーダーグラフ",
+    "label": "Canvas Background",
+    "group": "Shader Graph",
     "value": [
       0.027027010917663574,
       0.027027010917663574,
@@ -10,8 +10,8 @@
     ]
   },
   "Graph.grid": {
-    "label": "グリッド",
-    "group": "シェーダーグラフ",
+    "label": "Grid",
+    "group": "Shader Graph",
     "value": [
       0.09652507305145264,
       0.09652507305145264,
@@ -20,8 +20,8 @@
     ]
   },
   "Graph.nodeBackground": {
-    "label": "ノード背景",
-    "group": "シェーダーグラフ",
+    "label": "Node Background",
+    "group": "Shader Graph",
     "value": [
       0,
       0,
@@ -30,8 +30,8 @@
     ]
   },
   "Graph.nodeBorder": {
-    "label": "ノード境界線",
-    "group": "シェーダーグラフ",
+    "label": "Node Border",
+    "group": "Shader Graph",
     "value": [
       0.08494210243225098,
       0.5442377328872681,
@@ -40,8 +40,8 @@
     ]
   },
   "Graph.hoveredNodeBorder": {
-    "label": "ノード境界線（ホバー）",
-    "group": "シェーダーグラフ",
+    "label": "Hovered Node Border",
+    "group": "Shader Graph",
     "value": [
       0.08494210243225098,
       0.5442377328872681,
@@ -50,8 +50,8 @@
     ]
   },
   "Graph.selectedNodeBorder": {
-    "label": "ノード境界線（選択）",
-    "group": "シェーダーグラフ",
+    "label": "Selected Node Border",
+    "group": "Shader Graph",
     "value": [
       0.19607841968536377,
       0.20849424600601196,
@@ -60,8 +60,8 @@
     ]
   },
   "Graph.nodeSelection": {
-    "label": "ノード範囲選択",
-    "group": "シェーダーグラフ",
+    "label": "Node Selection",
+    "group": "Shader Graph",
     "value": [
       0.019607843831181526,
       0.5098039507865906,
@@ -70,8 +70,8 @@
     ]
   },
   "Graph.nodeSelectionBorder": {
-    "label": "ノード範囲選択の境界線",
-    "group": "シェーダーグラフ",
+    "label": "Node Selection Border",
+    "group": "Shader Graph",
     "value": [
       0.019607843831181526,
       0.5098039507865906,
@@ -80,8 +80,8 @@
     ]
   },
   "Graph.link": {
-    "label": "リンク",
-    "group": "シェーダーグラフ",
+    "label": "Link",
+    "group": "Shader Graph",
     "value": [
       1,
       0.7413126826286316,
@@ -90,8 +90,8 @@
     ]
   },
   "Graph.hoveredLinkBorder": {
-    "label": "リンク（ホバー）",
-    "group": "シェーダーグラフ",
+    "label": "Hovered Link Border",
+    "group": "Shader Graph",
     "value": [
       1,
       0.7413126826286316,
@@ -100,8 +100,8 @@
     ]
   },
   "Graph.selectedLinkBorder": {
-    "label": "リンク（選択）",
-    "group": "シェーダーグラフ",
+    "label": "Selected Link Border",
+    "group": "Shader Graph",
     "value": [
       1,
       0.7413126826286316,
@@ -110,8 +110,8 @@
     ]
   },
   "Graph.highlightedLinkBorder": {
-    "label": "リンク（強調）",
-    "group": "シェーダーグラフ",
+    "label": "Highlighted Link Border",
+    "group": "Shader Graph",
     "value": [
       0.8000000715255737,
       0.4117647409439087,
@@ -120,8 +120,8 @@
     ]
   },
   "Graph.linkSelection": {
-    "label": "リンク範囲選択",
-    "group": "シェーダーグラフ",
+    "label": "Link Selection",
+    "group": "Shader Graph",
     "value": [
       0.96138995885849,
       0.6277461647987366,
@@ -130,8 +130,8 @@
     ]
   },
   "Graph.linkSelectionBorder": {
-    "label": "リンク範囲選択の境界線",
-    "group": "シェーダーグラフ",
+    "label": "Link Selection Border",
+    "group": "Shader Graph",
     "value": [
       0.96138995885849,
       0.6277461647987366,
@@ -140,8 +140,8 @@
     ]
   },
   "Graph.pinSelection": {
-    "label": "ピン範囲選択",
-    "group": "シェーダーグラフ",
+    "label": "Pin Selection",
+    "group": "Shader Graph",
     "value": [
       0.96138995885849,
       0.6277461647987366,
@@ -150,8 +150,8 @@
     ]
   },
   "Graph.pinSelectionBorder": {
-    "label": "ピン範囲選択の境界線",
-    "group": "シェーダーグラフ",
+    "label": "Pin Selection Border",
+    "group": "Shader Graph",
     "value": [
       0.96138995885849,
       0.6277461647987366,
@@ -160,8 +160,8 @@
     ]
   },
   "Graph.flow": {
-    "label": "フロー",
-    "group": "シェーダーグラフ",
+    "label": "Flow",
+    "group": "Shader Graph",
     "value": [
       1,
       0.5019607843137255,
@@ -170,8 +170,8 @@
     ]
   },
   "Graph.flowMarker": {
-    "label": "フローマーカー",
-    "group": "シェーダーグラフ",
+    "label": "Flow Marker",
+    "group": "Shader Graph",
     "value": [
       1,
       0.5019607843137255,
@@ -180,8 +180,8 @@
     ]
   },
   "Graph.groupBackground": {
-    "label": "グループ背景",
-    "group": "シェーダーグラフ",
+    "label": "Group Background",
+    "group": "Shader Graph",
     "value": [
       0,
       0,
@@ -190,8 +190,8 @@
     ]
   },
   "Graph.groupBorder": {
-    "label": "グループ境界線",
-    "group": "シェーダーグラフ",
+    "label": "Group Border",
+    "group": "Shader Graph",
     "value": [
       1,
       1,
@@ -200,8 +200,8 @@
     ]
   },
   "Graph.rejectedLink": {
-    "label": "接続できないリンク",
-    "group": "シェーダーグラフ",
+    "label": "Rejected Link",
+    "group": "Shader Graph",
     "value": [
       1,
       0.25,
@@ -210,8 +210,8 @@
     ]
   },
   "Graph.previewBackground": {
-    "label": "未描画のノードプレビュー",
-    "group": "シェーダーグラフ",
+    "label": "Empty Node Preview Background",
+    "group": "Shader Graph",
     "value": [
       0.09803921568627451,
       0.09803921568627451,

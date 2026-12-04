@@ -1,6 +1,6 @@
 {
-  "allowDispatchRays": true,
-  "ambientOcclusionEnabled": false,
+  "allowDispatchRays": false,
+  "ambientOcclusionEnabled": true,
   "ambientOcclusionIntensity": 2.0,
   "ambientOcclusionQuality": 2,
   "ambientOcclusionRadius": 16.0,

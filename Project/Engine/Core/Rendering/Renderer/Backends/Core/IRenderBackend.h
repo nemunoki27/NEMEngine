@@ -33,6 +33,8 @@ namespace Engine {
 
 	struct RenderDrawContext {
 
+		bool wireframe = false;
+
 		ViewVertexCounter* vertexCounter = nullptr;
 
 		GraphicsCore* graphicsCore = nullptr;
@@ -60,6 +62,7 @@ namespace Engine {
 		// ツールプレビューではMeshShader/RayQueryを避け、Vertex版のGraphics Variantを優先する
 		bool forceVertexMeshVariant = false;
 		bool useThumbnailTextures = false;
+		SelectionCaptureMode selectionCapture = SelectionCaptureMode::None;
 		// 現在の描画先に設定したピクセル単位の矩形
 		Vector4 viewport{0.0f, 0.0f, 0.0f, 0.0f};
 

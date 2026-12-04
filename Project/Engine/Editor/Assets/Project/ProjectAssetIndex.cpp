@@ -173,6 +173,19 @@ const Engine::ProjectAssetEntry* Engine::ProjectAssetIndex::FindAssetByPath(cons
 	return FindAssetRecursive(root_, assetPath);
 }
 
+std::optional<Engine::ProjectAssetSource> Engine::ProjectAssetIndex::ResolveAssetSource(const AssetDatabase& database, AssetID asset) {
+
+	const auto* meta = database.Find(asset);
+	if (!meta) return std::nullopt;
+	const auto& path = meta->assetPath;
+	if (!path.starts_with("GameAssets/") && !path.starts_with("Engine/Assets/")) return std::nullopt;
+
+	const auto fullPath = database.ResolveFullPath(asset);
+	std::error_code error;
+	if (!std::filesystem::is_regular_file(fullPath, error) || ShouldHideInBrowser(fullPath)) return std::nullopt;
+	return path.starts_with("GameAssets/") ? ProjectAssetSource::Game : ProjectAssetSource::Engine;
+}
+
 bool Engine::ProjectAssetIndex::ShouldHideInBrowser(const std::filesystem::path& fullPath) {
 
 	// ファイル名と拡張子を小文字化して取得

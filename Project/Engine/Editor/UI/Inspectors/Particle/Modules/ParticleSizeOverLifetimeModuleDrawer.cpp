@@ -14,10 +14,10 @@ bool ParticleSizeOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 	auto settings = concrete->GetSettings();
 
 	bool changed = false;
-	changed |= MyGUI::DragFloat("開始倍率", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
-	changed |= MyGUI::DragFloat("終了倍率", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("Start Multiplier", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("End Multiplier", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.easingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useCurve);
 	if (settings.useCurve) {
 
 		CurveEditSetting setting{};
@@ -26,10 +26,10 @@ bool ParticleSizeOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 		setting.fixedTimeRange = true;
 		changed |= MyGUI::CurveEditor("SizeCurve", settings.curve, curveState_, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
-			static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+			static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 			if (DrawCurveGenerator(generatorState_, std::span<CurveChannel>(&settings.curve.channel, 1), targets)) {
 				changed = true;
 			}

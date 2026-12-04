@@ -82,13 +82,13 @@ void TimelineEditorSession::SyncExternalAsset(const EditorToolContext& context, 
 		EndPreview();
 		sourceMissing_ = true;
 		assetRevision_ = ~uint64_t{};
-		error_ = "Timelineアセットが削除されました";
+		error_ = "The timeline asset was deleted.";
 		return;
 	}
 	const uint64_t revision = database->GetContentRevision(assetID_);
 	if (revision == assetRevision_) return;
 	if (dirty_ || !allowReload) {
-		error_ = "ディスク上のTimelineが変更されています 現在の編集を保存するか破棄してください";
+		error_ = "The timeline changed on disk. Save or discard your edits.";
 		return;
 	}
 	EndPreview();
@@ -102,7 +102,7 @@ void TimelineEditorSession::DiscardChanges(const EditorToolContext& context) {
 	ApplyLoaded(savedAsset_, assetID_, false);
 	SetOwner(context, ownerID_);
 	sourceMissing_ = missing;
-	if (missing) error_ = "Timelineアセットが削除されました";
+	if (missing) error_ = "The timeline asset was deleted.";
 }
 
 void TimelineEditorSession::ApplyLoaded(TimelineAsset asset, AssetID assetID, bool dirty) {
@@ -254,7 +254,7 @@ bool TimelineEditorSession::SaveBindings(const EditorToolContext& context) {
 	const Entity owner = GetOwner(context);
 	if (!world || !world->IsAlive(owner) || !context.panelContext || !context.panelContext->host) return false;
 	const auto* player = TryGetTimelinePlayer(*world, owner);
-	if (!player) { error_ = "対象にTimelinePlayerコンポーネントを追加してください"; return false; }
+	if (!player) { error_ = "Add a Timeline Player component to the target."; return false; }
 	auto next = player->settings;
 	next.bindings = previewSettings_.bindings;
 	next.parameters = previewSettings_.parameters;

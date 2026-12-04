@@ -90,7 +90,7 @@ void ImGuiManager::Init(HWND hwnd, UINT bufferCount, ID3D12Device* device, ID3D1
 	// Win32の入力とWindow処理を接続する
 	platformInitialized_ = ImGui_ImplWin32_Init(hwnd);
 	if (!platformInitialized_) {
-		throw std::runtime_error("ImGuiのWindow初期化に失敗しました");
+		throw std::runtime_error("Could not initialize the ImGui window backend.");
 	}
 	WinApp::SetMessageHandler(ForwardWindowMessage);
 	platformWindowTitle_ = ImGui::GetPlatformIO().Platform_SetWindowTitle;
@@ -112,7 +112,7 @@ void ImGuiManager::Init(HWND hwnd, UINT bufferCount, ID3D12Device* device, ID3D1
 	displayOutput_.Init(graphicsCore, dxInitInfo);
 	rendererInitialized_ = ImGui_ImplDX12_Init(&dxInitInfo);
 	if (!rendererInitialized_) {
-		throw std::runtime_error("ImGuiの描画初期化に失敗しました");
+		throw std::runtime_error("Could not initialize the ImGui renderer.");
 	}
 
 	// フォントと外部Window用の外観を揃える
@@ -236,7 +236,7 @@ bool ImGuiManager::WaitForGPU(ImGui_ImplDX12_InitInfo* info, ID3D12Fence* fence,
 void ImGuiManager::CheckGPUFailure() const {
 
 	if (gpuFailed_) {
-		throw std::runtime_error("ImGuiのGPU処理を継続できません");
+		throw std::runtime_error("ImGui GPU processing could not continue.");
 	}
 }
 

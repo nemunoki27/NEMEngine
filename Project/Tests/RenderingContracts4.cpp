@@ -15,6 +15,7 @@
 #include "SceneStorageTests.h"
 #include <Engine/Core/Foundation/Identity/AssetGUID.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
+#include <Engine/Core/Foundation/Time/FrameProfiler.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameter.h>
 #include <Engine/Core/Rendering/PostProcess/PostProcessAssetGenerator.h>
@@ -49,6 +50,20 @@ namespace NEMTests {
 	bool TestRenderFeatureProfile() {
 
 		if (!TestAntialiasingSettings()) return false;
+
+		auto& profiler = Engine::FrameProfiler::GetInstance();
+		const auto previousTimes = profiler.GetGPUPassTimes();
+		profiler.SetGPUPassTimes({
+			{"Game/Bloom", 1.0f, 4, "Game|A", 11},
+			{"Game/Bloom", 2.0f, 4, "Game|B", 11},
+			{"Game/Bloom", 4.0f, 4, "Game|A", 12},
+		});
+		const bool correctTimes = profiler.FindGPUPassMs("Game|A", 11) == 1.0f &&
+			profiler.FindGPUPassMs("Game|B", 11) == 2.0f &&
+			profiler.FindGPUPassMs("Game|A", 12) == 4.0f &&
+			profiler.FindGPUPassMs("Game|B", 12) == 0.0f;
+		profiler.SetGPUPassTimes(previousTimes);
+		if (!correctTimes) return false;
 
 		// 描画を省いたViewの履歴を進めず、他Cameraの履歴と分ける
 		Engine::RenderFeatureTemporalState temporalState;
@@ -338,6 +353,16 @@ namespace NEMTests {
 
 			return false;
 		}
+		const uint32_t opaqueAndTransparent = MakeRenderFeaturePhaseMask(Engine::RenderPhase::Opaque) |
+			MakeRenderFeaturePhaseMask(Engine::RenderPhase::Transparent);
+		if (Engine::GetRenderFeatureSelectionPhaseMask(Engine::RenderFeatureSelectionMode::MaskedSceneColor,
+			Engine::RenderFeatureAnchor::AfterTransparent) != opaqueAndTransparent) return false;
+		selectedItem.renderPhase = Engine::RenderPhase::Opaque;
+		selectedItem.renderingLayerMask = 0u;
+		if (Engine::MatchesRenderFeatureSelection(selectedItem, selectiveProfile.hierarchy[1].selection)) return false;
+		auto invalidPhase = selectiveProfile;
+		invalidPhase.hierarchy[1].selection.phaseMask = opaqueAndTransparent;
+		if (Engine::RenderFeatureProfileValidation::Validate(invalidPhase, diagnostic)) return false;
 
 		Engine::RenderFeatureProfileAsset standaloneProfile = profile;
 		standaloneProfile.hierarchy[0].selection = Engine::RenderFeatureSelectionSettings{
@@ -349,9 +374,14 @@ namespace NEMTests {
 		};
 		standaloneProfile =
 			Engine::RenderFeatureProfileSerializer::FromJson(Engine::RenderFeatureProfileSerializer::ToJson(standaloneProfile));
+		if (Engine::RenderFeatureProfileValidation::Validate(standaloneProfile, diagnostic)) return false;
+		standaloneProfile.passes.resize(1);
+		standaloneProfile.hierarchy.resize(1);
+		standaloneProfile.passes[0].anchor = Engine::RenderFeatureAnchor::AfterTransparent;
+		standaloneProfile.hierarchy[0].selection.anchor = standaloneProfile.passes[0].anchor;
 		runtime.Rebuild(standaloneProfile);
 		const Engine::RenderFeatureExecutionPlan standalonePlan =
-			runtime.BuildPlan(Engine::RenderFeatureAnchor::BeforeLighting, Engine::RenderViewKind::Game);
+			runtime.BuildPlan(standaloneProfile.passes[0].anchor, Engine::RenderViewKind::Game);
 		if (!standalonePlan.IsValid() || standalonePlan.nodes.size() != 1u || !standalonePlan.nodes.front().selectionGroup ||
 			standalonePlan.nodes.front().selectionGroup->type != Engine::RenderFeatureHierarchyItemType::Pass ||
 			!standalonePlan.nodes.front().selectionBegin || !standalonePlan.nodes.front().selectionEnd ||
@@ -379,6 +409,11 @@ namespace NEMTests {
 		if (!runtime.IsItemIsolated(selectedItem)) {
 			return false;
 		}
+		Engine::RenderFeatureRuntimeOverrides::GetInstance().SetEnabled(standaloneProfile.passes[0].id, false);
+		standaloneProfile.passes[0].enabled = true;
+		runtime.Rebuild(standaloneProfile);
+		if (runtime.IsItemIsolated(selectedItem)) return false;
+		Engine::RenderFeatureRuntimeOverrides::GetInstance().SetEnabled(standaloneProfile.passes[0].id, true);
 		// 対象外ViewからRendererを取り除かない
 		standaloneProfile.sceneView = false;
 		runtime.Rebuild(standaloneProfile);

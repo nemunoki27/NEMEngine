@@ -39,8 +39,8 @@ namespace Engine {
 
 		ToolDescriptor descriptor_{
 			.id = "engine.script_execution_order",
-			.name = "スクリプト実行順",
-			.category = "スクリプト",
+			.name = "Script Execution Order",
+			.category = "Scripts",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::EditOnly,
 			.order = 0,

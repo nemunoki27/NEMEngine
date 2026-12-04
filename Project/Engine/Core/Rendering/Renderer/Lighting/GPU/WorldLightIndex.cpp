@@ -30,7 +30,13 @@ uint32_t Engine::WorldLightIndex::Publish(GraphicsCore& graphics, const PerViewL
 		initialized_ = true;
 	}
 	const uint32_t count = lights.GetLocalLightCount();
-	if (count >= 8) Update(lights);
+	if (count >= 8 && (!lights.sourceWorldLifetime || sourceWorld_.lock() != lights.sourceWorldLifetime || sourceScene_ != lights.sceneInstanceID ||
+		sourceRevision_ != lights.sourceRevision || count != bounds_.size())) {
+		Update(lights);
+		sourceWorld_ = lights.sourceWorldLifetime;
+		sourceScene_ = lights.sceneInstanceID;
+		sourceRevision_ = lights.sourceRevision;
+	}
 	buffer_.UploadCurrentFrame(nodes_);
 	registry.Register({ .alias = "gWorldLightNodes", .resource = buffer_.GetResource(),
 		.gpuAddress = buffer_.GetGPUAddress(), .srvGPUHandle = buffer_.GetGPUHandle(),
@@ -49,6 +55,9 @@ void Engine::WorldLightIndex::Release() {
 	previousRanges_.clear();
 	offsets_.clear();
 	indices_.clear();
+	sourceWorld_.reset();
+	sourceScene_ = {};
+	sourceRevision_ = UINT64_MAX;
 	gridActive_ = false;
 	initialized_ = false;
 }

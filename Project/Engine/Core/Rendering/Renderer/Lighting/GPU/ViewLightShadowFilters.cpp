@@ -16,8 +16,10 @@ void Engine::ViewLightBufferSet::UpdateShadowFilters(const PerViewLightSet& ligh
 		for (const auto* light : lights) {
 
 			const uint32_t offset = static_cast<uint32_t>(shadowFilterScratch_.size());
-			if (scene && light->common.world) {
-				scene->AppendShadowExclusions(light->common.influence, *light->common.world,
+			const auto& influence = light->common.influence;
+			if (scene && light->common.world &&
+				(influence.shadowExcludedLayerMask != 0u || !influence.shadowExclusions.empty())) {
+				scene->AppendShadowExclusions(influence, *light->common.world,
 					light->common.entity, shadowFilterScratch_);
 			}
 			shadowFilterScratch_[index * 2u] = offset;

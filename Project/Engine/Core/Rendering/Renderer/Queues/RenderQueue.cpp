@@ -9,6 +9,87 @@
 
 // c++
 #include <algorithm>
+#include <limits>
+
+#include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
+#include <Engine/Core/Runtime/Paths/ConfigPaths.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
+
+namespace {
+
+	std::vector<Engine::SortingLayerEntry> sortingLayers{ { 0, "Default" } };
+	std::unordered_map<int32_t, int32_t> sortingOrders{ { 0, 0 } };
+	int32_t nextSortingLayerID = 1;
+
+	void ApplySortingLayers(std::span<const Engine::SortingLayerEntry> layers, int32_t nextID) {
+
+		sortingLayers.assign(layers.begin(), layers.end());
+		sortingOrders.clear();
+		for (size_t index = 0; index < layers.size(); ++index) {
+			sortingOrders.emplace(layers[index].id, static_cast<int32_t>(index));
+		}
+		nextSortingLayerID = nextID;
+	}
+}
+
+void Engine::SortingLayers::Load() {
+
+	nlohmann::json data;
+	std::vector<SortingLayerEntry> layers;
+	int32_t nextID = 1;
+	if (JsonFile::TryLoad(RuntimePaths::GetProjectSettingsPath(ConfigPaths::kSortingLayers), data)) {
+		try {
+			for (const auto& value : data.at("layers")) {
+				SortingLayerEntry entry{ value.at("id").get<int32_t>(), value.at("name").get<std::string>() };
+				if (entry.id < 0 || entry.id == (std::numeric_limits<int32_t>::max)() || entry.name.empty() ||
+					std::ranges::any_of(layers, [&](const SortingLayerEntry& layer) {
+						return layer.id == entry.id || layer.name == entry.name;
+					})) continue;
+				nextID = (std::max)(nextID, entry.id + 1);
+				layers.emplace_back(std::move(entry));
+			}
+			nextID = (std::max)(nextID, data.value("nextID", 1));
+		} catch (const nlohmann::json::exception&) {
+			layers.clear();
+			nextID = 1;
+		}
+	}
+	if (std::ranges::none_of(layers, [](const SortingLayerEntry& entry) { return entry.id == 0; })) {
+		layers.insert(layers.begin(), SortingLayerEntry{ 0, "Default" });
+	}
+	ApplySortingLayers(layers, nextID);
+}
+
+bool Engine::SortingLayers::Save(std::span<const SortingLayerEntry> layers) {
+
+	auto values = nlohmann::json::array();
+	int32_t nextID = nextSortingLayerID;
+	for (const auto& layer : layers) {
+		if (layer.id == (std::numeric_limits<int32_t>::max)()) return false;
+		values.push_back({ { "id", layer.id }, { "name", layer.name } });
+		nextID = (std::max)(nextID, layer.id + 1);
+	}
+	if (!JsonFile::SaveCanonical(RuntimePaths::GetProjectSettingsPath(ConfigPaths::kSortingLayers),
+		{ { "layers", std::move(values) }, { "nextID", nextID } }, 2)) return false;
+	ApplySortingLayers(layers, nextID);
+	return true;
+}
+
+std::span<const Engine::SortingLayerEntry> Engine::SortingLayers::GetEntries() {
+
+	return sortingLayers;
+}
+
+int32_t Engine::SortingLayers::GetOrder(int32_t id) {
+
+	const auto found = sortingOrders.find(id);
+	return found == sortingOrders.end() ? sortingOrders.at(0) : found->second;
+}
+
+int32_t Engine::SortingLayers::GetNextID() {
+
+	return nextSortingLayerID;
+}
 
 //============================================================================
 //	RenderQueue classMethods
@@ -97,6 +178,9 @@ void Engine::RenderSceneBatch::Sort() {
 		if (itemA.renderPhase != itemB.renderPhase) {
 			return itemA.renderPhase < itemB.renderPhase;
 		}
+		if (itemA.materialQueue != itemB.materialQueue && itemA.renderPhase == RenderPhase::Opaque) {
+			return itemA.materialQueue < itemB.materialQueue;
+		}
 		// ソートレイヤー比較
 		if (itemA.sortingLayer != itemB.sortingLayer) {
 			return itemA.sortingLayer < itemB.sortingLayer;
@@ -139,6 +223,14 @@ void Engine::RenderSceneBatch::Sort() {
 		};
 	std::stable_sort(items_.begin(), items_.end(), less);
 	RebuildEntityLookup();
+}
+
+void Engine::RenderSceneBatch::RefreshGeometrySource() {
+
+	Sort();
+	completeTransformChanges_ = false;
+	++contentRevision_;
+	if (contentRevision_ == 0) contentRevision_ = 1;
 }
 
 void Engine::RenderSceneBatch::SetSource(const ECSWorld* world,

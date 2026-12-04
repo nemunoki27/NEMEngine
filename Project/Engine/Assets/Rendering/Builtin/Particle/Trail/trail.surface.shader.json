@@ -1,0 +1,25 @@
+{
+  "name": "NEM/Trail",
+  "materialDefinition": {
+    "domain": "Surface",
+    "usage": "Particle",
+    "name": "NEM/Trail",
+    "parameters": {},
+    "passes": [
+      {
+        "passKind": "Transparent",
+        "pipeline": "4e454d4153534554eff0000000000012",
+        "preferredVariant": "GraphicsVertex"
+      }
+    ],
+    "renderState": {
+      "overridesRenderer": true,
+      "surfaceMode": "Transparent",
+      "phase": "Transparent",
+      "blendMode": "Add",
+      "depthWriteMode": "Auto",
+      "allowSurfaceOverride": false,
+      "surfaceOverride": false
+    }
+  }
+}

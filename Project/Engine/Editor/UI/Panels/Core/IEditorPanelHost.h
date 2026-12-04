@@ -55,6 +55,8 @@ namespace Engine {
 
 		// パネル複製要求
 		virtual void RequestDuplicatePanel(const std::string& instanceID) = 0;
+		// Projectパネルで指定のアセットを表示する
+		virtual void RequestRevealProjectAsset(AssetID asset) = 0;
 		// エディターレイアウト一覧を取得
 		virtual const std::vector<EditorLayoutMenuEntry>& GetEditorLayoutEntries() const = 0;
 		virtual const std::string& GetActiveEditorLayoutID() const = 0;

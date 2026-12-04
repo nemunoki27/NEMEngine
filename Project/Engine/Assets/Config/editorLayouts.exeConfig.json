@@ -4,7 +4,7 @@
         {
             "builtinDefault": true,
             "displayName": "Default",
-            "imguiIniData": "[Window][##EditorDockSpaceHost]\nPos=0,24\nSize=1920,1033\nCollapsed=0\n\n[Window][Toolbar]\nPos=0,24\nSize=1089,35\nCollapsed=0\nDockId=0x00000001,0\n\n[Window][Hierarchy]\nPos=1091,24\nSize=207,697\nCollapsed=0\nDockId=0x00000008,0\n\n[Window][Console]\nPos=248,61\nSize=302,341\nCollapsed=0\nDockId=0x00000010,0\n\n[Window][Inspector:inspector.primary]\nPos=1300,24\nSize=620,697\nCollapsed=0\nDockId=0x00000009,0\n\n[Window][Tool]\nPos=0,61\nSize=246,341\nCollapsed=0\nDockId=0x0000000F,0\n\n[Window][Project:project.primary]\nPos=1091,723\nSize=338,334\nCollapsed=0\nDockId=0x00000014,0\n\n[Window][GameView]\nPos=552,61\nSize=537,341\nCollapsed=0\nDockId=0x00000012,0\n\n[Window][SceneView]\nPos=0,404\nSize=1089,653\nCollapsed=0\nDockId=0x00000006,0\n\n[Window][Debug##Default]\nPos=60,60\nSize=400,400\nCollapsed=0\n\n[Window][シーン未保存通知##CloseApplication]\nPos=763,473\nSize=392,117\nCollapsed=0\n\n[Window][パフォーマンスチェック]\nPos=1303,283\nSize=617,438\nCollapsed=0\nDockId=0x0000000C,0\n\n[Window][Script Profiler]\nPos=60,60\nSize=624,173\nCollapsed=0\n\n[Window][Script Execution Order]\nPos=389,312\nSize=513,501\nCollapsed=0\n\n[Window][アニメーションクリップ作成ツール]\nPos=60,60\nSize=447,163\nCollapsed=0\n\n[Window][SceneViewCamera]\nPos=929,137\nSize=838,364\nCollapsed=0\n\n[Window][Material]\nPos=885,52\nSize=658,571\nCollapsed=0\n\n[Window][アセットの名前変更]\nPos=800,427\nSize=409,202\nCollapsed=0\n\n[Window][アセットの作成]\nPos=852,439\nSize=216,178\nCollapsed=0\n\n[Window][シェーダーグラフ]\nViewportPos=1920,23\nViewportId=0xC2404B17\nSize=1920,1057\nCollapsed=0\n\n[Window][シェーダーグラフ/ShaderGraphParameters_DD47EF43]\nIsChild=1\nSize=499,780\n\n[Window][アセットの削除]\nPos=790,470\nSize=409,117\nCollapsed=0\n\n[Window][ポストプロセス設定]\nPos=103,101\nSize=877,723\nCollapsed=0\n\n[Window][Project:Project.56d654939ccaef26]\nPos=1569,723\nSize=351,334\nCollapsed=0\nDockId=0x0000000E,0\n\n[Window][シーン未保存通知]\nPos=764,470\nSize=392,117\nCollapsed=0\n\n[Window][Project:Project.febc4872713df132]\nPos=1431,723\nSize=489,334\nCollapsed=0\nDockId=0x00000015,0\n\n[Window][エディターレイアウトの保存]\nPos=852,451\nSize=216,154\nCollapsed=0\n\n[Table][0x0EAA557F,8]\nRefScale=20\nColumn 0  Weight=1.0000\nColumn 1  Width=60\nColumn 2  Width=45\nColumn 3  Width=85\nColumn 4  Width=70\nColumn 5  Width=75\nColumn 6  Width=75\nColumn 7  Width=90\n\n[Table][0x12B29AED,2]\nRefScale=20\nColumn 0  Width=420\nColumn 1  Weight=1.0000\n\n[Table][0xF47B73D2,2]\nRefScale=20\nColumn 0  Weight=1.0000\nColumn 1  Width=340\n\n[Docking][Data]\nDockSpace           ID=0x031325F7 Window=0xEF43222D Pos=0,47 Size=1920,1033 Split=X\n  DockNode          ID=0x00000003 Parent=0x031325F7 SizeRef=1089,995 Split=Y\n    DockNode        ID=0x00000001 Parent=0x00000003 SizeRef=890,35 HiddenTabBar=1 Selected=0x0C01D6D5\n    DockNode        ID=0x00000002 Parent=0x00000003 SizeRef=890,660 Split=Y Selected=0x6B18D6E3\n      DockNode      ID=0x00000005 Parent=0x00000002 SizeRef=988,341 Split=X Selected=0x5B83CEA4\n        DockNode    ID=0x00000011 Parent=0x00000005 SizeRef=550,332 Split=X Selected=0xEA83D666\n          DockNode  ID=0x0000000F Parent=0x00000011 SizeRef=246,341 Selected=0x93E80FB3\n          DockNode  ID=0x00000010 Parent=0x00000011 SizeRef=302,341 Selected=0xEA83D666\n        DockNode    ID=0x00000012 Parent=0x00000005 SizeRef=537,332 Selected=0x5B83CEA4\n      DockNode      ID=0x00000006 Parent=0x00000002 SizeRef=988,653 CentralNode=1 Selected=0x6B18D6E3\n  DockNode          ID=0x00000004 Parent=0x031325F7 SizeRef=829,995 Split=Y Selected=0x1B3C7F84\n    DockNode        ID=0x00000007 Parent=0x00000004 SizeRef=569,697 Split=Y Selected=0x1B3C7F84\n      DockNode      ID=0x0000000B Parent=0x00000007 SizeRef=569,257 Split=X Selected=0x1B3C7F84\n        DockNode    ID=0x00000008 Parent=0x0000000B SizeRef=207,697 Selected=0xBABDAE5E\n        DockNode    ID=0x00000009 Parent=0x0000000B SizeRef=620,697 Selected=0x1B3C7F84\n      DockNode      ID=0x0000000C Parent=0x00000007 SizeRef=569,438 Selected=0xBB2EA782\n    DockNode        ID=0x0000000A Parent=0x00000004 SizeRef=569,334 Split=X Selected=0xD119DF97\n      DockNode      ID=0x0000000D Parent=0x0000000A SizeRef=264,334 Split=X Selected=0x30DF9287\n        DockNode    ID=0x00000014 Parent=0x0000000D SizeRef=338,334 Selected=0xD119DF97\n        DockNode    ID=0x00000015 Parent=0x0000000D SizeRef=489,334 Selected=0x30DF9287\n      DockNode      ID=0x0000000E Parent=0x0000000A SizeRef=351,334 Selected=0xB21DD5D5\n\n",
+            "imguiIniData": "[Window][##EditorDockSpaceHost]\nPos=0,60\nSize=1920,997\nCollapsed=0\n\n[Window][Hierarchy]\nPos=1169,60\nSize=191,997\nCollapsed=0\nDockId=0x00000011,0\n\n[Window][Console]\nPos=0,741\nSize=393,316\nCollapsed=0\nDockId=0x0000000F,0\n\n[Window][Inspector:inspector.primary]\nPos=1362,60\nSize=558,775\nCollapsed=0\nDockId=0x0000000B,0\n\n[Window][Tool]\nPos=0,61\nSize=246,341\nCollapsed=0\nDockId=0x00000005,0\n\n[Window][Project:project.primary]\nPos=1362,837\nSize=558,220\nCollapsed=0\nDockId=0x0000000C,0\n\n[Window][GameView]\nPos=0,60\nSize=1167,303\nCollapsed=0\nDockId=0x00000013,0\n\n[Window][SceneView]\nPos=0,365\nSize=1167,692\nCollapsed=0\nDockId=0x00000014,0\n\n[Window][Debug##Default]\nPos=60,37\nSize=400,400\nCollapsed=0\n\n[Window][シーン未保存通知##CloseApplication]\nPos=721,475\nSize=400,117\nCollapsed=0\n\n[Window][パフォーマンスチェック]\nPos=1303,283\nSize=617,438\nCollapsed=0\nDockId=0x00000007,0\n\n[Window][Script Profiler]\nPos=60,60\nSize=624,173\nCollapsed=0\n\n[Window][Script Execution Order]\nPos=389,312\nSize=513,501\nCollapsed=0\n\n[Window][アニメーションクリップ作成ツール]\nPos=540,199\nSize=1224,802\nCollapsed=0\n\n[Window][SceneViewCamera]\nViewportPos=2115,106\nViewportId=0x48C308FA\nSize=763,832\nCollapsed=0\n\n[Window][Material]\nPos=579,52\nSize=697,613\nCollapsed=0\n\n[Window][アセットの名前変更]\nPos=871,445\nSize=400,202\nCollapsed=0\n\n[Window][アセットの作成]\nPos=1294,489\nSize=400,174\nCollapsed=0\n\n[Window][シェーダーグラフ]\nViewportPos=1920,23\nViewportId=0xC2404B17\nSize=1920,1057\nCollapsed=0\n\n[Window][シェーダーグラフ/ShaderGraphParameters_DD47EF43]\nIsChild=1\nSize=417,836\n\n[Window][アセットの削除]\nPos=790,469\nSize=400,117\nCollapsed=0\n\n[Window][ポストプロセス設定]\nPos=103,101\nSize=877,723\nCollapsed=0\n\n[Window][Project:Project.56d654939ccaef26]\nPos=1569,723\nSize=351,334\nCollapsed=0\nDockId=0x0000000E,0\n\n[Window][シーン未保存通知]\nPos=764,470\nSize=400,117\nCollapsed=0\n\n[Window][Project:Project.febc4872713df132]\nPos=1431,735\nSize=489,322\nCollapsed=0\nDockId=0x0000000D,0\n\n[Window][エディターレイアウトの保存]\nPos=852,451\nSize=400,138\nCollapsed=0\n\n[Window][タイムライン]\nViewportPos=8,80\nViewportId=0x777FC9D2\nSize=1904,1041\nCollapsed=0\n\n[Window][Render Passes]\nViewportPos=2090,270\nViewportId=0x6A3705D5\nSize=681,658\nCollapsed=0\n\n[Window][Render Passes/RenderFeaturePassList_86C7A2B4]\nIsChild=1\nSize=220,388\n\n[Window][レンダーパスの未保存編集]\nPos=768,492\nSize=400,88\nCollapsed=0\n\n[Window][ロジック配置]\nPos=1317,172\nSize=535,716\nCollapsed=0\n\n[Window][タグ・描画レイヤー]\nPos=599,360\nSize=600,450\nCollapsed=0\n\n[Window][ShaderGraphの未保存編集]\nPos=760,482\nSize=400,90\nCollapsed=0\n\n[Window][アニメーションクリップを作成]\nPos=855,447\nSize=504,120\nCollapsed=0\n\n[Window][アニメーションクリップの未保存編集]\nPos=760,484\nSize=400,88\nCollapsed=0\n\n[Window][衝突設定]\nPos=1085,169\nSize=820,690\nCollapsed=0\n\n[Window][配布管理]\nPos=251,128\nSize=950,640\nCollapsed=0\n\n[Window][ゲームのビルド]\nPos=465,343\nSize=1000,293\nCollapsed=0\n\n[Window][Inspector:Inspector.3227fee41f27b2f7]\nPos=1271,60\nSize=649,745\nCollapsed=0\nDockId=0x00000007,1\n\n[Window][Inspector:Inspector.d0f457fa677a38e5]\nPos=1271,60\nSize=649,745\nCollapsed=0\nDockId=0x00000007,2\n\n[Window][SeamlessTexture]\nPos=413,467\nSize=734,498\nCollapsed=0\n\n[Window][配色設定]\nViewportPos=2052,310\nViewportId=0xEAD10A5A\nSize=595,657\nCollapsed=0\n\n[Window][MaterialPaint]\nViewportPos=1920,22\nViewportId=0x06B3AC70\nSize=1920,1057\nCollapsed=0\n\n[Window][FoliagePlacement]\nViewportPos=1920,23\nViewportId=0x05570244\nSize=1920,1057\nCollapsed=0\n\n[Window][Project:Project.ff1ec2a89429f21b]\nPos=1030,742\nSize=298,314\nCollapsed=0\nDockId=0x00000010,0\n\n[Window][個人設定のリセット]\nViewportPos=2269,550\nViewportId=0xD6EFACD8\nSize=386,88\nCollapsed=0\n\n[Window][配布用の既定設定]\nPos=852,544\nSize=573,88\nCollapsed=0\n\n[Window][Unsaved Shader Graph]\nPos=760,482\nSize=400,93\nCollapsed=0\n\n[Table][0x0EAA557F,8]\nRefScale=20\nColumn 0  Weight=1.0000\nColumn 1  Width=60\nColumn 2  Width=45\nColumn 3  Width=85\nColumn 4  Width=70\nColumn 5  Width=75\nColumn 6  Width=75\nColumn 7  Width=90\n\n[Table][0x12B29AED,2]\nRefScale=20\nColumn 0  Width=532\nColumn 1  Weight=1.0000\n\n[Table][0xF47B73D2,2]\nRefScale=20\nColumn 0  Weight=1.0000\nColumn 1  Width=426\n\n[Docking][Data]\nDockSpace           ID=0x031325F7 Window=0xEF43222D Pos=0,83 Size=1920,997 Split=X\n  DockNode          ID=0x00000001 Parent=0x031325F7 SizeRef=1167,997 Split=X\n    DockNode        ID=0x00000003 Parent=0x00000001 SizeRef=1327,995 Split=Y\n      DockNode      ID=0x00000005 Parent=0x00000003 SizeRef=988,349 Selected=0x5B83CEA4\n      DockNode      ID=0x00000006 Parent=0x00000003 SizeRef=988,646 Split=Y Selected=0x6B18D6E3\n        DockNode    ID=0x00000008 Parent=0x00000006 SizeRef=1075,679 Split=Y Selected=0x6B18D6E3\n          DockNode  ID=0x00000013 Parent=0x00000008 SizeRef=1327,303 Selected=0x5B83CEA4\n          DockNode  ID=0x00000014 Parent=0x00000008 SizeRef=1327,692 CentralNode=1 Selected=0x6B18D6E3\n        DockNode    ID=0x00000009 Parent=0x00000006 SizeRef=1075,316 Split=X Selected=0xD119DF97\n          DockNode  ID=0x0000000F Parent=0x00000009 SizeRef=393,268 Selected=0xEA83D666\n          DockNode  ID=0x00000010 Parent=0x00000009 SizeRef=932,268 Selected=0xD119DF97\n    DockNode        ID=0x00000004 Parent=0x00000001 SizeRef=591,995 Split=Y Selected=0x1B3C7F84\n      DockNode      ID=0x00000007 Parent=0x00000004 SizeRef=569,697 Selected=0x1B3C7F84\n      DockNode      ID=0x0000000A Parent=0x00000004 SizeRef=569,334 Split=X Selected=0xD119DF97\n        DockNode    ID=0x0000000D Parent=0x0000000A SizeRef=264,334 Selected=0x30DF9287\n        DockNode    ID=0x0000000E Parent=0x0000000A SizeRef=351,334 Selected=0xB21DD5D5\n  DockNode          ID=0x00000002 Parent=0x031325F7 SizeRef=751,997 Split=X Selected=0x1B3C7F84\n    DockNode        ID=0x00000011 Parent=0x00000002 SizeRef=191,679 Selected=0xBABDAE5E\n    DockNode        ID=0x00000012 Parent=0x00000002 SizeRef=558,679 Split=Y Selected=0x1B3C7F84\n      DockNode      ID=0x0000000B Parent=0x00000012 SizeRef=558,775 Selected=0x1B3C7F84\n      DockNode      ID=0x0000000C Parent=0x00000012 SizeRef=558,220 Selected=0xD119DF97\n\n",
             "imported": false,
             "layoutID": "engine.default",
             "order": 0,
@@ -24,26 +24,73 @@
                     "open": true,
                     "primary": true,
                     "state": {
-                        "assetSource": "Engine",
+                        "assetSource": "Game",
                         "displayName": "Project",
-                        "selectedDirectory": "Engine/Assets/Textures/DefaultEffect/Noise"
-                    },
-                    "typeID": "Project"
-                },
-                {
-                    "instanceID": "Project.febc4872713df132",
-                    "open": true,
-                    "primary": false,
-                    "state": {
-                        "assetSource": "Engine",
-                        "displayName": "Project 2",
-                        "selectedDirectory": "Engine/Assets/Textures/DefaultEffect/Noise"
+                        "selectedDirectory": "GameAssets"
                     },
                     "typeID": "Project"
                 }
             ],
+            "tools": [
+                {
+                    "open": false,
+                    "toolID": "engine.animation_clip"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.timeline"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.sceneViewCamera"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.input_device"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.collision_manager"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.logic_placement"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.tag_manager"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.foliage"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.material_paint"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.render_features"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.shader_graph"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.script_execution_order"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.script_profiler"
+                },
+                {
+                    "open": false,
+                    "toolID": "engine.seamless_texture"
+                }
+            ],
             "visibility": {
-                "console": true,
+                "console": false,
                 "gameView": true,
                 "hierarchy": true,
                 "inspector": true,

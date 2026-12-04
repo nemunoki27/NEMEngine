@@ -38,10 +38,10 @@ namespace Engine::CurveEditorUtility {
 		const float previousFontScale = ImGui::GetCurrentWindow()->FontWindowScale;
 		ImGui::SetWindowFontScale(kCurveEditorFontScale);
 
-		ImGui::TextUnformatted("キー");
+		ImGui::TextUnformatted("Key");
 		ImGui::Separator();
 		if (state.selectedKeys.empty()) {
-			ImGui::TextDisabled("キーを選択してください");
+			ImGui::TextDisabled("Select a key.");
 			ImGui::SetWindowFontScale(previousFontScale);
 			ImGui::EndChild();
 			return;
@@ -62,7 +62,7 @@ namespace Engine::CurveEditorUtility {
 			ImGui::TextUnformatted("RGB");
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
 			float time = keyR.time;
-			if (editFloat("時刻", &time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
+			if (editFloat("Time", &time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
 				time = ClampKeyTime(state, time);
 				keyR.time = time;
 				keyG.time = time;
@@ -71,7 +71,7 @@ namespace Engine::CurveEditorUtility {
 			}
 			MyGUI::ScopedPropertyLabelWidth colorLabel("CurveKeyColor");
 			Color3 color(keyR.value, keyG.value, keyB.value);
-			const auto colorEdit = MyGUI::ColorEdit("色", color, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_PickerHueWheel);
+			const auto colorEdit = MyGUI::ColorEdit("Color", color, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_PickerHueWheel);
 			result.anyItemActive |= colorEdit.anyItemActive;
 			result.editFinished |= colorEdit.editFinished;
 			if (colorEdit.valueChanged) {
@@ -81,7 +81,7 @@ namespace Engine::CurveEditorUtility {
 				result.valueChanged = true;
 			}
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (DrawInterpolationCombo("補間", keyR.interpolation, false)) {
+			if (DrawInterpolationCombo("Interpolation", keyR.interpolation, false)) {
 				result.editFinished = true;
 				keyG.interpolation = keyR.interpolation;
 				keyB.interpolation = keyR.interpolation;
@@ -99,18 +99,18 @@ namespace Engine::CurveEditorUtility {
 		if (IsColorCurveSet(channels) && IsAlphaSelection(channels, selection)) {
 			Engine::CurveChannel& channel = channels[3];
 			Engine::CurveKey& key = channel.keys[selection.keyIndex];
-			ImGui::TextUnformatted("アルファ");
+			ImGui::TextUnformatted("Alpha");
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (editFloat("時刻", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
+			if (editFloat("Time", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
 				key.time = ClampKeyTime(state, key.time);
 				result.valueChanged = true;
 			}
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (editFloat("値", &key.value, 0.01f, 0.0f, 1.0f, "%.3f")) {
+			if (editFloat("Value", &key.value, 0.01f, 0.0f, 1.0f, "%.3f")) {
 				result.valueChanged = true;
 			}
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (DrawInterpolationCombo("補間", key.interpolation, false)) {
+			if (DrawInterpolationCombo("Interpolation", key.interpolation, false)) {
 				result.editFinished = true;
 				result.valueChanged = true;
 			}
@@ -132,28 +132,28 @@ namespace Engine::CurveEditorUtility {
 			if (quaternionAxisKeys && selection.keyIndex < quaternionAxisKeys->size()) {
 				axisSetting = &(*quaternionAxisKeys)[selection.keyIndex];
 			}
-			ImGui::TextUnformatted("軸");
+			ImGui::TextUnformatted("Axis");
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (editFloat("時刻", &axisKey.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
+			if (editFloat("Time", &axisKey.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
 				axisKey.time = ClampKeyTime(state, axisKey.time);
 				result.valueChanged = true;
 			}
 
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (ImGui::Checkbox("任意の軸", &axisSetting->useCustomAxis)) {
+			if (ImGui::Checkbox("Custom Axis", &axisSetting->useCustomAxis)) {
 				result.valueChanged = true;
 			}
 			if (axisSetting->useCustomAxis) {
 				ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-				if (editFloat("軸X", &axisSetting->customAxis.x, 0.01f, -1.0f, 1.0f, "%.3f")) {
+				if (editFloat("X Axis", &axisSetting->customAxis.x, 0.01f, -1.0f, 1.0f, "%.3f")) {
 					result.valueChanged = true;
 				}
 				ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-				if (editFloat("軸Y", &axisSetting->customAxis.y, 0.01f, -1.0f, 1.0f, "%.3f")) {
+				if (editFloat("Y Axis", &axisSetting->customAxis.y, 0.01f, -1.0f, 1.0f, "%.3f")) {
 					result.valueChanged = true;
 				}
 				ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-				if (editFloat("軸Z", &axisSetting->customAxis.z, 0.01f, -1.0f, 1.0f, "%.3f")) {
+				if (editFloat("Z Axis", &axisSetting->customAxis.z, 0.01f, -1.0f, 1.0f, "%.3f")) {
 					result.valueChanged = true;
 				}
 			} else {
@@ -163,11 +163,11 @@ namespace Engine::CurveEditorUtility {
 				for (uint32_t axisIndex = 0; axisIndex < axisSetting->axes.size(); ++axisIndex) {
 					ImGui::PushID(static_cast<int>(axisIndex));
 					ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-					if (Engine::ImGuiUtility::EnumCombo<Engine::Axis>("軸", &axisSetting->axes[axisIndex])) {
+					if (Engine::ImGuiUtility::EnumCombo<Engine::Axis>("Axis", &axisSetting->axes[axisIndex])) {
 						result.valueChanged = true;
 					}
 					ImGui::SameLine();
-					if (ImGui::Button("削除")) {
+					if (ImGui::Button("Delete")) {
 						axisSetting->axes.erase(axisSetting->axes.begin() + axisIndex);
 						if (axisSetting->axes.empty()) {
 							axisSetting->axes.emplace_back(Engine::Axis::X);
@@ -178,7 +178,7 @@ namespace Engine::CurveEditorUtility {
 					}
 					ImGui::PopID();
 				}
-				if (ImGui::Button("軸を追加")) {
+				if (ImGui::Button("Add Axis")) {
 					axisSetting->axes.emplace_back(Engine::Axis::X);
 					result.valueChanged = true;
 				}
@@ -198,18 +198,18 @@ namespace Engine::CurveEditorUtility {
 		if (IsQuaternionAngleSelection(channels, selection)) {
 			Engine::CurveChannel& channel = channels[1];
 			Engine::CurveKey& key = channel.keys[selection.keyIndex];
-			ImGui::TextUnformatted("角度");
+			ImGui::TextUnformatted("Angle");
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (editFloat("時刻", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
+			if (editFloat("Time", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
 				key.time = ClampKeyTime(state, key.time);
 				result.valueChanged = true;
 			}
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (editFloat("角度", &key.value, 0.1f, -36000.0f, 36000.0f, "%.3f")) {
+			if (editFloat("Angle", &key.value, 0.1f, -36000.0f, 36000.0f, "%.3f")) {
 				result.valueChanged = true;
 			}
 			ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-			if (DrawInterpolationCombo("補間", key.interpolation, true)) {
+			if (DrawInterpolationCombo("Interpolation", key.interpolation, true)) {
 				result.editFinished = true;
 				result.valueChanged = true;
 			}
@@ -223,7 +223,7 @@ namespace Engine::CurveEditorUtility {
 		}
 
 		if (channels.size() <= selection.channelIndex || channels[selection.channelIndex].keys.size() <= selection.keyIndex) {
-			ImGui::TextDisabled("選択が無効です");
+			ImGui::TextDisabled("Invalid selection");
 			ImGui::SetWindowFontScale(previousFontScale);
 			ImGui::EndChild();
 			return;
@@ -233,16 +233,16 @@ namespace Engine::CurveEditorUtility {
 		Engine::CurveKey& key = channel.keys[selection.keyIndex];
 		ImGui::TextUnformatted(ImGuiUtility::GetDisplayName(channel.name.c_str()));
 		ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-		if (editFloat("時刻", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
+		if (editFloat("Time", &key.time, 0.01f, -10000.0f, 10000.0f, "%.3f")) {
 			key.time = ClampKeyTime(state, key.time);
 			result.valueChanged = true;
 		}
 		ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-		if (editFloat("値", &key.value, 0.01f, state.visibleValueMin, state.visibleValueMax, "%.3f")) {
+		if (editFloat("Value", &key.value, 0.01f, state.visibleValueMin, state.visibleValueMax, "%.3f")) {
 			result.valueChanged = true;
 		}
 		ImGui::SetNextItemWidth(kCurveInspectorItemWidth);
-		if (DrawInterpolationCombo("補間", key.interpolation, IsQuaternionCurveSet(channels))) {
+		if (DrawInterpolationCombo("Interpolation", key.interpolation, IsQuaternionCurveSet(channels))) {
 			result.editFinished = true;
 			result.valueChanged = true;
 		}

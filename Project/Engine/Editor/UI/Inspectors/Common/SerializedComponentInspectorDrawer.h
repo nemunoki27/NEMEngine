@@ -139,11 +139,12 @@ namespace Engine {
 
 			// ヘッダーの右クリックでソース移動と削除を選ぶ
 			bool removeRequested = false;
-			const bool headerOpen = MyGUI::CollapsingHeader(GetDisplayName().empty() ? headerLabel_.c_str() : GetDisplayName().c_str());
+			const bool headerOpen = DrawInspectorComponentHeader(
+				GetDisplayName().empty() ? headerLabel_.c_str() : GetDisplayName().c_str(), GetComponentTypeName());
 			if (ImGui::BeginPopupContextItem()) {
 
 				InspectorDrawerCommon::DrawComponentSourceMenu(GetEditorSourceFile());
-				if (ImGui::MenuItem("コンポーネントを削除")) {
+				if (ImGui::MenuItem("Remove Component")) {
 					removeRequested = true;
 				}
 				InspectorDrawerCommon::DrawComponentManualMenu(GetComponentTypeName());
@@ -229,7 +230,7 @@ namespace Engine {
 			// チャンク外の保存値はComponentの保存処理へ渡す
 			T::SerializeECS(world, entity, component, out);
 		} else {
-			throw std::logic_error("Componentのドラフト保存処理が設定されていません");
+			throw std::logic_error("Component draft saving is not configured.");
 		}
 	}
 

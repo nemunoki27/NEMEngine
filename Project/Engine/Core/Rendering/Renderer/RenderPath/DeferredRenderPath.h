@@ -85,6 +85,9 @@ namespace Engine {
 		//	private Methods
 		//============================================================================
 
+		void ExecuteWireframe(GraphicsCore& graphicsCore, const RenderPassPhaseBuckets& passBuckets,
+			SceneExecutionContext& context);
+
 		//--------- variables ----------------------------------------------------
 
 		RenderPipelineDeps deps_{};

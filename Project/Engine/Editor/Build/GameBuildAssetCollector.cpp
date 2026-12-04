@@ -12,7 +12,6 @@
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Core/Foundation/Serialization/ContentHash.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Runtime/Paths/ConfigPaths.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
@@ -34,13 +33,13 @@ GameBuildAssetCollector::GameBuildAssetCollector(Engine::AssetDatabase& database
 bool GameBuildAssetCollector::Collect(Engine::AssetID startupScene, std::vector<BuildFileEntry>& outFiles, std::string& outError) {
 
 	if (!sceneStorage_->GetRecoveries(true).empty()) {
-		outError = "未完了のシーン操作があります、Projectパネルのシーンデータ検証・修復から復旧してください";
+		outError = "A scene operation is incomplete. Use Validate and Repair Scene Data in the Project panel to recover.";
 		return false;
 	}
 	AddAdditionalAssets();
-	reason_ = "最初のシーン";
+	reason_ = "Startup Scene";
 	AddAsset(startupScene, true);
-	reason_ = "エンジンの既定アセット";
+	reason_ = "Built-In Engine Asset";
 	for (const Engine::AssetID assetID : Engine::BuiltinAssets::Runtime::Assets) {
 		AddAsset(assetID, true);
 	}
@@ -52,7 +51,7 @@ bool GameBuildAssetCollector::Collect(Engine::AssetID startupScene, std::vector<
 	AddDefaultMaterialAssets();
 	ProcessAssets();
 	PrepareFontCharacters();
-	reason_ = "Shader Graphのコンパイル";
+	reason_ = "Compiling Shader Graphs";
 	if (needsGraphShaderSources_) {
 		// GraphがCook時に生成するHLSLから参照される組み込みソースも作業先に配置する
 		const auto root = RuntimePaths::GetEngineAssetPath("Rendering/Builtin");
@@ -86,7 +85,7 @@ bool GameBuildAssetCollector::Collect(Engine::AssetID startupScene, std::vector<
 		const std::string sha256 = ec ? std::string{} :
 			Engine::ContentHash::FileSHA256(source);
 		if (ec || sha256.empty()) {
-			outError = "ビルド対象ファイルのハッシュを計算できません: " +
+			outError = "Could not hash build input: " +
 				Engine::Algorithm::PathToUTF8(source);
 			return false;
 		}
@@ -106,14 +105,14 @@ void GameBuildAssetCollector::AddWarning(AssetID asset, AssetID reference, std::
 std::string GameBuildAssetCollector::DescribeReference(const nlohmann::json& data, const std::string& target,
 	AssetType type, std::string detail) {
 
-	if (type != AssetType::Unknown) detail += std::string("（必要な種類: ") + EnumAdapter<AssetType>::ToString(type) + "）";
+	if (type != AssetType::Unknown) detail += std::string(" (Expected type: ") + EnumAdapter<AssetType>::ToString(type) + "）";
 	const auto fields = data.flatten();
 	for (const auto& [field, value] : fields.items()) {
 		if (value.is_string() && value.get_ref<const std::string&>() == target) {
-			detail += "\n項目: " + field;
+			detail += "\nProperty: " + field;
 		}
 	}
-	return detail + "\n参照先: " + target;
+	return detail + "\nReference: " + target;
 }
 
 void GameBuildAssetCollector::AddAsset(Engine::AssetID assetID, bool required) {
@@ -131,9 +130,9 @@ void GameBuildAssetCollector::AddFile(const std::filesystem::path& source, const
 	std::error_code ec;
 	if (source.empty() || destination.empty() ||
 		!std::filesystem::is_regular_file(source, ec) || ec) {
-		if (required) errors_.push_back("製品に必要なファイルを読み込めません: " +
+		if (required) errors_.push_back("Could not read required game file: " +
 			Engine::Algorithm::PathToUTF8(source));
-		else AddWarning(currentAsset_, {}, destination, "参照ファイルが見つかりません");
+		else AddWarning(currentAsset_, {}, destination, "Referenced file not found");
 		return;
 	}
 	if (IsEditorOnlyAsset(destination) || IsGameEditorOnlyAsset(destination)) {
@@ -143,7 +142,7 @@ void GameBuildAssetCollector::AddFile(const std::filesystem::path& source, const
 	if (inserted) fileReasons_.emplace(destination, reason_);
 	if (!inserted &&
 		NormalizeBuildPath(it->second) != NormalizeBuildPath(source)) {
-		errors_.push_back("ビルド出力パスが重複しています: " + destination);
+		errors_.push_back("Duplicate build output path: " + destination);
 	}
 }
 
@@ -194,14 +193,14 @@ void GameBuildAssetCollector::AddAdditionalAssets() {
 		const auto source = NormalizeBuildPath(RuntimePaths::ResolveAssetPath(path));
 		const auto actual = RuntimePaths::ToAssetPath(source);
 		if (!IsAdditionalAssetPath(path) || actual.empty() || !IsAdditionalAssetPath(actual) || !std::filesystem::exists(source)) {
-			errors_.push_back("追加で含めるアセットが見つかりません: " + path);
+			errors_.push_back("Additional asset not found: " + path);
 			continue;
 		}
-		reason_ = "追加指定: " + path;
+		reason_ = "Additional asset: " + path;
 		const auto add = [&](const std::filesystem::path& candidate) {
 			const auto logical = RuntimePaths::ToAssetPath(NormalizeBuildPath(candidate));
 			if (!IsAdditionalAssetPath(logical)) {
-				errors_.push_back("追加対象がアセットフォルダー外を参照しています: " + Algorithm::PathToUTF8(candidate));
+				errors_.push_back("Additional asset is outside the asset directories: " + Algorithm::PathToUTF8(candidate));
 				return;
 			}
 			if (!logical.ends_with(".meta")) AddLogicalFile(logical);
@@ -231,7 +230,7 @@ void GameBuildAssetCollector::CollectNotices(const std::filesystem::path& direct
 			const auto stem = name.substr(0, name.find_first_of(".-"));
 			if (!name.ends_with(".meta") && (stem == "license" || stem == "licence" || stem == "copying" ||
 				stem == "notice" || stem == "thirdpartynotices" || stem == "attribution" || stem == "ofl")) {
-				reason_ = logical + " の配布表記";
+				reason_ = logical + " distribution notice";
 				AddFile(entry.path(), ToBuildDestination(RuntimePaths::ToAssetPath(entry.path())), true);
 			}
 		}
@@ -257,7 +256,7 @@ void GameBuildAssetCollector::ProcessAssets() {
 		const Engine::AssetMeta* meta = database_.Find(assetID);
 		if (!meta) {
 			if (requiredAssets_.contains(assetID)) {
-				errors_.push_back("製品に必須のアセットが登録されていません GUID=" + Engine::ToString(assetID));
+				errors_.push_back("A required game asset is not registered. GUID: " + Engine::ToString(assetID));
 				continue;
 			}
 			continue;
@@ -280,10 +279,10 @@ void GameBuildAssetCollector::ProcessAssets() {
 					(issue.expectedType == AssetType::Unknown || issue.expectedType == resolved->type)) continue;
 				const auto target = issue.referencedAssetID ? ToString(issue.referencedAssetID) : issue.relatedPath;
 				std::string detail = DescribeReference(data, target, issue.expectedType,
-					issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch ? "参照先の種類が一致しません" : "参照先が見つかりません");
+					issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch ? "Referenced asset type does not match." : "Reference not found");
 				if (issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch) {
-					detail += "\n実際の種類: " + std::string(EnumAdapter<AssetType>::ToString(issue.actualType));
-					if (!issue.relatedPath.empty()) detail += "\n参照先ファイル: " + issue.relatedPath;
+					detail += "\nActual Type: " + std::string(EnumAdapter<AssetType>::ToString(issue.actualType));
+					if (!issue.relatedPath.empty()) detail += "\nReferenced File: " + issue.relatedPath;
 				}
 				if (requiredAssets_.contains(assetID) && meta->type != AssetType::Scene) {
 					errors_.push_back(meta->assetPath + "\n" + detail);
@@ -313,7 +312,7 @@ void GameBuildAssetCollector::AddFixedRuntimeFiles() {
 		std::error_code ec;
 		const bool exists = std::filesystem::exists(source, ec);
 		if (ec) {
-			errors_.push_back("プロジェクト設定を確認できません: " + Engine::Algorithm::PathToUTF8(source));
+			errors_.push_back("Could not verify project settings: " + Engine::Algorithm::PathToUTF8(source));
 			continue;
 		}
 		// 未設定は実行時の既定値を使い、存在する設定は省略を許さない
@@ -322,17 +321,16 @@ void GameBuildAssetCollector::AddFixedRuntimeFiles() {
 		AddFile(source, destination, true);
 		reason_ = destination;
 		InspectJson(LoadJson(source), destination, false);
-		reason_ = "エンジンの既定アセット";
+		reason_ = "Built-In Engine Asset";
 	}
 }
 
 void GameBuildAssetCollector::AddDefaultMaterialAssets() {
 
-	const Engine::DefaultMaterialSettings& defaults = Engine::DefaultMaterialSettings::GetInstance();
-	for (const auto assetID : { defaults.GetMeshOrBuiltin(), defaults.GetSpriteOrBuiltin(),
-		defaults.GetTextOrBuiltin(), defaults.GetLineOrBuiltin(), defaults.GetPrimitiveOrBuiltin(),
-		defaults.GetPrimitive2DOrBuiltin(), defaults.GetDecalOrBuiltin(), defaults.GetRaytracingReflectionOrBuiltin() }) {
-		AddAsset(assetID, true);
+	using namespace Engine::BuiltinAssets::Materials;
+	for (const auto material : {DefaultMesh, DefaultSprite, DefaultText, DefaultLine, DefaultPrimitive, DefaultPrimitive2D,
+		DefaultDecal, RaytracingReflection}) {
+		AddAsset(material, true);
 	}
 }
 }
@@ -352,7 +350,7 @@ bool Engine::GameBuildAssetCollector::CollectFiles(AssetID startupScene, AssetDa
 	} catch (const std::exception& exception) {
 		// 収集中の例外はビルド失敗として扱い、不完全な一覧を渡さない
 		outFiles.clear();
-		outError = std::string("製品ファイルの収集中に例外が発生しました: ") + exception.what();
+		outError = std::string("Could not collect the game files: ") + exception.what();
 		Logger::Output(LogType::Engine, spdlog::level::err, "[ゲームビルド] {}", outError);
 		return false;
 	}

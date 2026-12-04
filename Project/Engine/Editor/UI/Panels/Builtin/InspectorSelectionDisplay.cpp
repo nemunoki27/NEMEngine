@@ -51,11 +51,11 @@ void Engine::InspectorSelectionDisplay::DrawSelectedSubMeshHeader(
 		world.HasComponent<NameComponent>(entity) ? world.GetComponent<NameComponent>(entity).name : "GameObject";
 	std::string subMeshName = subMesh.name.empty() ? ("SubMesh_" + std::to_string(subMesh.sourceSubMeshIndex)) : subMesh.name;
 
-	ImGui::TextDisabled("選択対象: サブメッシュ");
-	ImGui::Text("所有オブジェクト: %s", entityName.c_str());
-	ImGui::Text("サブメッシュ: [%u] %s", subMeshIndex, subMeshName.c_str());
+	ImGui::TextDisabled("Selection: Submesh");
+	ImGui::Text("Owner Object: %s", entityName.c_str());
+	ImGui::Text("Submesh: [%u] %s", subMeshIndex, subMeshName.c_str());
 
-	if (ImGui::Button("所有オブジェクトへ戻る", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+	if (ImGui::Button("Back to Owner Object", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 
 		context.editorState->SelectEntity(entity);
 	}
@@ -73,19 +73,19 @@ void Engine::InspectorSelectionDisplay::DrawJointInspector(const EditorPanelCont
 	const int32_t jointIndex = context.editorState->selectedJointIndex;
 	if (!world->IsAlive(skinned) || !world->HasComponent<SkinnedAnimationComponent>(skinned)) {
 
-		ImGui::TextDisabled("ジョイントが無効です");
+		ImGui::TextDisabled("The joint is invalid.");
 		return;
 	}
 	const SkinnedAnimationRuntimeData* runtime = TryGetSkinnedAnimationRuntime(*world, skinned);
 	if (!runtime) {
 
-		ImGui::TextDisabled("ジョイントが無効です");
+		ImGui::TextDisabled("The joint is invalid.");
 		return;
 	}
 	const Skeleton& skeleton = runtime->skeleton;
 	if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
 
-		ImGui::TextDisabled("ジョイントが無効です");
+		ImGui::TextDisabled("The joint is invalid.");
 		return;
 	}
 	const Joint& joint = skeleton.joints[jointIndex];
@@ -94,9 +94,9 @@ void Engine::InspectorSelectionDisplay::DrawJointInspector(const EditorPanelCont
 	ImGui::Text("Joint : %s", joint.name.empty() ? "(no name)" : joint.name.c_str());
 	ImGui::Text("Index : %d", jointIndex);
 	if (joint.parent && *joint.parent >= 0 && *joint.parent < static_cast<int32_t>(skeleton.joints.size())) {
-		ImGui::Text("親 : %s", skeleton.joints[*joint.parent].name.c_str());
+		ImGui::Text("Parent: %s", skeleton.joints[*joint.parent].name.c_str());
 	} else {
-		ImGui::TextDisabled("親 : (root)");
+		ImGui::TextDisabled("Parent: (root)");
 	}
 
 	// このジョイントへ親子付けされた子エンティティがあるか調べる
@@ -125,7 +125,7 @@ void Engine::InspectorSelectionDisplay::DrawJointInspector(const EditorPanelCont
 		ImGui::Separator();
 		Matrix4x4 jointWorld{};
 		if (JointAttachmentUtility::GetJointWorldMatrix(*world, skinned, joint.name, jointWorld)) {
-			MyGUI::TextMatrix4x4("ワールド行列", jointWorld);
+			MyGUI::TextMatrix4x4("World Matrix", jointWorld);
 		}
 	}
 }

@@ -25,6 +25,7 @@
 #include "MotionAnimationTests.h"
 #include "ParticleWorldTests.h"
 #include "ShaderCookInputTests.h"
+#include "ShaderCookDependencyTests.h"
 #include "RuntimeAPITests.h"
 #include "BloomTests.h"
 #include "DisplayOutputTests.h"
@@ -167,7 +168,8 @@ std::optional<int> NEMTests::RunSelectedTests(int argc, char* argv[]) {
 	}
 
 	if (1 < argc && std::string_view(argv[1]) == "--shader-cook-inputs") {
-		return RunTest("TestShaderCookInputs", TestShaderCookInputs) ? 0 : 77;
+		return RunTest("TestShaderCookInputs", TestShaderCookInputs) &&
+			RunTest("TestShaderCookDependencies", TestShaderCookDependencies) ? 0 : 77;
 	}
 	if (2 < argc && std::string_view(argv[1]) == "--shader-cache") {
 		return RunTest("TestShaderCache", [&] { return TestShaderCache(std::stoul(argv[2])); }) ? 0 : 77;

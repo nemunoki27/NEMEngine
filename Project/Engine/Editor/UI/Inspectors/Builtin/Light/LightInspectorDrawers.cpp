@@ -17,22 +17,22 @@ void Engine::DirectionalLightInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		return MyGUI::ColorEdit("Color", draft.color);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragVector3("方向", draft.direction,
+		return MyGUI::DragVector3("Direction", draft.direction,
 			{ .dragSpeed = 0.01f,.minValue = -1.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("強度", draft.intensity,
+		return MyGUI::DragFloat("Strength", draft.intensity,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 128.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("影の強さ", draft.shadowStrength,
+		return MyGUI::DragFloat("Shadow Strength", draft.shadowStrength,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("光源角度", draft.shadowAngularRadius,
+		return MyGUI::DragFloat("Source Angle", draft.shadowAngularRadius,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 5.0f });
 		});
 	DrawField(anyItemActive, [&] { return DrawLightInfluenceFields(context, world, entity, draft.influence); });
@@ -57,26 +57,26 @@ void Engine::PointLightInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		return MyGUI::ColorEdit("Color", draft.color);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("強度", draft.intensity,
+		return MyGUI::DragFloat("Strength", draft.intensity,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 128.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("半径", draft.radius,
+		return MyGUI::DragFloat("Radius", draft.radius,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 512.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("減衰", draft.decay,
+		return MyGUI::DragFloat("Falloff", draft.decay,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 512.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("影の強さ", draft.shadowStrength,
+		return MyGUI::DragFloat("Shadow Strength", draft.shadowStrength,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("光源半径", draft.shadowRadius,
+		return MyGUI::DragFloat("Source Radius", draft.shadowRadius,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 32.0f });
 		});
 	DrawField(anyItemActive, [&] { return DrawLightInfluenceFields(context, world, entity, draft.influence); });
@@ -94,34 +94,34 @@ void Engine::RectLightInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		return MyGUI::ColorEdit("Color", draft.color);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("総出力", draft.intensity,
+		return MyGUI::DragFloat("Total Output", draft.intensity,
 			{ .dragSpeed = 0.1f,.minValue = 0.0f,.maxValue = 1000000.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("減衰半径", draft.attenuationRadius,
+		return MyGUI::DragFloat("Attenuation Radius", draft.attenuationRadius,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1024.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("光源幅", draft.sourceWidth,
+		return MyGUI::DragFloat("Source Width", draft.sourceWidth,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 512.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("光源高さ", draft.sourceHeight,
+		return MyGUI::DragFloat("Source Height", draft.sourceHeight,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 512.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("バーンドア角度", draft.barnDoorAngle,
+		return MyGUI::DragFloat("Barn Door Angle", draft.barnDoorAngle,
 			{ .dragSpeed = 0.1f,.minValue = 0.0f,.maxValue = 89.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("バーンドア長さ", draft.barnDoorLength,
+		return MyGUI::DragFloat("Barn Door Length", draft.barnDoorLength,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 128.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("影の強さ", draft.shadowStrength,
+		return MyGUI::DragFloat("Shadow Strength", draft.shadowStrength,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&] { return DrawLightInfluenceFields(context, world, entity, draft.influence); });
@@ -138,38 +138,38 @@ void Engine::SpotLightInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		return MyGUI::ColorEdit("Color", draft.color);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragVector3("方向", draft.direction,
+		return MyGUI::DragVector3("Direction", draft.direction,
 			{ .dragSpeed = 0.01f,.minValue = -1.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("強度", draft.intensity,
+		return MyGUI::DragFloat("Strength", draft.intensity,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 128.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("距離", draft.distance,
+		return MyGUI::DragFloat("Distance", draft.distance,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1024.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("減衰", draft.decay,
+		return MyGUI::DragFloat("Falloff", draft.decay,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 512.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("角度余弦", draft.cosAngle,
+		return MyGUI::DragFloat("Angle Cosine", draft.cosAngle,
 			{ .dragSpeed = 0.01f,.minValue = -Math::pi,.maxValue = Math::pi });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("減衰開始余弦", draft.cosFalloffStart,
+		return MyGUI::DragFloat("Falloff Start Cosine", draft.cosFalloffStart,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 8.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("影の強さ", draft.shadowStrength,
+		return MyGUI::DragFloat("Shadow Strength", draft.shadowStrength,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 1.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("光源半径", draft.shadowRadius,
+		return MyGUI::DragFloat("Source Radius", draft.shadowRadius,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 32.0f });
 		});
 	DrawField(anyItemActive, [&] { return DrawLightInfluenceFields(context, world, entity, draft.influence); });

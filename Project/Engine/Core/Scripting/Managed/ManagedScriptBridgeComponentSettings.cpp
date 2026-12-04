@@ -173,6 +173,7 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 			const auto* component = world->TryGetComponentForBinding<MeshRendererComponent>(target);
 			if (!component) return -1;
 			SerializeMeshRenderer(*component, GetMeshSubMeshes(*world, target), data);
+			data["renderSettings"] = component->renderSettings;
 		} else if (type == 82) {
 			const auto* record = TryGetCloth(*world, target);
 			if (!record) return -1;

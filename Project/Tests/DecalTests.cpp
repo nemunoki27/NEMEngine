@@ -43,6 +43,8 @@ namespace {
 		auto material = ShaderGraphArtifactCache::CreateMaterial(graph, graphID);
 		ShaderGraphArtifactCache::ApplyToMaterial(artifact, material);
 		MaterialAsset restored;
+		if (!FromJson(ToJson(material), restored) || restored.shaderGraph != graphID || restored.decalGraph) return false;
+		material.shaderGraph = {};
 		if (!FromJson(ToJson(material), restored) || restored.domain != MaterialDomain::Decal ||
 			!restored.decalGraph || restored.decalGraph->channels != 1 ||
 			restored.decalGraph->instructions.size() != 2) return false;
@@ -129,13 +131,16 @@ namespace {
 		const auto defaultPath = RuntimePaths::GetEngineAssetsRoot() / "Rendering/Builtin/Decal/defaultDecal.material.json";
 		const AssetID defaultMaterial = database.ImportOrGet(RuntimePaths::ToAssetPath(defaultPath), AssetType::Material);
 		if (defaultMaterial != BuiltinAssets::Materials::DefaultDecal) return false;
+		const auto shaderPath = RuntimePaths::GetEngineAssetsRoot() / "Rendering/Builtin/Decal/defaultDecal.surface.shader.json";
+		if (!database.ImportOrGet(RuntimePaths::ToAssetPath(shaderPath), AssetType::Shader)) return false;
 		context.assetDatabase = &database;
 		GraphicsCore graphics;
 		RenderAssetLibrary assets;
 		assets.Init(&database);
 		// アセット化しても従来の初期パラメータを維持する
 		const auto* defaults = assets.LoadMaterial(defaultMaterial);
-		if (!defaults || ToJson(*defaults) != ToJson(CreateDefaultDecalMaterialAsset("DefaultDecal"))) return false;
+		if (!defaults || defaults->domain != MaterialDomain::Decal || defaults->usage != MaterialUsage::Decal ||
+			defaults->parameters.GetContentHash() != CreateDefaultDecalMaterialAsset("DefaultDecal").parameters.GetContentHash()) return false;
 		const auto revision = assets.GetMaterialRevision();
 		auto material = CreateDefaultDecalMaterialAsset("Preview");
 		material.guid = AssetID{1, 1};
@@ -151,6 +156,9 @@ namespace {
 		DecalCollector::Collect(graphics, assets, context, items);
 		if (items.size() != 2 || items[0].entity != second || items[1].entity != first) return false;
 		world.GetComponent<DecalProjectorComponent>(second).renderingLayerMask = 2;
+		DecalCollector::Collect(graphics, assets, context, items);
+		if (items.size() != 2) return false;
+		world.GetComponent<SceneObjectComponent>(second).layer = 1;
 		DecalCollector::Collect(graphics, assets, context, items);
 		if (items.size() != 1 || items[0].entity != first) return false;
 		world.GetComponent<SceneObjectComponent>(first).activeInHierarchy = false;

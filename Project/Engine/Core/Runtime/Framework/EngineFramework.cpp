@@ -74,7 +74,7 @@ void Framework::Run() {
 	}
 }
 
-int Framework::ReportFailure(const char* detail) noexcept {
+int Framework::ReportFailure(const char* detail, bool editor) noexcept {
 
 	// Logger終了後も診断を残し、例外を実行入口の外へ出さない
 	try {
@@ -82,7 +82,14 @@ int Framework::ReportFailure(const char* detail) noexcept {
 		const auto wide = Algorithm::ConvertString(message);
 		std::fprintf(stderr, "%s\n", message.c_str());
 		OutputDebugStringW(wide.c_str());
-		MessageBoxW(nullptr, wide.c_str(), L"NEMEngine 実行エラー", MB_OK | MB_ICONERROR);
+		if (editor) {
+			const std::string description = "NEMEngine could not run.\n\n" +
+				std::string(detail ? detail : "Unknown error.");
+			const auto editorMessage = Algorithm::ConvertString(description);
+			MessageBoxW(nullptr, editorMessage.c_str(), L"NEMEngine Error", MB_OK | MB_ICONERROR);
+		} else {
+			MessageBoxW(nullptr, wide.c_str(), L"NEMEngine 実行エラー", MB_OK | MB_ICONERROR);
+		}
 	} catch (...) {
 		OutputDebugStringW(L"NEMEngineのエラー詳細を作成できませんでした\n");
 	}

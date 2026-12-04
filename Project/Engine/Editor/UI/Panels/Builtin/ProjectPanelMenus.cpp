@@ -29,7 +29,7 @@ void Engine::ProjectPanel::DrawDirectoryContextMenu(
 		return;
 	}
 
-	if (ImGui::BeginMenu("作成", RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath)))) {
+	if (ImGui::BeginMenu("Create", RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath)))) {
 
 		DrawCreateMenuItems(node.virtualPath);
 		ImGui::EndMenu();
@@ -45,29 +45,29 @@ void Engine::ProjectPanel::DrawFolderContextMenu(
 		return;
 	}
 
-	if (ImGui::MenuItem("エクスプローラーで開く")) {
+	if (ImGui::MenuItem("Show in Explorer")) {
 
 		EditorShell::OpenDirectory(RuntimePaths::ResolveAssetPath(node.virtualPath));
 	}
 	const bool writable = RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath));
 	if (writable) { DrawGitContextMenu(RuntimePaths::ResolveAssetPath(node.virtualPath), true); }
-	if (ImGui::MenuItem("名前変更", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Rename", nullptr, false, writable)) {
 
 		BeginRenameDirectory(node);
 	}
 	DrawPasteAssetMenuItem(context, database, node.virtualPath);
-	if (ImGui::BeginMenu("作成", writable)) {
+	if (ImGui::BeginMenu("Create", writable)) {
 
 		DrawCreateMenuItems(node.virtualPath);
 		ImGui::EndMenu();
 	}
-	if (ImGui::MenuItem("複製", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Duplicate", nullptr, false, writable)) {
 
 		ProjectAssetFileResult result =
 			ProjectAssetFileUtility::DuplicateDirectory(assetSource_, node.virtualPath, context.editorContext->sceneStorage);
 		RefreshAfterFileOperation(database, result);
 	}
-	if (ImGui::MenuItem("削除", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Delete", nullptr, false, writable)) {
 
 		ProjectAssetFileResult result = ProjectAssetFileUtility::DeleteDirectory(
 			assetSource_, node.virtualPath, database, context.editorContext->sceneStorage);
@@ -90,38 +90,38 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 	const bool writable = RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(asset.assetPath));
 	if (writable) { DrawGitContextMenu(RuntimePaths::ResolveAssetPath(asset.assetPath), false); }
 
-	if (ImGui::MenuItem("名前変更", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Rename", nullptr, false, writable)) {
 
 		BeginRenameAsset(asset);
 	}
 	ImGui::Separator();
-	if (ImGui::MenuItem("エクスプローラーで開く")) {
+	if (ImGui::MenuItem("Show in Explorer")) {
 
 		const std::filesystem::path assetPath = RuntimePaths::ResolveAssetPath(asset.assetPath);
 		EditorShell::OpenDirectory(assetPath.parent_path());
 	}
-	if (ImGui::MenuItem("開く")) {
+	if (ImGui::MenuItem("Open")) {
 
 		context.editorState->SelectAsset(asset.assetID);
 		HandleAssetDoubleClick(context, asset);
 	}
-	if (ImGui::MenuItem("コピー")) {
+	if (ImGui::MenuItem("Copy")) {
 
 		// 貼り付けるまではファイルを作成しない
 		copiedAssetID_ = asset.assetID;
 	}
 	DrawPasteAssetMenuItem(context, database, Algorithm::PathToUTF8(Algorithm::PathFromUTF8(asset.assetPath).parent_path()));
-	if (!writable && ImGui::MenuItem("GameAssetsへコピー")) {
+	if (!writable && ImGui::MenuItem("Copy to GameAssets")) {
 
 		const auto result = ProjectAssetFileUtility::CopyAsset(asset, ProjectAssetSource::Game, "GameAssets", context.editorContext->sceneStorage);
 		RefreshAfterFileOperation(database, result);
 	}
-	if (ImGui::MenuItem("複製", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Duplicate", nullptr, false, writable)) {
 
 		ProjectAssetFileResult result = ProjectAssetFileUtility::DuplicateAsset(asset, context.editorContext->sceneStorage);
 		RefreshAfterFileOperation(database, result);
 	}
-	if (ImGui::MenuItem("削除", nullptr, false, writable)) {
+	if (ImGui::MenuItem("Delete", nullptr, false, writable)) {
 
 		// 削除前に参照元を集めて確認ポップアップを開く
 		pendingDeleteAsset_ = asset;
@@ -144,7 +144,7 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 	if (writable && MSDFFontGenerator::IsFontSourceExtension(asset.assetPath)) {
 
 		ImGui::Separator();
-		if (ImGui::MenuItem("フォントデータ再生成")) {
+		if (ImGui::MenuItem("Regenerate Font Data")) {
 
 			// Fontの生成物を作り直す
 			const std::filesystem::path sourcePath = RuntimePaths::ResolveAssetPath(asset.assetPath);
@@ -173,7 +173,7 @@ void Engine::ProjectPanel::DrawPasteAssetMenuItem(
 	const EditorPanelContext& context, AssetDatabase& database, const std::string& directoryVirtualPath) {
 
 	const AssetMeta* meta = copiedAssetID_ ? database.Find(copiedAssetID_) : nullptr;
-	if (!ImGui::MenuItem("貼り付け", nullptr, false, meta != nullptr && RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(directoryVirtualPath)))) {
+	if (!ImGui::MenuItem("Paste", nullptr, false, meta != nullptr && RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(directoryVirtualPath)))) {
 		return;
 	}
 
@@ -205,21 +205,21 @@ void Engine::ProjectPanel::DrawCreateAssetPopup(AssetDatabase& database) {
 
 	if (requestOpenCreatePopup_) {
 
-		ImGui::OpenPopup("アセットの作成");
+		ImGui::OpenPopup("Create Asset###アセットの作成");
 		requestOpenCreatePopup_ = false;
 	}
 
-	if (!MyGUI::BeginPopupModal("アセットの作成", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+	if (!MyGUI::BeginPopupModal("Create Asset###アセットの作成", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		return;
 	}
 
 	const char* kindLabel = ProjectAssetFileUtility::GetCreateMenuLabel(pendingCreateKind_);
-	ImGui::Text("作成 %s", kindLabel);
+	ImGui::Text("Create %s", kindLabel);
 	ImGui::TextDisabled("%s", pendingCreateDirectory_.c_str());
 	ImGui::Separator();
 
 	TextInputPopupResult inputResult = MyGUI::InputTextPopupContent(
-		"名前", createNameBuffer_, createErrorMessage_.empty() ? nullptr : createErrorMessage_.c_str());
+		"Name", createNameBuffer_, createErrorMessage_.empty() ? nullptr : createErrorMessage_.c_str());
 
 	if (inputResult.submitted) {
 
@@ -253,24 +253,24 @@ void Engine::ProjectPanel::DrawRenameAssetPopup(const EditorPanelContext& contex
 
 	if (requestOpenRenamePopup_) {
 
-		ImGui::OpenPopup("アセットの名前変更");
+		ImGui::OpenPopup("Rename Asset###アセットの名前変更");
 		requestOpenRenamePopup_ = false;
 	}
 
-	if (!MyGUI::BeginPopupModal("アセットの名前変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+	if (!MyGUI::BeginPopupModal("Rename Asset###アセットの名前変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		return;
 	}
 
-	ImGui::Text(pendingRenameIsDirectory_ ? "フォルダ名変更" : "アセット名変更");
+	ImGui::Text(pendingRenameIsDirectory_ ? "Rename Folder" : "Rename Asset");
 	ImGui::TextDisabled(
 		"%s", pendingRenameIsDirectory_ ? pendingRenameDirectoryPath_.c_str() : pendingRenameAsset_.assetPath.c_str());
 	if (!renameProtectedSuffix_.empty()) {
-		ImGui::TextDisabled("変更不可拡張子: %s", renameProtectedSuffix_.c_str());
+		ImGui::TextDisabled("Fixed Extension: %s", renameProtectedSuffix_.c_str());
 	}
 	ImGui::Separator();
 
 	TextInputPopupResult inputResult = MyGUI::InputTextPopupContent(
-		"名前", renameNameBuffer_, renameErrorMessage_.empty() ? nullptr : renameErrorMessage_.c_str());
+		"Name", renameNameBuffer_, renameErrorMessage_.empty() ? nullptr : renameErrorMessage_.c_str());
 
 	if (inputResult.submitted) {
 
@@ -289,7 +289,7 @@ void Engine::ProjectPanel::DrawRenameAssetPopup(const EditorPanelContext& contex
 			ImGui::CloseCurrentPopup();
 		} else {
 
-			renameErrorMessage_ = result.message.empty() ? "ファイル名の変更に失敗しました" : result.message;
+			renameErrorMessage_ = result.message.empty() ? "Could not rename the file." : result.message;
 		}
 	}
 	if (inputResult.canceled) {
@@ -305,25 +305,25 @@ void Engine::ProjectPanel::DrawDeleteAssetPopup(const EditorPanelContext& contex
 
 	if (requestOpenDeletePopup_) {
 
-		ImGui::OpenPopup("アセットの削除");
+		ImGui::OpenPopup("Delete Assets###アセットの削除");
 		requestOpenDeletePopup_ = false;
 	}
 
-	if (!MyGUI::BeginPopupModal("アセットの削除", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+	if (!MyGUI::BeginPopupModal("Delete Assets###アセットの削除", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		return;
 	}
 
-	ImGui::Text("アセット削除");
+	ImGui::Text("Delete Asset");
 	ImGui::TextDisabled("%s", pendingDeleteAsset_.assetPath.c_str());
 	for (const auto& referencer : pendingDeleteReferencers_) {
-		ImGui::TextWrapped("参照元: %s", referencer.c_str());
+		ImGui::TextWrapped("Referenced by: %s", referencer.c_str());
 	}
 	if (!deleteErrorMessage_.empty()) {
 		ImGui::TextWrapped("%s", deleteErrorMessage_.c_str());
 	}
 	ImGui::Separator();
 
-	if (ImGui::Button("削除")) {
+	if (ImGui::Button("Delete")) {
 
 		ProjectAssetFileResult result =
 			ProjectAssetFileUtility::DeleteAsset(pendingDeleteAsset_, database, context.editorContext->sceneStorage);
@@ -335,7 +335,7 @@ void Engine::ProjectPanel::DrawDeleteAssetPopup(const EditorPanelContext& contex
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル")) {
+	if (ImGui::Button("Cancel")) {
 
 		pendingDeleteReferencers_.clear();
 		ImGui::CloseCurrentPopup();
@@ -382,7 +382,6 @@ void Engine::ProjectPanel::DrawCreateMenuItems(const std::string& directoryVirtu
 		ProjectAssetFileKind::Scene,
 		ProjectAssetFileKind::Prefab,
 		ProjectAssetFileKind::Material,
-		ProjectAssetFileKind::DecalMaterial,
 		ProjectAssetFileKind::Foliage,
 		ProjectAssetFileKind::AnimationClip,
 		ProjectAssetFileKind::Timeline,

@@ -953,6 +953,11 @@
       "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, byte*, int, int>"
     },
     {
+      "name": "findMaterialShader",
+      "nativeType": "FindMaterialShaderCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<byte*, AssetGUID*, int>"
+    },
+    {
       "name": "getAssetRuntimeParameter",
       "nativeType": "GetAssetRuntimeParameterCallback",
       "managedType": "delegate* unmanaged[Cdecl]<AssetGUID, ulong, NativeMaterialParameterValue*, int>"

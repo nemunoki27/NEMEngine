@@ -58,7 +58,7 @@ namespace Engine::ScriptFieldInspector {
 		}
 
 		// 対象コンポーネントを持つエンティティだけドロップを受け入れる
-		const std::string rejectTooltip = field.componentType + " を持っていません";
+		const std::string rejectTooltip = field.componentType + " is missing";
 		Engine::ValueEditResult entityResult = DrawEntityRef(label, value["entity"], ctx,
 			[&field](Engine::ECSWorld& world, Engine::Entity target) {
 				if (field.componentType.empty() || world.HasComponent(target, field.componentType)) {
@@ -108,7 +108,7 @@ namespace Engine::ScriptFieldInspector {
 		}
 
 		// 所有エンティティの参照部分、対象スクリプトを持つエンティティだけドロップを受け入れる
-		const std::string rejectTooltip = ToShortTypeName(field.scriptType) + " を持っていません";
+		const std::string rejectTooltip = ToShortTypeName(field.scriptType) + " is missing";
 		Engine::ValueEditResult ownerResult = DrawEntityRef(label, value["entity"], ctx,
 			[&field](Engine::ECSWorld& world, Engine::Entity target) {
 				if (!world.HasComponent<Engine::ScriptComponent>(target)) {
@@ -163,15 +163,16 @@ namespace Engine::ScriptFieldInspector {
 
 				const std::string currentSlot = value.value("scriptSlotId", std::string{});
 
-				if (Engine::MyGUI::BeginPropertyRow("  対象スクリプト")) {
+				if (Engine::MyGUI::BeginPropertyRow("  Target Script")) {
 					// 候補は型名で表示する、内部IDは分かりにくいので既定プレビューには出さない
-					std::string preview = "未選択";
+					std::string preview = "None Selected";
 					for (const Engine::ScriptEntry& slotEntry : scriptEntries) {
 						if (Engine::ToString(slotEntry.scriptSlotID) == currentSlot) {
 							preview = ToShortTypeName(slotEntry.lastKnownTypeName);
 							break;
 						}
 					}
+					ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 					if (ImGui::BeginCombo("##slot", preview.c_str())) {
 						// 同型が複数あるときの区別用に候補の通し番号を振る
 						int candidateOrder = 0;

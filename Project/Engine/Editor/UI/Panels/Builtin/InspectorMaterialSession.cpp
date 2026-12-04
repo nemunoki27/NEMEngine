@@ -3,9 +3,11 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include "MaterialAssetFields.h"
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
 #include <Engine/Editor/Commands/Assets/EditAssetDocumentCommand.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
@@ -13,9 +15,11 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Editor/UI/Inspectors/Common/InspectorPresentation.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
 
 // c++
+#include <algorithm>
 #include <filesystem>
 #include <unordered_set>
 
@@ -60,11 +64,49 @@ namespace {
 		return true;
 	}
 
+	ValueEditResult DrawShaderChoice(const EditorPanelContext& context, MaterialAsset& material) {
+
+		ValueEditResult result{};
+		auto& database = *context.editorContext->assetDatabase;
+		auto& assets = context.renderPipeline->GetRenderAssetLibrary();
+		const AssetID current = material.shader ? material.shader : material.shaderGraph;
+		const auto* meta = database.Find(current);
+		const auto* shader = material.shader ? assets.LoadShader(material.shader) : nullptr;
+		const std::string name = shader ? shader->name : (meta ? meta->assetPath : "None");
+
+		if (!MyGUI::BeginPropertyRow("Shader")) return result;
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+		if (ImGui::BeginCombo("##MaterialShader", name.c_str())) {
+			std::vector<std::pair<std::string, AssetID>> options;
+			for (const auto& [id, candidate] : database.GetAssets()) {
+				if (candidate.type == AssetType::ShaderGraph) {
+					options.emplace_back(candidate.assetPath, id);
+				} else if (candidate.type == AssetType::Shader && candidate.assetPath.ends_with(".surface.shader.json")) {
+					const auto* definition = assets.LoadShader(id);
+					if (definition && definition->materialDefinition) options.emplace_back(definition->name, id);
+				}
+			}
+			std::ranges::sort(options, {}, &std::pair<std::string, AssetID>::first);
+			for (const auto& [label, id] : options) {
+				ImGui::PushID(ToString(id).c_str());
+				const bool chosen = ImGui::Selectable(label.c_str(), id == current);
+				ImGui::PopID();
+				if (!chosen || id == current) continue;
+
+				if (!assets.ChangeMaterialShader(material, id)) continue;
+				result.valueChanged = result.editFinished = true;
+			}
+			ImGui::EndCombo();
+		}
+		MyGUI::EndPropertyRow();
+		return result;
+	}
+
 	ValueEditResult DrawMaterialVariant(const EditorPanelContext& context, MaterialAsset& draft, const MaterialAsset& parent,
 		bool readOnly) {
 
 		ValueEditResult result{};
-		if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return result;
+		if (!MyGUI::CollapsingHeader("Shader Parameters", true)) return result;
 		ImGui::BeginDisabled(readOnly);
 		for (const auto& record : parent.parameters.GetRecords()) {
 			const auto id = record.id;
@@ -76,7 +118,7 @@ namespace {
 					draft.parameters.erase(id);
 				} else {
 					ImGui::PushID(ToString(Engine::UUID{id.value}).c_str());
-					if (ImGui::SmallButton("親の値に戻す")) {
+					if (ImGui::SmallButton("Reset to Parent")) {
 						draft.parameters.erase(id);
 						edit.valueChanged = true;
 						edit.editFinished = true;
@@ -109,22 +151,30 @@ namespace {
 //============================================================================
 //	InspectorMaterialSession classMethods
 //============================================================================
+Engine::InspectorMaterialSession::~InspectorMaterialSession() {
+
+	ClearMaterialPreview();
+}
+
 void Engine::InspectorMaterialSession::DrawMaterialAssetInspector(const EditorPanelContext& context, const AssetMeta& meta) {
 
 	if (!LoadMaterialDraft(context, meta)) {
-		ImGui::TextWrapped("マテリアルを読み込めません %s", meta.assetPath.c_str());
+		ImGui::TextWrapped("Could not load material %s.", meta.assetPath.c_str());
 		return;
 	}
 
+	const MyGUI::ScopedHeaderColors headerColors(GetInspectorHeaderColors(true));
 	ImGui::BeginDisabled(readOnly_);
-	ValueEditResult edit = MyGUI::InputText("マテリアル名", materialDraft_.name);
+	ValueEditResult edit = MyGUI::InputText("Material Name", materialDraft_.name);
 	RenderAssetLibrary* library = context.renderPipeline ? &context.renderPipeline->GetRenderAssetLibrary() : nullptr;
 	AssetID parentID = materialDraft_.parent;
-	const auto parentEdit = MyGUI::AssetReferenceField("親マテリアル", parentID, context.editorContext->assetDatabase,
-		{AssetType::Material});
+	AssetEditSetting parentSetting;
+	parentSetting.acceptAsset = [&](AssetID id) { return library && CanSetMaterialParent(*library, editingMaterialAsset_, id); };
+	const auto parentEdit = MyGUI::AssetReferenceField("Parent Material", parentID, context.editorContext->assetDatabase,
+		{AssetType::Material}, parentSetting);
 	if (parentEdit.valueChanged && library) {
 		if (!CanSetMaterialParent(*library, editingMaterialAsset_, parentID)) {
-			diagnostic_ = "参照先の親マテリアルを読み込めないか、継承が循環しています";
+			diagnostic_ = "The parent material could not be loaded or would create an inheritance cycle.";
 		} else {
 			if (materialDraft_.parent) {
 				if (const auto* previous = library->LoadMaterial(materialDraft_.parent)) {
@@ -154,54 +204,64 @@ void Engine::InspectorMaterialSession::DrawMaterialAssetInspector(const EditorPa
 		const auto resolved = ComposeMaterialVariant(*parent, materialDraft_);
 		preview_.Draw(context, resolved);
 		edit.Merge(DrawMaterialVariant(context, materialDraft_, *parent, readOnly_));
+		if (parent->renderState.overridesRenderer) {
+			ImGui::BeginDisabled(readOnly_);
+			auto queue = resolved.renderState;
+			if (materialDraft_.renderState.renderQueue == -1) queue.renderQueue = -1;
+			const auto queueEdit = MaterialAssetFields::DrawRenderQueue(queue);
+			if (queueEdit.valueChanged) materialDraft_.renderState.renderQueue = queue.renderQueue;
+			edit.Merge(queueEdit);
+			ImGui::EndDisabled();
+		}
 	} else if (materialDraft_.parent) {
-		ImGui::TextDisabled("親マテリアルを読み込めません");
+		ImGui::TextDisabled("Could not load the parent material.");
 	} else {
+		if (library) {
+			ImGui::BeginDisabled(readOnly_);
+			const auto shaderEdit = DrawShaderChoice(context, materialDraft_);
+			ImGui::EndDisabled();
+			edit.Merge(shaderEdit);
+			if (shaderEdit.valueChanged) preview_.Invalidate();
+		}
 		if (materialDraft_.shaderGraph && graphFields_.Refresh(*context.editorContext->assetDatabase, materialDraft_.shaderGraph)) {
 			preview_.Invalidate();
 		}
 		if (!materialDraft_.shaderGraph || graphFields_.IsLoaded()) preview_.Draw(context, materialDraft_);
-		if (readOnly_) ImGui::TextWrapped("共通エンジンのマテリアルです GameAssetsにコピーすると編集できます");
+		if (readOnly_) ImGui::TextWrapped("This engine material can be edited after copying it to GameAssets.");
 		if (materialDraft_.shaderGraph) {
 			edit.Merge(graphFields_.Draw(context, materialDraft_, readOnly_));
 		} else {
 			ImGui::BeginDisabled(readOnly_);
+			if (materialDraft_.shader && library) {
+				const auto* shader = library->LoadShader(materialDraft_.shader);
+				if (shader && shader->materialDefinition) edit.Merge(MaterialAssetFields::DrawSurfaceOptions(
+					materialDraft_.renderState, shader->materialDefinition->renderState, readOnly_));
+			}
 			edit.Merge(MaterialAssetFields::Draw(context, materialDraft_));
 			ImGui::EndDisabled();
 		}
 
 		ImGui::BeginDisabled(readOnly_);
+		if (materialDraft_.renderState.overridesRenderer) edit.Merge(MaterialAssetFields::DrawRenderQueue(materialDraft_.renderState));
 		edit.Merge(MaterialAssetFields::DrawPaintSettings(context, materialDraft_));
 		ImGui::EndDisabled();
 	}
 	if (readOnly_) return;
+	pendingEdit_ |= edit.valueChanged;
+	if (edit.editFinished && pendingEdit_) SaveMaterialDraft(context);
 	if (edit.valueChanged) {
-		pendingEdit_ = true;
 		preview_.Invalidate();
-		if (library && !edit.editFinished) {
-			if (materialDraft_.parent) {
-				library->RegisterPreviewMaterialVariant(materialDraft_);
-			} else if (materialDraft_.shaderGraph) {
-				// Graphが組み立てたPassと暗黙の定数を保って描画値を更新する
-				if (const auto* runtime = library->LoadMaterial(editingMaterialAsset_)) {
-					MaterialAsset live = *runtime;
-					live.renderState = materialDraft_.renderState;
-					for (const auto& record : materialDraft_.parameters.GetRecords()) {
-						live.parameters.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
-					}
-					library->RegisterDerivedMaterial(std::move(live));
-				}
-			} else {
-				library->RegisterDerivedMaterial(materialDraft_);
-			}
+		if (pendingEdit_ && library) {
+			previewLibrary_ = library;
+			previewLibraryLifetime_ = library->GetMaterialEditLifetime();
+			library->SetMaterialEditPreview(this, materialDraft_);
 		}
 	}
-	if (edit.editFinished) SaveMaterialDraft(context);
 	if (!diagnostic_.empty()) {
-		ImGui::TextWrapped("%s", diagnostic_.c_str());
-		if (ImGui::Button("再試行")) SaveMaterialDraft(context);
+		ImGui::TextWrapped("%s", FormatEditorDiagnostic(diagnostic_).c_str());
+		if (ImGui::Button("Retry")) SaveMaterialDraft(context);
 		ImGui::SameLine();
-		if (ImGui::Button("読み込み直す")) EndEdit(context);
+		if (ImGui::Button("Reload")) EndEdit();
 	}
 }
 
@@ -213,7 +273,7 @@ bool Engine::InspectorMaterialSession::LoadMaterialDraft(const EditorPanelContex
 	if (editingMaterialAsset_ == meta.guid && databaseLifetime_.lock() == lifetime && contentRevision_ == revision) {
 		return true;
 	}
-	EndEdit(context);
+	EndEdit();
 	const AssetID id = meta.guid;
 	const auto path = database.ResolveFullPath(id);
 	if (!JsonAdapter::TryLoad(path, savedDocument_)) return false;
@@ -230,6 +290,9 @@ bool Engine::InspectorMaterialSession::LoadMaterialDraft(const EditorPanelContex
 		}
 	}
 
+	if (context.renderPipeline && (materialDraft_.shader || materialDraft_.shaderGraph)) {
+		if (const auto* resolved = context.renderPipeline->GetRenderAssetLibrary().LoadStoredMaterial(id)) materialDraft_ = *resolved;
+	}
 	editingMaterialAsset_ = id;
 	savedFields_ = ToJson(materialDraft_);
 	contentRevision_ = database.GetContentRevision(id);
@@ -243,9 +306,11 @@ void Engine::InspectorMaterialSession::SaveMaterialDraft(const EditorPanelContex
 
 	const auto fields = ToJson(materialDraft_);
 	auto after = EditedDocument(savedDocument_, savedFields_, fields);
+	if (after.contains("shader")) {
+		for (const char* key : {"shaderGraph", "domain", "usage", "passes", "decalGraph", "paintGraph"}) after.erase(key);
+	}
 	if (after == savedDocument_) {
-		if (pendingEdit_ && context.renderPipeline)
-			context.renderPipeline->GetRenderAssetLibrary().InvalidateMaterial(editingMaterialAsset_);
+		ClearMaterialPreview();
 		pendingEdit_ = false;
 		diagnostic_.clear();
 		return;
@@ -258,9 +323,10 @@ void Engine::InspectorMaterialSession::SaveMaterialDraft(const EditorPanelContex
 		savedDocument_, after);
 	if (!context.host || !context.host->ExecuteEditorCommand(std::move(command))) {
 		pendingEdit_ = true;
-		diagnostic_ = "マテリアルを保存できませんでした コンソールの診断を確認してください";
+		diagnostic_ = "Could not save the material. See the Console for details.";
 		return;
 	}
+	ClearMaterialPreview();
 	pendingEdit_ = false;
 	diagnostic_.clear();
 	savedDocument_ = std::move(after);
@@ -270,12 +336,19 @@ void Engine::InspectorMaterialSession::SaveMaterialDraft(const EditorPanelContex
 	preview_.Invalidate();
 }
 
-void Engine::InspectorMaterialSession::EndEdit(const EditorPanelContext& context) {
+void Engine::InspectorMaterialSession::EndEdit() {
 
-	if (pendingEdit_ && context.renderPipeline) {
-		context.renderPipeline->GetRenderAssetLibrary().InvalidateMaterial(editingMaterialAsset_);
-	}
+	ClearMaterialPreview();
 	editingMaterialAsset_ = {};
 	pendingEdit_ = false;
 	diagnostic_.clear();
+}
+
+void Engine::InspectorMaterialSession::ClearMaterialPreview() {
+
+	if (previewLibrary_ && !previewLibraryLifetime_.expired()) {
+		previewLibrary_->ClearMaterialEditPreview(this, editingMaterialAsset_);
+	}
+	previewLibrary_ = nullptr;
+	previewLibraryLifetime_.reset();
 }

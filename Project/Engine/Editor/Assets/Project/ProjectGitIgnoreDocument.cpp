@@ -35,14 +35,14 @@ bool Engine::ProjectGitIgnoreDocument::Update(const std::string& content, const 
 	// Repository内の相対パスだけを受け付ける
 	if (relativePath.empty() || relativePath.front() == '/' || relativePath.back() == '/' ||
 		relativePath.find_first_of("\\\r\n\0", 0, 4) != std::string::npos) {
-		error = "Gitの対象パスが不正です";
+		error = "Invalid Git path.";
 		return false;
 	}
 	for (size_t begin = 0; begin < relativePath.size();) {
 		const size_t end = relativePath.find('/', begin);
 		const auto part = relativePath.substr(begin, end - begin);
 		if (part.empty() || part == "." || part == ".." || part == ".git") {
-			error = "Gitの対象パスが不正です";
+			error = "Invalid Git path.";
 			return false;
 		}
 		begin = end == std::string::npos ? relativePath.size() : end + 1;
@@ -73,7 +73,7 @@ bool Engine::ProjectGitIgnoreDocument::Update(const std::string& content, const 
 		offset = next;
 	}
 	if (malformed || inside || (blockBegin == std::string::npos) != (blockEnd == std::string::npos)) {
-		error = ".gitignoreのEditor設定区間が壊れています";
+		error = "The editor section in .gitignore is invalid.";
 		return false;
 	}
 	const std::string path = EscapePath(relativePath);

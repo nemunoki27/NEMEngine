@@ -145,11 +145,12 @@ void ParticleRenderBackend::DrawGPU(const RenderDrawContext& context, const Rend
 				const auto shaderID = ShaderGraphArtifactCache::MakeParticleGPUShaderID(material.material->shaderGraph);
 				pipeline = context.pipelineCache->GetORCreateComposed(graphics.GetDXObject(), *context.assetLibrary,
 					material.pass->pipeline, pipelineID, shaderID, PipelineVariantKind::GraphicsVertex,
-					context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures, nullptr, false, context.renderSettings);
+					context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures, nullptr, false,
+					context.renderSettings, context.wireframe, context.selectionCapture);
 			} else {
 				pipeline = context.pipelineCache->GetORCreate(graphics.GetDXObject(), *context.assetLibrary,
 					pipelineID, PipelineVariantKind::GraphicsVertex, context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures,
-					nullptr, false, nullptr, {}, false, context.renderSettings);
+					nullptr, false, nullptr, {}, false, context.renderSettings, context.wireframe, context.selectionCapture);
 			}
 			if (!pipeline) return;
 			constants.phaseIndex = phase;
@@ -174,6 +175,9 @@ void ParticleRenderBackend::DrawGPU(const RenderDrawContext& context, const Rend
 			srv("gGPUModuleStatesRead", data.moduleStates);
 			MaterialParameterSet overrides;
 			ParticleDrawPreparation::BuildPhaseMaterialInstance(ParticleDrawPreparation::GetPhaseMaterialSettings(settings, phase), overrides);
+			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item.world), item.entity)) {
+				if (!runtime->materialPropertyBlock.empty()) overrides.MergeFrom(runtime->materialPropertyBlock);
+			}
 			BindMaterial(context, *pipeline, *material.material, overrides.empty() ? nullptr : &overrides, commands);
 			const ParticleCustomDataSettings customData = phase < settings.phaseCustomData.size() ?
 				settings.phaseCustomData[phase] : ParticleCustomDataSettings{};

@@ -14,24 +14,24 @@
 
 void Engine::EditorLayoutMenuSession::DrawMenu(const EditorPanelContext& context) {
 
-	if (!ImGui::BeginMenu("エディターレイアウト設定")) {
+	if (!ImGui::BeginMenu("Editor Layout")) {
 		return;
 	}
 
 	ImGui::SetWindowFontScale(0.8f);
-	if (ImGui::MenuItem("配色設定")) colorSettingsOpen_ = true;
+	if (ImGui::MenuItem("Color Settings")) colorSettingsOpen_ = true;
 	ImGui::Separator();
 	// 保存名の入力を開始
-	if (ImGui::MenuItem("現在のレイアウトを保存")) {
+	if (ImGui::MenuItem("Save Current Layout")) {
 
 		layoutNameBuffer_.clear();
 		layoutSaveError_.clear();
 		requestOpenLayoutSavePopup_ = true;
 	}
-	if (!context.host->IsEngineLayoutSaveAvailable() && ImGui::MenuItem("レイアウトインポート")) {
+	if (!context.host->IsEngineLayoutSaveAvailable() && ImGui::MenuItem("Import Layout")) {
 		context.host->RequestImportEditorLayouts();
 	}
-	if (context.host->IsEngineLayoutSaveAvailable() && ImGui::MenuItem("エンジン共有レイアウトを保存")) {
+	if (context.host->IsEngineLayoutSaveAvailable() && ImGui::MenuItem("Save Engine Layout")) {
 		context.host->RequestSaveAllEngineLayouts();
 	}
 
@@ -49,7 +49,7 @@ void Engine::EditorLayoutMenuSession::DrawMenu(const EditorPanelContext& context
 
 		if (!entry.defaultLayout && ImGui::BeginPopupContextItem("##LayoutContext", ImGuiPopupFlags_MouseButtonRight)) {
 
-			if (ImGui::MenuItem("削除")) {
+			if (ImGui::MenuItem("Delete")) {
 				deleteLayoutID = entry.layoutID;
 			}
 			ImGui::EndPopup();
@@ -68,7 +68,7 @@ void Engine::EditorLayoutMenuSession::DrawMenu(const EditorPanelContext& context
 void Engine::EditorLayoutMenuSession::DrawPopup(const EditorPanelContext& context) {
 
 	EditorPalette::DrawSettings(colorSettingsOpen_);
-	constexpr const char* popupName = "エディターレイアウトの保存";
+	constexpr const char* popupName = "Save Editor Layout###エディターレイアウトの保存";
 	// メニュー終了後に保存画面を開く
 	if (requestOpenLayoutSavePopup_) {
 
@@ -81,10 +81,10 @@ void Engine::EditorLayoutMenuSession::DrawPopup(const EditorPanelContext& contex
 
 	ImGui::SetWindowFontScale(0.8f);
 
-	ImGui::Text("レイアウト名");
+	ImGui::Text("Layout Name");
 	ImGui::Separator();
 	TextInputPopupResult inputResult =
-		MyGUI::InputTextPopupContent("名前", layoutNameBuffer_, layoutSaveError_.empty() ? nullptr : layoutSaveError_.c_str());
+		MyGUI::InputTextPopupContent("Name", layoutNameBuffer_, layoutSaveError_.empty() ? nullptr : layoutSaveError_.c_str());
 	// 保存に成功した場合だけ画面を閉じる
 	if (inputResult.submitted) {
 

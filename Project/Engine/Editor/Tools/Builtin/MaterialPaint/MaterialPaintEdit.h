@@ -17,7 +17,7 @@ namespace Engine {
 		explicit MaterialPaintCommand(std::vector<MaterialPaintEdit> edits) : edits_(std::move(edits)) {}
 		bool Execute(EditorCommandContext& context) override;
 		void Undo(EditorCommandContext& context) override;
-		const char* GetName() const override { return "マテリアルペイント"; }
+		const char* GetName() const override { return "Material Paint"; }
 	private:
 		std::vector<MaterialPaintEdit> edits_;
 		bool Apply(EditorCommandContext& context, bool undo);

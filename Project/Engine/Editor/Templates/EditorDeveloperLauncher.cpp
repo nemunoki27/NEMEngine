@@ -36,7 +36,7 @@ namespace {
 	void LogLaunchError(const std::string& message) {
 
 		Logger::Output(LogType::Engine, spdlog::level::err, "[バージョン管理] {}", message);
-		::MessageBoxW(nullptr, Algorithm::ConvertString(message).c_str(), L"バージョン管理", MB_OK | MB_ICONERROR);
+		::MessageBoxW(nullptr, Algorithm::ConvertString(message).c_str(), L"Version Management", MB_OK | MB_ICONERROR);
 	}
 
 	void Discard(const EditorTemplateResult& staged) {
@@ -60,7 +60,7 @@ void Engine::EditorDeveloperLauncher::DrawButton() {
 
 	if (!available_) available_ = EditorSourceNavigation::IsEngineSourceProject();
 	if (!*available_) return;
-	const char* label = "バージョン管理";
+	const char* label = "Version Management";
 	const float buttonWidth = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 	const float right = ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - buttonWidth;
 	if (ImGui::GetCursorPosX() < right) ImGui::SetCursorPosX(right);
@@ -71,7 +71,7 @@ void Engine::EditorDeveloperLauncher::Launch() {
 
 	const auto repository = EditorTemplateStorage::Repository();
 	const auto directory = repository / "Project/Tools/NEM.DeveloperLauncher";
-	if (!pipe_.Open()) { LogLaunchError("Editor接続用の名前付きパイプを作成できません"); return; }
+	if (!pipe_.Open()) { LogLaunchError("Could not open the named pipe for the developer launcher."); return; }
 
 	std::filesystem::path executable;
 	for (const auto& config : {std::string(EditorBuildInfo::kConfiguration), std::string("Release"), std::string("Develop"), std::string("Debug")}) {
@@ -88,7 +88,7 @@ void Engine::EditorDeveloperLauncher::Launch() {
 	PROCESS_INFORMATION process{};
 	if (!::CreateProcessW(executable.empty() ? nullptr : executable.c_str(), command.data(), nullptr, nullptr,
 		FALSE, CREATE_NO_WINDOW, nullptr, repository.c_str(), &startup, &process)) {
-		LogLaunchError("開発者ランチャーを起動できません。.NET SDKと開発用プロジェクトを確認してください");
+		LogLaunchError("Could not start the developer launcher. Check the .NET SDK and developer project.");
 		return;
 	}
 	::AllowSetForegroundWindow(process.dwProcessId);
@@ -104,7 +104,7 @@ void Engine::EditorDeveloperLauncher::Update(const EditorPanelContext& context) 
 		::GetExitCodeProcess(bootstrap_, &exitCode);
 		::CloseHandle(bootstrap_);
 		bootstrap_ = nullptr;
-		if (exitCode) LogLaunchError("開発者ランチャーのビルドまたは起動に失敗しました。NEM.DeveloperLauncherをビルドしてください");
+		if (exitCode) LogLaunchError("Could not build or start the developer launcher. Build NEM.DeveloperLauncher.");
 	}
 	const auto input = pipe_.Poll(!request_);
 	if (request_) UpdateSave(context);
@@ -163,7 +163,7 @@ void Engine::EditorDeveloperLauncher::BeginSave(const nlohmann::json& data, cons
 	} else if (!id.empty() && id != entry.id) throw std::runtime_error("テンプレートの保存先が一致しません");
 
 	entry.name = data.at("name").get<std::string>();
-	if (entry.name.empty()) throw std::runtime_error("名前を入力してください");
+	if (entry.name.empty()) throw std::runtime_error("Enter a name.");
 	entry.description = data.value("description", entry.description);
 	entry.additionalPaths = data.value("additionalPaths", entry.additionalPaths);
 	entry.version = data.value("version", entry.version);

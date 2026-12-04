@@ -115,13 +115,13 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::PlanCreate(Proje
 
 		// 仮想パスから実ディレクトリを特定し失敗なら中断
 		const std::filesystem::path directory = ProjectAssetPath::ResolveVirtualDirectory(source, directoryVirtualPath);
-		if (!RuntimePaths::CanWritePath(directory)) { result.message = "共通エンジンにはアセットを作成できません"; return result; }
+		if (!RuntimePaths::CanWritePath(directory)) { result.message = "Engine assets are read-only here."; return result; }
 		if (directory.empty()) {
-			result.message = "作成先のフォルダーを解決できません";
+			result.message = "Could not resolve the destination folder.";
 			return result;
 		}
 		if (std::filesystem::exists(directory) && !std::filesystem::is_directory(directory)) {
-			result.message = "作成先がフォルダーではありません";
+			result.message = "The destination must be a folder.";
 			return result;
 		}
 
@@ -141,11 +141,11 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::PlanCreate(Proje
 		std::filesystem::path metaPath = createPath;
 		metaPath += ".meta";
 		if (!makeUnique && (std::filesystem::exists(createPath) || std::filesystem::exists(metaPath))) {
-			result.message = "同名のアセットが存在します";
+			result.message = "An asset with this name already exists.";
 			return result;
 		}
 		if (createPath.empty()) {
-			result.message = "Assetの作成先を決定できません";
+			result.message = "Could not resolve the new asset path.";
 			return result;
 		}
 
@@ -156,7 +156,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::PlanCreate(Proje
 		return result;
 	} catch (const std::exception& error) {
 		// 作成先の確認に失敗しても既存ファイルを残す
-		result.message = "Assetの作成先を確認できません: " + std::string(error.what());
+		result.message = "Could not verify the new asset path: " + std::string(error.what());
 		return result;
 	}
 }
@@ -173,13 +173,13 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::Create(ProjectAs
 	std::error_code ec;
 	std::filesystem::create_directories(result.fullPath.parent_path(), ec);
 	if (ec) {
-		result.message = "作成先のフォルダーを用意できません";
+		result.message = "Could not prepare the destination folder.";
 		return result;
 	}
 	// 既存のファイルとフォルダーを所有しない
 	if (kind == ProjectAssetFileKind::Folder) {
 		if (!std::filesystem::create_directory(result.fullPath, ec) || ec) {
-			result.message = "フォルダーを作成できません";
+			result.message = "Could not create the folder.";
 			return result;
 		}
 	} else {
@@ -187,7 +187,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::Create(ProjectAs
 		if (!ProjectAssetDocumentFactory::CreateTextFile(
 				result.fullPath, ProjectAssetDocumentFactory::BuildFileContent(
 									 kind, ProjectAssetPath::SplitAssetFileName(result.fullPath).first))) {
-			result.message = "Assetの文書を作成できません";
+			result.message = "Could not create the asset document.";
 			return result;
 		}
 	}
@@ -216,7 +216,7 @@ Engine::AssetID Engine::ProjectAssetFileUtility::CreateRegisteredAsset(AssetData
 	}
 	// 本体の作成後に既存の取り込み経路でmetaと索引を登録する
 	const AssetID assetID = database.ImportOrGet(result.assetPath, AssetTypeResolver::GuessByPath(result.fullPath));
-	diagnostic = assetID ? "作成しました: " + result.assetPath : "アセットは作成しましたが索引へ登録できません";
+	diagnostic = assetID ? "Created: " + result.assetPath : "The asset was created but could not be indexed.";
 	return assetID;
 }
 
@@ -257,7 +257,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::DeleteAsset(
 	ProjectAssetFileResult result{};
 
 	const std::filesystem::path sourcePath = RuntimePaths::ResolveAssetPath(asset.assetPath);
-	if (!RuntimePaths::CanWritePath(sourcePath)) { result.message = "共通エンジンのアセットは削除できません"; return result; }
+	if (!RuntimePaths::CanWritePath(sourcePath)) { result.message = "Engine assets are read-only here."; return result; }
 	if (sourcePath.empty() || !std::filesystem::exists(sourcePath)) {
 		result.message = "Source asset was not found.";
 		return result;
@@ -278,7 +278,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::DeleteDirectory(
 	result.isDirectory = true;
 
 	const std::filesystem::path sourcePath = ProjectAssetPath::ResolveVirtualDirectory(source, directoryVirtualPath);
-	if (!RuntimePaths::CanWritePath(sourcePath)) { result.message = "共通エンジンのフォルダーは削除できません"; return result; }
+	if (!RuntimePaths::CanWritePath(sourcePath)) { result.message = "Engine folders are read-only here."; return result; }
 	const std::filesystem::path rootPath = ProjectAssetPath::GetSourceRoot(source);
 	// ルートフォルダ自身は削除禁止
 	if (sourcePath.empty() || sourcePath == rootPath || !std::filesystem::exists(sourcePath) ||

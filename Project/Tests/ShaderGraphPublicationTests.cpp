@@ -236,7 +236,7 @@ bool NEMTests::TestShaderGraphPublication() {
 	nlohmann::json savedGraph;
 	nlohmann::json savedMaterial;
 	if (!JsonFile::TryLoad(graphPath, savedGraph) || savedGraph["name"] != "Changed" ||
-		!JsonFile::TryLoad(materialPath, savedMaterial) || savedMaterial["shaderGraph"] != ToAssetReferenceJson(graphID)) {
+		!JsonFile::TryLoad(materialPath, savedMaterial) || ParseAssetReference(savedMaterial, "shader", nullptr, AssetType::Unknown) != graphID) {
 		return false;
 	}
 

@@ -29,7 +29,7 @@ bool NEMTests::CheckMaskCompositeResampling(ID3D12Device* device, ID3D12CommandQ
 	ranges[0].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 4, 0);
 	ranges[1].Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0);
 	CD3DX12_ROOT_PARAMETER parameters[3];
-	parameters[0].InitAsConstants(4, 1);
+	parameters[0].InitAsConstants(8, 1);
 	parameters[1].InitAsDescriptorTable(1, &ranges[0]);
 	parameters[2].InitAsDescriptorTable(1, &ranges[1]);
 	const CD3DX12_STATIC_SAMPLER_DESC sampler(0, D3D12_FILTER_MIN_MAG_MIP_LINEAR, D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
@@ -52,7 +52,7 @@ bool NEMTests::CheckMaskCompositeResampling(ID3D12Device* device, ID3D12CommandQ
 
 	// 入力・出力・選別用Textureの解像度を分ける
 	const auto inputDesc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R32G32B32A32_FLOAT, 2, 2, 1, 1);
-	const auto flagsDesc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R32_UINT, 1, 1, 1, 1);
+	const auto flagsDesc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R32_UINT, 2, 2, 1, 1);
 	const auto outputDesc = CD3DX12_RESOURCE_DESC::Tex2D(
 		DXGI_FORMAT_R32G32B32A32_FLOAT, 4, 4, 1, 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 	const CD3DX12_HEAP_PROPERTIES heap(D3D12_HEAP_TYPE_DEFAULT);
@@ -89,6 +89,11 @@ bool NEMTests::CheckMaskCompositeResampling(ID3D12Device* device, ID3D12CommandQ
 		return false;
 	}
 	std::memset(mapped, 0, static_cast<size_t>(flagsBytes));
+	const std::array<std::array<uint32_t, 2>, 2> flagPixels{{{(2u << 8u) | 1u, (2u << 8u) | 129u}, {(1u << 8u) | 1u, 1u}}};
+	for (size_t row = 0; row < flagPixels.size(); ++row) {
+		std::memcpy(static_cast<std::byte*>(mapped) + row * flagsLayout.Footprint.RowPitch,
+			flagPixels[row].data(), sizeof(flagPixels[row]));
+	}
 	flagsUpload->Unmap(0, nullptr);
 
 	// 同じ入力を置換合成し、αを保持して拡大
@@ -133,17 +138,27 @@ bool NEMTests::CheckMaskCompositeResampling(ID3D12Device* device, ID3D12CommandQ
 	ID3D12DescriptorHeap* heaps[]{descriptors.Get()};
 	commands->SetDescriptorHeaps(1, heaps);
 	commands->SetComputeRootSignature(root.Get());
-	const std::array<UINT, 4> constants{0, 4, 0, 0};
-	commands->SetComputeRoot32BitConstants(0, 4, constants.data(), 0);
 	commands->SetComputeRootDescriptorTable(1, descriptors->GetGPUDescriptorHandleForHeapStart());
 	commands->SetComputeRootDescriptorTable(
 		2, CD3DX12_GPU_DESCRIPTOR_HANDLE(descriptors->GetGPUDescriptorHandleForHeapStart(), 4, increment));
-	commands->Dispatch(1, 1, 1);
 	const auto toRead = CD3DX12_RESOURCE_BARRIER::Transition(
 		output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	commands->ResourceBarrier(1, &toRead);
-	const CD3DX12_TEXTURE_COPY_LOCATION readTarget(readback.Get(), outputLayout), readSource(output.Get(), 0);
-	commands->CopyTextureRegion(&readTarget, 0, 0, 0, &readSource, nullptr);
+	const auto toWrite = CD3DX12_RESOURCE_BARRIER::Transition(
+		output.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	ComPtr<ID3D12Resource> meshReadback, primitiveReadback;
+	DxUtils::CreateReadbackBufferResource(device, meshReadback, outputBytes);
+	DxUtils::CreateReadbackBufferResource(device, primitiveReadback, outputBytes);
+	const auto dispatch = [&](ID3D12Resource* target, const std::array<UINT, 8>& constants) {
+		commands->SetComputeRoot32BitConstants(0, static_cast<UINT>(constants.size()), constants.data(), 0);
+		commands->Dispatch(1, 1, 1);
+		commands->ResourceBarrier(1, &toRead);
+		const CD3DX12_TEXTURE_COPY_LOCATION readTarget(target, outputLayout), readSource(output.Get(), 0);
+		commands->CopyTextureRegion(&readTarget, 0, 0, 0, &readSource, nullptr);
+		commands->ResourceBarrier(1, &toWrite);
+	};
+	dispatch(readback.Get(), {0, 4, 0, 0});
+	dispatch(meshReadback.Get(), {3, 0, 2, 1});
+	dispatch(primitiveReadback.Get(), {3, 0, 2, 2});
 	if (FAILED(commands->Close())) {
 		return false;
 	}
@@ -174,6 +189,24 @@ bool NEMTests::CheckMaskCompositeResampling(ID3D12Device* device, ID3D12CommandQ
 		}
 	}
 	readback->Unmap(0, &empty);
+	const auto checkSelection = [&](ID3D12Resource* target, size_t selected) {
+		if (FAILED(target->Map(0, &readRange, &mapped))) return false;
+		bool matches = true;
+		for (size_t index = 0; index < 4; ++index) {
+			std::array<float, 4> result{}, expectedPixel{};
+			std::memcpy(result.data(),
+				static_cast<const std::byte*>(mapped) + positions[index][1] * outputLayout.Footprint.RowPitch +
+					positions[index][0] * sizeof(result), sizeof(result));
+			if (index == selected) {
+				expectedPixel = pixels[index];
+				expectedPixel[3] = 1.0f;
+			}
+			matches &= result == expectedPixel;
+		}
+		target->Unmap(0, &empty);
+		return matches;
+	};
+	valid &= checkSelection(meshReadback.Get(), 0) && checkSelection(primitiveReadback.Get(), 1);
 	if (!valid) {
 		std::cerr << "MaskComposite resampling changed color or alpha\n";
 	}

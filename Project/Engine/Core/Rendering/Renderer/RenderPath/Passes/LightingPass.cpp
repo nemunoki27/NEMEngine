@@ -216,15 +216,20 @@ void Engine::LightingPass::Execute(
 	dxCommand->SetDescriptorHeaps({graphicsCore.GetSRVDescriptor().GetDescriptorHeap()});
 
 	// 背景に使うskyboxを探す、最初に見つかったskyboxが対象
-	const SceneSkyboxInfo skybox = SceneSkyboxResolver::Resolve(
-		graphicsCore, context.assetDatabase, context.world, context.view->GetCullingMask(RenderCameraDomain::Perspective));
-	AtmosphereViewData atmosphere{};
+	const UUID sceneInstance = context.sceneInstance ? context.sceneInstance->instanceID : UUID{};
+	const uint32_t cullingMask = context.view->GetCullingMask(RenderCameraDomain::Perspective);
+	if (!context.skybox) {
+		context.skybox = SceneSkyboxResolver::Resolve(graphicsCore, context.assetDatabase, context.assetLibrary,
+			context.world, cullingMask, true, sceneInstance);
+	}
+	const SceneSkyboxInfo& skybox = *context.skybox;
+	auto& atmosphere = context.atmosphere;
 	const ResolvedCameraView* atmosphereCamera = context.view->FindCamera(RenderCameraDomain::Perspective);
 	if (context.world && atmosphereCamera && atmosphereCamera->valid) {
 		atmosphere = graphicsCore.GetAtmosphereEnvironment().PrepareView(graphicsCore, *context.world,
-			context.view->GetCullingMask(RenderCameraDomain::Perspective), context.view->GetHistoryKey(),
+			cullingMask, context.view->GetHistoryKey(),
 			atmosphereCamera->cameraPos,
-			atmosphereCamera->matrices.inverseProjectionMatrix * atmosphereCamera->matrices.inverseViewMatrix);
+			atmosphereCamera->matrices.inverseProjectionMatrix * atmosphereCamera->matrices.inverseViewMatrix, sceneInstance);
 	}
 	profiler.EndPass(commandList);
 	profiler.BeginPass(commandList, profilePrefix + " Irradiance");

@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include "ShaderGraphEditSession.h"
 #include "ShaderGraphCanvasContext.h"
 #include "ShaderGraphAppearanceEditor.h"
@@ -191,15 +192,15 @@ void Engine::ShaderGraphCanvasView::DrawDiagnostics() {
 	if (editSession_.GetDiagnostics().empty()) {
 		return;
 	}
-	ImGui::SeparatorText("コンパイル診断");
+	ImGui::SeparatorText("Compile Diagnostics");
 	for (uint32_t index = 0; index < editSession_.GetDiagnostics().size(); ++index) {
 
 		const ShaderGraphDiagnostic& diagnostic = editSession_.GetDiagnostics()[index];
 		const char* prefix = diagnostic.severity == ShaderGraphDiagnosticSeverity::Error
-								 ? "エラー"
-								 : (diagnostic.severity == ShaderGraphDiagnosticSeverity::Warning ? "警告" : "情報");
+								 ? "Error"
+								 : (diagnostic.severity == ShaderGraphDiagnosticSeverity::Warning ? "Warning" : "Info");
 		ImGui::PushID(static_cast<int>(index));
-		if (ImGui::Selectable((std::string(prefix) + ": " + diagnostic.message).c_str())) {
+		if (ImGui::Selectable((std::string(prefix) + ": " + FormatEditorDiagnostic(diagnostic.message)).c_str())) {
 
 			canvas_.NavigateToNode(diagnostic.node);
 		}

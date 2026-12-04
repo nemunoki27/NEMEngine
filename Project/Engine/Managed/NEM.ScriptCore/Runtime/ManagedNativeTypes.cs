@@ -35,6 +35,8 @@ internal enum RendererMaterialTarget {
     Decal,
     Trail,
     Beam,
+    Skybox,
+    Particle,
 }
 
 // Nativeと共通のMaterial値種別

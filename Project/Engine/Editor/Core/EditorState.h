@@ -124,6 +124,7 @@ namespace Engine {
 		Emissive,
 		Depth,
 		AmbientOcclusion,
+		Wireframe,
 	};
 
 	// エディタの状態を管理する構造体
@@ -220,6 +221,7 @@ namespace Engine {
 		// SceneViewのデフォルトグリッド表示
 		bool drawSceneViewDefaultGrid = false;
 		bool drawSceneViewOrientation = true;
+		bool drawSceneViewSelectionOutline = true;
 		// SceneView画像内の計測表示、ユーザー設定として保存
 		bool showSceneViewFPS = false;
 		bool showSceneViewDeltaTime = false;
@@ -265,7 +267,7 @@ namespace Engine {
 		void SelectAsset(AssetID asset);
 		// シーンの選択を保ってツールの詳細を表示する
 		void SelectInspectionTarget(const EditorInspectionTarget& target);
-		void SelectFromScenePick(const Entity& entity, uint32_t subMeshIndex, UUID stableID = UUID{});
+		void SelectFromScenePick(ECSWorld& world, const Entity& entity, uint32_t subMeshIndex, UUID stableID = UUID{});
 		// 保留中のクリック選択をピック候補で確定する、候補が無ければ選択解除する
 		void CommitScenePick(ECSWorld& world);
 		// 現在の選択がエンティティかサブメッシュか

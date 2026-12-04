@@ -6,6 +6,7 @@
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetDependencyResolver.h>
 #include <Engine/Core/Rendering/Shaders/ShaderCookStorage.h>
+#include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
@@ -80,7 +81,7 @@ bool NEMTests::TestShaderCookDependencies() {
 	using namespace Engine;
 	TestDirectory directory("ShaderCookDependencies", RuntimePaths::GetSavedPath("Tests"));
 	const auto root = directory.GetPath();
-	const AssetID shaderID{71, 1}, pipelineID{71, 2}, missingID{71, 3}, materialID{71, 4};
+	const AssetID shaderID{71, 1}, pipelineID{71, 2}, missingID{71, 3}, materialID{71, 4}, graphID{71, 5};
 	ShaderAsset shader;
 	shader.guid = shaderID;
 	shader.name = "CookedDependency";
@@ -110,7 +111,13 @@ bool NEMTests::TestShaderCookDependencies() {
 						{"stages", nlohmann::json::array(
 									   {{{"stage", "PS"}, {"entry", "main"}, {"profile", "ps_6_0"}, {"bytecode", "probe.dxil"},
 										   {"reflection", ShaderCookStorage::WriteReflection(compiled.reflection)}}})}}})},
-		{"pipelines", nlohmann::json::array({pipelineData})}};
+		{"pipelines", nlohmann::json::array({pipelineData})},
+		{"graphMaterials", {{ToString(graphID), {
+			{"name", "Cooked Graph"},
+			{"sourceAssetPath", "GameAssets/probe.shadergraph.json"},
+			{"parameters", {{"roughness", 0.5}}},
+			{"passes", nlohmann::json::array({{{"passKind", "Draw"}, {"pipeline", ToString(pipelineID)}}})}
+		}}}}};
 	std::ofstream(cookRoot / "ShaderCookManifest.json") << manifest.dump();
 	const auto assets = root / "GameAssets";
 	std::filesystem::create_directories(assets);
@@ -125,7 +132,12 @@ bool NEMTests::TestShaderCookDependencies() {
 		if (!RuntimePaths::IsProductBuild()) {
 			return false;
 		}
+		MaterialAsset cookedGraph;
+		if (!ShaderCook::LoadGraphMaterial(graphID, cookedGraph) || cookedGraph.name != "Cooked Graph" ||
+			!FindPass(cookedGraph, MaterialPassKind::Draw) || !cookedGraph.parameters.FindByName("roughness")) return false;
+		if (ShaderCook::FindGraphMaterial("GameAssets/probe.shadergraph.json") != graphID) return false;
 		AssetType type = AssetType::Texture;
+		if (!ShaderCook::TryGetAssetType(graphID, type) || type != AssetType::ShaderGraph) return false;
 		if (!ShaderCook::TryGetAssetType(shaderID, type) || type != AssetType::Shader ||
 			!ShaderCook::TryGetAssetType(pipelineID, type) || type != AssetType::RenderPipeline ||
 			ShaderCook::TryGetAssetType(missingID, type) || type != AssetType::RenderPipeline) {

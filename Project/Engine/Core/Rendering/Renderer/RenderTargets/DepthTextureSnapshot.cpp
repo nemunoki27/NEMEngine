@@ -8,13 +8,13 @@
 
 using namespace Engine;
 
-DepthTexture2D* DepthTextureSnapshot::Copy(GraphicsCore& graphics, DepthTexture2D& source) {
+DepthTexture2D* DepthTextureSnapshot::Copy(GraphicsCore& graphics, DepthTexture2D& source, bool refresh) {
 
-	return Copy(*graphics.GetDXObject().GetDxCommand(), graphics.GetDSVDescriptor(), graphics.GetSRVDescriptor(), source);
+	return Copy(*graphics.GetDXObject().GetDxCommand(), graphics.GetDSVDescriptor(), graphics.GetSRVDescriptor(), source, refresh);
 }
 
 DepthTexture2D* DepthTextureSnapshot::Copy(DxCommand& commands, DSVDescriptor& depths,
-	SRVDescriptor& shaders, DepthTexture2D& source) {
+	SRVDescriptor& shaders, DepthTexture2D& source, bool refresh) {
 
 	if (!source.IsValid()) return nullptr;
 	frameRegistration_.Bind(shaders.GetRetirementQueue().GetFrameResources(), this, [](void* owner, uint32_t count) {
@@ -23,7 +23,7 @@ DepthTexture2D* DepthTextureSnapshot::Copy(DxCommand& commands, DSVDescriptor& d
 	ReleaseInactiveFrames(GraphicsFrameState::GetActiveCount());
 	auto& frame = frames_[GraphicsFrameState::GetCurrentIndex()];
 	const uint64_t serial = GraphicsFrameState::GetFrameSerial();
-	if (frame.serial == serial && frame.source == source.GetResource()) return frame.texture.get();
+	if (!refresh && frame.serial == serial && frame.source == source.GetResource()) return frame.texture.get();
 	if (!frame.texture || frame.texture->GetWidth() != source.GetWidth() || frame.texture->GetHeight() != source.GetHeight() ||
 		frame.texture->GetResourceFormat() != source.GetResourceFormat()) {
 		auto candidate = std::make_unique<DepthTexture2D>();
@@ -35,6 +35,7 @@ DepthTexture2D* DepthTextureSnapshot::Copy(DxCommand& commands, DSVDescriptor& d
 		desc.srvFormat = source.GetSRVFormat();
 		desc.debugName = L"DepthTextureSnapshot";
 		candidate->Create(&depths, &shaders, desc);
+		if (!candidate->IsValid()) return nullptr;
 		frame.texture.swap(candidate);
 	}
 	source.Transition(commands, D3D12_RESOURCE_STATE_COPY_SOURCE);

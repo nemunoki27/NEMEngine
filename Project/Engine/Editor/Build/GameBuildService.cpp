@@ -84,7 +84,7 @@ bool Engine::GameBuildService::Start(const GameBuildSettings& settings,
 	AssetDatabase& database, std::string& outError, SceneAssetStorage* sceneStorage) {
 
 	if (IsBuilding()) {
-		outError = "ビルドは既に実行中です";
+		outError = "A build is already running.";
 		return false;
 	}
 
@@ -98,14 +98,14 @@ bool Engine::GameBuildService::Start(const GameBuildSettings& settings,
 		manifestWritten = WriteManifest(settings, database, scriptPath, outError, sceneStorage);
 	} catch (const std::exception& exception) {
 		// ファイル操作の失敗でEditorを終了させず、ビルド画面へ理由を返す
-		outError = std::string("製品ビルドの準備中に例外が発生しました: ") + exception.what();
+		outError = std::string("Could not prepare the game build: ") + exception.what();
 		Logger::Output(LogType::Engine, spdlog::level::err, "[ゲームビルド] {}", outError);
 	}
 	if (!manifestWritten) {
 		RemoveManifest();
-		state_ = outError == "参照先の欠損があります、診断を確認して継続するか選択してください" ?
+		state_ = outError == "Some references are missing. Review the diagnostics and choose whether to continue." ?
 			GameBuildState::AwaitingConfirmation : GameBuildState::Failed;
-		statusMessage_ = state_ == GameBuildState::AwaitingConfirmation ? "欠損の確認を待っています" : "失敗しました";
+		statusMessage_ = state_ == GameBuildState::AwaitingConfirmation ? "Waiting for missing asset confirmation..." : "Failed";
 		failureDetail_ = outError;
 		return false;
 	}
@@ -118,15 +118,15 @@ bool Engine::GameBuildService::Start(const GameBuildSettings& settings,
 	const std::filesystem::path buildRoot = ResolveGameBuildRoot(RuntimePaths::GetGameRoot());
 	if (!processRunner_.Start(commandLine, buildRoot)) {
 		RemoveManifest();
-		outError = "製品ビルドプロセスを開始できませんでした";
+		outError = "Could not start the game build process.";
 		state_ = GameBuildState::Failed;
-		statusMessage_ = "失敗しました";
+		statusMessage_ = "Failed";
 		failureDetail_ = outError;
 		return false;
 	}
 
 	state_ = GameBuildState::Building;
-	statusMessage_ = "ビルド設定を読み込んでいます";
+	statusMessage_ = "Loading build settings...";
 	failureDetail_.clear();
 	Logger::Output(LogType::Engine, "[ゲームビルド] ビルドを開始しました 出力={}",
 		Algorithm::PathToUTF8(outputDirectory_));
@@ -178,15 +178,15 @@ void Engine::GameBuildService::Update() {
 
 		progressPercent_ = 100;
 		state_ = GameBuildState::Completed;
-		statusMessage_ = "完了しました";
+		statusMessage_ = "Completed";
 		Logger::Output(LogType::Engine, "[ゲームビルド] ビルドが完了しました 出力={}",
 			Algorithm::PathToUTF8(outputDirectory_));
 	} else {
 
 		state_ = GameBuildState::Failed;
-		statusMessage_ = "失敗しました";
+		statusMessage_ = "Failed";
 		if (failureDetail_.empty()) {
-			failureDetail_ = "製品ビルドに失敗しました、engine.logを確認してください";
+			failureDetail_ = "Game build failed. See engine.log for details.";
 		}
 		Logger::Output(LogType::Engine, spdlog::level::err,
 			"[ゲームビルド] ビルドに失敗しました 終了コード={} 詳細={}", exitCode, failureDetail_);
@@ -212,7 +212,7 @@ bool Engine::GameBuildService::CollectFiles(AssetID startupScene, AssetDatabase&
 	// 無人の検証では確認できない欠損を許可しない
 	if (!warnings.empty()) {
 		outFiles.clear();
-		outError = "参照先の欠損があります: " + warnings.front().assetPath + " / " + warnings.front().detail;
+		outError = "Missing references: " + warnings.front().assetPath + " / " + warnings.front().detail;
 		return false;
 	}
 	return true;

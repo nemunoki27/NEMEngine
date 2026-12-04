@@ -94,7 +94,7 @@ GBufferOutput main(VSOutput input, uint primitive : SV_PrimitiveID) {
 	surface.motion = ComputeGBufferMotion(
 		input.currentClipPosition, input.previousClipPosition);
 	// renderFlagsから影/IBL/反射の受け設定を反映する
-	surface.flags = BuildMaterialFlags(input.flags);
+	surface.flags = BuildMaterialFlags(input.flags) | kMaterialFlagPrimitive;
 
 	GBufferOutput output = EncodeGBuffer(surface);
 	// Transparentフェーズのブレンドにα値を反映する、Opaqueのディファード照明はalbedo.rgbのみ使う

@@ -52,7 +52,11 @@ namespace Engine {
 		RaytracingPipelineStateCache& raytracingPipelineStateCache_;
 		PostProcessExecutor& postProcessExecutor_;
 		RayTracingExecutor& rayTracingExecutor_;
-		std::unordered_map<AssetID, MaterialRenderState> materialRenderStateCache_{};
+		struct CachedMaterialState {
+			MaterialRenderState state;
+			uint64_t previewRevision;
+		};
+		std::unordered_map<AssetID, CachedMaterialState> materialRenderStateCache_{};
 		std::shared_ptr<const uint64_t> materialStateRevision_;
 	};
 }

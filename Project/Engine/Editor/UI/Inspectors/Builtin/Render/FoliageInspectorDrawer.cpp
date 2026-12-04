@@ -46,20 +46,20 @@ void FoliageInspectorDrawer<T>::DrawFields(const EditorPanelContext& context, EC
 
 	auto& draft = this->GetDraft();
 	const auto field = [&](ValueEditResult edit) { this->PushEditResult(edit, active); };
-	field(MyGUI::CheckboxField("有効", draft.enabled));
+	field(MyGUI::CheckboxField("Enabled", draft.enabled));
 	if constexpr (std::is_same_v<T, FoliageMotionComponent>)
-		field(MyGUI::AssetReferenceField("植生アセット", draft.foliage, context.editorContext->assetDatabase, {AssetType::Foliage}));
-	field(MyGUI::DragFloat("風の倍率", draft.windMultiplier, {.dragSpeed = 0.01f, .minValue = 0, .maxValue = 100}));
-	field(DrawInspectorMask(context, "風の衝突レイヤー", draft.windCollisionMask, InspectorMaskDomain::Collision));
-	field(MyGUI::CheckboxField("接触で揺れる", draft.contactEnabled));
+		field(MyGUI::AssetReferenceField("Foliage Asset", draft.foliage, context.editorContext->assetDatabase, {AssetType::Foliage}));
+	field(MyGUI::DragFloat("Wind Multiplier", draft.windMultiplier, {.dragSpeed = 0.01f, .minValue = 0, .maxValue = 100}));
+	field(DrawInspectorMask(context, "Wind Collision Layers", draft.windCollisionMask, InspectorMaskDomain::Collision));
+	field(MyGUI::CheckboxField("React to Contact", draft.contactEnabled));
 	if (draft.contactEnabled)
-		field(DrawInspectorMask(context, "接触の衝突レイヤー", draft.collisionMask, InspectorMaskDomain::Collision));
+		field(DrawInspectorMask(context, "Contact Collision Layers", draft.collisionMask, InspectorMaskDomain::Collision));
 	if constexpr (std::is_same_v<T, FoliageMotionComponent>) {
-		field(MyGUI::CheckboxField("レイトレーシングに変形を反映", draft.deformRaytracing));
+		field(MyGUI::CheckboxField("Apply Deformation to Ray Tracing", draft.deformRaytracing));
 	} else {
 		size_t count = 0;
 		for (const auto& layer : world.GetComponent<T>(entity).layers) count += layer.instances.size();
-		MyGUI::TextUInt64("配置数", count);
+		MyGUI::TextUInt64("Instance Count", count);
 	}
 }
 

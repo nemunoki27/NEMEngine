@@ -52,7 +52,7 @@ namespace Engine {
 		const auto* base = decoded.image.GetImage(0, 0, 0);
 		if (!base || (base->format != DXGI_FORMAT_R8_UNORM && FAILED(DirectX::Convert(*base,
 			DXGI_FORMAT_R8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, gray)))) {
-			diagnostic_ = "ブラシ画像を読み込めません";
+			diagnostic_ = "Could not load the brush image.";
 			shape_ = {};
 			return;
 		}
@@ -72,19 +72,19 @@ namespace Engine {
 		}
 		if (EditorWindowPresentation::Begin(MakeWindowName("MaterialPaint").c_str(), &openWindow_) && context.panelContext) {
 			MyGUI::ScopedPropertyLabelWidth width("MaterialPaint");
-			ImGui::Checkbox("SceneViewでペイント", &paintMode_);
-			ImGui::TextDisabled("左ドラッグで塗る   Shift＋左ドラッグで消去");
+			ImGui::Checkbox("Paint in Scene View", &paintMode_);
+			ImGui::TextDisabled("Drag to paint. Shift+drag to erase.");
 			ImGui::BeginDisabled(!context.CanEditScene() || stroke_);
 			DrawLayers(*context.panelContext);
-			ImGui::SeparatorText("ブラシ");
+			ImGui::SeparatorText("Brush");
 			auto* db = context.toolContext.assetDatabase;
-			if (MyGUI::AssetReferenceField("形状", shape_, db, {AssetType::Texture}, {}).valueChanged && db) LoadBrush(*db);
-			MyGUI::DragFloat("半径", brush_.radius, {.dragSpeed=0.01f, .minValue=0.001f, .maxValue=1000.0f});
-			MyGUI::DragFloat("硬さ", brush_.hardness, {.dragSpeed=0.01f, .minValue=0, .maxValue=1});
-			MyGUI::DragFloat("強さ", brush_.strength, {.dragSpeed=0.01f, .minValue=0, .maxValue=1});
-			MyGUI::DragFloat("回転", brush_.angle, {.dragSpeed=1.0f, .minValue=-180.0f, .maxValue=180.0f});
+			if (MyGUI::AssetReferenceField("Shape", shape_, db, {AssetType::Texture}, {}).valueChanged && db) LoadBrush(*db);
+			MyGUI::DragFloat("Radius", brush_.radius, {.dragSpeed=0.01f, .minValue=0.001f, .maxValue=1000.0f});
+			MyGUI::DragFloat("Stiffness", brush_.hardness, {.dragSpeed=0.01f, .minValue=0, .maxValue=1});
+			MyGUI::DragFloat("Strength", brush_.strength, {.dragSpeed=0.01f, .minValue=0, .maxValue=1});
+			MyGUI::DragFloat("Rotation", brush_.angle, {.dragSpeed=1.0f, .minValue=-180.0f, .maxValue=180.0f});
 			ImGui::EndDisabled();
-			if (!diagnostic_.empty()) MyGUI::Text("状態", diagnostic_);
+			if (!diagnostic_.empty()) MyGUI::Text("Status", diagnostic_);
 		}
 		ImGui::End();
 		if (!paintMode_ || !openWindow_ || !context.CanEditScene()) EndScenePreview();

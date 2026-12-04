@@ -61,7 +61,7 @@ void Engine::HierarchyPanel::Draw(const EditorPanelContext& context) {
 	// プレファブ編集中はバナーを出し、戻るボタンで一回の操作で元のシーン編集へ戻る
 	if (context.editorContext && context.editorContext->isPrefabEditing) {
 
-		if (ImGui::Button("< 戻る") && context.host) {
+		if (ImGui::Button("< Back") && context.host) {
 			context.host->RequestExitPrefabEditAll();
 		}
 		ImGui::SameLine();
@@ -188,9 +188,9 @@ void Engine::HierarchyPanel::Draw(const EditorPanelContext& context) {
 	}
 	if (entitySectionOpen) {
 		if (rootEntities.empty()) {
-			ImGui::TextDisabled("オブジェクトなし");
+			ImGui::TextDisabled("No objects");
 		} else if (!hasVisibleEntity) {
-			ImGui::TextDisabled("該当なし");
+			ImGui::TextDisabled("No matches");
 		}
 	}
 
@@ -208,11 +208,11 @@ void Engine::HierarchyPanel::DrawBackgroundContextMenu(const EditorPanelContext&
 	if (ImGui::BeginPopupContextWindow(
 			"HierarchyWindowContextMenu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
 
-		DrawEntityCreationMenu(context, UUID{}, "オブジェクトを作成",
+		DrawEntityCreationMenu(context, UUID{}, "Create Object",
 			ResolveSceneViewCameraDimension(context.editorState->sceneViewPickDimension));
 		// コピーエンティティを作成
 		const bool canPaste = context.editorState && context.editorState->HasClipboard() && context.CanEditScene();
-		if (ImGui::MenuItem("コピー済みをペースト", "Ctrl+V", false, canPaste)) {
+		if (ImGui::MenuItem("Paste", "Ctrl+V", false, canPaste)) {
 
 			context.host->PasteClipboard();
 		}

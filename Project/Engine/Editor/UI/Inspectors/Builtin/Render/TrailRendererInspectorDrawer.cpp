@@ -7,7 +7,6 @@
 #include <Engine/Editor/UI/Inspectors/Common/RibbonRendererFields.h>
 #include <Engine/Editor/UI/Common/SceneEntityReferenceFields.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
-#include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
 #include <Engine/Editor/UI/Inspectors/Common/TimeSourceFields.h>
 
 using namespace Engine;
@@ -52,28 +51,26 @@ void TrailRendererInspectorDrawer::DrawFields(const EditorPanelContext& context,
 	};
 
 	field(DrawInspectorCommonFields(context, { .visible = &s.visible, .displayLayer = &s.renderingLayerMask }));
+	InspectorDrawerCommon::DrawCommonRenderFields([&](auto&& f) { field(f()); }, s.layer, s.order);
 	field(RibbonRendererFields::DrawMaterial(context, s.material, invalidMaterial_, BuiltinAssets::Materials::DefaultTrail));
-	field(MaterialParameterEditor::DrawReload(s.materialInstance));
-	field(DrawRendererRenderSettingsFields(s.renderSettings));
-	InspectorDrawerCommon::DrawCommonRenderFields(context, [&](auto&& f) { field(f()); }, s.layer, s.order, s.blendMode, s.queue);
 
-	field(MyGUI::CheckboxField("2D描画", s.is2D));
-	field(MyGUI::EnumCombo("生成方式", s.mode));
-	field(MyGUI::CheckboxField("軌跡を生成", s.emitting));
+	field(MyGUI::CheckboxField("2D Rendering", s.is2D));
+	field(MyGUI::EnumCombo("Generation Mode", s.mode));
+	field(MyGUI::CheckboxField("Emit Trail", s.emitting));
 	field(DrawTimeSourceField(context, world, entity, s.timeSource));
-	number("寿命（秒）", s.lifetime);
-	number("頂点の最小距離", s.minVertexDistance);
+	number("Lifetime (s)", s.lifetime);
+	number("Min Vertex Distance", s.minVertexDistance);
 	if (s.mode == TrailMode::TwoPoints) {
-		field(SceneEntityReferenceFields::Draw("根元", world, entity, s.root, {}, &rootID_));
-		field(SceneEntityReferenceFields::Draw("先端", world, entity, s.tip, {}, &tipID_));
+		field(SceneEntityReferenceFields::Draw("Root", world, entity, s.root, {}, &rootID_));
+		field(SceneEntityReferenceFields::Draw("Tip", world, entity, s.tip, {}, &tipID_));
 	} else {
-		if (!s.is2D) field(MyGUI::EnumCombo("向き", s.alignment));
-		number("幅", s.width);
+		if (!s.is2D) field(MyGUI::EnumCombo("Orientation", s.alignment));
+		number("Width", s.width);
 	}
-	number("幅の倍率", s.widthMultiplier);
-	field(MyGUI::EnumCombo("テクスチャモード", s.textureMode));
+	number("Width Multiplier", s.widthMultiplier);
+	field(MyGUI::EnumCombo("Texture Mode", s.textureMode));
 
 	InspectorIndentScope scope;
-	RibbonRendererFields::DrawCurve("幅カーブ", s.widthCurve, widthState_, field);
-	RibbonRendererFields::DrawCurve("カラーグラデーション", s.colorGradient, colorState_, field);
+	RibbonRendererFields::DrawCurve("Width Curve", s.widthCurve, widthState_, field);
+	RibbonRendererFields::DrawCurve("Color Gradient", s.colorGradient, colorState_, field);
 }

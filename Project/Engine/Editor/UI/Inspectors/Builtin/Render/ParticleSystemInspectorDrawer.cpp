@@ -5,7 +5,6 @@
 //============================================================================
 #include <Engine/Core/Animation/Timeline/TimelineControl.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
-#include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
 #include <Engine/Editor/UI/Inspectors/Common/TimeSourceFields.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Editor/UI/Inspectors/Particle/ParticleEmitterDrawer.h>
@@ -29,6 +28,11 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 	const Entity& entity, bool& anyItemActive) {
 
 	ParticleSystemComponent& draft = GetDraft();
+	InspectorDrawerCommon::DrawCommonRenderFields(
+		[&](auto&& field) { DrawField(anyItemActive, field); }, draft.layer, draft.order);
+	auto& settings = settingsEditor_.GetDraft();
+	ParticleEmitterDrawer emitter(settingsEditor_, status_);
+	bool changed = emitter.DrawMaterialFields(context, settings);
 	DrawField(anyItemActive, [&] {
 		if (draft.useUnscaledTime) timeSourceDraft_.mode = TimeSourceMode::Unscaled;
 		auto result = DrawTimeSourceField(context, world, entity, timeSourceDraft_);
@@ -49,12 +53,12 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 		});
 	DrawField(anyItemActive, [&]() {
 		return InspectorDrawerCommon::DrawCheckboxField(
-			"乱数シードを自動生成", draft.useAutoRandomSeed);
+			"Auto Random Seed", draft.useAutoRandomSeed);
 		});
 	if (!draft.useAutoRandomSeed) {
 		DrawField(anyItemActive, [&]() {
 			ValueEditResult result{};
-			if (MyGUI::BeginPropertyRow("乱数シード")) {
+			if (MyGUI::BeginPropertyRow("Random Seed")) {
 				result.valueChanged = ImGui::InputScalar("##RandomSeed", ImGuiDataType_U32, &draft.randomSeed);
 				result.anyItemActive = ImGui::IsItemActive();
 				result.editFinished = ImGui::IsItemDeactivatedAfterEdit();
@@ -64,30 +68,23 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 			});
 	}
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::EnumCombo("シミュレーション空間", draft.simulationSpace);
+		return MyGUI::EnumCombo("Simulation Space", draft.simulationSpace);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::EnumCombo("終了時の処理", draft.stopAction);
-		});
-	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragInt(Engine::GetInspectorLabel(Engine::InspectorFieldID::SortLayer), draft.layer);
-		});
-	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragInt(Engine::GetInspectorLabel(Engine::InspectorFieldID::DrawOrder), draft.order);
+		return MyGUI::EnumCombo("Stop Action", draft.stopAction);
 		});
 	DrawField(anyItemActive, [&]() {
 		return InspectorDrawerCommon::DrawCheckboxField(
-			"エミッター形状を描画", draft.drawEmitterShape);
+			"Show Emitter Shape", draft.drawEmitterShape);
 		});
 
 	// 設定の所有とUndoは通常のComponent編集へまとめる
-	DrawField(anyItemActive, [&]() { return MyGUI::EnumCombo("実行方式", draft.simulationTarget); });
-	const auto& settings = settingsEditor_.GetDraft();
+	DrawField(anyItemActive, [&]() { return MyGUI::EnumCombo("Execution Mode", draft.simulationTarget); });
 	const bool gpu = draft.simulationTarget == ParticleSimulationTarget::GPU;
 	const uint64_t capacity = (std::max)(1u, settings.emitter.maxParticles);
 	const uint64_t attributeBytes = (gpu ? std::bit_ceil(capacity) * sizeof(ParticleAttributesGPU) :
 		capacity * ParticleStorage::GetAttributeBytesPerParticle());
-	MyGUI::TextDouble("粒子属性の目安MB", static_cast<double>(attributeBytes) / (1024.0 * 1024.0));
+	MyGUI::TextDouble("Estimated Particle Attributes (MB)", static_cast<double>(attributeBytes) / (1024.0 * 1024.0));
 	if (settings.trail.enabled) {
 		const auto trail = MakeParticleGPUTrailConstants(settings.trail, static_cast<uint32_t>(capacity));
 		const uint64_t cpuPointCount = uint64_t(std::clamp(settings.trail.maxPoints, 2, 4096));
@@ -96,23 +93,19 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 			uint64_t(settings.trail.maxTrails), cpuBudget / (cpuPointCount * sizeof(ParticleTrailPoint)));
 		const uint64_t bytes = gpu ? std::bit_ceil(uint64_t(trail.trailCapacity) * trail.pointCapacity) * sizeof(ParticleTrailPointGPU) :
 			cpuTrails * cpuPointCount * sizeof(ParticleTrailPoint);
-		MyGUI::TextDouble("軌跡点容量の目安MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+		MyGUI::TextDouble("Estimated Trail Point Capacity (MB)", static_cast<double>(bytes) / (1024.0 * 1024.0));
 	}
 	ImGui::Separator();
-	bool changed = false;
 	if (ImGui::BeginTabBar("##ParticleSystemSettings")) {
-		ParticleEmitterDrawer emitter(settingsEditor_, status_);
 		ParticlePhaseDrawer phases(settingsEditor_, status_, moduleSearch_);
-		changed |= emitter.Draw(context, settingsEditor_.GetDraft(), draft.simulationTarget, [&] {
-			PushEditResult(DrawRendererRenderSettingsFields(draft.renderSettings), anyItemActive);
-		});
-		changed |= phases.Draw(context, settingsEditor_.GetDraft(), settingsEditor_.GetEditorState(), draft.simulationTarget);
-		if (gpu) changed |= ParticleFeedbackDrawer::Draw(context, world, entity, settingsEditor_.GetDraft().feedback);
+		changed |= emitter.Draw(context, settings, draft.simulationTarget);
+		changed |= phases.Draw(context, settings, settingsEditor_.GetEditorState(), draft.simulationTarget);
+		if (gpu) changed |= ParticleFeedbackDrawer::Draw(context, world, entity, settings.feedback);
 		ImGui::EndTabBar();
 	}
 	const bool active = ImGui::IsAnyItemActive();
 	PushEditResult({.valueChanged = changed, .anyItemActive = active, .editFinished = changed && !active}, anyItemActive);
-	if (!status_.empty()) MyGUI::Text("設定状態", status_);
+	if (!status_.empty()) MyGUI::Text("Configuration Status", status_);
 	ImGui::Separator();
 	using Action = InspectorPlaybackAction;
 	constexpr Action actions[]{Action::PreviousFrame, Action::Play, Action::NextFrame, Action::EmitOnce,
@@ -131,21 +124,21 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 	default: break;
 	}
 	const char* state = GetInspectorPlaybackState(IsParticleSystemPlaying(world, entity), runtime && runtime->paused);
-	if (runtime && !runtime->paused && !IsParticleSystemPlaying(world, entity) && IsParticleSystemAlive(world, entity)) state = "停止処理中";
+	if (runtime && !runtime->paused && !IsParticleSystemPlaying(world, entity) && IsParticleSystemAlive(world, entity)) state = "Stopping";
 	MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState), state);
 	ImGui::Separator();
 	const bool statisticsValid = HasParticleSystemStatistics(world, entity);
 	if (statisticsValid) {
-		MyGUI::TextInt("粒子数", GetParticleSystemParticleCount(world, entity));
-		MyGUI::TextInt("Trail数", GetParticleSystemTrailCount(world, entity));
+		MyGUI::TextInt("Particle Count", GetParticleSystemParticleCount(world, entity));
+		MyGUI::TextInt("Trail Count", GetParticleSystemTrailCount(world, entity));
 	} else {
-		MyGUI::Text("粒子数", "読戻し待ち");
-		MyGUI::Text("Trail数", "読戻し待ち");
+		MyGUI::Text("Particle Count", "Readback Pending");
+		MyGUI::Text("Trail Count", "Readback Pending");
 	}
-	MyGUI::TextInt("Trail容量超過", GetParticleSystemDroppedTrailCount(world, entity));
+	MyGUI::TextInt("Trail Capacity Exceeded", GetParticleSystemDroppedTrailCount(world, entity));
 	if (runtime && runtime->instance.emitter.gpu && !runtime->instance.emitter.gpu->diagnostic.empty())
-		MyGUI::Text("GPU状態", runtime->instance.emitter.gpu->diagnostic);
-	if (runtime && !runtime->instance.rejectedReason.empty()) MyGUI::Text("発生状態", runtime->instance.rejectedReason);
+		MyGUI::Text("GPU Status", runtime->instance.emitter.gpu->diagnostic);
+	if (runtime && !runtime->instance.rejectedReason.empty()) MyGUI::Text("Emission Status", runtime->instance.rejectedReason);
 }
 
 

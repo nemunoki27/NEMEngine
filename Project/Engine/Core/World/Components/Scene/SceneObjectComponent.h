@@ -40,8 +40,9 @@ namespace Engine {
 		// 親階層を含めたアクティブ状態
 		bool activeInHierarchy = true;
 
-		// カメラのカリングマスクと照合する可視レイヤーマスク
-		uint32_t visibilityLayerMask = 0xFFFFFFFFu;
+		// カメラのカリングマスクと照合するレイヤー番号
+		uint32_t layer = 0;
+		uint32_t GetLayerMask() const { return 1u << layer; }
 	};
 
 	// json変換

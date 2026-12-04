@@ -126,7 +126,7 @@ namespace {
 		}
 
 		if (ImGui::BeginPopupContextItem("##navigationCellMenu")) {
-			if (ImGui::MenuItem("空にする", nullptr, false, static_cast<bool>(cell))) {
+			if (ImGui::MenuItem("Clear", nullptr, false, static_cast<bool>(cell))) {
 				cell = {};
 				result.valueChanged = true;
 				result.editFinished = true;
@@ -175,7 +175,7 @@ Engine::ValueEditResult Engine::CanvasNavigationEditing::DrawNavigationTable(
 		selectedLocalFileID = runtime->selectedLocalFileID;
 	}
 
-	if (ImGui::Button("配下のUIを自動配置")) {
+	if (ImGui::Button("Auto-Assign Child UI")) {
 		std::fill(table.cells.begin(), table.cells.end(), Engine::UUID{});
 		for (size_t i = 0; i < selectables.size() && i < table.cells.size(); ++i) {
 			table.cells[i] = GetLocalFileID(world, selectables[i]);
@@ -184,7 +184,7 @@ Engine::ValueEditResult Engine::CanvasNavigationEditing::DrawNavigationTable(
 		result.editFinished = true;
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("すべて空にする")) {
+	if (ImGui::Button("Clear All")) {
 		std::fill(table.cells.begin(), table.cells.end(), Engine::UUID{});
 		result.valueChanged = true;
 		result.editFinished = true;

@@ -14,10 +14,10 @@ bool ParticleScaleOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 	auto settings = concrete->GetSettings();
 
 	bool changed = false;
-	changed |= MyGUI::DragVector3("開始スケール", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
-	changed |= MyGUI::DragVector3("終了スケール", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector3("Start Scale", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector3("End Scale", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.easingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useCurve);
 	if (settings.useCurve) {
 
 		CurveEditSetting setting{};
@@ -26,7 +26,7 @@ bool ParticleScaleOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 		setting.fixedTimeRange = true;
 		changed |= MyGUI::CurveEditor("ScaleCurve", settings.curve, curveState_, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			static const CurveBakeTarget targets[] = {

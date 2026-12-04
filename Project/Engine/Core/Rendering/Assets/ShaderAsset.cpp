@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include "MaterialAsset.h"
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 
 // c++
@@ -19,6 +20,11 @@ bool Engine::FromJson(const nlohmann::json& data, ShaderAsset& outAsset) {
 
 	outAsset = ShaderAsset{};
 	outAsset.name = data.value("name", "UnnamedShader");
+	if (const auto definition = data.find("materialDefinition"); definition != data.end()) {
+		auto material = std::make_shared<MaterialAsset>();
+		if (!FromJson(*definition, *material) || material->shader || material->shaderGraph || material->parent) return false;
+		outAsset.materialDefinition = std::move(material);
+	}
 
 	if (data.contains("stages") && data["stages"].is_array()) {
 		for (const auto& stageJson : data["stages"]) {
@@ -97,6 +103,7 @@ nlohmann::json Engine::ToJson(const ShaderAsset& asset) {
 	nlohmann::json data = nlohmann::json::object();
 
 	data["name"] = asset.name;
+	if (asset.materialDefinition) data["materialDefinition"] = ToJson(*asset.materialDefinition);
 	data["stages"] = nlohmann::json::array();
 	for (const auto& stage : asset.stages) {
 

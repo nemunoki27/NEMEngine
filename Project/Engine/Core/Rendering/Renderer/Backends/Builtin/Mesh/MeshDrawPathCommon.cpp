@@ -4,6 +4,9 @@
 //	include
 //============================================================================
 #include <Engine/Core/Foundation/Diagnostics/Assert.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
+#include <Engine/Core/World/Components/Physics/ClothComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
@@ -163,6 +166,18 @@ void Engine::MeshDrawPathCommon::BuildSubMeshRenderGroups(
 	}
 }
 
+uint64_t Engine::MeshDrawPathCommon::BuildMeshBatchKey(const MeshRenderPayload& payload, const ECSWorld& world, Entity entity) {
+
+	uint64_t key = std::hash<AssetID>{}(payload.mesh);
+	Algorithm::HashCombine(key, static_cast<uint64_t>(payload.subMeshIndex));
+	Algorithm::HashCombine(key, static_cast<uint64_t>(payload.subMeshGroupIndex));
+	if (IsProceduralMeshID(payload.mesh) && world.HasComponent<ClothComponent>(entity)) {
+		Algorithm::HashCombine(key, entity.index);
+		Algorithm::HashCombine(key, entity.generation);
+	}
+	return key;
+}
+
 Engine::AssetID Engine::MeshDrawPathCommon::ResolveBatchMesh(const RenderSceneBatch& batch, std::span<const RenderItem* const> items) {
 
 	AssetID resolved{};
@@ -316,6 +331,10 @@ Engine::MeshSubMeshRenderState Engine::MeshDrawPathCommon::ResolveSubMeshRenderS
 	const Engine::SubMeshMaterial& subMesh, const FoliageAsset* foliage) {
 
 	Engine::MeshSubMeshRenderState state{};
+	if (renderer.HasSharedMaterial()) {
+		state.material = renderer.sharedMaterial;
+		return state;
+	}
 	state.material = subMesh.material ?
 		subMesh.material : renderer.material;
 	if (!state.material && foliage) state.material = ResolveFoliageMaterial(*foliage, subMesh.sourceSubMeshIndex);
@@ -346,6 +365,7 @@ const Engine::FoliageAsset* Engine::MeshDrawPathCommon::FindFoliageProfile(const
 bool Engine::MeshDrawPathCommon::UsesFoliageMaterial(const FoliageAsset* foliage,
 	const MeshRendererComponent* renderer, const SubMeshMaterial& subMesh) {
 
+	if (renderer && renderer->HasSharedMaterial()) return false;
 	return foliage && (subMesh.material || (renderer && renderer->material) ||
 		ResolveFoliageMaterial(*foliage, subMesh.sourceSubMeshIndex));
 }

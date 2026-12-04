@@ -201,6 +201,11 @@ void Engine::ParticleRenderBackend::DrawTrails(const RenderDrawContext& context,
 				emitter->renderSettings.trail.materialSettings,
 				trailInstance);
 		}
+		if (emitter) {
+			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item->world), item->entity)) {
+				if (!runtime->materialPropertyBlock.empty()) trailInstance.MergeFrom(runtime->materialPropertyBlock);
+			}
+		}
 		BindMaterial(context, *pipelineState, *resolvedPass.material,
 			instance ? instance : (trailInstance.empty() ? nullptr : &trailInstance),
 			commandList);
@@ -352,6 +357,9 @@ void Engine::ParticleRenderBackend::DrawBatch(const RenderDrawContext& context,
 			BuildPhaseMaterialInstance(
 				GetPhaseMaterialSettings(settings, phaseIndex),
 				phaseInstance);
+			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item->world), item->entity)) {
+				if (!runtime->materialPropertyBlock.empty()) phaseInstance.MergeFrom(runtime->materialPropertyBlock);
+			}
 			const MaterialParameterSet* phaseInstancePtr =
 				phaseInstance.empty() ? nullptr : &phaseInstance;
 			const D3D12_GPU_VIRTUAL_ADDRESS geometryAddress = resources.GetGeometryGPUAddress() +

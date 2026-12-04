@@ -31,7 +31,7 @@ namespace Engine {
 			bool erase = false, stamped = false;
 			ImGuiID view = 0;
 		};
-		ToolDescriptor descriptor_{.id = "engine.foliage", .name = "植生配置", .category = "レンダリング",
+		ToolDescriptor descriptor_{.id = "engine.foliage", .name = "Foliage Placement", .category = "Rendering",
 			.owner = ToolOwner::Engine, .flags = ToolFlags::EditOnly};
 		UUID target_{};
 		UUID surfaceTarget_{};

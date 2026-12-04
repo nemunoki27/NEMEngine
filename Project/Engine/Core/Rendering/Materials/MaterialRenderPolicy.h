@@ -24,6 +24,4 @@ namespace Engine::MaterialRenderPolicy {
 		const MeshSubMeshRenderState& state, DefaultMaterialSlot slot);
 	bool IsMaterialPaintSurface(const AssetDatabase& database, RenderAssetLibrary& assets,
 		const MeshSubMeshRenderState& state, DefaultMaterialSlot slot);
-	// 既定Materialの切替をcacheへ伝える
-	uint64_t GetDefaultMaterialHash();
 }

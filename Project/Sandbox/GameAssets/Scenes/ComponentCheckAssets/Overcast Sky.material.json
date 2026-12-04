@@ -1,0 +1,13 @@
+{
+  "name": "Overcast Sky",
+  "shader": "4e454d4153534554a280000000000001",
+  "parameters": {
+    "cubemapTexture": "fdc7a846aa38eb2bc6b161e64aaafdb1",
+    "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    }
+  }
+}

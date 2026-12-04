@@ -8,6 +8,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphCompiler.h>
 
@@ -49,6 +50,11 @@ namespace {
 		Require(!chain.empty(), "取り込み元のマテリアルを読み込めません");
 		auto resolved = std::move(chain.back());
 		chain.pop_back();
+		if (resolved.shader) {
+			const auto shader = Read<ShaderAsset>(resolved.shader, AssetType::Shader, resolver);
+			Require(shader.materialDefinition != nullptr, "ShaderにMaterialの設定がありません");
+			RenderAssetLibrary::ApplyMaterialDefinition(resolved, *shader.materialDefinition);
+		}
 		for (auto next = chain.rbegin(); next != chain.rend(); ++next) {
 			resolved = ComposeMaterialVariant(resolved, *next);
 		}
@@ -202,6 +208,7 @@ namespace {
 		const auto uncompiled = expected;
 		const auto artifact = ShaderGraphArtifactCache::DescribeReferences(graph, material.shaderGraph);
 		ShaderGraphArtifactCache::ApplyToMaterial(artifact, expected);
+		if (material.passes.empty()) return;
 		Require(material.passes.size() == expected.passes.size(), "独自の追加パスは取り込めません");
 		for (const auto& pass : material.passes) {
 			const auto* original = FindPass(uncompiled, pass.passKind, pass.target);
@@ -302,7 +309,7 @@ bool Engine::ShaderGraphSettingsImporter::Import(const ShaderGraphAsset& destina
 											: (kind == MaterialPassKind::Masked ? BuiltinAssets::Pipelines::DefaultMeshMasked
 																				: BuiltinAssets::Pipelines::DefaultMesh);
 				const auto sampler = ImportPipeline(candidate, *pass, standardID, resolver);
-				const auto defaults = Read<MaterialAsset>(BuiltinAssets::Materials::DefaultMesh, AssetType::Material, resolver);
+				const auto defaults = ReadMaterial(BuiltinAssets::Materials::DefaultMesh, resolver);
 				for (const auto& binding : material.passes) {
 					if (binding.passKind == kind) {
 						continue;

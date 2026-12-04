@@ -84,9 +84,9 @@ namespace {
 		if (FAILED(result)) {
 			return {};
 		}
-		dialog->SetTitle(folder ? L"フォルダーを選択" : L"ファイルを選択");
+		dialog->SetTitle(folder ? L"Select Folder" : L"Select File");
 		if (!folder) {
-			const COMDLG_FILTERSPEC fileType{L"対応ファイル", filter.c_str()};
+			const COMDLG_FILTERSPEC fileType{L"Supported Files", filter.c_str()};
 			dialog->SetFileTypes(1, &fileType);
 		}
 		std::error_code ec;

@@ -15,6 +15,7 @@ namespace Engine {
 	class GraphicsCore;
 	class AssetDatabase;
 	class ECSWorld;
+	class RenderAssetLibrary;
 	struct SkyboxRendererComponent;
 
 	//============================================================================
@@ -53,8 +54,9 @@ namespace Engine {
 		~SceneSkyboxResolver() = default;
 
 		// Cameraから見える最初のSkyboxを取得する
-		static const SkyboxRendererComponent* Find(ECSWorld& world, uint32_t cullingMask);
+		static const SkyboxRendererComponent* Find(ECSWorld& world, uint32_t cullingMask, UUID sceneInstance = {});
 		// 最初に見つかった有効なskyboxのcubemapを解決する
-		static SceneSkyboxInfo Resolve(GraphicsCore& graphicsCore, AssetDatabase* assetDatabase, ECSWorld* world, uint32_t cullingMask);
+		static SceneSkyboxInfo Resolve(GraphicsCore& graphicsCore, AssetDatabase* assetDatabase, RenderAssetLibrary* assets,
+			ECSWorld* world, uint32_t cullingMask, bool environment = true, UUID sceneInstance = {});
 	};
 } // Engine

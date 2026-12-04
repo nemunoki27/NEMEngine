@@ -1,5 +1,6 @@
 #include "MaterialAssetFields.h"
 #include <Engine/Editor/UI/Common/DecalMaterialFields.h>
+#include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEnumWidget.h>
 
 //============================================================================
 //	include
@@ -22,26 +23,64 @@
 #include <unordered_set>
 #include <vector>
 
-namespace {
+namespace Engine::MaterialAssetFields {
 
-	Engine::ValueEditResult DrawPassReference(const Engine::EditorPanelContext& context, const char* label,
-		Engine::AssetID& id, Engine::AssetType type) {
+	ValueEditResult DrawSurfaceOptions(MaterialRenderState& state, const MaterialRenderState& defaults, bool readOnly) {
 
-		const auto* database = context.editorContext->assetDatabase;
-		Engine::AssetEditSetting setting{};
-		const auto* meta = id ? database->Find(id) : nullptr;
-		if (meta && meta->assetPath.starts_with("Engine/Assets/")) {
-			setting.resolvedLabel = "エンジン: " + meta->assetPath.substr(meta->assetPath.find_last_of('/') + 1);
-		} else if (id && !meta && context.renderPipeline) {
-			auto& library = context.renderPipeline->GetRenderAssetLibrary();
-			if (type == Engine::AssetType::RenderPipeline) {
-				if (const auto* pipeline = library.LoadPipeline(id)) setting.resolvedLabel = "生成済み: " + pipeline->name;
-			} else if (const auto* shader = library.LoadShader(id)) {
-				setting.resolvedLabel = "生成済み: " + shader->name;
-			}
+		ValueEditResult result{};
+		if (!defaults.allowSurfaceOverride || !state.surfaceOverride) {
+			const int32_t queue = state.renderQueue;
+			state = defaults;
+			state.renderQueue = queue;
 		}
-		if (!id && type == Engine::AssetType::Shader) setting.resolvedLabel = "パイプラインの既定";
-		return Engine::MyGUI::AssetReferenceField(label, id, database, {type}, setting);
+		if (!defaults.allowSurfaceOverride || !MyGUI::CollapsingHeader("Surface Settings", true)) return result;
+		ImGui::BeginDisabled(readOnly);
+		bool overwrite = state.surfaceOverride;
+		auto enable = MyGUI::CheckboxField("Override Surface Settings", overwrite);
+		if (enable.valueChanged) {
+			const int32_t queue = state.renderQueue;
+			state = defaults;
+			state.renderQueue = queue;
+			state.surfaceOverride = overwrite;
+			state.raster.inheritMaterial = !overwrite;
+		}
+		result.Merge(enable);
+		ImGui::BeginDisabled(!state.surfaceOverride);
+		int transparent = state.surfaceMode == MaterialSurfaceMode::Transparent ? 1 : 0;
+		constexpr const char* surfaceTypes[]{"Opaque", "Transparent"};
+		if (MyGUI::BeginPropertyRow("Surface Type")) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+			const bool changed = ImGui::Combo("##SurfaceType", &transparent, surfaceTypes, 2);
+			result.Merge({changed, false, changed});
+			MyGUI::EndPropertyRow();
+		}
+		if (transparent != 0) result.Merge(ShaderGraphWidgets::DrawSurfaceBlendMode("Blending Mode", state.blendMode));
+		result.Merge(MyGUI::CheckboxField("Alpha Clipping", state.alphaClipping));
+		constexpr std::array cullModes{RendererCullMode::BACK, RendererCullMode::FRONT, RendererCullMode::NONE};
+		constexpr const char* faces[]{"Front", "Back", "Both"};
+		const auto cullMode = std::ranges::find(cullModes, state.raster.cullMode);
+		int face = cullMode == cullModes.end() ? 0 : static_cast<int>(cullMode - cullModes.begin());
+		if (MyGUI::BeginPropertyRow("Render Face")) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+			const bool changed = ImGui::Combo("##RenderFace", &face, faces, IM_ARRAYSIZE(faces));
+			if (changed) state.raster.cullMode = cullModes[face];
+			result.Merge({changed, false, changed});
+			MyGUI::EndPropertyRow();
+		}
+		result.Merge(MyGUI::EnumCombo("Depth Write", state.depthWriteMode));
+		result.Merge(MyGUI::CheckboxField("Depth Test", state.raster.depthTest));
+		if (state.raster.depthTest) result.Merge(MyGUI::EnumCombo("Depth Comparison", state.raster.depthComparison));
+		result.Merge(MyGUI::CheckboxField("Cast Shadows", state.castShadows));
+		result.Merge(MyGUI::CheckboxField("Receive Shadows", state.receiveShadows));
+		if (state.surfaceOverride) {
+			state.surfaceMode = transparent ? MaterialSurfaceMode::Transparent :
+				(state.alphaClipping ? MaterialSurfaceMode::Masked : MaterialSurfaceMode::Opaque);
+			state.phase = transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
+			state.raster.depthWrite = ResolveMaterialDepthWrite(state.depthWriteMode, transparent != 0);
+		}
+		ImGui::EndDisabled();
+		ImGui::EndDisabled();
+		return result;
 	}
 }
 
@@ -56,7 +95,7 @@ namespace {
 		std::unordered_set<std::string>& reflectedNames) {
 
 		ImGui::Spacing();
-		if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return;
+		if (!MyGUI::CollapsingHeader("Shader Parameters", true)) return;
 
 		std::vector<ShaderConstantBufferVariable> fields;
 		std::unordered_set<uint64_t> collected;
@@ -174,100 +213,6 @@ namespace {
 		}
 	}
 
-	[[maybe_unused]] void DrawAdvancedFields(const EditorPanelContext& context, MaterialAsset& draft, ValueEditResult& result,
-		const std::unordered_set<std::string>& reflectedNames) {
-
-		ImGui::Spacing();
-		if (MyGUI::CollapsingHeader("詳細設定", false)) {
-			result.Merge(InspectorDrawerCommon::DrawEnumComboField("ドメイン", draft.domain));
-
-			if (ImGui::Button("標準Mesh設定に戻す", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-				const AssetID guid = draft.guid;
-				draft = CreateDefaultMeshMaterialAsset(draft.name);
-				draft.guid = guid;
-				result.valueChanged = result.editFinished = true;
-			}
-
-			int32_t removeIndex = -1;
-			for (int32_t index = 0; index < static_cast<int32_t>(draft.passes.size()); ++index) {
-
-				MaterialPassBinding& pass = draft.passes[index];
-				ImGui::PushID(index);
-				const std::string_view passLabel = EnumAdapter<MaterialPassKind>::ToStringView(pass.passKind);
-				if (ImGui::TreeNodeEx(
-						"Pass", ImGuiTreeNodeFlags_DefaultOpen, "%.*s", static_cast<int>(passLabel.size()), passLabel.data())) {
-
-					ValueEditResult passKindResult = InspectorDrawerCommon::DrawEnumComboField("パスの種類", pass.passKind);
-					result.Merge(passKindResult);
-
-					result.Merge(DrawPassReference(context, "Pipeline", pass.pipeline, AssetType::RenderPipeline));
-					result.Merge(DrawPassReference(context, "Shader Override", pass.shaderOverride, AssetType::Shader));
-
-					ValueEditResult variantResult = InspectorDrawerCommon::DrawEnumComboField("Variant", pass.preferredVariant);
-					result.Merge(variantResult);
-
-					if (ImGui::Button("パスを削除", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-						removeIndex = index;
-					}
-					ImGui::TreePop();
-				}
-				ImGui::PopID();
-			}
-			if (0 <= removeIndex && removeIndex < static_cast<int32_t>(draft.passes.size())) {
-
-				draft.passes.erase(draft.passes.begin() + removeIndex);
-				result.valueChanged = result.editFinished = true;
-			}
-			if (ImGui::Button("パスを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-				draft.passes.push_back({
-					.passKind = MaterialPassKind::Draw,
-					.pipeline = {},
-					.preferredVariant = PipelineVariantKind::GraphicsMesh,
-				});
-				result.valueChanged = result.editFinished = true;
-			}
-
-			std::string removeKey;
-			if (ImGui::BeginMenu("追加パラメータを削除")) {
-				for (const auto& record : draft.parameters.GetRecords()) {
-					const auto& name = record.namedValue.first;
-					if (!reflectedNames.contains(name) && ImGui::MenuItem(name.c_str())) removeKey = name;
-				}
-				ImGui::EndMenu();
-			}
-			if (!removeKey.empty()) {
-
-				draft.parameters.erase(removeKey);
-				result.valueChanged = result.editFinished = true;
-			}
-
-			if (ImGui::Button("ベースカラーを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-				draft.parameters.Set(MaterialParameterIDs::BaseColor, MaterialParameterNames::BaseColor,
-					MaterialParameterSemantic::BaseColor, MaterialParameterValue{.value = Color4::White()});
-				result.valueChanged = result.editFinished = true;
-			}
-			if (ImGui::Button("ベースカラーテクスチャを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-				draft.parameters.Set(MaterialParameterIDs::BaseColorTexture, MaterialParameterNames::BaseColorTexture,
-					MaterialParameterSemantic::BaseColorTexture, MaterialParameterValue{.value = AssetID{}});
-				result.valueChanged = result.editFinished = true;
-			}
-			if (ImGui::Button("Floatを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-				std::string name = "Float";
-				uint32_t suffix = 1;
-				while (draft.parameters.contains(name)) {
-					name = "Float" + std::to_string(suffix++);
-				}
-				draft.parameters.Set(name, MaterialParameterValue{.value = 0.0f});
-				result.valueChanged = result.editFinished = true;
-			}
-		}
-	}
 }
 }
 
@@ -276,7 +221,7 @@ Engine::ValueEditResult Engine::MaterialAssetFields::DrawPaintSettings(const Edi
 	ValueEditResult result{};
 	if (draft.domain != MaterialDomain::Surface || draft.renderState.surfaceMode != MaterialSurfaceMode::Opaque ||
 		(draft.usage != MaterialUsage::Mesh && draft.usage != MaterialUsage::Generic) ||
-		!MyGUI::CollapsingHeader("ペイント設定", false)) return result;
+		!MyGUI::CollapsingHeader("Paint Settings", false)) return result;
 
 	PaintMaterialAsset paint = MakePaintMaterialSample(draft);
 	const auto store = [&](ValueEditResult edit, const char* name, const auto& value) {
@@ -289,17 +234,17 @@ Engine::ValueEditResult Engine::MaterialAssetFields::DrawPaintSettings(const Edi
 		if (edit.valueChanged) paint.channels = enabled ? paint.channels | mask : paint.channels & ~mask;
 		store(edit, "paintChannels", paint.channels);
 	};
-	channel("Base Colorを使用", 1);
-	channel("Normalを使用", 2);
-	channel("Roughnessを使用", 4);
-	channel("Metallicを使用", 8);
-	channel("AOを使用", 16);
-	channel("Emissiveを使用", 32);
+	channel("Use Base Color", 1);
+	channel("Use Normal", 2);
+	channel("Use Roughness", 4);
+	channel("Use Metallic", 8);
+	channel("Use Ambient Occlusion", 16);
+	channel("Use Emission", 32);
 	const auto number = [&](const char* label, const char* name, float& value, float min, float max) {
 		auto edit = MyGUI::DragFloat(label, value, {.dragSpeed = 0.01f, .minValue = min, .maxValue = max});
 		store(edit, name, value);
 	};
-	number("タイリング", "paintTiling", paint.tiling, 0.001f, 10000.0f);
+	number("Tiling", "paintTiling", paint.tiling, 0.001f, 10000.0f);
 	number("Normal Strength", "paintNormalStrength", paint.normalStrength, 0.0f, 8.0f);
 	number("Height", "paintHeight", paint.height, 0.0f, 1.0f);
 	auto edit = MyGUI::AssetReferenceField("Height Texture", paint.heightTexture, context.editorContext->assetDatabase, {AssetType::Texture});
@@ -316,6 +261,14 @@ Engine::ValueEditResult Engine::MaterialAssetFields::Draw(const EditorPanelConte
 	} else {
 		DrawShaderFields(context, draft, result, reflectedNames);
 	}
-	// DrawAdvancedFields(context, draft, result, reflectedNames);
 	return result;
+}
+
+Engine::ValueEditResult Engine::MaterialAssetFields::DrawRenderQueue(MaterialRenderState& state) {
+
+	const auto edit = MyGUI::DragInt("Render Queue", state.renderQueue, {.minValue = -1, .maxValue = 5000});
+	if (state.renderQueue != -1 && ResolveMaterialRenderQueue(state) != state.renderQueue) {
+		ImGui::TextWrapped("Choose a queue valid for this surface type. Using the shader default.");
+	}
+	return edit;
 }

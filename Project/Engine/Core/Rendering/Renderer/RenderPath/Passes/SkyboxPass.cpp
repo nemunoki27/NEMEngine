@@ -107,27 +107,11 @@ void Engine::SkyboxPass::Execute(GraphicsCore& graphicsCore,
 		return;
 	}
 
-	// Cameraの描画対象レイヤーに一致する背景を使う
-	const SkyboxRendererComponent* skybox = SceneSkyboxResolver::Find(
-		*context.world, context.view->GetCullingMask(RenderCameraDomain::Perspective));
-	if (!skybox) {
-		return;
-	}
-
-	// 視点はPerspectiveカメラを使う、2Dビューでは描かない
-	const ResolvedCameraView* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
-	if (!camera || !camera->valid) {
-		return;
-	}
-
-	// cubemapのSRV indexをbindless用に解決する
-	const GPUTextureResource* cubemap = RuntimeTextureResolver::Resolve(
-		graphicsCore, context.assetDatabase, skybox->cubemapTexture,
-		TextureColorSpace::Linear);
-	if (!cubemap || !cubemap->resource || cubemap->srvIndex == UINT32_MAX ||
-		cubemap->resource->GetDesc().DepthOrArraySize != 6) {
-		return;
-	}
+	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
+	if (!camera || !camera->valid) return;
+	const auto sky = SceneSkyboxResolver::Resolve(graphicsCore, context.assetDatabase, context.assetLibrary,
+		context.world, context.view->GetCullingMask(RenderCameraDomain::Perspective), false);
+	if (!sky.found) return;
 
 	MultiRenderTarget* surface = context.resources->GetSceneMain();
 	if (!surface || surface->GetWidth() == 0 || surface->GetHeight() == 0) {
@@ -154,8 +138,8 @@ void Engine::SkyboxPass::Execute(GraphicsCore& graphicsCore,
 	SkyboxConstants constants{};
 	constants.inverseViewProjection = camera->matrices.inverseProjectionMatrix * camera->matrices.inverseViewMatrix;
 	constants.cameraPosition = camera->cameraPos;
-	constants.cubemapIndex = cubemap->srvIndex;
-	constants.color = skybox->color;
+	constants.cubemapIndex = sky.cubemapIndex;
+	constants.color = sky.color;
 
 	DxConstBuffer<SkyboxConstants>& buffer = AllocateConstantBuffer(graphicsCore);
 	buffer.TransferData(constants);

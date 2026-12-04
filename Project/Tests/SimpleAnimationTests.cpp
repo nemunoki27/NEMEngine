@@ -2,6 +2,7 @@
 
 #include <Engine/Core/Animation/Simple/SimpleAnimationPlayback.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
+#include <Engine/Core/World/Components/Lighting/PointLightComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Systems/Animation/SimpleAnimationSystem.h>
 #include <Engine/Core/World/Systems/UI/UISelectableStyle.h>
@@ -80,6 +81,7 @@ bool NEMTests::TestSimpleAnimation() {
 		const Entity object = world.CreateEntity();
 		world.AddComponent<TransformComponent>(object);
 		world.AddComponent<SimpleAnimationComponent>(object);
+		world.AddComponent<PointLightComponent>(object);
 		auto& animation = world.GetComponent<SimpleAnimationComponent>(object);
 		animation.settings = MakeSimpleAnimationSettings(2);
 		animation.settings.end = Vector3(10, 0, 0);
@@ -90,6 +92,11 @@ bool NEMTests::TestSimpleAnimation() {
 		SimpleAnimationSystem system;
 		system.Update(world, context); system.Update(world, context);
 		Require(Near(world.GetComponent<TransformComponent>(object).localPos.x, 2.5f), "Transformへの適用");
+		const uint64_t lightRevision = world.GetLightDataRevision();
+		context.deltaTime = 0.0f;
+		system.Update(world, context);
+		Require(world.GetLightDataRevision() == lightRevision, "同じ位置ではライトの更新世代を進めない");
+		context.deltaTime = context.unscaledDeltaTime;
 		animation.runtimeRequest = 2;
 		system.Update(world, context);
 		Require(Near(animation.runtimeTime, 0.25f) && animation.runtimePaused, "一時停止");

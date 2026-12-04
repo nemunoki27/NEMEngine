@@ -165,7 +165,7 @@ Engine::EditorToolCloseResult Engine::ShaderGraphEditorTool::ConsumePendingEditC
 
 void Engine::ShaderGraphEditorTool::DrawUnsavedPrompt(const EditorToolContext& context) {
 
-	constexpr const char* kPopup = "ShaderGraphの未保存編集";
+	constexpr const char* kPopup = "Unsaved Shader Graph";
 	if (requestUnsavedPrompt_) {
 		ImGui::OpenPopup(kPopup);
 		requestUnsavedPrompt_ = false;
@@ -174,9 +174,9 @@ void Engine::ShaderGraphEditorTool::DrawUnsavedPrompt(const EditorToolContext& c
 		return;
 	}
 
-	ImGui::TextWrapped("%s", "シェーダーグラフに未保存の変更があります。");
+	ImGui::TextWrapped("%s", "The shader graph has unsaved changes.");
 	ImGui::Separator();
-	if (ImGui::Button("保存", ImVec2(96.0f, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(96.0f, 0.0f))) {
 		if (SaveGraph(context)) {
 			pendingEditCloseResult_ = EditorToolCloseResult::Accepted;
 			ApplyPendingTransition(context);
@@ -184,13 +184,13 @@ void Engine::ShaderGraphEditorTool::DrawUnsavedPrompt(const EditorToolContext& c
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("破棄", ImVec2(96.0f, 0.0f))) {
+	if (ImGui::Button("Discard", ImVec2(96.0f, 0.0f))) {
 		pendingEditCloseResult_ = EditorToolCloseResult::Accepted;
 		ApplyPendingTransition(context);
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(96.0f, 0.0f))) {
+	if (ImGui::Button("Cancel", ImVec2(96.0f, 0.0f))) {
 		requestAssetSwitch_ = false;
 		requestGraphCreate_ = false;
 		requestWindowClose_ = false;
@@ -247,7 +247,7 @@ void Engine::ShaderGraphEditorTool::ImportGraphSettings(const EditorToolContext&
 
 	AssetDatabase* database = context.toolContext.assetDatabase;
 	if (!editSession_.IsLoaded() || !database) {
-		editSession_.GetStatusMessage() = "別のMaterialまたはShaderGraphを指定してください";
+		editSession_.GetStatusMessage() = "Select another material or shader graph.";
 		return;
 	}
 	ShaderGraphAsset imported;
@@ -266,14 +266,14 @@ void Engine::ShaderGraphEditorTool::ImportGraphSettings(const EditorToolContext&
 	canvasMenu_.Reset();
 	ResetNodeEditor();
 	canvas_.RequestPositionRestore();
-	editSession_.GetStatusMessage() = "設定をインポートしました。保存してください";
+	editSession_.GetStatusMessage() = "Settings imported. Save to apply them.";
 }
 
 bool Engine::ShaderGraphEditorTool::CreateGraph(const EditorToolContext& context) {
 
 	AssetDatabase* database = context.toolContext.assetDatabase;
 	if (!database) {
-		editSession_.GetStatusMessage() = "作成先を設定してください";
+		editSession_.GetStatusMessage() = "Choose an output location.";
 		return false;
 	}
 	const AssetID assetID =
@@ -327,7 +327,7 @@ void Engine::ShaderGraphEditorTool::UndoGraph() {
 	canvasMenu_.Reset();
 	parameterEditor_.ResetSelection();
 	ResetNodeEditor();
-	editSession_.GetStatusMessage() = "編集を元に戻しました";
+	editSession_.GetStatusMessage() = "Undid the edit.";
 }
 
 void Engine::ShaderGraphEditorTool::RedoGraph() {
@@ -342,7 +342,7 @@ void Engine::ShaderGraphEditorTool::RedoGraph() {
 	canvasMenu_.Reset();
 	parameterEditor_.ResetSelection();
 	ResetNodeEditor();
-	editSession_.GetStatusMessage() = "編集をやり直しました";
+	editSession_.GetStatusMessage() = "Redid the edit.";
 }
 
 void Engine::ShaderGraphEditorTool::CommitGraphHistory() {
@@ -426,10 +426,10 @@ void Engine::ShaderGraphEditorTool::DrawWorkspace(const EditorToolContext& conte
 		bool visible;
 	};
 	const TabEntry entries[] = {
-		{SettingsTab::Appearance, "見た目設定", EditorSourceNavigation::IsEngineSourceProject()},
-		{SettingsTab::Graph, "グラフ設定", loaded},
-		{SettingsTab::Parameters, "パラメータ", loaded}, {SettingsTab::Keywords, "キーワード", loaded},
-		{SettingsTab::Selection, "選択ノード", loaded}, {SettingsTab::Diagnostics, "診断", loaded},
+		{SettingsTab::Appearance, "Appearance", EditorSourceNavigation::IsEngineSourceProject()},
+		{SettingsTab::Graph, "Graph Settings", loaded},
+		{SettingsTab::Parameters, "Parameters", loaded}, {SettingsTab::Keywords, "Keywords", loaded},
+		{SettingsTab::Selection, "Selected Node", loaded}, {SettingsTab::Diagnostics, "Diagnostics", loaded},
 	};
 
 	float tabsHeight = 0.0f;

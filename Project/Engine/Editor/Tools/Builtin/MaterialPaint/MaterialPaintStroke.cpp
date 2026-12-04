@@ -42,15 +42,15 @@ const char* Engine::MaterialPaintTool::HoverDiagnostic(const EditorPanelContext&
 	auto& world = *context.GetWorld();
 	if (!world.IsAlive(object)) return nullptr;
 	if (!context.editorState->IsEntitySelected(object) && context.editorState->selectedEntity != object)
-		return "塗るオブジェクトを選択してください";
-	if (world.HasComponent<SkinnedAnimationComponent>(object)) return "スキニングメッシュはペイント対象外です";
+		return "Select an object to paint.";
+	if (world.HasComponent<SkinnedAnimationComponent>(object)) return "Skinned meshes cannot be painted.";
 	const auto* mesh = world.TryGetComponent<MeshRendererComponent>(object);
 	const auto* primitive = world.TryGetComponent<PrimitiveRendererComponent>(object);
 	if ((!mesh && !primitive) || (mesh && primitive) || (primitive && IsPrimitiveScreen2D(*primitive)))
-		return "静的メッシュまたは3Dプリミティブを使用してください";
+		return "Use a static mesh or a 3D primitive.";
 	const auto subMeshes = GetMeshSubMeshes(static_cast<const ECSWorld&>(world), object);
 	if (!IsPaintable(context, mesh, primitive, subMesh < subMeshes.size() ? &subMeshes[subMesh] : nullptr))
-		return "不透明の標準PBRマテリアルを使用してください";
+		return "Use an opaque standard PBR material.";
 	return nullptr;
 }
 
@@ -62,16 +62,16 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 	diagnostic_.clear();
 	hasLastPoint_ = false;
 	if (MaterialPaintSaveQueueFull()) {
-		diagnostic_ = "ペイントマスクの保存を待っています";
+		diagnostic_ = "Waiting for the paint mask to save...";
 		pendingPress_ = preparingStroke_ = true;
 		return;
 	}
 	if (!activeMaterial_) {
-		diagnostic_ = "塗る素材を設定してください";
+		diagnostic_ = "Assign a material to paint.";
 		return;
 	}
 	const auto* material = context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(activeMaterial_);
-	diagnostic_ = material ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*material) : "マテリアルを読み込めません";
+	diagnostic_ = material ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*material) : "Could not load the material.";
 	if (!diagnostic_.empty()) return;
 	auto& world = *context.GetWorld();
 	auto& db = *context.editorContext->assetDatabase;
@@ -82,7 +82,7 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 	for (Entity object : selection) {
 		if (!world.IsAlive(object) || !IsEntityActiveInHierarchy(world, object)) continue;
 		const auto* scene = world.TryGetComponent<SceneObjectComponent>(object);
-		if (scene && camera && !(scene->visibilityLayerMask & camera->cullingMask)) continue;
+		if (scene && camera && !(scene->GetLayerMask() & camera->cullingMask)) continue;
 		const auto* transform = world.TryGetComponent<TransformComponent>(object);
 		const auto* mesh = world.TryGetComponent<MeshRendererComponent>(object);
 		const auto* primitive = world.TryGetComponent<PrimitiveRendererComponent>(object);
@@ -134,7 +134,7 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 		}
 		const auto hash = std::to_string(target.atlas->geometryHash);
 		if (!paint.geometryKey.empty() && paint.geometryKey != hash) {
-			diagnostic_ = "モデルの形状が変更されています";
+			diagnostic_ = "The model geometry has changed.";
 			continue;
 		}
 		paint.geometryKey = hash;
@@ -144,19 +144,19 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 		if (newLayer) {
 			if (erase) continue;
 			if (paint.layers.size() >= 4) {
-				diagnostic_ = "素材レイヤーは4つまでです";
+				diagnostic_ = "A maximum of four material layers is supported.";
 				continue;
 			}
 			while (std::any_of(paint.layers.begin(), paint.layers.end(),
 				[&](const MaterialPaintLayer& layer) { return layer.channel == target.channel; })) ++target.channel;
 			paint.layers.push_back({activeMaterial_, target.channel});
 		} else {
-			if (!it->visible) { diagnostic_ = "選択した素材レイヤーは非表示です"; continue; }
+			if (!it->visible) { diagnostic_ = "The selected material layer is hidden."; continue; }
 			target.channel = it->channel;
 		}
 		if (target.channel >= 4 || !LoadMaterialPaintMask(db, paint.mask, paint.resolution, target.mask, &preparing)) {
 			if (preparing) { pendingPress_ = preparingStroke_ = true; return; }
-			diagnostic_ = "ペイントマスクを読み込めません";
+			diagnostic_ = "Could not load the paint mask.";
 			continue;
 		}
 		if (newLayer && paint.mask) {
@@ -171,7 +171,7 @@ void Engine::MaterialPaintTool::BeginStroke(const EditorPanelContext& context, b
 		targets_.emplace_back(std::move(target));
 	}
 	stroke_ = !targets_.empty();
-	if (!stroke_ && diagnostic_.empty()) diagnostic_ = "不透明の標準PBRを使用するメッシュまたは3Dプリミティブを選択してください";
+	if (!stroke_ && diagnostic_.empty()) diagnostic_ = "Select a mesh or 3D primitive with an opaque standard PBR material.";
 }
 
 void Engine::MaterialPaintTool::FinishStroke(const EditorPanelContext& context) {
@@ -185,7 +185,7 @@ void Engine::MaterialPaintTool::FinishStroke(const EditorPanelContext& context) 
 		maskDatabase_ = &database;
 		maskDatabaseLife_ = database.GetCacheLifetime();
 		if (!paint.mask) {
-			diagnostic_ = "ペイントマスクを保存できません";
+			diagnostic_ = "Could not save the paint mask.";
 			edits.clear();
 			break;
 		}
@@ -193,7 +193,7 @@ void Engine::MaterialPaintTool::FinishStroke(const EditorPanelContext& context) 
 	}
 	const bool committed = !edits.empty() && context.host->ExecuteEditorCommand(std::make_unique<MaterialPaintCommand>(std::move(edits)));
 	if (!committed) {
-		if (diagnostic_.empty() && std::ranges::any_of(targets_, &PaintTarget::changed)) diagnostic_ = "ペイントを適用できません";
+		if (diagnostic_.empty() && std::ranges::any_of(targets_, &PaintTarget::changed)) diagnostic_ = "Could not apply paint.";
 		ClearPreviews();
 		targets_.clear();
 	} else {

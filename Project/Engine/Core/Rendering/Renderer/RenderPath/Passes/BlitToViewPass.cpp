@@ -40,7 +40,7 @@ void Engine::BlitToViewPass::Execute(GraphicsCore& graphicsCore,
 		return;
 	}
 
-	if (context.postProcessCamera.postProcessEnabled && deps_.postProcessDebugInjector && deps_.postProcessExecutor &&
+	if (!context.wireframe && context.postProcessCamera.postProcessEnabled && deps_.postProcessDebugInjector && deps_.postProcessExecutor &&
 		deps_.postProcessTargetPool && deps_.postProcessAssetGenerator) {
 
 		deps_.postProcessDebugInjector->TryExecuteBeforeBlit(graphicsCore,
@@ -55,11 +55,11 @@ void Engine::BlitToViewPass::Execute(GraphicsCore& graphicsCore,
 
 	ColorPipelineSettings colorPipeline{};
 	// 描画Cameraの設定を最終出力へ適用する
-	if (context.postProcessCamera.valid && context.postProcessCamera.postProcessEnabled) {
+	if (!context.wireframe && context.postProcessCamera.valid && context.postProcessCamera.postProcessEnabled) {
 		colorPipeline = context.postProcessCamera.colorPipeline;
 	}
 	// 露出更新は最終ビュー出力で1フレームに1回だけ行う
-	MultiRenderTarget* antialiasingInput = AntialiasingPass::PrepareToneMapTarget(graphicsCore, context, deps_);
+	MultiRenderTarget* antialiasingInput = context.wireframe ? nullptr : AntialiasingPass::PrepareToneMapTarget(graphicsCore, context, deps_);
 	if (!deps_.colorPipelineProcessor->ToneMap(graphicsCore, context,
 		source, antialiasingInput ? antialiasingInput : dest, *deps_.assetLibrary, *deps_.pipelineCache,
 		colorPipeline, true)) {

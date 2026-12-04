@@ -115,7 +115,7 @@ bool Engine::CloneEntityTreesCommand::Execute(EditorCommandContext& context) {
 			EditorEntitySnapshotUtility::FillMissingOwnerRuntimeState(context, world, parents_[index], snapshot);
 			const Entity root = EditorEntityDuplicateUtility::InstantiatePreparedSnapshot(world, snapshot, parents_[index]);
 			if (!world.IsAlive(root)) {
-				throw std::runtime_error("複製した階層のルートを取得できません");
+				throw std::runtime_error("Could not find the root of the duplicated hierarchy.");
 			}
 			const auto restored = EditorEntitySnapshotUtility::CollectSubtreeEntities(world, root);
 			EditorEntitySnapshotUtility::RefreshRestoredRuntimeState(context, world, snapshot, restored);
@@ -144,20 +144,20 @@ bool Engine::CloneEntityTreesCommand::Execute(EditorCommandContext& context) {
 void Engine::CloneEntityTreesCommand::Undo(EditorCommandContext& context) {
 
 	if (!context.CanEditScene() || !context.GetWorld() || createdRoots_.empty()) {
-		throw std::runtime_error("複製を取り消せるWorldがありません");
+		throw std::runtime_error("No world available for undoing the duplication.");
 	}
 	std::vector<std::unique_ptr<IEditorCommand>> commands;
 	for (const UUID id : createdRoots_) {
 		const Entity root = context.GetWorld()->FindByUUID(id);
 		if (!context.GetWorld()->IsAlive(root)) {
-			throw std::runtime_error("複製した階層が失われています");
+			throw std::runtime_error("The duplicated hierarchy is missing.");
 		}
 		commands.emplace_back(std::make_unique<DeleteEntityCommand>(root));
 	}
 	// 削除途中の失敗も一括操作の復元処理へ渡す
 	auto removal = std::make_unique<CompositeEditorCommand>(std::move(commands));
 	if (!removal->Execute(context)) {
-		throw std::runtime_error("複製した階層を削除できません");
+		throw std::runtime_error("Could not remove the duplicated hierarchy.");
 	}
 	previousSelection_.Restore(context);
 	removal_ = std::move(removal);

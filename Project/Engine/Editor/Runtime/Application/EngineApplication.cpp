@@ -338,7 +338,7 @@ int Engine::RunEditorApplication() {
 			std::fprintf(stderr, "%s\n", message);
 			return 1;
 		}
-		return Framework::ReportFailure(message);
+		return Framework::ReportFailure(message, true);
 	};
 	try {
 		auto editor = std::make_unique<EngineApplication>();
@@ -354,7 +354,7 @@ int Engine::RunEditorApplication() {
 	} catch (const std::exception& error) {
 		return reportFailure(error.what());
 	} catch (...) {
-		return reportFailure("C++例外の詳細を取得できませんでした");
+		return reportFailure("Could not retrieve C++ exception details.");
 	}
 }
 

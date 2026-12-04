@@ -49,7 +49,7 @@ Engine::Entity Engine::EditorEntitySnapshotUtility::RestoreCommandSnapshot(Edito
 	context.RebuildHierarchyAll();
 	const Entity root = world.FindByUUID(snapshot.rootStableUUID);
 	if (!world.IsAlive(root)) {
-		throw std::runtime_error("復元した階層にルートがありません");
+		throw std::runtime_error("The restored hierarchy has no root.");
 	}
 	if (context.editorState) {
 		context.editorState->SelectEntity(root);

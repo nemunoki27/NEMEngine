@@ -24,15 +24,20 @@ void TimelineTool::DrawAssetDrop(const EditorToolContext& context, ImVec2 origin
 	const float timeX = origin.x + labelWidth_;
 	const ImRect area(ImVec2(origin.x, window.y), ImVec2(origin.x + width, (std::min)(window.y + ImGui::GetWindowSize().y, origin.y + height)));
 	if (ImGui::BeginDragDropTargetCustom(area, ImGui::GetID("TimelineAssetDrop"))) {
-		if (const auto* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
-			payload && payload->DataSize == sizeof(EditorAssetDragDropPayload)) {
-			const auto& asset = *static_cast<const EditorAssetDragDropPayload*>(payload->Data);
+		if (const auto* dragged = IEditorPanel::GetProjectAssetDragPayload(); dragged && !dragged->isDirectory &&
+			context.toolContext.assetDatabase && context.toolContext.assetDatabase->Find(dragged->assetID)) {
+			const auto& asset = *dragged;
 			std::optional<TimelineTrackKind> kind;
 			if (asset.assetType == AssetType::Prefab) kind = TimelineTrackKind::Prefab;
 			if (asset.assetType == AssetType::Audio) kind = TimelineTrackKind::Audio;
 			if (asset.assetType == AssetType::AnimationClip) kind = TimelineTrackKind::Property;
 			if (asset.assetType == AssetType::Timeline && asset.assetID != session_.GetAssetID()) kind = TimelineTrackKind::SubTimeline;
-			if (kind) {
+			TimelineTrack* destination = nullptr;
+			for (const auto row : visibleTracks_) if (ImGui::GetIO().MousePos.y >= origin.y + row.y &&
+				ImGui::GetIO().MousePos.y < origin.y + row.y + row.height) { destination = FindTrack(row.id); break; }
+			if (kind && (!destination || !destination->locked) &&
+				(editMode_ != TimelineEditMode::Replace || *kind == TimelineTrackKind::Audio || *kind == TimelineTrackKind::Property) &&
+				ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
 				TimelineClip clip;
 				clip.id = UUID::New();
 				clip.start = (std::max)(0.0, viewStart_ + (ImGui::GetIO().MousePos.x - timeX) / pixelsPerSecond_);
@@ -52,13 +57,6 @@ void TimelineTool::DrawAssetDrop(const EditorToolContext& context, ImVec2 origin
 					if (const auto* meta = database->Find(asset.assetID)) clip.name = std::filesystem::path(meta->assetPath).filename().string();
 				}
 				clip.sourceDuration = clip.duration;
-				TimelineTrack* destination = nullptr;
-				for (const auto row : visibleTracks_) if (ImGui::GetIO().MousePos.y >= origin.y + row.y &&
-					ImGui::GetIO().MousePos.y < origin.y + row.y + row.height) { destination = FindTrack(row.id); break; }
-				if ((destination && destination->locked) || (editMode_ == TimelineEditMode::Replace && !TimelineEditOperations::CanSplit(*kind, clip))) {
-					ImGui::EndDragDropTarget();
-					return;
-				}
 				const TimelineAsset before = session_.GetAsset();
 				if (!destination || destination->kind != *kind) {
 					const UUID parent = destination && destination->kind == TimelineTrackKind::Group ? destination->id : UUID{};

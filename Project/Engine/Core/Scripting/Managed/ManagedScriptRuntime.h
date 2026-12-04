@@ -501,6 +501,7 @@ namespace Engine {
 		static int32_t __cdecl IsTimelineWindowOpenCallback(ManagedNativeEntity entity, const char* name);
 		static int32_t __cdecl CopyTimelineStringParameterCallback(ManagedNativeEntity entity, const char* name, char* output, int32_t capacity);
 		static int32_t __cdecl SetTimelineStringParameterCallback(ManagedNativeEntity entity, const char* name, const char* value);
+		static int32_t __cdecl FindMaterialShaderCallback(const char* name, ManagedAssetGUID* output);
 		static int32_t __cdecl GetAssetRuntimeParameterCallback(ManagedAssetGUID assetID, uint64_t parameterID, ManagedMaterialParameterValue* output);
 		static int32_t __cdecl SetAssetRuntimeParameterCallback(ManagedAssetGUID assetID, uint64_t parameterID, const char* name, const ManagedMaterialParameterValue* value);
 		static int32_t __cdecl TransferRendererPropertyBlockCallback(ManagedNativeEntity entity, int32_t target, int32_t slot,

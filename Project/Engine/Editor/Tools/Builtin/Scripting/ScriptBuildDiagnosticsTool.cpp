@@ -100,7 +100,7 @@ namespace {
 				Engine::Logger::Output(Engine::LogType::Engine,
 					check.required ? spdlog::level::err : spdlog::level::warn,
 					"RefreshIDEProject: {}に{}がありません 種別={}",
-					csproj.filename().string(), check.label, check.required ? "必須" : "任意または将来用");
+					csproj.filename().string(), check.label, check.required ? "Required" : "Optional or Reserved");
 			}
 		}
 		if (allOk) {
@@ -140,48 +140,48 @@ void Engine::ScriptBuildDiagnosticsTool::DrawWindow(const EditorToolContext& con
 	// ビルド状態と再実行操作を表示
 	if (service) {
 		const ManagedScriptBuildService::Snapshot snapshot = service->GetSnapshot();
-		ImGui::Text("状態: %s  | ビルド #%llu  再読み込み #%llu",
+		ImGui::Text("Status: %s  | Build #%llu  Reload #%llu",
 			BuildStateLabel(snapshot.state),
 			static_cast<unsigned long long>(snapshot.buildID),
 			static_cast<unsigned long long>(snapshot.reloadID));
-		ImGui::Text("未反映の変更: %s | 再生終了後に反映: %s | 正常ビルドを利用可能: %s | 退避失敗: %s",
-			snapshot.hasPendingSourceChanges ? "あり" : "なし",
-			snapshot.reloadDeferredByPlayMode ? "あり" : "なし",
-			snapshot.hasUsableLastKnownGood ? "あり" : "なし",
-			snapshot.lastKnownGoodUpdateFailed ? "あり" : "なし");
-		ImGui::Text("アセンブリ解放: %s | 直近の成功: %s",
+		ImGui::Text("Pending Changes: %s | Apply After Play: %s | Last Good Build Available: %s | Backup Failed: %s",
+			snapshot.hasPendingSourceChanges ? "Yes" : "None",
+			snapshot.reloadDeferredByPlayMode ? "Yes" : "None",
+			snapshot.hasUsableLastKnownGood ? "Yes" : "None",
+			snapshot.lastKnownGoodUpdateFailed ? "Yes" : "None");
+		ImGui::Text("Assembly Unload: %s | Last Success: %s",
 			ALCStatusLabel(snapshot.alcUnloadStatus),
-			snapshot.lastSuccessfulBuildTime.empty() ? "なし" : snapshot.lastSuccessfulBuildTime.c_str());
+			snapshot.lastSuccessfulBuildTime.empty() ? "None" : snapshot.lastSuccessfulBuildTime.c_str());
 		if (!snapshot.lastFailureSummary.empty()) {
-			ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "直近の失敗: %s", snapshot.lastFailureSummary.c_str());
+			ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "Last Failure: %s", snapshot.lastFailureSummary.c_str());
 		}
 
-		if (ImGui::Button("再ビルド")) { service->RequestRebuild(); }
+		if (ImGui::Button("Rebuild")) { service->RequestRebuild(); }
 		ImGui::SameLine();
-		if (ImGui::Button("再試行")) { service->RequestRetry(); }
+		if (ImGui::Button("Retry")) { service->RequestRetry(); }
 		ImGui::SameLine();
-		if (ImGui::Button("メタデータ同期")) { service->RequestMetadataSync(); }
+		if (ImGui::Button("Sync Metadata")) { service->RequestMetadataSync(); }
 		ImGui::SameLine();
-		if (ImGui::Button("IDEプロジェクトを更新")) { RefreshIDEProject(); }
+		if (ImGui::Button("Refresh IDE Project")) { RefreshIDEProject(); }
 	} else {
-		ImGui::TextDisabled("ビルドサービスを利用できません");
+		ImGui::TextDisabled("Build service unavailable");
 	}
 	ImGui::Separator();
 
 	// 診断の表示条件とクリア操作を表示
 	ManagedBuildDiagnosticStore& store = ManagedBuildDiagnosticStore::GetInstance();
-	ImGui::Checkbox("エラー", &showErrors_);
+	ImGui::Checkbox("Error", &showErrors_);
 	ImGui::SameLine();
-	ImGui::Checkbox("警告", &showWarnings_);
+	ImGui::Checkbox("Warning", &showWarnings_);
 	ImGui::SameLine();
-	ImGui::Checkbox("最新ビルドのみ", &latestBuildOnly_);
+	ImGui::Checkbox("Latest Build Only", &latestBuildOnly_);
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(180.0f);
-	ImGui::InputTextWithHint("##diagFilter", "メッセージ・ファイルで検索", textFilter_, sizeof(textFilter_));
+	ImGui::InputTextWithHint("##diagFilter", "Search by message or file...", textFilter_, sizeof(textFilter_));
 	ImGui::SameLine();
-	if (ImGui::Button("消去")) { store.Clear(); }
+	if (ImGui::Button("Clear")) { store.Clear(); }
 	ImGui::SameLine();
-	ImGui::TextDisabled("エラー:%llu 警告:%llu（保持上限 %llu）",
+	ImGui::TextDisabled("Errors: %llu  Warnings: %llu (limit: %llu)",
 		static_cast<unsigned long long>(store.ErrorCount()),
 		static_cast<unsigned long long>(store.WarningCount()),
 		static_cast<unsigned long long>(ManagedBuildDiagnosticStore::kMaxEntries));
@@ -197,11 +197,11 @@ void Engine::ScriptBuildDiagnosticsTool::DrawWindow(const EditorToolContext& con
 		| ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable;
 	if (ImGui::BeginTable("##diagTable", 5, tableFlags)) {
 
-		ImGui::TableSetupColumn("工程", ImGuiTableColumnFlags_WidthFixed, 90.0f);
-		ImGui::TableSetupColumn("コード", ImGuiTableColumnFlags_WidthFixed, 70.0f);
-		ImGui::TableSetupColumn("ファイル", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("行", ImGuiTableColumnFlags_WidthFixed, 50.0f);
-		ImGui::TableSetupColumn("内容", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+		ImGui::TableSetupColumn("Code", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+		ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Line", ImGuiTableColumnFlags_WidthFixed, 50.0f);
+		ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableHeadersRow();
 
 		int rowID = 0;

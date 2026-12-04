@@ -44,7 +44,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 		ImGui::BeginDisabled();
 	}
 
-	if (ImGui::Button("プロパティ追加", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
+	if (ImGui::Button("Add Property", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
 		ImGui::OpenPopup("AnimationClipAddProperty");
 	}
 	if (!world || !world->IsAlive(targetEntity)) {
@@ -53,7 +53,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 	// 追加プロパティ選択のポップアップ
 	if (ImGui::BeginPopup("AnimationClipAddProperty")) {
 		if (!world || !world->IsAlive(targetEntity)) {
-			ImGui::TextDisabled("アニメ対象のオブジェクトが設定されていません");
+			ImGui::TextDisabled("No animation target assigned");
 		} else {
 			// Material Parameterを含めて追加候補を集める
 			AnimationPropertyQueryContext queryContext{};
@@ -107,7 +107,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 	}
 
 	if (session.GetClip().curveTracks.empty()) {
-		ImGui::TextDisabled("アニメプロパティ無し");
+		ImGui::TextDisabled("No animatable properties");
 		ImGui::SetWindowFontScale(beforeFontScale);
 		return;
 	}
@@ -139,8 +139,8 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 		const bool showOrderCombo = isQuaternionTrack && track.applyMode == AnimationApplyMode::Multiply;
 		constexpr float kApplyComboWidth = 90.0f;
 		constexpr float kOrderComboWidth = 120.0f;
-		const float applyLabelWidth = ImGui::CalcTextSize("適用").x + style.ItemInnerSpacing.x;
-		const float deleteWidth = ImGui::CalcTextSize("削除").x + style.FramePadding.x * 2.0f;
+		const float applyLabelWidth = ImGui::CalcTextSize("Apply").x + style.ItemInnerSpacing.x;
+		const float deleteWidth = ImGui::CalcTextSize("Delete").x + style.FramePadding.x * 2.0f;
 		float controlsWidth = kApplyComboWidth + applyLabelWidth + style.ItemSpacing.x + deleteWidth;
 		if (showOrderCombo) {
 			controlsWidth += kOrderComboWidth + style.ItemSpacing.x;
@@ -156,7 +156,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 		if (missing) {
 			ImGui::PopStyleColor();
 			if (ImGui::BeginItemTooltip()) {
-				ImGui::TextUnformatted("対象オブジェクトにこのプロパティがありません");
+				ImGui::TextUnformatted("The target object does not have this property.");
 				ImGui::EndTooltip();
 			}
 		}
@@ -168,7 +168,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 				static_cast<int>(AnimationApplyMode::Override),
 				static_cast<int>(AnimationApplyMode::Multiply),
 			};
-			if (ImGui::BeginCombo("適用", ApplyModeLabel(track.applyMode))) {
+			if (ImGui::BeginCombo("Apply", ApplyModeLabel(track.applyMode))) {
 				for (int value : kQuaternionApplyValues) {
 					const AnimationApplyMode applyMode = static_cast<AnimationApplyMode>(value);
 					const bool isSelected = track.applyMode == applyMode;
@@ -205,7 +205,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 					ImGui::EndCombo();
 				}
 			}
-		} else if (ImGui::BeginCombo("適用", ApplyModeLabel(track.applyMode))) {
+		} else if (ImGui::BeginCombo("Apply", ApplyModeLabel(track.applyMode))) {
 			for (AnimationApplyMode applyMode :
 				{AnimationApplyMode::Override, AnimationApplyMode::Add, AnimationApplyMode::Multiply}) {
 				const bool isSelected = track.applyMode == applyMode;
@@ -221,7 +221,7 @@ void Engine::AnimationClipEditorUI::DrawPropertyTreeUI(AnimationClipEditSession&
 		}
 
 		ImGui::SameLine();
-		if (ImGui::SmallButton("削除")) {
+		if (ImGui::SmallButton("Delete")) {
 			// 削除するPropertyだけ元の値へ戻す
 			session.RestoreAndDropPreviewBaseValue(context, track.binding);
 			session.GetClip().curveTracks.erase(session.GetClip().curveTracks.begin() + i);

@@ -41,7 +41,7 @@ AssetID Engine::ShaderGraphAssetAuthoring::Create(
 	if (!assetID) {
 		return {};
 	}
-	status = "グラフを作成しました";
+	status = "Created the graph.";
 	return assetID;
 }
 
@@ -50,7 +50,7 @@ bool Engine::ShaderGraphAssetAuthoring::Import(AssetDatabase& database, const Sh
 
 	const AssetMeta* meta = database.Find(source);
 	if (!meta || source == destinationID) {
-		status = "別のマテリアルまたはシェーダーグラフを指定してください";
+		status = "Select another material or shader graph.";
 		return false;
 	}
 	// 共通の型互換判定で参照先を読み込む

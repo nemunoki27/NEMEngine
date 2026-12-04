@@ -29,7 +29,7 @@ namespace Engine {
 	// 往復再生を持たないコンポーネントの繰り返しを編集する
 	ValueEditResult DrawInspectorLoopField(bool& loop);
 
-	enum class InspectorMaskDomain { Rendering, Collision };
+	enum class InspectorMaskDomain { Rendering, Visibility, Collision };
 
 	// 共通項目だけをドラフトへ接続する
 	struct InspectorCommonFields {
@@ -38,7 +38,6 @@ namespace Engine {
 		bool* visible = nullptr;
 		uint32_t* displayLayer = nullptr;
 		int32_t* cameraLayer = nullptr;
-		uint32_t* receiverLayer = nullptr;
 		uint32_t* collisionTypes = nullptr;
 		bool* drawDebug = nullptr;
 	};
@@ -57,6 +56,14 @@ namespace Engine {
 	const char* GetInspectorCategoryLabel(std::string_view category);
 	int GetInspectorCategoryOrder(std::string_view category);
 	std::string_view GetInspectorComponentCategory(std::string_view component, std::string_view fallback);
+
+	// コンポーネントの見出しを描画する
+	bool DrawInspectorComponentHeader(const char* label, std::string_view componentType);
+	// コンポーネント間に設定された余白を追加する
+	void DrawInspectorComponentSpacing();
+
+	// Inspectorのヘッダー用配色を取得する
+	std::array<ImVec4, 3> GetInspectorHeaderColors(bool component);
 
 	// 入れ子のヘッダーと項目を同じ段下げで表示する
 	class InspectorIndentScope {

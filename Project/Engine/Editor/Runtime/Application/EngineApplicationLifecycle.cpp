@@ -9,7 +9,6 @@
 
 #include <Engine/Core/Rendering/DebugDraw/Lines/LineRenderer.h>
 #include <Engine/Core/Foundation/Time/FrameRateSettings.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Rendering/Materials/MaterialPaintMask.h>
 #include <Engine/Core/Foundation/Build/BuildConfig.h>
 #include <Engine/Core/Foundation/Diagnostics/Assert.h>
@@ -21,6 +20,7 @@
 #include <Engine/Core/Runtime/Application/ApplicationSceneSettings.h>
 #include <Engine/Core/Runtime/Application/ApplicationPreloader.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
 #include <Engine/Core/Runtime/Paths/ConfigPaths.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Platform/Windows/Win32Window.h>
@@ -101,11 +101,11 @@ void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
 	LoadActiveSceneConfig();
 
 	// フレームレート上限を設定ファイルから読み込む
+	SortingLayers::Load();
 	FrameRateSettings::GetInstance().Load(
 		Algorithm::PathToUTF8(RuntimePaths::GetProjectSettingsPath(kFrameRateConfigPath)));
 	FrameRateSettings::GetInstance().SetUseEditorTargetFps(true);
 	// Projectの上書きを読み、未設定はEngineの既定を使う
-	DefaultMaterialSettings::GetInstance().LoadProject();
 	// AnimationClipの評価に必要なPropertyをEditorの有無に関係なく登録する
 	RegisterBuiltinAnimationProperties();
 

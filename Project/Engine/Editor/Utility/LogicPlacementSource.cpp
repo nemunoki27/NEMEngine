@@ -16,21 +16,21 @@ bool Engine::ResolveLogicPlacementSource(ECSWorld& world, AssetDatabase* databas
 
 	diagnostic.clear();
 	if (source.object && source.prefab) {
-		diagnostic = "配置元はオブジェクトまたはPrefabのどちらかを設定してください";
+		diagnostic = "Choose an object or a prefab as the placement source.";
 		return false;
 	}
 	if (source.object) {
 		const auto object = world.FindByUUID(source.object);
 		const auto* value = world.IsAlive(object) ? world.TryGetComponent<TransformComponent>(object) : nullptr;
 		if (!value) {
-			diagnostic = "配置元のオブジェクトまたはTransformが見つかりません";
+			diagnostic = "The placement source object or its Transform could not be found.";
 			return false;
 		}
 		transform = *value;
 	} else if (source.prefab && database) {
 		const auto* meta = database->Find(source.prefab);
 		if (!meta || meta->type != AssetType::Prefab) {
-			diagnostic = "配置元のPrefabが見つかりません";
+			diagnostic = "Placement source prefab not found.";
 			return false;
 		}
 		PrefabBaseCache local;
@@ -38,21 +38,21 @@ bool Engine::ResolveLogicPlacementSource(ECSWorld& world, AssetDatabase* databas
 		const PrefabBaseEntity* root = nullptr;
 		if (base) for (const auto& [id, object] : *base) if (object.isRoot) { root = &object; break; }
 		if (!root || !root->components.contains("Transform")) {
-			diagnostic = "PrefabのルートまたはTransformを読み込めません";
+			diagnostic = "Could not read the prefab root or its Transform.";
 			return false;
 		}
 		transform = root->components.at("Transform").get<TransformComponent>();
 	} else {
-		diagnostic = "配置オブジェクトを設定してください";
+		diagnostic = "Assign an object to place.";
 		return false;
 	}
 	if ((transform.dimension == Dimension::Type2D) != is2D) {
-		diagnostic = "配置元の次元が一致しません。選択した次元に合うオブジェクトを設定してください";
+		diagnostic = "Assign a placement source that matches the selected dimension.";
 		return false;
 	}
 	return true;
 } catch (const std::exception&) {
 
-	diagnostic = "配置元の設定を読み込めません";
+	diagnostic = "Could not load the placement source settings.";
 	return false;
 }

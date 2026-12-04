@@ -6,6 +6,7 @@
 #include <Engine/Core/Rendering/Decals/DecalProjection.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
+#include <Engine/Core/Rendering/Renderer/RenderTargets/MultiRenderTargetCopyUtility.h>
 
 // c++
 #include <algorithm>
@@ -48,19 +49,44 @@ void Engine::DecalPass::Execute(GraphicsCore& graphicsCore, [[maybe_unused]] con
 	auto& state = *slot;
 	Prepare(graphicsCore, context, state);
 	const auto* impacts = context.bufferRegistry.Find("gGPUImpactDecalArguments");
-	if (state.items.empty() && (!impacts || impacts->elementCount == 0)) return;
+	const bool drawImpacts = impacts && impacts->elementCount != 0;
+	if (state.items.empty() && !drawImpacts) return;
+	auto* surface = context.resources->GetSceneMain();
+	if (!surface) return;
+	const uint32_t width = surface->GetWidth(), height = surface->GetHeight();
+	// GBufferは出力先のViewportから独立した座標で描く
+	screenProjections_.clear();
+	for (uint32_t index = 0; index < state.items.size(); ++index) {
+		int32_t left, top, right, bottom;
+		if (DecalProjectionUtility::GetScreenRect(state.items[index].projection, camera->matrices.viewProjectionMatrix,
+			width, height, left, top, right, bottom)) {
+			screenProjections_.push_back({{left, top, right, bottom}, index});
+		}
+	}
+	if (screenProjections_.empty() && !drawImpacts) return;
 	EnsurePipeline(graphicsCore);
 	if (!pipeline_) return;
-	auto* surface = context.resources->GetSceneMain();
-	const uint32_t width = surface->GetWidth(), height = surface->GetHeight();
 	EnsureNormalTarget(graphicsCore, state, width, height);
 	auto& command = *graphicsCore.GetDXObject().GetDxCommand();
 	auto* commands = command.GetCommandList();
 	auto* normal = surface->GetColorTexture(1);
 	// 受け取り面の法線を固定して重なり順による角度判定の変化を防ぐ
-	normal->Transition(command, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	state.originalNormal->Transition(command, D3D12_RESOURCE_STATE_COPY_DEST);
-	commands->CopyResource(state.originalNormal->GetResource(), normal->GetResource());
+	if (drawImpacts) {
+		normal->Transition(command, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		state.originalNormal->Transition(command, D3D12_RESOURCE_STATE_COPY_DEST);
+		commands->CopyResource(state.originalNormal->GetResource(), normal->GetResource());
+	} else {
+		D3D12_RECT bounds = screenProjections_.front().rect;
+		for (const ScreenProjection& projection : screenProjections_) {
+			bounds.left = (std::min)(bounds.left, projection.rect.left);
+			bounds.top = (std::min)(bounds.top, projection.rect.top);
+			bounds.right = (std::max)(bounds.right, projection.rect.right);
+			bounds.bottom = (std::max)(bounds.bottom, projection.rect.bottom);
+		}
+		// 法線の参照先は各投影のScissor内に収まる
+		if (!MultiRenderTargetCopy::CopyTextureRegion(graphicsCore, normal, state.originalNormal.get(), bounds.left, bounds.top,
+			bounds.right - bounds.left, bounds.bottom - bounds.top)) return;
+	}
 	state.originalNormal->Transition(command, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	const auto readState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	surface->GetColorTexture(2)->Transition(command, readState);
@@ -88,12 +114,7 @@ void Engine::DecalPass::Execute(GraphicsCore& graphicsCore, [[maybe_unused]] con
 	bind("gDecalPosition", surface->GetColorTexture(2));
 	bind("gDecalOriginalNormal", state.originalNormal.get());
 	bind("gDecalFlags", surface->GetColorTexture(5));
-	const uint32_t viewportWidth = context.useViewportRect ? context.viewportWidth : width;
-	const uint32_t viewportHeight = context.useViewportRect ? context.viewportHeight : height;
-	const uint32_t viewportX = context.useViewportRect ? context.viewportX : 0;
-	const uint32_t viewportY = context.useViewportRect ? context.viewportY : 0;
-	const D3D12_VIEWPORT viewport{static_cast<float>(viewportX), static_cast<float>(viewportY),
-		static_cast<float>(viewportWidth), static_cast<float>(viewportHeight), 0.0f, 1.0f};
+	const D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
 	commands->RSSetViewports(1, &viewport);
 	commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	const uint64_t frameSerial = GraphicsFrameState::GetFrameSerial();
@@ -104,24 +125,18 @@ void Engine::DecalPass::Execute(GraphicsCore& graphicsCore, [[maybe_unused]] con
 	DrawConstants draw;
 	draw.cameraPosition = camera->cameraPos;
 	draw.orthographic = camera->projectionMode == ResolvedProjectionMode::Orthographic ? 1u : 0u;
-	draw.pixelWorldScale = 2.0f / std::max(1e-5f, std::abs(camera->matrices.projectionMatrix.m[1][1]) * viewportHeight);
+	draw.pixelWorldScale = 2.0f / std::max(1e-5f, std::abs(camera->matrices.projectionMatrix.m[1][1]) * height);
 	const auto* binding = pipeline_->FindBindingByName("DecalDrawConstants", ShaderBindingKind::CBV);
-	for (uint32_t index = 0; index < state.items.size(); ++index) {
-		int32_t left, top, right, bottom;
-		if (!DecalProjectionUtility::GetScreenRect(state.items[index].projection, camera->matrices.viewProjectionMatrix,
-			viewportWidth, viewportHeight, left, top, right, bottom)) continue;
-		const D3D12_RECT rectangle{left + static_cast<LONG>(viewportX), top + static_cast<LONG>(viewportY),
-			right + static_cast<LONG>(viewportX), bottom + static_cast<LONG>(viewportY)};
-		commands->RSSetScissorRects(1, &rectangle);
-		draw.decalIndex = index;
+	for (const ScreenProjection& projection : screenProjections_) {
+		commands->RSSetScissorRects(1, &projection.rect);
+		draw.decalIndex = projection.decalIndex;
 		const auto allocation = constants_.AllocateAndUpload(graphicsCore.GetDXObject().GetResourceRetirement(),
 			graphicsCore.GetDXObject().GetDevice(), draw);
 		RootBindingCommand::SetGraphicsCBV(commands, binding, allocation.gpuAddress);
 		commands->DrawInstanced(3, 1, 0, 0);
 	}
 	// 後続Passへ投影のScissorを持ち越さない
-	const D3D12_RECT rectangle{static_cast<LONG>(viewportX), static_cast<LONG>(viewportY),
-		static_cast<LONG>(viewportX + viewportWidth), static_cast<LONG>(viewportY + viewportHeight)};
+	const D3D12_RECT rectangle{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
 	commands->RSSetScissorRects(1, &rectangle);
 	DrawImpacts(graphicsCore, context, draw);
 }

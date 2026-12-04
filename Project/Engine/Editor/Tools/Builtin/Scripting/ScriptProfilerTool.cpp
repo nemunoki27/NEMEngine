@@ -63,7 +63,7 @@ namespace Engine {
 				ImGui::TableSetColumnIndex(1);
 				ImGui::TextUnformatted(row.name.c_str());
 				if (instances_) {
-					ImGui::TextDisabled("ワールド %u:%u / オブジェクト %u:%u / スロット %llu",
+					ImGui::TextDisabled("World %u:%u / Object %u:%u / Slot %llu",
 						row.owner.entity.world.index, row.owner.entity.world.generation,
 						row.owner.entity.index, row.owner.entity.generation,
 						static_cast<unsigned long long>(row.owner.slotID));
@@ -93,26 +93,26 @@ namespace Engine {
 			return;
 		}
 		auto& profiler = ScriptProfiler::GetInstance();
-		if (ImGui::Button(profiler.IsEnabled() ? "計測停止" : "計測開始")) {
+		if (ImGui::Button(profiler.IsEnabled() ? "Stop Profiling" : "Start Profiling")) {
 			Configure(!profiler.IsEnabled(), profiler.DetailType(), profiler.DetailOwner());
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("クリア")) {
+		if (ImGui::Button("Clear")) {
 			profiler.Clear();
 			rows_.clear();
 			lastRefresh_ = -1;
 		}
 		ImGui::SameLine();
-		ImGui::TextDisabled("直近 %u / 300 フレーム", profiler.FrameCount());
-		ImGui::TextWrapped("単位: ms。ネイティブ呼び出しを含むCPU時間です。後段のコマンド適用・描画・GPU時間は含みません");
-		ImGui::TextWrapped("雨の通常更新はRainBlockManagerScript.LateUpdateに含まれます。詳細対象でコントローラーを選ぶと明示区間を確認できます。");
+		ImGui::TextDisabled("Latest %u / 300 Frames", profiler.FrameCount());
+		ImGui::TextWrapped("CPU time in ms, including native calls. Command execution, rendering, and GPU time are measured separately.");
+		ImGui::TextWrapped("Rain updates are included in RainBlockManagerScript.LateUpdate. Select a controller to inspect its profiled regions.");
 
 		std::set<std::string> types;
 		for (const auto& [id, owner] : profiler.Owners()) {
 			types.insert(owner.typeName);
 		}
-		if (ImGui::BeginCombo("詳細計測対象", profiler.DetailType().empty() ? "無効" : profiler.DetailType().c_str())) {
-			if (ImGui::Selectable("無効", profiler.DetailType().empty())) {
+		if (ImGui::BeginCombo("Detailed Profiling Target", profiler.DetailType().empty() ? "Disabled" : profiler.DetailType().c_str())) {
+			if (ImGui::Selectable("Disabled", profiler.DetailType().empty())) {
 				Configure(profiler.IsEnabled(), {}, 0);
 			}
 			for (const auto& type : types) {
@@ -123,16 +123,16 @@ namespace Engine {
 			ImGui::EndCombo();
 		}
 		if (!profiler.DetailType().empty()) {
-			if (ImGui::BeginCombo("インスタンス", profiler.DetailOwner() ? "個別選択中" : "同型すべて")) {
-				if (ImGui::Selectable("同型すべて", profiler.DetailOwner() == 0)) {
+			if (ImGui::BeginCombo("Instance", profiler.DetailOwner() ? "Selected Instance" : "All of This Type")) {
+				if (ImGui::Selectable("All of This Type", profiler.DetailOwner() == 0)) {
 					Configure(profiler.IsEnabled(), profiler.DetailType(), 0);
 				}
 				for (const auto& [id, owner] : profiler.Owners()) {
 					if (owner.typeName != profiler.DetailType()) { continue; }
-					const std::string label = "ワールド " + std::to_string(owner.entity.world.index) +
+					const std::string label = "World " + std::to_string(owner.entity.world.index) +
 						":" + std::to_string(owner.entity.world.generation) +
-						" / オブジェクト " + std::to_string(owner.entity.index) + ":" + std::to_string(owner.entity.generation) +
-						" / スロット " + std::to_string(owner.slotID);
+						" / Object " + std::to_string(owner.entity.index) + ":" + std::to_string(owner.entity.generation) +
+						" / Slot " + std::to_string(owner.slotID);
 					if (ImGui::Selectable(label.c_str(), profiler.DetailOwner() == id)) {
 						Configure(profiler.IsEnabled(), profiler.DetailType(), id);
 					}
@@ -140,9 +140,9 @@ namespace Engine {
 				ImGui::EndCombo();
 			}
 		}
-		ImGui::InputTextWithHint("##profileFilter", "型名で検索", filter_, sizeof(filter_));
-		ImGui::Checkbox("オブジェクト別に表示", &instances_);
-		if (ImGui::Combo("降順", &sort_, "最新時間\0平均時間\0最大時間\0呼び出し回数\0")) {
+		ImGui::InputTextWithHint("##profileFilter", "Search by type...", filter_, sizeof(filter_));
+		ImGui::Checkbox("Group by Object", &instances_);
+		if (ImGui::Combo("Descending", &sort_, "Latest Time\0Average Time\0Max Time\0Call Count\0")) {
 			lastRefresh_ = -1;
 		}
 		if (lastRefresh_ < 0 || ImGui::GetTime() - lastRefresh_ >= 0.25) {
@@ -150,16 +150,16 @@ namespace Engine {
 			lastRefresh_ = ImGui::GetTime();
 		}
 		if (profiler.IsOverflowed()) {
-			ImGui::TextWrapped("記録上限に達しました。最大4096行・ネスト128段。対象を絞ってクリアしてください。");
+			ImGui::TextWrapped("Recording limit reached: 4,096 rows and 128 nesting levels. Narrow the selection and clear the results.");
 		}
 		for (bool detail : { false, true }) {
-			ImGui::SeparatorText(detail ? "選択スクリプトの詳細区間" : "コールバック一覧");
+			ImGui::SeparatorText(detail ? "Selected Script Regions" : "Callbacks");
 			if (detail) {
-				ImGui::TextWrapped("子区間を含む時間と除いた時間を表示します。未計測の関数は自動分類しません。一覧と詳細を加算しないでください。");
+				ImGui::TextWrapped("Inclusive and exclusive times are shown. Only instrumented functions are classified. Summary and detail times overlap.");
 			}
-			if (ImGui::BeginTable(detail ? "詳細" : "呼び出し", 7,
+			if (ImGui::BeginTable(detail ? "Details" : "Invocation", 7,
 				ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
-				for (const char* column : { "型 / 区間", "呼び出し / オブジェクト", "最新ms", "平均ms", "最大ms", "最新の自身時間 ms", "回数 最新/平均" }) {
+				for (const char* column : { "Type / Region", "Call / Object", "Latest (ms)", "Average (ms)", "Max (ms)", "Latest Self Time (ms)", "Calls (Latest / Avg)" }) {
 					ImGui::TableSetupColumn(column);
 				}
 				ImGui::TableHeadersRow();

@@ -39,7 +39,7 @@ void Engine::IEditorPanel::DrawTitleBarContextMenu(const EditorPanelContext& con
 	}
 
 	const bool canDuplicate = CanDuplicate(context);
-	if (ImGui::MenuItem("複製", nullptr, false, canDuplicate)) {
+	if (ImGui::MenuItem("Duplicate", nullptr, false, canDuplicate)) {
 		context.host->RequestDuplicatePanel(instanceID_);
 	}
 	ImGui::EndPopup();

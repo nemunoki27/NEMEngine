@@ -29,7 +29,7 @@ Engine::AssetID Engine::RenderFeatureEditSession::ResolvePassMaterial(
 
 	AssetDatabase* database = context.toolContext.assetDatabase;
 	if (!database || !assetID) {
-		statusMessage_ = "アセットを読み込めません";
+		statusMessage_ = "Could not load the asset.";
 		statusError_ = true;
 		return {};
 	}
@@ -45,18 +45,18 @@ Engine::AssetID Engine::RenderFeatureEditSession::ResolvePassMaterial(
 		return assetID;
 	}
 	if (!IsPassMaterialSource(assetType, assetPath)) {
-		statusMessage_ = "マテリアルまたは.cs.hlslを指定してください";
+		statusMessage_ = "Select a material or a .cs.hlsl file.";
 		statusError_ = true;
 		return {};
 	}
 
 	const AssetID materialID = PostProcessAssetGenerator::EnsureUserAsset(database, std::string(assetPath));
 	if (!materialID) {
-		statusMessage_ = "コンピュートシェーダー用アセットを生成できません";
+		statusMessage_ = "Could not generate compute shader assets.";
 		statusError_ = true;
 		return {};
 	}
-	statusMessage_ = "コンピュートシェーダー用アセットを生成しました";
+	statusMessage_ = "Generated compute shader assets.";
 	statusError_ = false;
 	return materialID;
 }
@@ -75,7 +75,7 @@ bool Engine::RenderFeatureEditSession::Tick(ToolContext& context) {
 		const AssetID requested = *requestedProfile_;
 		requestedProfile_.reset();
 		if (!RenderFeatureProfileService::GetInstance().SetActiveProfileAsset(requested, context.assetDatabase)) {
-			SetStatusMessage("Render Passesを読み込めません", true);
+			SetStatusMessage("Could not load Render Passes.", true);
 			return false;
 		}
 		observedProfile_ = requested;
@@ -95,19 +95,19 @@ bool Engine::RenderFeatureEditSession::ImportProfileSettings(const EditorToolCon
 
 	AssetDatabase* database = context.toolContext.assetDatabase;
 	if (!database || !observedProfile_ || !sourceProfile) {
-		statusMessage_ = "取り込み元プロファイルを読み込めません";
+		statusMessage_ = "Could not load the source profile.";
 		statusError_ = true;
 		return false;
 	}
 	if (sourceProfile == observedProfile_) {
-		statusMessage_ = "現在のプロファイルは取り込めません";
+		statusMessage_ = "Cannot import the active profile.";
 		statusError_ = true;
 		return false;
 	}
 
 	const AssetMeta* sourceMeta = database->Find(sourceProfile);
 	if (!sourceMeta || sourceMeta->type != AssetType::RenderPasses) {
-		statusMessage_ = "レンダーパスを指定してください";
+		statusMessage_ = "Select a render pass.";
 		statusError_ = true;
 		return false;
 	}
@@ -116,7 +116,7 @@ bool Engine::RenderFeatureEditSession::ImportProfileSettings(const EditorToolCon
 	const std::filesystem::path sourcePath = database->ResolveFullPath(sourceProfile);
 	if (sourcePath.empty() || !RenderFeatureProfileSerializer::Load(sourcePath, source)) {
 
-		statusMessage_ = "取り込み元プロファイルを読み込めません";
+		statusMessage_ = "Could not load the source profile.";
 		statusError_ = true;
 		return false;
 	}
@@ -124,7 +124,7 @@ bool Engine::RenderFeatureEditSession::ImportProfileSettings(const EditorToolCon
 	RenderFeatureRuntimeOverrides::GetInstance().ResetAll();
 	CopyRenderFeatureProfileSettings(service.GetProfile(), source);
 	SetDirty();
-	statusMessage_ = "設定をインポートしました。保存してください";
+	statusMessage_ = "Settings imported. Save to apply them.";
 	statusError_ = false;
 	return true;
 }
@@ -134,7 +134,7 @@ void Engine::RenderFeatureEditSession::SelectProfile(const EditorToolContext& co
 	RenderFeatureProfileService& service = RenderFeatureProfileService::GetInstance();
 	requestedProfile_.reset();
 	if (!service.SetActiveProfileAsset(profileAsset, context.toolContext.assetDatabase)) {
-		SetStatusMessage("Render Passesを読み込めません", true);
+		SetStatusMessage("Could not load Render Passes.", true);
 		return;
 	}
 	observedProfile_ = profileAsset;
@@ -149,13 +149,13 @@ void Engine::RenderFeatureEditSession::Save() {
 	if (!statusError_) {
 		service.ClearDirty();
 	}
-	statusMessage_ = statusError_ ? "保存できませんでした" : "保存しました";
+	statusMessage_ = statusError_ ? "Could not save." : "Saved";
 }
 
 void Engine::RenderFeatureEditSession::Reload() {
 
 	statusError_ = !RenderFeatureProfileService::GetInstance().Reload();
-	statusMessage_ = statusError_ ? "再読み込みできませんでした" : "再読み込みしました";
+	statusMessage_ = statusError_ ? "Could not reload." : "Reloaded";
 }
 
 void Engine::RenderFeatureEditSession::SetStatusMessage(const std::string& message, bool error) {

@@ -15,7 +15,7 @@ bool ParticleFlipbookModuleDrawer::Draw(IParticleModule& module) {
 	auto settings = concrete->GetSettings();
 
 	bool changed = false;
-	if (MyGUI::DragInt("分割Y", settings.tilesY, { .minValue = 1, .maxValue = 256 }).valueChanged) {
+	if (MyGUI::DragInt("Rows", settings.tilesY, { .minValue = 1, .maxValue = 256 }).valueChanged) {
 
 		settings.tilesY = (std::max)(settings.tilesY, 1);
 		changed = true;
@@ -26,7 +26,7 @@ bool ParticleFlipbookModuleDrawer::Draw(IParticleModule& module) {
 	for (int32_t index = 0; index < settings.tilesY; ++index) {
 
 		// ラベル
-		std::string label = "分割X: " + std::to_string(index);
+		std::string label = "Columns: " + std::to_string(index);
 		ImGui::PushID(label.c_str());
 
 		int32_t& tileX = settings.tilesX[index];
@@ -38,7 +38,7 @@ bool ParticleFlipbookModuleDrawer::Draw(IParticleModule& module) {
 		}
 		ImGui::PopID();
 	}
-	changed |= MyGUI::DragFloat("周回数", settings.cycles, ParticleGUI::MakeDragSetting(0.01f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("Loop Count", settings.cycles, ParticleGUI::MakeDragSetting(0.01f, 100.0f)).valueChanged;
 	if (changed) {
 		concrete->SetSettings(settings);
 	}

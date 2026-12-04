@@ -26,7 +26,7 @@ bool Engine::ProjectAssetOperations::SavePrefab(AssetDatabase& database, ECSWorl
 	result = {};
 	const auto lifetime = world.GetLifetime();
 	if (!world.IsAlive(entity) || world.IsPendingDestroy(entity)) {
-		result.message = "Prefabの保存対象が無効です";
+		result.message = "Invalid prefab save target.";
 		return false;
 	}
 	bool published = false;
@@ -46,7 +46,7 @@ bool Engine::ProjectAssetOperations::SavePrefab(AssetDatabase& database, ECSWorl
 			return false;
 		}
 		if (change.fileRevision != "missing" || change.metaRevision != "missing" || database.FindByPath(result.assetPath)) {
-			result.message = "Prefabの作成先が変更されました";
+			result.message = "The prefab destination changed.";
 			return false;
 		}
 		// 同じGUIDで本体とmetaを準備する
@@ -54,11 +54,11 @@ bool Engine::ProjectAssetOperations::SavePrefab(AssetDatabase& database, ECSWorl
 		const UUID prefabInstanceID = UUID::New();
 		if (!PrefabSnapshotBuilder::BuildDocument(
 				database, world, entity, entities, result.assetPath, prefabInstanceID, change.metadata.guid, change.document)) {
-			result.message = "Prefab文書を構築できません";
+			result.message = "Could not create the prefab document.";
 			return false;
 		}
 		if (!world.IsAlive(entity) || world.IsPendingDestroy(entity)) {
-			result.message = "Prefabの保存中に対象が変更されました";
+			result.message = "The target changed while saving the prefab.";
 			return false;
 		}
 		// 保存失敗では文書とmetaと索引を元へ戻す
@@ -77,7 +77,7 @@ bool Engine::ProjectAssetOperations::SavePrefab(AssetDatabase& database, ECSWorl
 		if (!lifetime->IsAlive()) {
 			throw;
 		}
-		result.message = published ? "Prefabは保存しましたがSceneへ接続できません: " + std::string(error.what()) : error.what();
+		result.message = published ? "Prefab saved, but could not link it to the scene: " + std::string(error.what()) : error.what();
 		Logger::Output(
 			LogType::Engine, spdlog::level::warn, "ProjectPanel: Prefabの保存に失敗しました 内容={}", result.message);
 		return false;

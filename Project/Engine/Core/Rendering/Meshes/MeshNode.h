@@ -8,6 +8,7 @@
 #include <Engine/Core/Foundation/Math/Matrix4x4.h>
 
 // c++
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,9 @@ namespace Engine {
 		// ノードのローカル変換
 		NodeTransform transform{};
 		Matrix4x4 localMatrix = Matrix4x4::Identity();
+
+		// ノードが参照する元モデルのメッシュ番号
+		std::vector<uint32_t> sourceMeshIndices;
 
 		// 子ノード
 		std::vector<MeshNode> children;

@@ -74,7 +74,7 @@ inline void Engine::ReflectedMaterialParameterDrawer::Draw(const EditorPanelCont
 	AssetID materialID, AssetID defaultMaterialID,
 	MaterialParameterSet& parameters, DrawFieldFn&& drawField) {
 
-	ImGui::SeparatorText("シェーダーパラメータ");
+	ImGui::SeparatorText("Shader Parameters");
 
 	const ShaderReflectionInfo* reflection = EnsureMaterialReflection(context, materialID, defaultMaterialID);
 	if (const auto* exposed = materialReflection_.GetGraphParameters()) {
@@ -95,7 +95,7 @@ inline void Engine::ReflectedMaterialParameterDrawer::Draw(const EditorPanelCont
 		return;
 	}
 	if (!reflection) {
-		Engine::MyGUI::Text("マテリアルのパラメータを取得できません");
+		Engine::MyGUI::Text("Could not get material parameters.");
 		return;
 	}
 
@@ -201,6 +201,6 @@ inline void Engine::ReflectedMaterialParameterDrawer::Draw(const EditorPanelCont
 	}
 
 	if (!hasParameter) {
-		Engine::MyGUI::Text("編集可能なシェーダーパラメータがありません");
+		Engine::MyGUI::Text("No editable shader parameters.");
 	}
 }

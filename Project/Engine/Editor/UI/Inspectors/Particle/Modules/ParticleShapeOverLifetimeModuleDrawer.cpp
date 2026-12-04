@@ -33,7 +33,7 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::Draw(IParticleModule& module
 		changed = true;
 	}
 
-	if (!types.empty() && MyGUI::BeginPropertyRow("対象形状")) {
+	if (!types.empty() && MyGUI::BeginPropertyRow("Target Shape")) {
 
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		if (ImGui::BeginCombo("##Value", ImGuiUtility::GetEnumDisplayName("PrimitiveType", EnumAdapter<PrimitiveType>::ToString(types[currentIndex])))) {
@@ -52,22 +52,22 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::Draw(IParticleModule& module
 
 	if (settings_.shape == PrimitiveType::Ring) {
 
-		changed |= DrawParameter("外周半径", kRingOuterRadius, 1.0f, 0.0f, 10000.0f);
-		changed |= DrawParameter("内周半径", kRingInnerRadius, 0.5f, 0.0f, 10000.0f);
-		changed |= DrawParameter("開始角", kRingStartAngle, 0.0f, 0.0f, 360.0f, 0.5f);
-		changed |= DrawParameter("終了角", kRingEndAngle, 360.0f, 0.0f, 360.0f, 0.5f);
+		changed |= DrawParameter("Outer Radius", kRingOuterRadius, 1.0f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Inner Radius", kRingInnerRadius, 0.5f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Start Angle", kRingStartAngle, 0.0f, 0.0f, 360.0f, 0.5f);
+		changed |= DrawParameter("End Angle", kRingEndAngle, 360.0f, 0.0f, 360.0f, 0.5f);
 	} else if (settings_.shape == PrimitiveType::Cylinder) {
 
-		changed |= DrawParameter("上面半径", kCylinderTopRadius, 1.0f, 0.0f, 10000.0f);
-		changed |= DrawParameter("中心半径", kCylinderCenterRadius, 1.0f, 0.0f, 10000.0f);
-		changed |= DrawParameter("下面半径", kCylinderBottomRadius, 1.0f, 0.0f, 10000.0f);
-		changed |= DrawParameter("上面の重み", kCylinderTopRadiusWeight, 0.0f, 0.0f, 1.0f);
-		changed |= DrawParameter("下面の重み", kCylinderBottomRadiusWeight, 0.0f, 0.0f, 1.0f);
-		changed |= DrawColorParameter("上面色", kCylinderTopColor, Color4::White());
-		changed |= DrawColorParameter("中心色", kCylinderCenterColor, Color4::White());
-		changed |= DrawColorParameter("底面色", kCylinderBottomColor, Color4::White());
-		changed |= DrawParameter("高さ", kCylinderHeight, 2.0f, 0.0f, 10000.0f);
-		changed |= DrawParameter("展開角", kCylinderMaxAngle, 360.0f, 0.0f, 360.0f, 0.5f);
+		changed |= DrawParameter("Top Radius", kCylinderTopRadius, 1.0f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Middle Radius", kCylinderCenterRadius, 1.0f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Bottom Radius", kCylinderBottomRadius, 1.0f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Top Weight", kCylinderTopRadiusWeight, 0.0f, 0.0f, 1.0f);
+		changed |= DrawParameter("Bottom Weight", kCylinderBottomRadiusWeight, 0.0f, 0.0f, 1.0f);
+		changed |= DrawColorParameter("Top Color", kCylinderTopColor, Color4::White());
+		changed |= DrawColorParameter("Middle Color", kCylinderCenterColor, Color4::White());
+		changed |= DrawColorParameter("Bottom Color", kCylinderBottomColor, Color4::White());
+		changed |= DrawParameter("Height", kCylinderHeight, 2.0f, 0.0f, 10000.0f);
+		changed |= DrawParameter("Sweep Angle", kCylinderMaxAngle, 360.0f, 0.0f, 360.0f, 0.5f);
 	}
 	if (changed || parametersInserted_) {
 		concrete->SetSettings(settings_);
@@ -92,29 +92,29 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::DrawParameter(
 	if (MyGUI::CollapsingHeader(label, false)) {
 
 		ImGui::Indent();
-		changed |= MyGUI::EnumCombo("更新方法", parameter.mode).valueChanged;
+		changed |= MyGUI::EnumCombo("Update Mode", parameter.mode).valueChanged;
 		const FloatEditSetting editSetting = ParticleGUI::MakeDragSetting(minValue, maxValue, dragSpeed);
 		if (parameter.mode == ParticleMaterialParameterMode::Constant) {
 
-			changed |= MyGUI::DragFloat("定数", parameter.constant.x, editSetting).valueChanged;
+			changed |= MyGUI::DragFloat("Constant", parameter.constant.x, editSetting).valueChanged;
 		} else {
 
-			changed |= MyGUI::DragFloat("開始", parameter.start.x, editSetting).valueChanged;
-			changed |= MyGUI::DragFloat("終了", parameter.end.x, editSetting).valueChanged;
+			changed |= MyGUI::DragFloat("Start", parameter.start.x, editSetting).valueChanged;
+			changed |= MyGUI::DragFloat("End", parameter.end.x, editSetting).valueChanged;
 			changed |= ParticleGUI::DrawInterpolationEasing(parameter.easingType);
-			changed |= MyGUI::Checkbox("カーブを使用", parameter.useCurve);
+			changed |= MyGUI::Checkbox("Use Curve", parameter.useCurve);
 			if (parameter.useCurve) {
 
 				CurveEditSetting setting{};
 				setting.size = ImVec2(0.0f, 260.0f);
 				setting.fixedTimeRange = true;
 				ParameterUIState& uiState = uiStates_[key];
-				changed |= MyGUI::CurveEditor("カーブ", parameter.curveW,
+				changed |= MyGUI::CurveEditor("Curve", parameter.curveW,
 					uiState.curveState, setting).valueChanged;
-				if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+				if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 					ImGui::Indent();
-					static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+					static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 					changed |= DrawCurveGenerator(uiState.curveGeneratorState,
 						GetCurveChannels(parameter.curveW), targets);
 					ImGui::Unindent();
@@ -143,7 +143,7 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::DrawColorParameter(
 	if (MyGUI::CollapsingHeader(label, false)) {
 
 		ImGui::Indent();
-		changed |= MyGUI::EnumCombo("更新方法", parameter.mode).valueChanged;
+		changed |= MyGUI::EnumCombo("Update Mode", parameter.mode).valueChanged;
 		auto drawColor = [&](const char* colorLabel, Vector4& value) {
 
 			Color4 color = ToColor4(value);
@@ -156,13 +156,13 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::DrawColorParameter(
 		};
 		if (parameter.mode == ParticleMaterialParameterMode::Constant) {
 
-			changed |= drawColor("定数", parameter.constant);
+			changed |= drawColor("Constant", parameter.constant);
 		} else {
 
-			changed |= drawColor("開始", parameter.start);
-			changed |= drawColor("終了", parameter.end);
+			changed |= drawColor("Start", parameter.start);
+			changed |= drawColor("End", parameter.end);
 			changed |= ParticleGUI::DrawInterpolationEasing(parameter.easingType);
-			changed |= MyGUI::Checkbox("カーブを使用", parameter.useCurve);
+			changed |= MyGUI::Checkbox("Use Curve", parameter.useCurve);
 			if (parameter.useCurve) {
 
 				std::array<CurveChannelRef, 4> refs = {
@@ -175,9 +175,9 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::DrawColorParameter(
 				setting.size = ImVec2(0.0f, 260.0f);
 				setting.fixedTimeRange = true;
 				ParameterUIState& uiState = uiStates_[key];
-				changed |= MyGUI::CurveEditor("カーブ", std::span(refs),
+				changed |= MyGUI::CurveEditor("Curve", std::span(refs),
 					uiState.curveState, setting).valueChanged;
-				if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+				if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 					ImGui::Indent();
 					static const CurveBakeTarget colorTargets[] = {
@@ -187,7 +187,7 @@ bool Engine::ParticleShapeOverLifetimeModuleDrawer::DrawColorParameter(
 						parameter.curve3.channels, colorTargets);
 
 					ImGui::SeparatorText("A");
-					static const CurveBakeTarget alphaTargets[] = { { "値", { 0u } } };
+					static const CurveBakeTarget alphaTargets[] = { { "Value", { 0u } } };
 					changed |= DrawCurveGenerator(uiState.alphaGeneratorState,
 						GetCurveChannels(parameter.curveW), alphaTargets);
 					ImGui::Unindent();

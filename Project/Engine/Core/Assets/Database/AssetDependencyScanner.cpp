@@ -98,6 +98,7 @@ namespace Engine::AssetDependencyScanner {
 			for (const char* key : { "guid", "assetGuid", "asset", "id", "assetId" }) {
 				const auto found = value.find(key);
 				if (found != value.end() && found->is_string() && !found->get_ref<const std::string&>().empty()) {
+					if (expectedType == AssetType::Shader && value.contains("type") && value["type"] == "ShaderGraph") expectedType = AssetType::ShaderGraph;
 					TryCollectReference(*found, expectedType, outIDs, outPaths);
 					return;
 				}

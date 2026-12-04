@@ -17,17 +17,17 @@ namespace {
 
 		switch (type) {
 		case Engine::EditorSceneRequestType::NewScene:
-			return "新しいシーンを作成する";
+			return "creating a new scene";
 		case Engine::EditorSceneRequestType::OpenScene:
-			return "別のシーンを開く";
+			return "opening another scene";
 		default:
-			return "シーンを切り替える";
+			return "switching scenes";
 		}
 	}
 
-	constexpr const char* kUnsavedScenePopupName = "シーン未保存通知";
-	constexpr const char* kCloseUnsavedScenePopupName = "シーン未保存通知##CloseApplication";
-	constexpr const char* kSceneSaveConflictPopupName = "同一Scene保存元の選択";
+	constexpr const char* kUnsavedScenePopupName = "Unsaved Scenes###シーン未保存通知";
+	constexpr const char* kCloseUnsavedScenePopupName = "Unsaved Scenes###シーン未保存通知##CloseApplication";
+	constexpr const char* kSceneSaveConflictPopupName = "Choose Scene Instance to Save###同一Scene保存元の選択";
 }
 
 void Engine::EditorRequestSession::RequestPlayToggle() {
@@ -197,23 +197,23 @@ void Engine::EditorRequestSession::DrawUnsavedScenePopup() {
 		return;
 	}
 
-	ImGui::TextWrapped("%s", "読み込み中のシーンに未保存の変更があります");
-	ImGui::Text("%s前に保存しますか？", GetSceneRequestActionName(pendingSceneRequest_.type));
+	ImGui::TextWrapped("%s", "The open scenes have unsaved changes.");
+	ImGui::Text("Save changes before %s?", GetSceneRequestActionName(pendingSceneRequest_.type));
 	ImGui::Separator();
 
-	if (ImGui::Button("保存", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(120.0f, 0.0f))) {
 
 		SubmitPendingSceneRequest(true);
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("保存しない", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Don't Save", ImVec2(120.0f, 0.0f))) {
 
 		SubmitPendingSceneRequest(false);
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
 
 		pendingSceneRequest_ = {};
 		ImGui::CloseCurrentPopup();
@@ -234,23 +234,23 @@ void Engine::EditorRequestSession::DrawCloseUnsavedScenePopup() {
 		return;
 	}
 
-	ImGui::TextWrapped("%s", "読み込み中のシーンに未保存の変更があります");
-	ImGui::TextWrapped("%s", "保存しますか？");
+	ImGui::TextWrapped("%s", "The open scenes have unsaved changes.");
+	ImGui::TextWrapped("%s", "Save changes?");
 	ImGui::Separator();
 
-	if (ImGui::Button("保存", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(120.0f, 0.0f))) {
 
 		closeUnsavedScenePopupResult_ = EditorUnsavedScenePopupResult::Save;
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("保存しない", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Don't Save", ImVec2(120.0f, 0.0f))) {
 
 		closeUnsavedScenePopupResult_ = EditorUnsavedScenePopupResult::DontSave;
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
 
 		closeUnsavedScenePopupResult_ = EditorUnsavedScenePopupResult::Cancel;
 		ImGui::CloseCurrentPopup();
@@ -289,9 +289,9 @@ void Engine::EditorRequestSession::DrawSceneSaveConflictPopup() {
 		return;
 	}
 
-	ImGui::TextWrapped("%s", "同じScene Assetを複数Instanceで編集しています");
-	ImGui::TextWrapped("%s", "保存するInstanceを選択してください。選択前はファイルを変更しません。");
-	ImGui::TextWrapped("%s", "別の内容のInstanceは未保存のまま残ります。切替・終了時は改めて確認します。");
+	ImGui::TextWrapped("%s", "Multiple instances of the same scene asset are open.");
+	ImGui::TextWrapped("%s", "Choose the instance to save. Files will update after you select a source.");
+	ImGui::TextWrapped("%s", "Other modified instances will stay unsaved. You will be prompted again when switching scenes or exiting.");
 	ImGui::Separator();
 
 	bool canSave = !sceneSaveConflictChoices_.empty() && sceneSaveConflictSelection_.size() == sceneSaveConflictChoices_.size();
@@ -300,14 +300,14 @@ void Engine::EditorRequestSession::DrawSceneSaveConflictPopup() {
 		const SceneSaveConflictChoice& choice = sceneSaveConflictChoices_[i];
 		ImGui::PushID(static_cast<int>(i));
 		ImGui::Text("Asset: %s", ToString(choice.sceneAsset).c_str());
-		std::string selectedLabel = "Instanceを選択";
+		std::string selectedLabel = "Select Instance";
 		if (sceneSaveConflictSelection_[i] >= 0 &&
 			static_cast<size_t>(sceneSaveConflictSelection_[i]) < choice.instanceIDs.size()) {
 			selectedLabel = ToString(choice.instanceIDs[sceneSaveConflictSelection_[i]]);
 		} else {
 			canSave = false;
 		}
-		if (ImGui::BeginCombo("保存元", selectedLabel.c_str())) {
+		if (ImGui::BeginCombo("Save Source", selectedLabel.c_str())) {
 			for (size_t instanceIndex = 0; instanceIndex < choice.instanceIDs.size(); ++instanceIndex) {
 
 				const bool selected = sceneSaveConflictSelection_[i] == static_cast<int>(instanceIndex);
@@ -325,9 +325,9 @@ void Engine::EditorRequestSession::DrawSceneSaveConflictPopup() {
 	}
 
 	if (!canSave) {
-		ImGui::TextDisabled("保存元をすべて選択してください");
+		ImGui::TextDisabled("Select a source for each scene.");
 	}
-	if (ImGui::Button("保存", ImVec2(120.0f, 0.0f)) && canSave) {
+	if (ImGui::Button("Save", ImVec2(120.0f, 0.0f)) && canSave) {
 
 		std::unordered_map<AssetID, UUID> selectedInstances;
 		for (size_t i = 0; i < sceneSaveConflictChoices_.size(); ++i) {
@@ -339,7 +339,7 @@ void Engine::EditorRequestSession::DrawSceneSaveConflictPopup() {
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(120.0f, 0.0f))) {
+	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
 
 		SubmitSceneSaveConflictResult({true, {}});
 		ImGui::CloseCurrentPopup();

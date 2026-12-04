@@ -25,7 +25,7 @@ namespace Engine {
 		//========================================================================
 
 		// 計測結果から解像度係数を更新する
-		float UpdateResolution(const RenderFeaturePassSettings& pass, const std::string& stateKey, const std::string& profileName);
+		float UpdateResolution(const RenderFeaturePassSettings& pass, const std::string& stateKey, const std::string& viewID);
 		// 条件が変わった履歴を初期化する
 		void PrepareHistory(GraphicsCore& graphicsCore, MultiRenderTarget* previous, const std::string& historyKey,
 			uint32_t width, uint32_t height, uint64_t runtimeGeneration, uint64_t materialGeneration);

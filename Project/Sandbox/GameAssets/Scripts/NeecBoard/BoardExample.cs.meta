@@ -10,7 +10,14 @@
       "fullTypeName": "NeecSample.BoardExample",
       "scriptTypeId": "31e7d5e0-933d-45ec-be8d-11f96701dcb6",
       "formerNames": [],
-      "fields": []
+      "fields": [
+        {
+          "fieldId": "15ea7bcb-812c-41fd-a5a5-862a2b4b395c",
+          "name": "timerDisplay",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        }
+      ]
     }
   ]
 }

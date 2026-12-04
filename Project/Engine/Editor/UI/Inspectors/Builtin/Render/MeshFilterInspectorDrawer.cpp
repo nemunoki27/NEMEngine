@@ -49,17 +49,17 @@ void Engine::MeshFilterInspectorDrawer::DrawFields(const EditorPanelContext& con
 
 	auto& draft = GetDraft();
 	MeshFilterComponent source = draft;
-	const auto procedural = InspectorDrawerCommon::DrawCheckboxField("形状を生成", source.procedural);
+	const auto procedural = InspectorDrawerCommon::DrawCheckboxField("Generate Shape", source.procedural);
 	if (procedural.valueChanged) {
 		if (ApplyMeshSource(context, world, entity, source)) draft = source;
 		return;
 	}
 	if (!draft.procedural) {
-		const auto sharedMesh = MyGUI::AssetReferenceField("共有メッシュ", source.sharedMesh,
+		const auto sharedMesh = MyGUI::AssetReferenceField("Shared Mesh", source.sharedMesh,
 			context.editorContext->assetDatabase, {AssetType::Mesh});
 		if (sharedMesh.valueChanged && ApplyMeshSource(context, world, entity, source)) draft = source;
 		return;
 	}
-	DrawField(anyItemActive, [&] { return InspectorDrawerCommon::DrawEnumComboField("形状", draft.shape.type); });
+	DrawField(anyItemActive, [&] { return InspectorDrawerCommon::DrawEnumComboField("Shape", draft.shape.type); });
 	PrimitiveMeshShapeFields::DrawParameters(draft.shape, [&](auto&& field) { DrawField(anyItemActive, field); });
 }

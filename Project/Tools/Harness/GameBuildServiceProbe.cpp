@@ -8,7 +8,6 @@
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Physics/Collision/CollisionSettings.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Editor/Build/GameBuildService.h>
 #include <Engine/Editor/Build/GameBuildManifest.h>
@@ -77,7 +76,6 @@ int main(int argc, char** argv) {
 	}
 	std::filesystem::current_path(Engine::Algorithm::PathFromUTF8(argv[1]));
 	Engine::RuntimePaths::Refresh();
-	Engine::DefaultMaterialSettings::GetInstance().LoadProject();
 	Engine::AssetDatabase database{};
 	if (!database.Init() || !database.RebuildMeta()) {
 		std::cerr << "アセットデータベースの初期化に失敗しました\n";

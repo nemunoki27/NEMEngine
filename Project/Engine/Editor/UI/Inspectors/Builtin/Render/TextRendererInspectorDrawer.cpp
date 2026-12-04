@@ -5,7 +5,6 @@
 //============================================================================
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
-#include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Editor/Assets/Importer/Font/MSDFFontGenerator.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
@@ -29,6 +28,13 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 
 	// ドラフトコンポーネントを参照
 	auto& draft = GetDraft();
+	InspectorDrawerCommon::DrawCommonRenderFields(drawField, draft.layer, draft.order);
+	drawField([&]() {
+		AssetEditSetting setting{};
+		setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text);
+		return MyGUI::AssetReferenceField("Material", draft.material,
+			context.editorContext->assetDatabase, { AssetType::Material }, setting);
+		});
 
 	//============================================================================
 	//	アセットファイル
@@ -36,26 +42,18 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	{
 		const AssetID previousFont = draft.font;
 		drawField([&]() {
-			return MyGUI::AssetReferenceField("フォント", draft.font,
+			return MyGUI::AssetReferenceField("Font", draft.font,
 				context.editorContext->assetDatabase, { AssetType::Font });
 			});
 		// ソースFontを生成済みの参照へ置き換える
 		ResolveFontSourceDrop(context, previousFont);
 		otherFieldChanged |= previousFont != draft.font;
-		drawField([&]() {
-			AssetEditSetting setting{};
-			setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text);
-			return MyGUI::AssetReferenceField("マテリアル", draft.material,
-				context.editorContext->assetDatabase, { AssetType::Material }, setting);
-			});
 	}
-	applyField(MaterialParameterEditor::DrawReload(draft.materialInstance));
-	applyField(DrawRendererRenderSettingsFields(draft.renderSettings));
 	//============================================================================
 	//	テキスト見た目パラメータ
 	//============================================================================
 	{
-		const auto textEdit = MyGUI::InputText("テキスト", draft.text, { .multiLine = true });
+		const auto textEdit = MyGUI::InputText("Text", draft.text, { .multiLine = true });
 		if (AnimationPropertyEditCapture::HasRecorder(world)) {
 			textChanged = textEdit.valueChanged;
 			PushEditResult(textEdit, anyItemActive);
@@ -72,51 +70,39 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 			}
 		}
 		drawField([&]() {
-			return MyGUI::DragFloat("フォントサイズ", draft.fontSize,
+			return MyGUI::DragFloat("Font Size", draft.fontSize,
 				{ .dragSpeed = 0.1f, .minValue = 0.0f, .maxValue = 10000.0f });
 			});
 		drawField([&]() {
-			return MyGUI::DragFloat("文字間隔", draft.charSpacing,
+			return MyGUI::DragFloat("Character Interval", draft.charSpacing,
 				{ .dragSpeed = 0.01f, .minValue = -1000.0f, .maxValue = 1000.0f });
 			});
 		drawField([&]() {
-			return MyGUI::DragVector2("ピボット", draft.pivot,
+			return MyGUI::DragVector2("Pivot", draft.pivot,
 				{ .dragSpeed = 0.01f, .minValue = -1.0f, .maxValue = 1.0f });
 			});
 		drawField([&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("UVを文字ごとに適用", draft.uvPerCharacter);
+			return InspectorDrawerCommon::DrawCheckboxField("Apply UV per Character", draft.uvPerCharacter);
 			});
 		drawField([&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("描画次元", draft.dimension);
+			return InspectorDrawerCommon::DrawEnumComboField("Render Dimension", draft.dimension);
 			});
 		// ワールドスケールは3D描画でのみ意味を持つので2Dでは表示しない
 		if (draft.dimension == Dimension::Type3D) {
 			drawField([&]() {
-				return MyGUI::DragFloat("ワールドスケール", draft.worldScale,
+				return MyGUI::DragFloat("World Scale", draft.worldScale,
 					{ .dragSpeed = 0.001f, .minValue = 0.0001f, .maxValue = 1000.0f });
 				});
 		}
 	}
 
 	//============================================================================
-	//	テキスト描画パラメータ
-	//============================================================================
-	{
-		// 描画設定
-		InspectorDrawerCommon::DrawCommonRenderFields(context,
-			[&](auto&& f) { drawField(std::forward<decltype(f)>(f)); },
-			draft.layer, draft.order, draft.blendMode, draft.queue);
-		materialParameterDrawer_.Draw(context, draft.material,
-			InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text), draft.materialInstance,
-			[&](auto&& field) { drawField(std::forward<decltype(field)>(field)); });
-	}
-	//============================================================================
 	//	文字ごとのトランスフォーム
 	//============================================================================
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("文字ごとのトランスフォーム", false)) {
+	if (MyGUI::CollapsingHeader("Per-Character Transforms", false)) {
 		drawField([&]() {
-			return MyGUI::DragVector2("文字のピボット", draft.charPivot,
+			return MyGUI::DragVector2("Character Pivot", draft.charPivot,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
 
@@ -125,14 +111,14 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		const size_t glyphCount = GetTextLayoutGlyphs(world, entity).size();
 		if (glyphCount == 0) {
 
-			Engine::MyGUI::Text("表示中の文字がありません");
+			Engine::MyGUI::Text("No visible characters");
 		} else {
 
 			for (size_t i = 0; i < glyphCount; ++i) {
 
 				TextCharTransform charTransform = i < charTransformDraft_.size() ? charTransformDraft_[i] : TextCharTransform{};
 				ImGui::PushID(static_cast<int>(i));
-				if (ImGui::TreeNode("CharTransform", "文字 %zu", i)) {
+				if (ImGui::TreeNode("CharTransform", "Character %zu", i)) {
 
 					bool changed = false;
 					const auto editTransform = [&](const ValueEditResult& result) {
@@ -140,11 +126,11 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 						applyField(result);
 					};
 
-					editTransform(MyGUI::DragVector2("位置", charTransform.translation,
+					editTransform(MyGUI::DragVector2("Position", charTransform.translation,
 						{ .dragSpeed = 0.1f, .minValue = -100000.0f, .maxValue = 100000.0f }));
-					editTransform(MyGUI::DragFloat("回転", charTransform.rotation,
+					editTransform(MyGUI::DragFloat("Rotation", charTransform.rotation,
 						{ .dragSpeed = 0.5f, .minValue = -100000.0f, .maxValue = 100000.0f }));
-					editTransform(MyGUI::DragVector2("スケール", charTransform.scale,
+					editTransform(MyGUI::DragVector2("Scale", charTransform.scale,
 						{ .dragSpeed = 0.01f, .minValue = -100000.0f, .maxValue = 100000.0f }));
 					if (changed) {
 						if (charTransformDraft_.size() <= i) charTransformDraft_.resize(i + 1);

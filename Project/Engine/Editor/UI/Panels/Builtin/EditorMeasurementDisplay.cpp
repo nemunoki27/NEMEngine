@@ -29,92 +29,92 @@ void Engine::EditorMeasurementDisplay::DrawData() {
 
 	ImGui::Text("FPS               : %.1f", profiler.GetFPS());
 	ImGui::Text("DeltaTime         : %.3f ms", profiler.GetDeltaTimeSec() * 1000.0f);
-	ImGui::Text("起動からの経過時間  : %.2f s", profiler.GetTotalTimeSec());
+	ImGui::Text("Time Since Startup: %.2f s", profiler.GetTotalTimeSec());
 
 	ImGui::Separator();
 
-	ImGui::Text("更新全体          : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Update));
-	ImGui::Text("ECSシステム       : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::ECS));
+	ImGui::Text("Total Update: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Update));
+	ImGui::Text("ECS Systems: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::ECS));
 	if (ImGui::IsItemHovered()) {
 
 		ImGui::BeginTooltip();
 		if (profiler.HasECSSystemData()) {
 
-			ImGui::TextUnformatted("システム処理時間(処理順)");
+			ImGui::TextUnformatted("System Timings (Execution Order)");
 			ImGui::Separator();
 			for (const Engine::FrameProfiler::NamedTime& system : profiler.GetECSSystemTimes()) {
 				ImGui::Text("%-28s : %.3f ms", system.name.c_str(), system.milliseconds);
 			}
 		} else {
 
-			ImGui::TextUnformatted("システム計測データなし");
+			ImGui::TextUnformatted("No system timings");
 		}
 		ImGui::EndTooltip();
 	}
 	const Engine::FrameProfiler::ECSStatistics& ecsStatistics = profiler.GetECSStatistics();
-	ImGui::Text("Entity数          : %u", ecsStatistics.entityCount);
+	ImGui::Text("Entity Count: %u", ecsStatistics.entityCount);
 	auto& gpuProfiler = GPUFrameProfiler::GetInstance();
 	gpuProfiler.RequestVertexCounts();
 	const auto gameVertices = gpuProfiler.GetVertexCount(RenderViewKind::Game);
 	const auto sceneVertices = gpuProfiler.GetVertexCount(RenderViewKind::Scene);
-	ImGui::Text("頂点数            : GameView %s / SceneView %s",
+	ImGui::Text("Vertex Count: Game View %s / Scene View %s",
 		gameVertices ? std::to_string(*gameVertices).c_str() : "—",
 		sceneVertices ? std::to_string(*sceneVertices).c_str() : "—");
 	if (ImGui::IsItemHovered()) {
-		ImGui::SetTooltip("本描画に提出したオブジェクトの頂点数です。GPU内の三角形カリング前に数えます。\n"
-			"影・深度・選択・デバッグ描画は除きます。— は未描画または計測待ちです。");
+		ImGui::SetTooltip("Counts submitted object vertices before GPU triangle culling.\n"
+			"Excludes shadows, depth, picking, and debug draws. A dash means rendering or measurement is pending.");
 	}
-	ImGui::Text("C#処理            : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Script));
+	ImGui::Text("C# Update: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Script));
 
 	// CPUの全体時間とGPUのパス計測を分けて表示する
-	ImGui::Text("描画全体CPU・待機込み : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Draw));
+	ImGui::Text("Total Draw CPU Time (with waits): %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::Draw));
 	Engine::DrawEditorGPUPassTooltip(profiler, ImGui::IsItemHovered());
-	ImGui::Text("  描画CPU・待機除外 : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::DrawCPU));
-	ImGui::Text("    コマンド提出CPU : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::CommandSubmitCPU));
+	ImGui::Text("  Draw CPU Time (without waits): %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::DrawCPU));
+	ImGui::Text("    Command Submission CPU Time: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::CommandSubmitCPU));
 	if (ImGui::IsItemHovered()) {
 		// API提出とGPUでの実行時間を混同しない
 		ImGui::BeginTooltip();
 		const auto& submission = profiler.GetRenderingStatistics();
-		ImGui::Text("CommandListを閉じる : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::CommandCloseCPU));
-		ImGui::Text("Buffer転送の提出 : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::BufferSubmitCPU));
-		ImGui::Text("転送Context再利用待ち : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::UploadContextWaitCPU));
-		ImGui::Text("提出回数 メイン %u / Buffer転送 %u", submission.graphicsSubmissionCount, submission.bufferSubmissionCount);
-		ImGui::Text("同期API %u回 / 遷移 %u個 / UAV %u個", submission.barrierCallCount,
+		ImGui::Text("Close Command Lists: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::CommandCloseCPU));
+		ImGui::Text("Submit Buffer Transfers: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::BufferSubmitCPU));
+		ImGui::Text("Wait for Upload Context: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::UploadContextWaitCPU));
+		ImGui::Text("Submissions: Main %u / Buffer Upload %u", submission.graphicsSubmissionCount, submission.bufferSubmissionCount);
+		ImGui::Text("Sync Calls %u / Transitions %u / UAV Barriers %u", submission.barrierCallCount,
 			submission.transitionBarrierCount, submission.uavBarrierCount);
-		ImGui::TextUnformatted("CPU時間は平均、回数は直前フレームです。GPU実行時間とは加算しません");
-		ImGui::TextUnformatted("提出回数はメイン描画とBuffer転送、同期回数はDxCommand経由の値です");
+		ImGui::TextUnformatted("CPU times are averages. Counts are from the previous frame. GPU time is measured separately.");
+		ImGui::TextUnformatted("Counts main drawing and buffer upload submissions, plus synchronization calls through DxCommand.");
 		ImGui::EndTooltip();
 	}
 
 	// Mesh更新のCPU時間を表示し、内訳と更新量はツールチップで確認する
-	ImGui::Text("    Meshバッチ構築・転送 : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBatchUpload));
+	ImGui::Text("    Mesh Batch Build and Upload: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBatchUpload));
 	if (ImGui::IsItemHovered()) {
 		ImGui::BeginTooltip();
 		const auto& meshStats = profiler.GetRenderingStatistics();
-		ImGui::Text("CPUバッチ構築 : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBatchBuild));
-		ImGui::Text("バッファ転送CPU : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBufferTransfer));
-		ImGui::Text("パラメータ構築 : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshMaterialBuild));
-		ImGui::Text("完全再構築 %u / Transform更新 %u / パラメータ更新 %u / 再利用 %u",
+		ImGui::Text("Build CPU Batches: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBatchBuild));
+		ImGui::Text("Buffer Upload CPU Time: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshBufferTransfer));
+		ImGui::Text("Build Parameters: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::MeshMaterialBuild));
+		ImGui::Text("Rebuilds %u / Transform Updates %u / Parameter Updates %u / Reuses %u",
 			meshStats.meshRebuildCount, meshStats.meshTransformUpdateCount,
 			meshStats.meshParameterUpdateCount, meshStats.meshReuseCount);
-		ImGui::Text("更新対象 %llu instances / 転送 %.2f KiB",
+		ImGui::Text("Updated Instances %llu / Uploaded %.2f KiB",
 			static_cast<unsigned long long>(meshStats.meshUpdatedInstances), meshStats.meshTransferBytes / 1024.0);
-		ImGui::TextUnformatted("時間は平均CPU時間、件数は直前フレームの全View・Pass合計です");
-		ImGui::TextUnformatted("再利用は構成の再利用を表し、Transform・パラメータ更新を含みます");
-		ImGui::TextUnformatted("親区間と内訳は加算しません。GPU実行時間ではありません");
+		ImGui::TextUnformatted("CPU times are averages. Counts cover all views and passes in the previous frame.");
+		ImGui::TextUnformatted("Reuse counts batches kept intact, including those with transform or parameter updates.");
+		ImGui::TextUnformatted("The total already includes the breakdown. These timings are CPU measurements.");
 		ImGui::EndTooltip();
 	}
 
 	// 待機を含む区間は描画全体の内訳として表示する
-	ImGui::Text("  GPU完了待ち      : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::GPUWait));
-	ImGui::Text("  画面表示CPU・同期待ち : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::PresentCPU));
-	ImGui::Text("  FPS制限待機      : %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::FPSWait));
+	ImGui::Text("  Wait for GPU: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::GPUWait));
+	ImGui::Text("  Present CPU Time (with waits): %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::PresentCPU));
+	ImGui::Text("  Frame Rate Limit Wait: %.3f ms", profiler.GetAverageMs(Engine::FrameProfiler::Category::FPSWait));
 
 	ImGui::Separator();
 
 	const InputType inputType = Engine::Input::GetInstance()->GetType();
-	ImGui::Text("入力デバイスタイプ: %s",
-		inputType == InputType::GamePad ? "ゲームパッド" : "キーボード");
+	ImGui::Text("Input Device: %s",
+		inputType == InputType::GamePad ? "Gamepad" : "Keyboard");
 }
 
 void Engine::EditorMeasurementDisplay::DrawOverlay(const EditorState& state, const ImVec2& position, const ImVec2& size, float topInset) {

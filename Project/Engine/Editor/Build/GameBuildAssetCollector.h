@@ -69,7 +69,7 @@ namespace Engine {
 		// 同じ欠損の診断を一度だけ保持する
 		void AddWarning(AssetID asset, AssetID reference, std::string path, std::string detail);
 		static std::string DescribeReference(const nlohmann::json& data, const std::string& target, AssetType type,
-			std::string detail = "参照先が見つかりません");
+			std::string detail = "Reference not found");
 		// 配置先とファイルを検証
 		void AddFile(const std::filesystem::path& source, const std::string& destination, bool required = false);
 		// 製品内の配置先を解決

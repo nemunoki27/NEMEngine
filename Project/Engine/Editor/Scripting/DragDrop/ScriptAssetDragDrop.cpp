@@ -5,27 +5,11 @@
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/World/Behavior/Registry/BehaviorTypeRegistry.h>
-#include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanel.h>
 
 //============================================================================
 //	ScriptAssetDragDrop classMethods
 //============================================================================
-namespace {
-
-	// ProjectパネルのPayloadをScriptアセットとして読み取る
-	bool TryReadScriptPayload(const ImGuiPayload* payload, Engine::EditorAssetDragDropPayload& outPayload) {
-
-		if (!payload || payload->DataSize != sizeof(Engine::EditorAssetDragDropPayload)) {
-			return false;
-		}
-
-		// 検証済みPayloadをコピー
-		outPayload = *static_cast<const Engine::EditorAssetDragDropPayload*>(payload->Data);
-		return outPayload.assetType == Engine::AssetType::Script;
-	}
-}
-
 bool Engine::ScriptAssetDragDrop::ResolveScriptType(const EditorPanelContext& context,
 	AssetID assetID, ResolvedScriptType& outType) {
 
@@ -45,10 +29,6 @@ bool Engine::ScriptAssetDragDrop::ResolveScriptType(const EditorPanelContext& co
 		return false;
 	}
 	if (candidates.size() > 1) {
-
-		Logger::Output(LogType::Engine, spdlog::level::warn,
-			"ScriptAssetDragDrop: Script候補を一意に決められないためDrag&Dropを中止します path={} 候補数={}",
-			meta->assetPath, candidates.size());
 		return false;
 	}
 
@@ -61,22 +41,11 @@ bool Engine::ScriptAssetDragDrop::ResolveScriptType(const EditorPanelContext& co
 bool Engine::ScriptAssetDragDrop::AcceptScriptAssetDrop(const EditorPanelContext& context,
 	AssetID& outAssetID, ResolvedScriptType& outType) {
 
-	// ドロップ確定時だけScriptを受け取る
-	const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
-	if (!payload || !payload->IsDelivery()) {
-		return false;
-	}
-
-	EditorAssetDragDropPayload assetPayload{};
-	if (!TryReadScriptPayload(payload, assetPayload)) {
-		return false;
-	}
-
-	if (!ResolveScriptType(context, assetPayload.assetID, outType)) {
-		return false;
-	}
-
-	// 解決済みScriptのAssetを返す
-	outAssetID = assetPayload.assetID;
+	const auto* asset = IEditorPanel::GetProjectAssetDragPayload();
+	if (!asset || asset->isDirectory || asset->assetType != AssetType::Script ||
+		!ResolveScriptType(context, asset->assetID, outType)) return false;
+	const auto* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
+	if (!payload || !payload->IsDelivery()) return false;
+	outAssetID = asset->assetID;
 	return true;
 }

@@ -24,7 +24,7 @@ Engine::EditAssetDocumentCommand::EditAssetDocumentCommand(AssetType type, Asset
 
 const char* Engine::EditAssetDocumentCommand::GetName() const {
 
-	return type_ == AssetType::Foliage ? "植生アセットを編集" : "マテリアルを編集";
+	return type_ == AssetType::Foliage ? "Edit Foliage Asset" : "Edit Material";
 }
 
 bool Engine::EditAssetDocumentCommand::Execute(EditorCommandContext& context) {
@@ -44,7 +44,7 @@ bool Engine::EditAssetDocumentCommand::Apply(EditorCommandContext& context, cons
 	const auto* meta = database ? database->Find(asset_) : nullptr;
 	if ((type_ != AssetType::Material && type_ != AssetType::Foliage) ||
 		!meta || database->GetProjectRoot() != project_ || meta->type != type_) {
-		throw std::runtime_error("編集対象のアセットを解決できません");
+		throw std::runtime_error("Could not resolve the asset being edited.");
 	}
 
 	AssetDocumentChange change;
@@ -55,7 +55,7 @@ bool Engine::EditAssetDocumentCommand::Apply(EditorCommandContext& context, cons
 	// 外部で更新された文書に古い履歴を適用しない
 	nlohmann::json current;
 	if (!JsonAdapter::TryLoad(change.filePath, current) || current != expected) {
-		throw std::runtime_error("アセットが変更されています 読み込み直してください");
+		throw std::runtime_error("The asset changed. Reload it to continue.");
 	}
 	change.document = next;
 	change.canonicalize = type_ == AssetType::Foliage;

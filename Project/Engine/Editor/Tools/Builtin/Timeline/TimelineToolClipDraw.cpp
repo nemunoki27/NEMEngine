@@ -89,23 +89,23 @@ void TimelineTool::DrawClip(const EditorToolContext& context, TimelineTrack& tra
 		ImGui::SetTooltip("%s\n%s - %s", clip.name.c_str(), FormatTime(clip.start).c_str(), FormatTime(clip.start + clip.duration).c_str());
 		if (editMode_ == TimelineEditMode::Replace && !TimelineEditOperations::CanSplit(track.kind, clip)) {
 			ImGui::SetMouseCursor(ImGuiMouseCursor_NotAllowed);
-			ImGui::SetTooltip("この種類はReplaceに対応していません MixかRippleを選択してください");
+			ImGui::SetTooltip("Choose Mix or Ripple for this clip type.");
 		}
 	}
 	if (ImGui::BeginPopupContextItem("ClipMenu")) {
 		selectedTrack_ = track.id;
 		if (!IsSelected(track.id, clip.id)) selectedClips_ = {{track.id, clip.id}};
 		ImGui::BeginDisabled(track.locked);
-		if (ImGui::MenuItem("Inspectorで編集")) SelectInspection(context, track.id, clip.id);
-		if (ImGui::MenuItem("有効", nullptr, clip.enabled)) { clip.enabled = !clip.enabled; session_.MarkChanged(); }
+		if (ImGui::MenuItem("Edit in Inspector")) SelectInspection(context, track.id, clip.id);
+		if (ImGui::MenuItem("Enabled", nullptr, clip.enabled)) { clip.enabled = !clip.enabled; session_.MarkChanged(); }
 		ImGui::Separator();
-		if (ImGui::MenuItem("コピー", "Ctrl+C")) CopySelection();
-		if (ImGui::MenuItem("複製", "Ctrl+D")) clipAction_ = ClipAction::Duplicate;
+		if (ImGui::MenuItem("Copy", "Ctrl+C")) CopySelection();
+		if (ImGui::MenuItem("Duplicate", "Ctrl+D")) clipAction_ = ClipAction::Duplicate;
 		const bool canSplit = TimelineEditOperations::CanSplit(track.kind, clip);
-		if (ImGui::MenuItem("再生位置で分割", "S", false, canSplit)) clipAction_ = ClipAction::Split;
+		if (ImGui::MenuItem("Split at Playhead", "S", false, canSplit)) clipAction_ = ClipAction::Split;
 		if (!canSplit && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-			ImGui::SetTooltip("分割は骨アニメーション・音声・アニメーションクリップの素材に対応しています");
-		if (ImGui::MenuItem("削除", "Delete")) clipAction_ = ClipAction::Delete;
+			ImGui::SetTooltip("Splitting is available for skinned animation, audio, and animation clips.");
+		if (ImGui::MenuItem("Delete", "Delete")) clipAction_ = ClipAction::Delete;
 		ImGui::EndDisabled();
 		ImGui::EndPopup();
 	}

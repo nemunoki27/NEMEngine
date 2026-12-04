@@ -178,15 +178,17 @@ bool Engine::ReSTIRDIRenderer::Render(GraphicsCore& graphics, SceneExecutionCont
 	}
 	const bool lightingChanged = state.lightRevision != lights->sourceRevision ||
 		state.geometryGeneration != context.raytracing.geometryGeneration || state.filterRevision != context.lightShadowFilterRevision ||
-		state.materialGeneration != context.raytracing.materialGeneration;
+		(!exact && state.materialGeneration != context.raytracing.materialGeneration);
 	// 移動する遮蔽物は再投影先で検査し、光源の入れ替えだけ履歴を切る
 	const auto samples = context.hasShadowCastingLight ? platform.GetFeatureController().GetRuntimeFeatures().softShadowSampleCount : 0u;
 	constexpr uint32_t settleFrames = 64;
 	const bool wasStable = state.stableFrames == settleFrames;
 	const bool cameraMoved = state.position != camera->cameraPos || state.forward != camera->forward;
 	const bool stableInputs = !reset && !cameraMoved && !lightSetChanged && !lightingChanged && samples == state.shadowSamples;
-	auto stamp = exact && !stableInputs ? ShadowSceneStamp{} : BuildShadowSceneStamp(graphics, context, deps);
-	const bool unchanged = stableInputs && stamp.reusable && stamp == state.stamp;
+	// Exactのシャドウレイは遮蔽物のMaterialを参照しない
+	auto stamp = exact ? ShadowSceneStamp{} : BuildShadowSceneStamp(graphics, context, deps);
+	const bool reusable = exact || (stamp.reusable && stamp == state.stamp);
+	const bool unchanged = stableInputs && reusable;
 	state.stableFrames = unchanged ? (std::min)(settleFrames, state.stableFrames + 1) : 0;
 	state.stamp = std::move(stamp);
 	state.shadowSamples = samples;

@@ -144,7 +144,7 @@ void Engine::ShaderGraphGroupEditor::DuplicateGroup(UUID groupID) {
 	const ImVec2 duplicateOffset(sourceWidth + kDuplicateGroupSpacing, 0.0f);
 	ShaderGraphGroup duplicateGroup = sourceGroup;
 	duplicateGroup.id = UUID::New();
-	duplicateGroup.name += " コピー";
+	duplicateGroup.name += " Copy";
 	duplicateGroup.position = Vector2(sourcePosition.x + duplicateOffset.x, sourcePosition.y + duplicateOffset.y);
 	duplicateGroup.size = Vector2(
 		0.0f < sourceSize.x ? sourceSize.x : sourceGroup.size.x, 0.0f < sourceSize.y ? sourceSize.y : sourceGroup.size.y);
@@ -235,7 +235,7 @@ void Engine::ShaderGraphGroupEditor::GroupSelectedNodes(std::span<const UUID> se
 
 	ShaderGraphGroup group{
 		.id = UUID::New(),
-		.name = "グループ " + std::to_string(session_.GetDraft().groups.size() + 1),
+		.name = "Group " + std::to_string(session_.GetDraft().groups.size() + 1),
 		.position = Vector2(minimum.x - kGroupHorizontalPadding, minimum.y - kGroupTopPadding),
 		.size = Vector2(maximum.x - minimum.x + kGroupHorizontalPadding * 2.0f,
 			maximum.y - minimum.y + kGroupTopPadding + kGroupBottomPadding),

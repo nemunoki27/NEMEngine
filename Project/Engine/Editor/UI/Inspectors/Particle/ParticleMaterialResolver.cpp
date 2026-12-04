@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
@@ -62,6 +63,10 @@ namespace Engine::ParticleMaterialResolver {
 		if (!assetDatabase || !materialID) {
 			return std::nullopt;
 		}
+		if (context.renderPipeline) {
+			const auto* material = context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(materialID);
+			return material ? std::optional<MaterialAsset>(*material) : std::nullopt;
+		}
 		const std::filesystem::path materialPath = assetDatabase->ResolveFullPath(materialID);
 		if (materialPath.empty()) {
 			return std::nullopt;
@@ -92,7 +97,7 @@ namespace Engine::ParticleMaterialResolver {
 		}
 		const std::optional<MaterialAsset> material = LoadMaterialAsset(context, materialID);
 		if (!material) {
-			outMessage = "マテリアルを読み込めません";
+			outMessage = "Could not load the material.";
 			return false;
 		}
 		const ParticleMaterialCompatibilityResult compatibility = CheckParticleMaterialCompatibility(
@@ -104,7 +109,7 @@ namespace Engine::ParticleMaterialResolver {
 			material->usage == MaterialUsage::Particle) {
 			return true;
 		}
-		outMessage = compatibility.message;
+		outMessage = FormatEditorDiagnostic(compatibility.message);
 		return false;
 	}
 

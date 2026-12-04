@@ -111,9 +111,12 @@ public sealed class GameObject : Object, IEquatable<GameObject> {
     public bool CompareTag(string other) => NativeEntityAPI.ReadTag(checkedNative) == other;
 
     // 描画カリング用のレイヤーマスク、カメラのcullingMaskと照合される
-    public uint visibilityLayerMask {
-        get => NativeEntityAPI.ReadVisibilityLayerMask(checkedNative);
-        set => NativeEntityAPI.WriteVisibilityLayerMask(checkedNative, value);
+    public int layer {
+        get => (int)NativeEntityAPI.ReadVisibilityLayerMask(checkedNative);
+        set {
+            if (value < 0 || 31 < value) throw new ArgumentOutOfRangeException(nameof(value));
+            NativeEntityAPI.WriteVisibilityLayerMask(checkedNative, (uint)value);
+        }
     }
 
     // 衝突フィルタ用のタイプビットマスク、CollisionComponentが無ければ0

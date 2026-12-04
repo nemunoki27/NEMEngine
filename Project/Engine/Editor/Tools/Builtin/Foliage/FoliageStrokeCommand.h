@@ -15,7 +15,7 @@ namespace Engine {
 		FoliageStrokeCommand(UUID target, AssetID foliage, bool erase, std::vector<FoliageStrokeInstance> edits);
 		bool Execute(EditorCommandContext& context) override;
 		void Undo(EditorCommandContext& context) override;
-		const char* GetName() const override { return erase_ ? "植生を消去" : "植生を配置"; }
+		const char* GetName() const override { return erase_ ? "Erase Foliage" : "Place Foliage"; }
 	private:
 		bool Apply(EditorCommandContext& context, bool remove);
 		UUID target_;

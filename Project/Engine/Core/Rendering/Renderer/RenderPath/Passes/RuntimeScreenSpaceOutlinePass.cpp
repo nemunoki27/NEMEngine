@@ -19,6 +19,7 @@
 #include <cmath>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 //============================================================================
 //	RuntimeScreenSpaceOutlinePass classMethods
@@ -198,6 +199,16 @@ void Engine::RuntimeScreenSpaceOutlinePass::CollectRequests(
 	const SceneExecutionContext& context, const RenderPassPhaseBuckets& passBuckets, std::span<const RenderPhase> phases) {
 
 	requests_.clear();
+	if (context.world) {
+		bool hasOutline = false;
+		const uint32_t typeID = ComponentTypeRegistry::GetInstance().GetID<ScreenSpaceOutlineComponent>();
+		context.world->ForEach(typeID, [&](const Entity& entity) {
+			if (hasOutline) return;
+			const auto& outline = std::as_const(*context.world).GetComponent<ScreenSpaceOutlineComponent>(entity);
+			hasOutline = outline.enabled && std::isfinite(outline.widthPixels) && 0.0f < outline.widthPixels;
+		}, ECSQueryMode::IncludeDisabled);
+		if (!hasOutline) return;
+	}
 
 	// 同一Entityが複数サブメッシュで来ても二重登録しないよう既出を記録する
 	std::unordered_set<uint64_t> visited{};

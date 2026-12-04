@@ -257,10 +257,13 @@ void Engine::MaterialPaintScene::Prepare(GraphicsCore& graphics, ECSWorld* world
 				cached.revision = revision;
 			}
 			const auto* material = cached.surface ? assets.LoadMaterial(layer.material) : nullptr;
-			if (cached.surface && cached.libraryRevision != *assets.GetMaterialRevision()) {
+			const uint64_t materialPreviewRevision = assets.GetMaterialPreviewRevision(layer.material);
+			if (cached.surface && (cached.libraryRevision != *assets.GetMaterialRevision() ||
+				cached.previewRevision != materialPreviewRevision)) {
 				cached.valid = material && MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*material).empty();
 				if (cached.valid) cached.asset = MakePaintMaterialSample(*material);
 				cached.libraryRevision = *assets.GetMaterialRevision();
+				cached.previewRevision = materialPreviewRevision;
 			}
 			if (!cached.valid) continue;
 			appendLayer(cached.asset, layer.channel,

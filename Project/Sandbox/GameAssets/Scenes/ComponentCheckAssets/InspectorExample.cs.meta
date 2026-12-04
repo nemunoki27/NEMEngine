@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "guid": "5e4e87bb942c4bdf8092c8a8accfc604",
+  "type": "Script",
+  "importer": "ScriptImporter",
+  "importerVersion": 1,
+  "settings": {},
+  "scripts": [
+    {
+      "fullTypeName": "ComponentCheckSamples.InspectorExample",
+      "scriptTypeId": "ad829ab3-34fa-4f10-b008-9857425d4fc0",
+      "formerNames": [],
+      "fields": [
+        {
+          "fieldId": "29f030a4-a3b1-44f9-9d6b-72b27ad7571d",
+          "name": "label",
+          "type": "string",
+          "formerNames": []
+        },
+        {
+          "fieldId": "b7a0bf49-cab9-4fe6-ad0a-a0b60f479708",
+          "name": "showLabel",
+          "type": "bool",
+          "formerNames": []
+        },
+        {
+          "fieldId": "eb0f7ace-484d-45f3-baa4-23ae5033b055",
+          "name": "speed",
+          "type": "float",
+          "formerNames": []
+        }
+      ]
+    }
+  ]
+}

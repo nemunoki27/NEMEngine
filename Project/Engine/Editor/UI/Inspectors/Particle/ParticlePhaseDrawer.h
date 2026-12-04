@@ -36,7 +36,6 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// PhaseのMaterial入力を表示する
-		bool DrawPhaseMaterialSection(const EditorPanelContext& context, ParticleSystemSettings& group, ParticlePhaseSettings& phase);
 		// 選択Moduleの編集用instanceを表示する
 		bool DrawPhaseModules(const EditorPanelContext& context, ParticleSystemSettings& group,
 			ParticleSettingsEditState& editorState, ParticlePhaseSettings& phase, ParticleSimulationTarget simulationTarget);

@@ -25,7 +25,7 @@ namespace Engine {
 
 		nlohmann::json data = {{"materials", nlohmann::json::array()}, {"selected", ToAssetReferenceJson(activeMaterial_)}};
 		for (AssetID asset : palette_) data["materials"].push_back(ToAssetReferenceJson(asset));
-		if (!JsonFile::SaveCanonical(palettePath_, data, 2)) diagnostic_ = "マテリアルリストを保存できません";
+		if (!JsonFile::SaveCanonical(palettePath_, data, 2)) diagnostic_ = "Could not save the material list.";
 	}
 
 	void MaterialPaintTool::DrawPalette(const EditorPanelContext& context, AssetDatabase& database) {
@@ -50,11 +50,11 @@ namespace Engine {
 			}
 		}
 
-		ImGui::SeparatorText("素材");
+		ImGui::SeparatorText("Material");
 		AssetID dropped{};
-		if (MyGUI::AssetReferenceField("マテリアルリストに追加", dropped, &database, {AssetType::Material}, {}).valueChanged && dropped) {
+		if (MyGUI::AssetReferenceField("Add to Material List", dropped, &database, {AssetType::Material}, {}).valueChanged && dropped) {
 			const auto* material = context.renderPipeline ? context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(dropped) : nullptr;
-			diagnostic_ = material ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*material) : "マテリアルを読み込めません";
+			diagnostic_ = material ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*material) : "Could not load the material.";
 			if (diagnostic_.empty()) {
 				if (std::find(palette_.begin(), palette_.end(), dropped) == palette_.end()) palette_.push_back(dropped);
 				activeMaterial_ = layerMaterial_ = dropped;
@@ -72,7 +72,7 @@ namespace Engine {
 			const AssetID asset = palette_[i];
 			const auto* meta = database.Find(asset);
 			const std::string key = ToString(asset);
-			const std::string name = meta ? Algorithm::PathToUTF8(Algorithm::PathFromUTF8(meta->assetPath).stem()) : "素材が見つかりません";
+			const std::string name = meta ? Algorithm::PathToUTF8(Algorithm::PathFromUTF8(meta->assetPath).stem()) : "Material not found";
 			ImGui::PushID(key.c_str());
 			const bool visible = ImGui::IsRectVisible({size, size});
 			if (ImGui::InvisibleButton("##Material", {size, size}) && meta) {
@@ -101,7 +101,7 @@ namespace Engine {
 			}
 			bool remove = false;
 			if (ImGui::BeginPopupContextItem()) {
-				remove = ImGui::MenuItem("リストから削除");
+				remove = ImGui::MenuItem("Remove from List");
 				ImGui::EndPopup();
 			}
 			ImGui::PopID();
@@ -125,20 +125,20 @@ namespace Engine {
 		const Entity primary = state.selectedEntity;
 		const auto& objects = state.GetSelectedEntities();
 		if (!world.IsAlive(primary)) {
-			MyGUI::Text("対象", "ペイントするオブジェクトを選択してください");
+			MyGUI::Text("Target", "Select an object to paint.");
 			return;
 		}
 		const auto* sceneObject = world.TryGetComponent<NameComponent>(primary);
-		MyGUI::Text("対象", objects.size() > 1 ? std::to_string(objects.size()) + " 個のオブジェクト" :
-			(sceneObject ? sceneObject->name : std::string("オブジェクト")));
-		ImGui::SeparatorText("素材レイヤー");
+		MyGUI::Text("Target", objects.size() > 1 ? std::to_string(objects.size()) + " objects" :
+			(sceneObject ? sceneObject->name : std::string("Object")));
+		ImGui::SeparatorText("Material Layers");
 		const auto* paint = world.TryGetComponent<MaterialPaintComponent>(primary);
 		if (!paint) {
 			int res = resolution_ == 512 ? 0 : resolution_ == 1024 ? 1 : 2;
-			if (ImGui::Combo("マスク解像度", &res, "512\0" "1024\0" "2048\0")) resolution_ = 512u << res;
+			if (ImGui::Combo("Mask Resolution", &res, "512\0" "1024\0" "2048\0")) resolution_ = 512u << res;
 			return;
 		}
-		MyGUI::TextInt("マスク解像度", static_cast<int>(paint->resolution));
+		MyGUI::TextInt("Mask Resolution", static_cast<int>(paint->resolution));
 		auto edited = *paint;
 		bool changed = false;
 		for (size_t i = 0; i < edited.layers.size(); ++i) {
@@ -146,26 +146,26 @@ namespace Engine {
 			const auto* meta = db->Find(layer.material);
 			ImGui::PushID(static_cast<int>(i));
 			changed |= ImGui::Checkbox("##Visible", &layer.visible);
-			if (ImGui::IsItemHovered()) ImGui::SetTooltip("表示");
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Visible");
 			ImGui::SameLine();
-			const std::string name = meta ? Algorithm::PathToUTF8(Algorithm::PathFromUTF8(meta->assetPath).stem()) : "素材が見つかりません";
+			const std::string name = meta ? Algorithm::PathToUTF8(Algorithm::PathFromUTF8(meta->assetPath).stem()) : "Material not found";
 			if (ImGui::Selectable(name.c_str(), layerMaterial_ == layer.material)) {
 				layerMaterial_ = layer.material;
 				const auto* selected = context.renderPipeline ? context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(layer.material) : nullptr;
-				diagnostic_ = selected ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*selected) : "マテリアルを読み込めません";
+				diagnostic_ = selected ? MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(*selected) : "Could not load the material.";
 				if (diagnostic_.empty()) {
 					activeMaterial_ = layer.material;
 					if (std::find(palette_.begin(), palette_.end(), activeMaterial_) != palette_.end()) SavePalette();
 				}
 			}
 			if (ImGui::BeginPopupContextItem()) {
-				if (ImGui::MenuItem("手前へ", nullptr, false, i + 1 < edited.layers.size())) {
+				if (ImGui::MenuItem("Move Forward", nullptr, false, i + 1 < edited.layers.size())) {
 					std::swap(edited.layers[i], edited.layers[i + 1]); changed = true;
 				}
-				if (ImGui::MenuItem("奥へ", nullptr, false, i != 0)) {
+				if (ImGui::MenuItem("Move Backward", nullptr, false, i != 0)) {
 					std::swap(edited.layers[i], edited.layers[i - 1]); changed = true;
 				}
-				if (ImGui::MenuItem("削除")) {
+				if (ImGui::MenuItem("Delete")) {
 					edited.layers.erase(edited.layers.begin() + i); changed = true;
 				}
 				ImGui::EndPopup();
@@ -176,8 +176,8 @@ namespace Engine {
 		const auto active = std::find_if(edited.layers.begin(), edited.layers.end(),
 			[&](const MaterialPaintLayer& layer) { return layer.material == layerMaterial_; });
 		if (active != edited.layers.end()) {
-			changed |= ImGui::Checkbox("高さブレンド", &active->heightBlend);
-			if (active->heightBlend && ImGui::InputFloat("高さのコントラスト", &active->heightContrast,
+			changed |= ImGui::Checkbox("Height Blend", &active->heightBlend);
+			if (active->heightBlend && ImGui::InputFloat("Height Contrast", &active->heightContrast,
 				0.0f, 0.0f, "%.2f", ImGuiInputTextFlags_EnterReturnsTrue)) {
 				active->heightContrast = std::clamp(active->heightContrast, 0.0f, 16.0f);
 				changed = true;
@@ -188,11 +188,11 @@ namespace Engine {
 		if (count > 1) {
 			auto& slot = baseSlot_;
 			slot = std::clamp(slot, 0, int(count - 1));
-			ImGui::SliderInt("下地のサブメッシュ", &slot, 0, int(count - 1));
+			ImGui::SliderInt("Base Submesh", &slot, 0, int(count - 1));
 			baseSlot = slot;
 		}
 		AssetID height = size_t(baseSlot) < edited.baseHeightTextures.size() ? edited.baseHeightTextures[baseSlot] : AssetID{};
-		if (MyGUI::AssetReferenceField("下地の高さ", height, db, {AssetType::Texture}, {}).valueChanged) {
+		if (MyGUI::AssetReferenceField("Base Height", height, db, {AssetType::Texture}, {}).valueChanged) {
 			edited.baseHeightTextures.resize(count);
 			edited.baseHeightTextures[baseSlot] = height;
 			changed = true;

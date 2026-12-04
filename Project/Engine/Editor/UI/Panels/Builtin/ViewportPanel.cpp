@@ -165,7 +165,7 @@ void Engine::ViewportPanel::Draw(const EditorPanelContext& context) {
 		const auto kind = kind_ == ViewportPanelKind::Game ? RenderViewKind::Game : RenderViewKind::Scene;
 		const bool ready = context.screenshotRequest && context.viewportRenderService &&
 			context.viewportRenderService->GetDisplayTexture(kind);
-		if (ImGui::MenuItem("スクリーンショットを撮る", nullptr, false, ready)) {
+		if (ImGui::MenuItem("Take Screenshot", nullptr, false, ready)) {
 			*context.screenshotRequest = kind;
 		}
 		ImGui::EndPopup();
@@ -260,7 +260,9 @@ void Engine::ViewportPanel::DrawViewportContent(const EditorPanelContext& contex
 
 		// 通常画像からデバッグ表示へ切り替える
 		D3D12_GPU_DESCRIPTOR_HANDLE imageSRV = display->GetSRVGPUHandle();
-		if (context.editorState->gbufferDebugView != GBufferDebugView::None && context.renderPipeline && context.graphicsCore) {
+		const auto debugView = context.editorState->gbufferDebugView;
+		const bool showAttachment = debugView != GBufferDebugView::None && debugView != GBufferDebugView::Wireframe;
+		if (showAttachment && context.renderPipeline && context.graphicsCore) {
 
 			if (context.editorState->gbufferDebugView == GBufferDebugView::AmbientOcclusion) {
 
@@ -302,7 +304,7 @@ void Engine::ViewportPanel::DrawViewportContent(const EditorPanelContext& contex
 			Vector2(static_cast<float>(gameSize.x), static_cast<float>(gameSize.y)), InputViewCoordinateSpace::Screen);
 
 		// 描画画像を表示する
-		if (context.editorState->gbufferDebugView == GBufferDebugView::None) {
+		if (!showAttachment) {
 			ImGuiDisplayOutput::DrawViewImage(static_cast<ImTextureID>(imageSRV.ptr), viewSize_,
 				context.viewportRenderService->GetDisplayOutput(viewKind).paperWhiteNits);
 		} else {

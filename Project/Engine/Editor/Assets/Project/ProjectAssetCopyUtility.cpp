@@ -29,7 +29,7 @@ namespace {
 		Engine::ProjectAssetCopyTransaction transaction(target.parent_path());
 		const bool model = Engine::ModelDocumentReferences::IsDocumentPath(source);
 		if (!transaction.Add(source, target)) {
-			diagnostic = "Assetのコピー計画を作成できません";
+			diagnostic = "Could not plan the asset copy.";
 			return false;
 		}
 
@@ -43,7 +43,7 @@ namespace {
 			const auto sidecarSource = source.parent_path() / Engine::Algorithm::PathFromUTF8(sidecar);
 			const bool exists = std::filesystem::exists(sidecarSource, error);
 			if (error) {
-				diagnostic = "付随ファイルを確認できません";
+				diagnostic = "Could not verify associated files.";
 				return false;
 			}
 			if (!exists) {
@@ -51,7 +51,7 @@ namespace {
 			}
 			const auto sidecarTarget = Engine::ProjectAssetPath::MakeSiblingPath(target, sidecarSource.extension());
 			if (!transaction.Add(sidecarSource, sidecarTarget)) {
-				diagnostic = "付随ファイルのコピー先が重複しています";
+				diagnostic = "Multiple associated files have the same copy destination.";
 				return false;
 			}
 		}
@@ -77,7 +77,7 @@ namespace {
 					return Engine::ProjectAssetDocumentPatch::PrepareJsonAssetName(path, asset.type, bytes);
 				},
 				diagnostic)) {
-			diagnostic = "コピーしたAssetの表示名を保存できません";
+			diagnostic = "Could not save the display name of the copied asset.";
 			return false;
 		}
 		if (!transaction.Publish(diagnostic)) {
@@ -99,14 +99,14 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::DuplicateAsset(
 	// 元のアセットパスを解決し存在しなければ中断
 	const std::filesystem::path sourcePath = RuntimePaths::ResolveAssetPath(asset.assetPath);
 	if (sourcePath.empty() || !std::filesystem::exists(sourcePath)) {
-		result.message = "複製元のアセットが見つかりません";
+		result.message = "Source asset to duplicate not found.";
 		return result;
 	}
 
 	// 複製先のパスを既存アセットとの競合回避で決定する
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(sourcePath);
 	if (targetPath.empty()) {
-		result.message = "アセットの複製先を決定できません";
+		result.message = "Could not resolve the asset duplication destination.";
 		return result;
 	}
 
@@ -139,9 +139,9 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::CopyAsset(const 
 	const std::filesystem::path sourcePath = RuntimePaths::ResolveAssetPath(asset.assetPath);
 	const std::filesystem::path targetDirectory =
 		ProjectAssetPath::ResolveVirtualDirectory(targetSource, targetDirectoryVirtualPath);
-	if (!RuntimePaths::CanWritePath(targetDirectory)) { result.message = "共通エンジンには取り込めません GameAssetsを選択してください"; return result; }
+	if (!RuntimePaths::CanWritePath(targetDirectory)) { result.message = "Select a destination in GameAssets to import the asset."; return result; }
 	if (sourcePath.empty() || !std::filesystem::exists(sourcePath) || targetDirectory.empty()) {
-		result.message = "コピー元のアセットまたはコピー先フォルダーが見つかりません";
+		result.message = "Source asset or destination folder not found.";
 		return result;
 	}
 
@@ -149,14 +149,14 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::CopyAsset(const 
 	std::error_code ec;
 	std::filesystem::create_directories(targetDirectory, ec);
 	if (ec) {
-		result.message = "コピー先フォルダーを作成できません";
+		result.message = "Could not create the destination folder.";
 		return result;
 	}
 
 	// コピー先のパスを既存アセットとの競合回避で決定する
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(targetDirectory / sourcePath.filename());
 	if (targetPath.empty()) {
-		result.message = "アセットのコピー先を決定できません";
+		result.message = "Could not resolve the asset copy destination.";
 		return result;
 	}
 
@@ -188,13 +188,13 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::DuplicateDirecto
 	if (sourcePath.empty() || sourcePath == ProjectAssetPath::GetSourceRoot(source) ||
 		!std::filesystem::is_directory(sourcePath)) {
 
-		result.message = "複製元フォルダーが存在しないかルートフォルダーです";
+		result.message = "The source folder is missing or is a root folder.";
 		return result;
 	}
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(sourcePath);
 	if (targetPath.empty()) {
 
-		result.message = "フォルダーの複製先を決定できません";
+		result.message = "Could not resolve the folder duplication destination.";
 		return result;
 	}
 	ProjectDirectoryCopyTransaction transaction(targetPath);
@@ -224,7 +224,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::DuplicateDirecto
 			const std::filesystem::path relative = std::filesystem::relative(entry.path(), sourcePath);
 			if (!ProjectAssetPath::IsSafeRelativePath(relative)) {
 
-				return fail("複製元フォルダーに不正な相対パスがあります");
+				return fail("The source folder contains an invalid relative path.");
 			}
 			const std::filesystem::path destination = targetPath / relative;
 			if (entry.is_directory()) {
@@ -259,7 +259,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::DuplicateDirecto
 		}
 	} catch (const std::exception&) {
 
-		return fail("フォルダーの内容を複製できません");
+		return fail("Could not duplicate the folder contents.");
 	}
 	// Actorはフォルダー外に保存されるため、失敗時の取り消しもシーン側でまとめて行う
 	std::string sceneError;
@@ -282,21 +282,21 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::ImportExternalFi
 	std::error_code ec;
 	// ディレクトリや存在しないものは取り込まない
 	if (externalFilePath.empty() || !std::filesystem::is_regular_file(externalFilePath, ec) || ec) {
-		result.message = "取り込み元のファイルが見つかりません";
+		result.message = "Source file for import not found.";
 		return result;
 	}
 
 	// 取り込み先ディレクトリを解決して確保する
 	const std::filesystem::path targetDirectory =
 		ProjectAssetPath::ResolveVirtualDirectory(targetSource, targetDirectoryVirtualPath);
-	if (!RuntimePaths::CanWritePath(targetDirectory)) { result.message = "共通エンジンには取り込めません GameAssetsを選択してください"; return result; }
+	if (!RuntimePaths::CanWritePath(targetDirectory)) { result.message = "Select a destination in GameAssets to import the asset."; return result; }
 	if (targetDirectory.empty()) {
-		result.message = "取り込み先フォルダーが見つかりません";
+		result.message = "Import destination folder not found.";
 		return result;
 	}
 	std::filesystem::create_directories(targetDirectory, ec);
 	if (ec) {
-		result.message = "取り込み先フォルダーを作成できません";
+		result.message = "Could not create the import destination folder.";
 		return result;
 	}
 
@@ -312,19 +312,19 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::ImportExternalFi
 			result.assetPath = ProjectAssetPath::ToAssetPath(result.fullPath);
 			return result;
 		} catch (const std::exception& error) {
-			result.message = "モデルを取り込めません: " + std::string(error.what());
+			result.message = "Could not import the model: " + std::string(error.what());
 			return result;
 		}
 	}
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(targetDirectory / externalFilePath.filename());
 	if (targetPath.empty()) {
-		result.message = "取り込み先のファイル名を決定できません";
+		result.message = "Could not resolve the import destination file name.";
 		return result;
 	}
 	// コピー失敗時のファイルを公開しない
 	ProjectAssetCopyTransaction transaction(targetDirectory);
 	if (!transaction.Add(externalFilePath, targetPath)) {
-		result.message = "ファイルの取り込み計画を作成できません";
+		result.message = "Could not plan the file import.";
 		return result;
 	}
 	if (!transaction.Stage(result.message) || !transaction.Publish(result.message)) {

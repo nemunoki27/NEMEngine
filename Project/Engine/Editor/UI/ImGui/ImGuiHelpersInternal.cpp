@@ -185,8 +185,10 @@ namespace Engine {
 	//============================================================================
 
 	ValueEditResult DrawDragFields(
-		const char* label, const std::array<char, 4>& axes, float* values, uint32_t count, const FloatEditSetting& setting) {
+		const char* label, const std::array<char, 4>& axes, float* values, uint32_t count,
+		const FloatEditSetting& setting, PropertyRowButton* button) {
 		ValueEditResult result{};
+		if (button) button->pressed = false;
 		// プロパティ行を開始しラベルを表示
 		if (!MyGUI::BeginPropertyRow(label, setting.propertyRow)) {
 			return result;
@@ -233,8 +235,13 @@ namespace Engine {
 		}
 
 		const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		const float availableWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
+		const float buttonWidth = button ?
+			ImGui::CalcTextSize(button->label).x + ImGui::GetStyle().FramePadding.x * 2.0f : 0.0f;
+		const bool inlineButton = button && buttonWidth + spacing + ImGui::GetFrameHeight() * 2.0f * count <= availableWidth;
 		// 右側に別UI(リセットボタン等)を置くための余白を差し引いてフィールド幅を決める
-		const float totalWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x - setting.reserveRightWidth);
+		const float reservedWidth = setting.reserveRightWidth + (inlineButton ? buttonWidth + spacing : 0.0f);
+		const float totalWidth = (std::max)(1.0f, availableWidth - reservedWidth);
 		const float itemWidth = (totalWidth - (spacing * (count - 1))) / count;
 
 		for (uint32_t i = 0; i < count; ++i) {
@@ -265,9 +272,26 @@ namespace Engine {
 			ImGui::EndGroup();
 			ImGui::PopID();
 		}
+		const auto drawButton = [&](float width) {
+			ImGui::BeginDisabled(!button->enabled);
+			button->pressed = ImGui::Button(button->label, ImVec2(width, 0.0f));
+			ImGui::EndDisabled();
+		};
+		if (inlineButton) {
+			ImGui::SameLine(0, spacing);
+			drawButton(buttonWidth);
+		}
 		// closeOnProperty=falseのときは行を閉じない
 		if (setting.closeOnProperty) {
 			MyGUI::EndPropertyRow();
+		}
+		if (button && !inlineButton) {
+			const float width = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
+			const float fittedWidth = (std::min)(buttonWidth, width);
+			ImGui::PushID(label);
+			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + width - fittedWidth);
+			drawButton(fittedWidth);
+			ImGui::PopID();
 		}
 		return result;
 	}

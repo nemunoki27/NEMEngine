@@ -15,7 +15,8 @@ void Engine::from_json(const nlohmann::json& in, SceneObjectComponent& component
 	component.localFileID = localID.empty() ? UUID::New() : FromString16Hex(localID);
 	component.activeSelf = in.value("activeSelf", true);
 	component.tag = in.value("tag", std::string("Untagged"));
-	component.visibilityLayerMask = in.value("visibilityLayerMask", 0xFFFFFFFFu);
+	const uint32_t layer = in.value("layer", 0u);
+	component.layer = layer < 32u ? layer : 0u;
 
 	// ランタイム使用用のIDはシリアライズされないため、初期化しておく
 	component.sourceAsset = AssetID{};
@@ -28,7 +29,7 @@ void Engine::to_json(nlohmann::json& out, const SceneObjectComponent& component)
 	out["localFileId"] = component.localFileID ? ToString(component.localFileID) : "";
 	out["activeSelf"] = component.activeSelf;
 	out["tag"] = component.tag;
-	out["visibilityLayerMask"] = component.visibilityLayerMask;
+	out["layer"] = component.layer;
 }
 
 bool Engine::IsEntityActiveInHierarchy(const ECSWorld& world, const Entity& entity) {

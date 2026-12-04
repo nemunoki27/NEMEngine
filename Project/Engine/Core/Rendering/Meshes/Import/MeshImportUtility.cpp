@@ -165,6 +165,7 @@ Engine::MeshNode Engine::MeshImportUtility::ReadMeshNodeTree(const aiNode* node)
 	}
 
 	MeshNode result = ReadMeshNode(node);
+	if (node->mNumMeshes) result.sourceMeshIndices.assign(node->mMeshes, node->mMeshes + node->mNumMeshes);
 
 	// 子ノードも再帰的に読み込む
 	result.children.resize(node->mNumChildren);

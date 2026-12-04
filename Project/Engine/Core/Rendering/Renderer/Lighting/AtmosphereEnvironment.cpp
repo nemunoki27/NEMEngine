@@ -113,7 +113,7 @@ namespace {
 	}
 
 	AtmosphereParameters ResolveParameters(Engine::ECSWorld& world, Engine::Entity owner,
-		const Engine::SkyAtmosphereComponent& source) {
+		const Engine::SkyAtmosphereComponent& source, uint32_t mask) {
 
 		const auto sky = Engine::AtmosphereLighting::Sanitize(source);
 
@@ -123,13 +123,13 @@ namespace {
 		result.ozone = {sky.ozoneAbsorption.r, sky.ozoneAbsorption.g, sky.ozoneAbsorption.b, sky.ozoneCenterHeightKm};
 		result.ground = {sky.groundAlbedo.r, sky.groundAlbedo.g, sky.groundAlbedo.b, sky.ozoneWidthKm};
 		result.planet = {sky.planetRadiusKm, sky.atmosphereHeightKm, Engine::LightExtract::GetWorldPos(world, owner).y, 0};
-		const Engine::Entity sun = Engine::AtmosphereLighting::ResolveSun(world, owner, sky);
+		const Engine::Entity sun = Engine::AtmosphereLighting::ResolveSun(world, owner, sky, mask);
 		result.sun = {0, 1, 0, 0.004712389f};
 		ResolveLight(world, sun, result.sun, result.solar);
 		if (const auto* light = world.TryGetComponent<Engine::DirectionalLightComponent>(sun))
 			result.sun.w = (std::isfinite(light->shadowAngularRadius) ? std::clamp(light->shadowAngularRadius, 0.01f, 45.0f) : 0.27f) * 0.0174532925f;
 		result.moon = {0, 1, 0, sky.moonAngularRadius * 0.0174532925f};
-		ResolveLight(world, Engine::AtmosphereLighting::ResolveMoon(world, owner, sky), result.moon, result.lunar);
+		ResolveLight(world, Engine::AtmosphereLighting::ResolveMoon(world, owner, sky, mask), result.moon, result.lunar);
 		result.lunar.w = sky.moonDiskEnabled ? 1.0f : 0.0f;
 		result.moonDisk = {sky.moonDiskColor.r * sky.moonDiskBrightness, sky.moonDiskColor.g * sky.moonDiskBrightness,
 			sky.moonDiskColor.b * sky.moonDiskBrightness, 0};
@@ -153,6 +153,7 @@ struct Engine::AtmosphereEnvironment::State {
 
 		std::weak_ptr<const ECSWorldLifetime> lifetime;
 		UUID entity{};
+		uint32_t cullingMask = 0;
 		AssetID source = AssetID::New();
 		TextureOwnership ownership = std::make_shared<const uint8_t>(0);
 		LookupTexture transmittance;
@@ -236,21 +237,22 @@ struct Engine::AtmosphereEnvironment::State {
 		output.state = kReadState;
 	}
 	Environment* Prepare(GraphicsCore& graphics, ECSWorld& world, uint32_t mask,
-		const SkyAtmosphereComponent*& selected) {
+		UUID sceneInstance, const SkyAtmosphereComponent*& selected) {
 
 		Entity owner{};
-		selected = AtmosphereLighting::Find(world, mask, owner);
+		selected = AtmosphereLighting::Find(world, mask, owner, sceneInstance);
 		if (!selected || !graphics.GetDXObject().GetDxCommand()->IsRecording() || !Initialize(graphics)) return nullptr;
 		const auto lifetime = world.GetLifetime();
 		const UUID id = world.GetUUID(owner);
 		Environment* environment = nullptr;
 		for (auto& entry : environments) {
-			if (entry->lifetime.lock() == lifetime && entry->entity == id) environment = entry.get();
+			if (entry->lifetime.lock() == lifetime && entry->entity == id && entry->cullingMask == mask) environment = entry.get();
 		}
 		if (!environment) {
 			auto entry = std::make_unique<Environment>();
 			entry->lifetime = lifetime;
 			entry->entity = id;
+			entry->cullingMask = mask;
 			entry->transmittance.Create(graphics, 256, 64, false);
 			entry->multiple.Create(graphics, 32, 32, false);
 			entry->sky.Create(graphics, 200, 100, false);
@@ -263,7 +265,7 @@ struct Engine::AtmosphereEnvironment::State {
 		entry.used = GraphicsFrameState::GetFrameSerial();
 		if (entry.preparedFrame == entry.used) return environment;
 		entry.preparedFrame = entry.used;
-		const auto parameters = ResolveParameters(world, owner, *selected);
+		const auto parameters = ResolveParameters(world, owner, *selected, mask);
 		const bool mediumChanged = !entry.parametersValid || std::memcmp(&parameters, &entry.constants.parameters,
 			offsetof(AtmosphereParameters, sun)) != 0;
 		const bool changed = !entry.parametersValid || std::memcmp(&parameters, &entry.constants.parameters, sizeof(parameters)) != 0;
@@ -308,10 +310,11 @@ struct Engine::AtmosphereEnvironment::State {
 Engine::AtmosphereEnvironment::AtmosphereEnvironment() : state_(std::make_unique<State>()) {}
 Engine::AtmosphereEnvironment::~AtmosphereEnvironment() = default;
 
-Engine::SceneSkyboxInfo Engine::AtmosphereEnvironment::Resolve(GraphicsCore& graphics, ECSWorld& world, uint32_t mask) {
+Engine::SceneSkyboxInfo Engine::AtmosphereEnvironment::Resolve(GraphicsCore& graphics, ECSWorld& world, uint32_t mask,
+	UUID sceneInstance) {
 
 	const SkyAtmosphereComponent* sky = nullptr;
-	auto* entry = state_->Prepare(graphics, world, mask, sky);
+	auto* entry = state_->Prepare(graphics, world, mask, sceneInstance, sky);
 	if (!entry) return {};
 	auto& environment = graphics.GetEnvironmentSpecularMap();
 	environment.Update(graphics, entry->source, entry->cubes[entry->cubeSlot].srv, entry->ownership,
@@ -330,10 +333,10 @@ Engine::SceneSkyboxInfo Engine::AtmosphereEnvironment::Resolve(GraphicsCore& gra
 }
 
 Engine::AtmosphereViewData Engine::AtmosphereEnvironment::PrepareView(GraphicsCore& graphics, ECSWorld& world,
-	uint32_t mask, std::string_view viewKey, const Vector3& position, const Matrix4x4& inverseViewProjection) {
+	uint32_t mask, std::string_view viewKey, const Vector3& position, const Matrix4x4& inverseViewProjection, UUID sceneInstance) {
 
 	const SkyAtmosphereComponent* sky = nullptr;
-	auto* entry = state_->Prepare(graphics, world, mask, sky);
+	auto* entry = state_->Prepare(graphics, world, mask, sceneInstance, sky);
 	if (!entry) return {};
 	const auto settings = AtmosphereLighting::Sanitize(*sky);
 	State::View* view = nullptr;

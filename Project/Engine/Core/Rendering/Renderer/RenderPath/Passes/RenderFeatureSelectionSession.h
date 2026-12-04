@@ -4,7 +4,6 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureProfileRuntime.h>
-#include <dxgiformat.h>
 
 namespace Engine {
 
@@ -27,12 +26,12 @@ namespace Engine {
 		// 対象を集めて選択描画先へ描画する
 		bool Begin(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
 			const RenderFeatureProfileRuntime& runtime, const RenderPassPhaseBuckets& passBuckets,
-			const RenderFeatureHierarchyItem* selectionGroup, MultiRenderTarget& sceneFinal, DXGI_FORMAT sceneFormat);
+			const RenderFeatureHierarchyItem* selectionGroup);
 		// 効果をSceneへ合成する
 		bool Composite(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
 			const RenderFeatureHierarchyItem* selectionGroup, const std::string& sceneColorAlias,
 			const std::string& executionPrimaryAlias, const RenderFeatureOutputReference& primaryReference,
-			MultiRenderTarget* primaryTarget, MultiRenderTarget* sceneFinal, const std::string& passName);
+			const std::string& passName, bool fallback = false);
 	private:
 		//========================================================================
 		//	private Methods
@@ -40,10 +39,17 @@ namespace Engine {
 
 		friend class RenderFeaturePass;
 
+		// 不透明面から選択色を抽出する
+		bool CaptureOpaque(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
+			const RenderFeatureSelectionSettings& selection) const;
+		// 透明とUIの描画順を再現して色と被覆率を更新する
+		void CapturePhase(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
+			const RenderFeatureProfileRuntime& runtime, const RenderPassPhaseBuckets& passBuckets,
+			const RenderFeatureSelectionSettings& selection, RenderPhase phase);
+
 		const RenderFeatureHierarchyItem* skippedSelection = nullptr;
 		MultiRenderTarget* selectionTarget = nullptr;
 		std::string selectionAlias{};
-		std::vector<const RenderItem*> selectionItems{};
 		std::vector<const RenderItem*> phaseItems{};
 	};
 }

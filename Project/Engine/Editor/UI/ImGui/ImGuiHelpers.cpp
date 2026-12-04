@@ -17,7 +17,9 @@
 
 // c++
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -75,6 +77,7 @@ namespace {
 	std::vector<PropertyLabelWidthState> propertyLabelWidthStack{};
 	std::unordered_map<ImGuiID, float> propertyLabelWidthCache{};
 	const std::function<void()>* propertyLabelContextMenu = nullptr;
+	const std::array<ImVec4, 3>* headerColors = nullptr;
 
 	// プロパティグループのラベル幅計測を開始する
 	void BeginPropertyLabelWidth(const char* id) {
@@ -127,6 +130,7 @@ namespace {
 		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (lineHeight - ImGui::GetTextLineHeight()) * 0.5f);
 		ImGui::TextUnformatted(label);
 		ImGui::PopFont();
+		ImGui::SetItemTooltip("%s", label);
 	}
 
 }
@@ -152,18 +156,61 @@ Engine::MyGUI::ScopedPropertyLabelContextMenu::~ScopedPropertyLabelContextMenu()
 	propertyLabelContextMenu = previous_;
 }
 
+Engine::MyGUI::ScopedHeaderColors::ScopedHeaderColors(std::array<ImVec4, 3> colors)
+	: colors_(colors), previous_(headerColors) {
+
+	headerColors = &colors_;
+}
+
+Engine::MyGUI::ScopedHeaderColors::~ScopedHeaderColors() {
+
+	headerColors = previous_;
+}
+
 bool Engine::MyGUI::CollapsingHeader(const char* label, bool stratOpen) {
+
+	return DrawCollapsingHeader(label, stratOpen);
+}
+
+bool Engine::DrawCollapsingHeader(const char* label, bool startOpen, const char* icon, float iconScale) {
 
 	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 0.0f));
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 4.0f));
 	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2.0f);
 
 	ImGuiTreeNodeFlags flags = {};
-	if (stratOpen) {
+	if (startOpen) {
 
 		flags |= ImGuiTreeNodeFlags_DefaultOpen;
 	}
-	bool open = ImGui::CollapsingHeader(label, flags);
+	if (headerColors) {
+		ImGui::PushStyleColor(ImGuiCol_Header, (*headerColors)[0]);
+		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, (*headerColors)[1]);
+		ImGui::PushStyleColor(ImGuiCol_HeaderActive, (*headerColors)[2]);
+	}
+	bool open = false;
+	if (icon) {
+		const std::string_view original(label);
+		const float fontSize = ImGui::GetFontSize();
+		const float iconSize = fontSize * iconScale;
+		const float spaceWidth = (std::max)(1.0f, ImGui::CalcTextSize(" ").x);
+		const float iconWidth = ImGui::GetFont()->CalcTextSizeA(iconSize, FLT_MAX, 0.0f, icon).x;
+		std::string header(static_cast<size_t>(std::ceil(iconWidth / spaceWidth)) + 1, ' ');
+		header += original.substr(0, original.find("##"));
+		header += "###";
+		header += original;
+		const float iconX = ImGui::GetCursorScreenPos().x + ImGui::GetTreeNodeToLabelSpacing() +
+			ImGui::GetStyle().FramePadding.x;
+		open = ImGui::CollapsingHeader(header.c_str(), flags);
+		if (ImGui::IsItemVisible()) {
+			const float iconY = ImGui::GetItemRectMin().y + ImGui::GetStyle().FramePadding.y + (fontSize - iconSize) * 0.5f;
+			ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), iconSize, {iconX, iconY},
+				ImGui::GetColorU32(ImGuiCol_Text), icon);
+		}
+	} else {
+		open = ImGui::CollapsingHeader(label, flags);
+	}
+	if (headerColors) ImGui::PopStyleColor(3);
 
 	ImGui::PopStyleVar(3);
 
@@ -287,7 +334,8 @@ Engine::ValueEditResult Engine::MyGUI::ColorEdit(const char* label, Color3& valu
 		return result;
 	}
 
-	float color[3] = {value.r, value.g, value.b};
+	float color[4] = {value.r, value.g, value.b, 1.0f};
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 	result = DrawColorValue("##Value", color, flags | ImGuiColorEditFlags_NoAlpha, false);
 
 	if (result.valueChanged) {
@@ -309,6 +357,7 @@ Engine::ValueEditResult Engine::MyGUI::ColorEdit(const char* label, Color4& valu
 	}
 
 	float color[4] = {value.r, value.g, value.b, value.a};
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 	result = DrawColorValue("##Value", color, flags, false);
 
 	if (result.valueChanged) {

@@ -33,6 +33,8 @@ namespace {
 					return a->hierarchyOrder < b->hierarchyOrder;
 				}
 
+				if (a->materialQueue != b->materialQueue) return a->materialQueue < b->materialQueue;
+
 				const Engine::ResolvedCameraView* cameraA =
 					view.FindCamera(a->cameraDomain);
 				const Engine::ResolvedCameraView* cameraB =

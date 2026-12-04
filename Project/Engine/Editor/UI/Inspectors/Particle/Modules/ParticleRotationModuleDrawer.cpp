@@ -13,9 +13,9 @@ namespace {
 	// 回転モードを日本語で選択する
 	bool DrawRotationMode(Engine::ParticleRotationMode& mode) {
 
-		const char* labels[] = { "固定角度", "角度加算", "角度補間" };
+		const char* labels[] = { "Fixed Angle", "Add Angle", "Interpolate Angle" };
 		int32_t current = static_cast<int32_t>(mode);
-		if (!Engine::MyGUI::BeginPropertyRow("回転モード")) {
+		if (!Engine::MyGUI::BeginPropertyRow("Rotation Mode")) {
 			return false;
 		}
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
@@ -30,9 +30,9 @@ namespace {
 	// 回転速度モードを日本語で選択する
 	bool DrawRotationSpeedMode(Engine::ParticleRotationSpeedMode& mode) {
 
-		const char* labels[] = { "定数", "オーバーライフタイム" };
+		const char* labels[] = { "Constant", "Over Lifetime" };
 		int32_t current = static_cast<int32_t>(mode);
-		if (!Engine::MyGUI::BeginPropertyRow("回転速度")) {
+		if (!Engine::MyGUI::BeginPropertyRow("Rotation Speed")) {
 			return false;
 		}
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
@@ -47,9 +47,9 @@ namespace {
 	// 角度の入力形式を日本語で選択する
 	bool DrawRotationValueType(Engine::ParticleRotationValueType& type) {
 
-		const char* labels[] = { "オイラー角", "クォータニオン" };
+		const char* labels[] = { "Euler Angles", "Quaternion" };
 		int32_t current = static_cast<int32_t>(type);
-		if (!Engine::MyGUI::BeginPropertyRow("角度形式")) {
+		if (!Engine::MyGUI::BeginPropertyRow("Angle Format")) {
 			return false;
 		}
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
@@ -67,9 +67,9 @@ namespace {
 
 		ImGui::PushID(label);
 		ImGui::SeparatorText(label);
-		bool changed = Engine::MyGUI::DragVector3("軸", axis,
+		bool changed = Engine::MyGUI::DragVector3("Axis", axis,
 			Engine::ParticleGUI::MakeDragSetting(-1.0f, 1.0f)).valueChanged;
-		changed |= Engine::ParticleGUI::DrawParticleValueFloat("角度", angle,
+		changed |= Engine::ParticleGUI::DrawParticleValueFloat("Angle", angle,
 			Engine::ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f));
 		ImGui::PopID();
 		return changed;
@@ -80,9 +80,9 @@ namespace {
 
 		ImGui::PushID(label);
 		ImGui::SeparatorText(label);
-		bool changed = Engine::MyGUI::DragVector3("軸", axis,
+		bool changed = Engine::MyGUI::DragVector3("Axis", axis,
 			Engine::ParticleGUI::MakeDragSetting(-1.0f, 1.0f)).valueChanged;
-		changed |= Engine::MyGUI::DragFloat("角度", angle,
+		changed |= Engine::MyGUI::DragFloat("Angle", angle,
 			Engine::ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f)).valueChanged;
 		ImGui::PopID();
 		return changed;
@@ -102,10 +102,10 @@ bool ParticleRotationModuleDrawer::Draw(IParticleModule& module) {
 	if (settings.mode == ParticleRotationMode::Fixed) {
 
 		if (settings.valueType == ParticleRotationValueType::Euler) {
-			changed |= ParticleGUI::DrawParticleValueVector3("固定角度", settings.fixedAngle,
+			changed |= ParticleGUI::DrawParticleValueVector3("Fixed Angle", settings.fixedAngle,
 				ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f));
 		} else {
-			changed |= DrawAxisAngleValue("固定角度", settings.fixedAxis, settings.fixedQuaternionAngle);
+			changed |= DrawAxisAngleValue("Fixed Angle", settings.fixedAxis, settings.fixedQuaternionAngle);
 		}
 	} else if (settings.mode == ParticleRotationMode::Additive) {
 		changed |= DrawAdditiveSettings(settings);
@@ -123,37 +123,37 @@ bool ParticleRotationModuleDrawer::DrawAdditiveSettings(ParticleRotationModule::
 
 	bool changed = false;
 	if (settings.valueType == ParticleRotationValueType::Euler) {
-		changed |= ParticleGUI::DrawParticleValueVector3("加算角度", settings.addAngle,
+		changed |= ParticleGUI::DrawParticleValueVector3("Angle Offset", settings.addAngle,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f));
 	} else {
-		changed |= DrawAxisAngleValue("加算角度", settings.addAxis, settings.addQuaternionAngle);
+		changed |= DrawAxisAngleValue("Angle Offset", settings.addAxis, settings.addQuaternionAngle);
 	}
 	changed |= DrawRotationSpeedMode(settings.speedMode);
 	if (settings.speedMode == ParticleRotationSpeedMode::Constant) {
 
 		if (settings.valueType == ParticleRotationValueType::Euler) {
-			changed |= ParticleGUI::DrawParticleValueVector3("回転速度", settings.rotationSpeed,
+			changed |= ParticleGUI::DrawParticleValueVector3("Rotation Speed", settings.rotationSpeed,
 				ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f));
 		} else {
 			changed |= DrawAxisAngleValue(
-				"回転速度", settings.rotationSpeedAxis, settings.rotationQuaternionSpeed);
+				"Rotation Speed", settings.rotationSpeedAxis, settings.rotationQuaternionSpeed);
 		}
 		return changed;
 	}
 
 	if (settings.valueType == ParticleRotationValueType::Euler) {
 
-		changed |= MyGUI::DragVector3("開始回転速度", settings.startSpeed,
+		changed |= MyGUI::DragVector3("Start Rotation Speed", settings.startSpeed,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f)).valueChanged;
-		changed |= MyGUI::DragVector3("終了回転速度", settings.endSpeed,
+		changed |= MyGUI::DragVector3("End Rotation Speed", settings.endSpeed,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f)).valueChanged;
 	} else {
 
-		changed |= DrawAxisAngle("開始回転速度", settings.startSpeedAxis, settings.startQuaternionSpeed);
-		changed |= DrawAxisAngle("終了回転速度", settings.endSpeedAxis, settings.endQuaternionSpeed);
+		changed |= DrawAxisAngle("Start Rotation Speed", settings.startSpeedAxis, settings.startQuaternionSpeed);
+		changed |= DrawAxisAngle("End Rotation Speed", settings.endSpeedAxis, settings.endQuaternionSpeed);
 	}
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.speedEasingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useSpeedCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useSpeedCurve);
 	if (settings.useSpeedCurve) {
 
 		CurveEditSetting setting{};
@@ -166,7 +166,7 @@ bool ParticleRotationModuleDrawer::DrawAdditiveSettings(ParticleRotationModule::
 				settings.speedQuaternionCurve, speedQuaternionCurveState_, setting).valueChanged;
 		}
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			if (settings.valueType == ParticleRotationValueType::Euler) {
@@ -176,7 +176,7 @@ bool ParticleRotationModuleDrawer::DrawAdditiveSettings(ParticleRotationModule::
 				changed |= DrawCurveGenerator(speedGeneratorState_, settings.speedCurve.channels, targets);
 			} else {
 
-				static const CurveBakeTarget targets[] = { { "角度", { 1u } } };
+				static const CurveBakeTarget targets[] = { { "Angle", { 1u } } };
 				changed |= DrawCurveGenerator(speedQuaternionGeneratorState_,
 					settings.speedQuaternionCurve.channels, targets);
 			}
@@ -192,17 +192,17 @@ bool ParticleRotationModuleDrawer::DrawInterpolationSettings(ParticleRotationMod
 	bool changed = false;
 	if (settings.valueType == ParticleRotationValueType::Euler) {
 
-		changed |= MyGUI::DragVector3("開始角度", settings.startAngle,
+		changed |= MyGUI::DragVector3("Start Angle", settings.startAngle,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f)).valueChanged;
-		changed |= MyGUI::DragVector3("終了角度", settings.endAngle,
+		changed |= MyGUI::DragVector3("End Angle", settings.endAngle,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f, 0.5f)).valueChanged;
 	} else {
 
-		changed |= DrawAxisAngle("開始角度", settings.startAxis, settings.startQuaternionAngle);
-		changed |= DrawAxisAngle("終了角度", settings.endAxis, settings.endQuaternionAngle);
+		changed |= DrawAxisAngle("Start Angle", settings.startAxis, settings.startQuaternionAngle);
+		changed |= DrawAxisAngle("End Angle", settings.endAxis, settings.endQuaternionAngle);
 	}
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.angleEasingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useAngleCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useAngleCurve);
 	if (settings.useAngleCurve) {
 
 		CurveEditSetting setting{};
@@ -215,7 +215,7 @@ bool ParticleRotationModuleDrawer::DrawInterpolationSettings(ParticleRotationMod
 				"RotationQuaternionCurve", settings.quaternionCurve, quaternionCurveState_, setting).valueChanged;
 		}
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			if (settings.valueType == ParticleRotationValueType::Euler) {
@@ -225,7 +225,7 @@ bool ParticleRotationModuleDrawer::DrawInterpolationSettings(ParticleRotationMod
 				changed |= DrawCurveGenerator(angleGeneratorState_, settings.angleCurve.channels, targets);
 			} else {
 
-				static const CurveBakeTarget targets[] = { { "角度", { 1u } } };
+				static const CurveBakeTarget targets[] = { { "Angle", { 1u } } };
 				changed |= DrawCurveGenerator(
 					quaternionGeneratorState_, settings.quaternionCurve.channels, targets);
 			}

@@ -47,6 +47,8 @@ namespace {
 
 		std::filesystem::path manifestPath;
 		std::unordered_map<Engine::AssetID, CookedShaderRecord> shaders;
+		std::unordered_map<Engine::AssetID, Engine::MaterialAsset> graphMaterials;
+		std::unordered_map<std::string, Engine::AssetID> graphMaterialPaths;
 		std::unordered_map<Engine::AssetID, Engine::RenderPipelineAsset> pipelines;
 		std::unordered_map<Engine::AssetID, std::shared_ptr<const Engine::DecalGraphProgram>> paintGraphs;
 		bool loaded = false;
@@ -78,6 +80,18 @@ namespace {
 			manifest.value("schemaVersion", 0u) != kShaderCookSchemaVersion ||
 			!manifest.value("cookedOnly", false)) {
 			return false;
+		}
+		if (const auto definitions = manifest.find("graphMaterials"); definitions != manifest.end()) {
+			if (!definitions->is_object()) return false;
+			for (const auto& [guid, source] : definitions->items()) {
+				const auto id = Engine::TryParseAssetGUID32Hex(guid);
+				Engine::MaterialAsset definition;
+				if (!id || !Engine::FromJson(source, definition)) return false;
+				g_runtimeState.graphMaterials.emplace(*id, std::move(definition));
+				if (const auto path = source.find("sourceAssetPath"); path != source.end() && path->is_string()) {
+					g_runtimeState.graphMaterialPaths.emplace(path->get<std::string>(), *id);
+				}
+			}
 		}
 		if (const auto graphs = manifest.find("paintGraphs"); graphs != manifest.end()) {
 			if (!graphs->is_object()) return false;
@@ -150,6 +164,10 @@ bool Engine::ShaderCook::TryGetAssetType(AssetID assetID, AssetType& outType) {
 		outType = AssetType::Shader;
 		return true;
 	}
+	if (g_runtimeState.graphMaterials.contains(assetID)) {
+		outType = AssetType::ShaderGraph;
+		return true;
+	}
 	if (g_runtimeState.pipelines.contains(assetID)) {
 		outType = AssetType::RenderPipeline;
 		return true;
@@ -178,6 +196,25 @@ std::shared_ptr<const Engine::DecalGraphProgram> Engine::ShaderCook::LoadPaintGr
 	if (!LoadRuntimeManifest()) return {};
 	const auto found = g_runtimeState.paintGraphs.find(shaderID);
 	return found != g_runtimeState.paintGraphs.end() ? found->second : nullptr;
+}
+
+Engine::AssetID Engine::ShaderCook::FindGraphMaterial(std::string_view sourcePath) {
+
+	if (!IsCookedProduct()) return {};
+	std::scoped_lock lock(g_runtimeMutex);
+	if (!LoadRuntimeManifest()) return {};
+	const auto found = g_runtimeState.graphMaterialPaths.find(std::string(sourcePath));
+	return found != g_runtimeState.graphMaterialPaths.end() ? found->second : AssetID{};
+}
+
+bool Engine::ShaderCook::LoadGraphMaterial(AssetID graphID, MaterialAsset& outMaterial) {
+
+	std::scoped_lock lock(g_runtimeMutex);
+	if (!LoadRuntimeManifest()) return false;
+	const auto found = g_runtimeState.graphMaterials.find(graphID);
+	if (found == g_runtimeState.graphMaterials.end()) return false;
+	outMaterial = found->second;
+	return true;
 }
 
 bool Engine::ShaderCook::LoadPipelineAsset(AssetID pipelineID,

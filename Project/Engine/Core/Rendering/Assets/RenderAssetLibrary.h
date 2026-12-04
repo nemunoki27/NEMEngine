@@ -47,6 +47,13 @@ namespace Engine {
 		const ShaderAsset* LoadShader(AssetID assetID);
 		const RenderPipelineAsset* LoadPipeline(AssetID assetID);
 		const MaterialAsset* LoadMaterial(AssetID assetID);
+		// 保存済みの定義から編集を始める
+		const MaterialAsset* LoadStoredMaterial(AssetID assetID);
+		const MaterialAsset* LoadImportedMeshMaterial(AssetID model, uint32_t slot);
+		// Shaderのパスと既定値を編集中のマテリアルに解決する
+		bool ApplyMaterialShader(MaterialAsset& asset);
+		bool ChangeMaterialShader(MaterialAsset& asset, AssetID shader);
+		static void ApplyMaterialDefinition(MaterialAsset& asset, const MaterialAsset& definition);
 		const MSDFFontAsset* LoadFont(AssetID assetID);
 		// FontとAtlasの固定した読込世代を取得する
 		std::shared_ptr<const FontSourceSnapshot> LoadFontSource(AssetID assetID);
@@ -59,8 +66,9 @@ namespace Engine {
 		void RegisterDerivedPipeline(RenderPipelineAsset pipeline);
 		// プレビュー用の派生Materialを実行時キャッシュへ登録
 		void RegisterDerivedMaterial(MaterialAsset material);
-		// Variantのローカル値だけをプレビューする
-		void RegisterPreviewMaterialVariant(MaterialAsset variant);
+		// Inspectorの編集値を描画へ一時的に適用する
+		void SetMaterialEditPreview(const void* owner, const MaterialAsset& draft);
+		void ClearMaterialEditPreview(const void* owner, AssetID assetID);
 		// Scriptの共有Asset変更は元ファイルへ保存しない
 		void SetRuntimeMaterial(MaterialAsset material);
 		AssetID InstantiateMaterial(const MaterialAsset& source);
@@ -91,6 +99,11 @@ namespace Engine {
 		const std::shared_ptr<const uint64_t>& GetFontCacheIdentity() const { return fontCacheIdentity_; }
 		// 別Libraryと同じ更新番号でも内容を混同しない
 		const std::shared_ptr<const uint64_t>& GetMaterialRevision() const { return materialRevision_; }
+		std::weak_ptr<const uint8_t> GetMaterialEditLifetime() const { return materialEditLifetime_; }
+		uint64_t GetMaterialPreviewRevision() const { return materialPreviewRevision_; }
+		uint64_t GetMaterialPreviewRevision(AssetID assetID) const;
+		uint64_t GetMaterialPreviewStateRevision(AssetID assetID) const;
+		uint64_t GetMaterialPreviewShadowRevision() const { return materialPreviewShadowRevision_; }
 		uint64_t GetRenderPassesRevision() const { return renderPassesRevision_; }
 		uint64_t GetRenderPassesRevision(AssetID assetID) const;
 		bool HasPreviewRenderPasses(AssetID assetID) const { return renderPassesPreviews_.contains(assetID); }
@@ -103,6 +116,14 @@ namespace Engine {
 		//--------- variables ----------------------------------------------------
 
 		struct CachedShaderGraph;
+		struct MaterialEditPreview {
+			const void* owner;
+			MaterialAsset draft;
+		};
+		struct MaterialPreviewRevisions {
+			uint64_t values = 0;
+			uint64_t state = 0;
+		};
 
 		AssetDatabase* database_ = nullptr;
 		// フォントレイアウトキャッシュの世代判定に使うリビジョン
@@ -117,8 +138,15 @@ namespace Engine {
 		std::unordered_map<AssetID, ShaderAsset> shaderCache_;
 		std::unordered_map<AssetID, RenderPipelineAsset> pipelineCache_;
 		std::unordered_map<AssetID, MaterialAsset> materialCache_;
+		std::unordered_map<AssetID, uint64_t> importedMaterialRevisions_;
 		std::unordered_map<AssetID, std::shared_ptr<CachedShaderGraph>> shaderGraphCache_;
-		std::unordered_map<AssetID, MaterialAsset> materialVariantPreviews_;
+		std::unordered_map<AssetID, MaterialAsset> materialVariantSources_;
+		std::unordered_map<AssetID, MaterialEditPreview> materialEditPreviews_;
+		std::unordered_map<AssetID, MaterialAsset> composedMaterialPreviews_;
+		std::unordered_map<AssetID, MaterialPreviewRevisions> materialPreviewRevisions_;
+		std::shared_ptr<const uint8_t> materialEditLifetime_ = std::make_shared<const uint8_t>(0);
+		uint64_t materialPreviewRevision_ = 0;
+		uint64_t materialPreviewShadowRevision_ = 0;
 		std::unordered_map<AssetID, std::unordered_set<AssetID>> materialVariantChildren_;
 		std::unordered_set<AssetID> loadingMaterials_;
 		std::unordered_map<AssetID, std::shared_ptr<const FontSourceSnapshot>> fontCache_;
@@ -142,5 +170,7 @@ namespace Engine {
 		void ResolveRuntimeReferences(MaterialAsset& asset);
 		void InvalidateMaterialVariants(AssetID parent);
 		void ForgetMaterialParent(AssetID id);
+		// 対象と継承先のプレビューだけを更新する
+		void InvalidateComposedMaterialPreviews(AssetID assetID, bool stateChanged, bool shadowChanged = false);
 	};
 } // namespace Engine

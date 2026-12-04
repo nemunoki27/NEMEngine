@@ -91,15 +91,15 @@ namespace Engine {
 
 	void PreDispatchSceneMeshSkinning(GraphicsCore& graphicsCore,
 		const SceneExecutionContext& context, const RenderSceneBatch& renderBatch,
-		RenderBackendRegistry& backendRegistry, RenderAssetLibrary& assetLibrary,
-		PipelineStateCache& pipelineCache, MaterialResolver& materialResolver) {
+		RenderBackendRegistry& backendRegistry, const MeshRenderBackend& meshBackend, RenderAssetLibrary& assetLibrary,
+		PipelineStateCache& pipelineCache, MaterialResolver& materialResolver, RenderPassPhaseBuckets& sceneBuckets) {
 
 		if (!context.sceneInstance) {
 			return;
 		}
 
 		// BLAS構築対象と同じシーン内メッシュを収集し、GameViewにPerspectiveカメラがない場合も先に頂点を更新する
-		RenderPassPhaseBuckets sceneBuckets{};
+		sceneBuckets.Clear();
 		const UUID sceneInstanceID = context.sceneInstance->instanceID;
 		for (const RenderItem& item : renderBatch.GetItems()) {
 
@@ -109,7 +109,9 @@ namespace Engine {
 			if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
 				continue;
 			}
-			sceneBuckets.Get(item.renderPhase).items.emplace_back(&item);
+			const auto* payload = renderBatch.GetPayload<MeshRenderPayload>(item);
+			const auto* mesh = payload ? meshBackend.FindMeshResource(payload->mesh) : nullptr;
+			if (mesh && mesh->isSkinned) sceneBuckets.Get(item.renderPhase).items.emplace_back(&item);
 		}
 
 		PreDispatchVisibleMeshSkinning(graphicsCore, context, renderBatch,
@@ -145,7 +147,7 @@ namespace Engine {
 			// 有効なメッシュアセットがあればリストに加える
 			const MeshRenderPayload* payload = renderBatch.GetPayload<MeshRenderPayload>(item);
 			if (payload && payload->mesh) {
-				outMeshAssets.insert(payload->mesh);
+				outMeshAssets.insert(payload->requestedProceduralMesh ? payload->requestedProceduralMesh : payload->mesh);
 			}
 		}
 	}

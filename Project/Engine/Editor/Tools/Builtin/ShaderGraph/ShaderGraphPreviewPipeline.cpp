@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/HashUtility.h>
@@ -24,11 +25,11 @@ std::unique_ptr<Engine::ShaderGraphPreviewPipeline> Engine::ShaderGraphPreviewPi
 				if (!error.empty()) {
 					error += '\n';
 				}
-				error += diagnostic.message;
+				error += FormatEditorDiagnostic(diagnostic.message);
 			}
 		}
 		if (error.empty()) {
-			error = "プレビュー用Shaderを生成できませんでした";
+			error = "Could not generate the preview shader.";
 		}
 		return nullptr;
 	}
@@ -37,7 +38,7 @@ std::unique_ptr<Engine::ShaderGraphPreviewPipeline> Engine::ShaderGraphPreviewPi
 	const std::filesystem::path path = RuntimePaths::GetLibraryPath(
 		Algorithm::PathFromUTF8(std::format("ShaderGraph/NodePreviews/{:016x}.PS.hlsl", sourceHash)));
 	if (!StorageFileUtility::WriteBytes(path, output.pixelHLSL)) {
-		error = "プレビュー用Shaderを保存できませんでした: " + Algorithm::PathToUTF8(path);
+		error = "Could not save the preview shader: " + Algorithm::PathToUTF8(path);
 		return nullptr;
 	}
 
@@ -69,7 +70,7 @@ std::unique_ptr<Engine::ShaderGraphPreviewPipeline> Engine::ShaderGraphPreviewPi
 	result->pipeline = PipelineStateBuilder::CreateGraphics(graphicsCore.GetDXObject().GetResourceRetirement(),
 		graphicsCore.GetDXObject().GetDevice(), graphicsCore.GetDXObject().GetDxShaderCompiler(), desc, &metadata);
 	if (!result->pipeline) {
-		error = "プレビュー用Shaderのコンパイルに失敗しました: " + Algorithm::PathToUTF8(path);
+		error = "Could not compile the preview shader: " + Algorithm::PathToUTF8(path);
 		return nullptr;
 	}
 	result->layout.Build(result->pipeline->GetGraphicsReflection());

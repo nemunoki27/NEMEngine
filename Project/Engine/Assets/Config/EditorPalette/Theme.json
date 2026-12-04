@@ -1,7 +1,7 @@
 {
   "ImGui.Text": {
-    "label": "文字",
-    "group": "基本UI・文字と操作表示",
+    "label": "Text",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.49019608,
       0.49019608,
@@ -10,8 +10,8 @@
     ]
   },
   "ImGui.TextDisabled": {
-    "label": "無効な文字",
-    "group": "基本UI・文字と操作表示",
+    "label": "Disabled Text",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.30588235,
       0.30588235,
@@ -20,8 +20,8 @@
     ]
   },
   "ImGui.WindowBg": {
-    "label": "ウィンドウ背景",
-    "group": "基本UI・背景と枠",
+    "label": "Window Background",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0,
       0,
@@ -30,8 +30,8 @@
     ]
   },
   "ImGui.ChildBg": {
-    "label": "子ウィンドウ背景",
-    "group": "基本UI・背景と枠",
+    "label": "Child Background",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0,
       0,
@@ -40,8 +40,8 @@
     ]
   },
   "ImGui.PopupBg": {
-    "label": "ポップアップ背景",
-    "group": "基本UI・背景と枠",
+    "label": "Popup Background",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0.00784314,
       0.00784314,
@@ -50,8 +50,8 @@
     ]
   },
   "ImGui.Border": {
-    "label": "枠線",
-    "group": "基本UI・背景と枠",
+    "label": "Border",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0.10980392,
       0.10980392,
@@ -60,8 +60,8 @@
     ]
   },
   "ImGui.BorderShadow": {
-    "label": "枠線の影",
-    "group": "基本UI・背景と枠",
+    "label": "Border Shadow",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0,
       0,
@@ -70,8 +70,8 @@
     ]
   },
   "ImGui.FrameBg": {
-    "label": "入力欄",
-    "group": "基本UI・入力とスクロール",
+    "label": "Input Background",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.01960784,
       0.01960784,
@@ -80,8 +80,8 @@
     ]
   },
   "ImGui.FrameBgHovered": {
-    "label": "入力欄・ホバー",
-    "group": "基本UI・入力とスクロール",
+    "label": "Input Background (Hover)",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.03921569,
       0.03921569,
@@ -90,8 +90,8 @@
     ]
   },
   "ImGui.FrameBgActive": {
-    "label": "入力欄・操作中",
-    "group": "基本UI・入力とスクロール",
+    "label": "Input Background (Active)",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0,
       0.05098039,
@@ -100,8 +100,8 @@
     ]
   },
   "ImGui.TitleBg": {
-    "label": "タイトルバー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Title Background",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -110,8 +110,8 @@
     ]
   },
   "ImGui.TitleBgActive": {
-    "label": "アクティブなタイトルバー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Title Background Active",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.00784314,
       0.00784314,
@@ -120,8 +120,8 @@
     ]
   },
   "ImGui.TitleBgCollapsed": {
-    "label": "折り畳んだタイトルバー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Title Background Collapsed",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -130,8 +130,8 @@
     ]
   },
   "ImGui.MenuBarBg": {
-    "label": "メニューバー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Menu Bar Background",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.01568627,
       0.01568627,
@@ -140,8 +140,8 @@
     ]
   },
   "ImGui.ScrollbarBg": {
-    "label": "スクロールバー背景",
-    "group": "基本UI・入力とスクロール",
+    "label": "Scrollbar Background",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0,
       0,
@@ -150,8 +150,8 @@
     ]
   },
   "ImGui.ScrollbarGrab": {
-    "label": "スクロールつまみ",
-    "group": "基本UI・入力とスクロール",
+    "label": "Scrollbar Grab",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.04705882,
       0.04705882,
@@ -160,8 +160,8 @@
     ]
   },
   "ImGui.ScrollbarGrabHovered": {
-    "label": "スクロールつまみ・ホバー",
-    "group": "基本UI・入力とスクロール",
+    "label": "Scrollbar Grab Hovered",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.07843137,
       0.07843137,
@@ -170,8 +170,8 @@
     ]
   },
   "ImGui.ScrollbarGrabActive": {
-    "label": "スクロールつまみ・操作中",
-    "group": "基本UI・入力とスクロール",
+    "label": "Scrollbar Grab Active",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.1254902,
       0.1254902,
@@ -180,8 +180,8 @@
     ]
   },
   "ImGui.CheckMark": {
-    "label": "チェックマーク",
-    "group": "基本UI・入力とスクロール",
+    "label": "Check Mark",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0,
       0.15686275,
@@ -190,8 +190,8 @@
     ]
   },
   "ImGui.CheckboxSelectedBg": {
-    "label": "チェック時の背景",
-    "group": "基本UI・入力とスクロール",
+    "label": "Checked Background",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.02745098,
       0.02745098,
@@ -200,8 +200,8 @@
     ]
   },
   "ImGui.SliderGrab": {
-    "label": "スライダーつまみ",
-    "group": "基本UI・入力とスクロール",
+    "label": "Slider Grab",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.47058824,
       0.47058824,
@@ -210,8 +210,8 @@
     ]
   },
   "ImGui.SliderGrabActive": {
-    "label": "スライダーつまみ・操作中",
-    "group": "基本UI・入力とスクロール",
+    "label": "Slider Grab Active",
+    "group": "Core UI - Inputs and Scrolling",
     "value": [
       0.10196078,
       0.32156863,
@@ -220,8 +220,8 @@
     ]
   },
   "ImGui.Button": {
-    "label": "ボタン",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Button",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0.02352941,
       0.02352941,
@@ -230,8 +230,8 @@
     ]
   },
   "ImGui.ButtonHovered": {
-    "label": "ボタン・ホバー",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Button Hovered",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0,
       0.05098039,
@@ -240,8 +240,8 @@
     ]
   },
   "ImGui.ButtonActive": {
-    "label": "ボタン・押下",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Button Active",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0,
       0.02745098,
@@ -250,8 +250,8 @@
     ]
   },
   "ImGui.Header": {
-    "label": "見出し",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Header",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0.05098039,
       0.05098039,
@@ -260,8 +260,8 @@
     ]
   },
   "ImGui.HeaderHovered": {
-    "label": "見出し・ホバー",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Header Hovered",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0,
       0.05098039,
@@ -270,8 +270,8 @@
     ]
   },
   "ImGui.HeaderActive": {
-    "label": "見出し・選択",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Header Active",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0,
       0.02745098,
@@ -280,8 +280,8 @@
     ]
   },
   "ImGui.Separator": {
-    "label": "区切り線",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Separator",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0.10980392,
       0.10980392,
@@ -290,8 +290,8 @@
     ]
   },
   "ImGui.SeparatorHovered": {
-    "label": "区切り線・ホバー",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Separator Hovered",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0.07058824,
       0.24313725,
@@ -300,8 +300,8 @@
     ]
   },
   "ImGui.SeparatorActive": {
-    "label": "区切り線・操作中",
-    "group": "基本UI・ボタンと見出し",
+    "label": "Separator Active",
+    "group": "Core UI - Buttons and Headers",
     "value": [
       0.10196078,
       0.32156863,
@@ -310,8 +310,8 @@
     ]
   },
   "ImGui.ResizeGrip": {
-    "label": "サイズ変更グリップ",
-    "group": "基本UI・背景と枠",
+    "label": "Resize Grip",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0.04705882,
       0.17647059,
@@ -320,8 +320,8 @@
     ]
   },
   "ImGui.ResizeGripHovered": {
-    "label": "サイズ変更・ホバー",
-    "group": "基本UI・背景と枠",
+    "label": "Resize Grip Hovered",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0.07058824,
       0.24313725,
@@ -330,8 +330,8 @@
     ]
   },
   "ImGui.ResizeGripActive": {
-    "label": "サイズ変更・操作中",
-    "group": "基本UI・背景と枠",
+    "label": "Resize Grip Active",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0,
       0.02745098,
@@ -340,8 +340,8 @@
     ]
   },
   "ImGui.InputTextCursor": {
-    "label": "文字入力カーソル",
-    "group": "基本UI・文字と操作表示",
+    "label": "Input Text Cursor",
+    "group": "Core UI - Text and Controls",
     "value": [
       1,
       1,
@@ -350,8 +350,8 @@
     ]
   },
   "ImGui.TabHovered": {
-    "label": "タブ・ホバー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab Hovered",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.01568627,
       0.01568627,
@@ -360,8 +360,8 @@
     ]
   },
   "ImGui.Tab": {
-    "label": "タブ",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -370,8 +370,8 @@
     ]
   },
   "ImGui.TabSelected": {
-    "label": "選択タブ",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab Selected",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.00784314,
       0.00784314,
@@ -380,8 +380,8 @@
     ]
   },
   "ImGui.TabSelectedOverline": {
-    "label": "選択タブ上線",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab Selected Overline",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -390,8 +390,8 @@
     ]
   },
   "ImGui.TabDimmed": {
-    "label": "非アクティブタブ",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab Dimmed",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -400,8 +400,8 @@
     ]
   },
   "ImGui.TabDimmedSelected": {
-    "label": "非アクティブの選択タブ",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Tab Dimmed Selected",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.00784314,
       0.00784314,
@@ -410,8 +410,8 @@
     ]
   },
   "ImGui.TabDimmedSelectedOverline": {
-    "label": "非アクティブの選択タブ上線",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Inactive Selected Tab Overline",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -420,8 +420,8 @@
     ]
   },
   "ImGui.DockingPreview": {
-    "label": "ドッキング先プレビュー",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Docking Preview",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0.04705882,
       0.17647059,
@@ -430,8 +430,8 @@
     ]
   },
   "ImGui.DockingEmptyBg": {
-    "label": "空のドッキング領域",
-    "group": "基本UI・タイトル・タブ",
+    "label": "Empty Dock Background",
+    "group": "Core UI - Titles and Tabs",
     "value": [
       0,
       0,
@@ -440,8 +440,8 @@
     ]
   },
   "ImGui.PlotLines": {
-    "label": "折れ線",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Plot Lines",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.50980392,
       0.50980392,
@@ -450,8 +450,8 @@
     ]
   },
   "ImGui.PlotLinesHovered": {
-    "label": "折れ線・ホバー",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Plot Lines Hovered",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.10196078,
       0.32156863,
@@ -460,8 +460,8 @@
     ]
   },
   "ImGui.PlotHistogram": {
-    "label": "ヒストグラム",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Plot Histogram",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.50980392,
       0.50980392,
@@ -470,8 +470,8 @@
     ]
   },
   "ImGui.PlotHistogramHovered": {
-    "label": "ヒストグラム・ホバー",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Plot Histogram Hovered",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.10196078,
       0.32156863,
@@ -480,8 +480,8 @@
     ]
   },
   "ImGui.TableHeaderBg": {
-    "label": "表の見出し",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Table Header Background",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.00784314,
       0.00784314,
@@ -490,8 +490,8 @@
     ]
   },
   "ImGui.TableBorderStrong": {
-    "label": "表の外枠",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Table Border Strong",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.12156863,
       0.12156863,
@@ -500,8 +500,8 @@
     ]
   },
   "ImGui.TableBorderLight": {
-    "label": "表の内枠",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Table Border Light",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.12156863,
       0.12156863,
@@ -510,8 +510,8 @@
     ]
   },
   "ImGui.TableRowBg": {
-    "label": "表の行",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Table Row Background",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0,
       0,
@@ -520,8 +520,8 @@
     ]
   },
   "ImGui.TableRowBgAlt": {
-    "label": "表の交互色",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Alternate Table Row Background",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.01568627,
       0.01568627,
@@ -530,8 +530,8 @@
     ]
   },
   "ImGui.TextLink": {
-    "label": "リンク文字",
-    "group": "基本UI・文字と操作表示",
+    "label": "Text Link",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.26,
       0.59,
@@ -540,8 +540,8 @@
     ]
   },
   "ImGui.TextSelectedBg": {
-    "label": "選択文字の背景",
-    "group": "基本UI・文字と操作表示",
+    "label": "Text Selected Background",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.04705882,
       0.17647059,
@@ -550,8 +550,8 @@
     ]
   },
   "ImGui.TreeLines": {
-    "label": "ツリーの線",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Tree Lines",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0.43,
       0.43,
@@ -560,8 +560,8 @@
     ]
   },
   "ImGui.DragDropTarget": {
-    "label": "ドロップ先",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Drag Drop Target",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0,
       0.05882353,
@@ -570,8 +570,8 @@
     ]
   },
   "ImGui.DragDropTargetBg": {
-    "label": "ドロップ先背景",
-    "group": "基本UI・表・グラフ・項目",
+    "label": "Drag Drop Target Background",
+    "group": "Core UI - Tables, Plots, and Items",
     "value": [
       0,
       0,
@@ -580,8 +580,8 @@
     ]
   },
   "ImGui.UnsavedMarker": {
-    "label": "未保存マーク",
-    "group": "基本UI・文字と操作表示",
+    "label": "Unsaved Marker",
+    "group": "Core UI - Text and Controls",
     "value": [
       1,
       1,
@@ -590,8 +590,8 @@
     ]
   },
   "ImGui.NavCursor": {
-    "label": "キーボード選択枠",
-    "group": "基本UI・文字と操作表示",
+    "label": "Keyboard Selection Outline",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.10196078,
       0.32156863,
@@ -600,8 +600,8 @@
     ]
   },
   "ImGui.NavWindowingHighlight": {
-    "label": "ウィンドウ切替の強調",
-    "group": "基本UI・文字と操作表示",
+    "label": "Window Switch Highlight",
+    "group": "Core UI - Text and Controls",
     "value": [
       0.07058824,
       0.24313725,
@@ -610,8 +610,8 @@
     ]
   },
   "ImGui.NavWindowingDimBg": {
-    "label": "ウィンドウ切替の背景",
-    "group": "基本UI・文字と操作表示",
+    "label": "Window Switch Background",
+    "group": "Core UI - Text and Controls",
     "value": [
       0,
       0,
@@ -620,8 +620,8 @@
     ]
   },
   "ImGui.ModalWindowDimBg": {
-    "label": "モーダルの背面",
-    "group": "基本UI・背景と枠",
+    "label": "Modal Backdrop",
+    "group": "Core UI - Backgrounds and Borders",
     "value": [
       0,
       0,
@@ -630,155 +630,155 @@
     ]
   },
   "Style.WindowRounding": {
-    "label": "ウィンドウの角丸",
-    "group": "寸法・表示",
+    "label": "Window Corner Radius",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.PlatformWindowRounding": {
-    "label": "マルチウィンドウ時の角丸",
-    "group": "寸法・表示",
+    "label": "Detached Window Corner Radius",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.ChildRounding": {
-    "label": "子ウィンドウの角丸",
-    "group": "寸法・表示",
+    "label": "Child Corner Radius",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.FrameRounding": {
-    "label": "入力欄の角丸",
-    "group": "寸法・表示",
+    "label": "Frame Corner Radius",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.FramePaddingX": {
-    "label": "入力欄の左右余白",
-    "group": "寸法・表示",
+    "label": "Input Horizontal Padding",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.FramePaddingY": {
-    "label": "入力欄の上下余白",
-    "group": "寸法・表示",
+    "label": "Input Vertical Padding",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.ScrollbarRounding": {
-    "label": "スクロールバーの角丸",
-    "group": "寸法・表示",
+    "label": "Scrollbar Corner Radius",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.GrabRounding": {
-    "label": "つまみの角丸",
-    "group": "寸法・表示",
+    "label": "Grab Corner Radius",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.TabRounding": {
-    "label": "タブの角丸",
-    "group": "寸法・表示",
+    "label": "Tab Corner Radius",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.TabBorderSize": {
-    "label": "タブの枠線幅",
-    "group": "寸法・表示",
+    "label": "Tab Border Size",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.TabBarBorderSize": {
-    "label": "タブ列の枠線幅",
-    "group": "寸法・表示",
+    "label": "Tab Bar Border Size",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.TabBarOverlineSize": {
-    "label": "選択タブの上線幅",
-    "group": "寸法・表示",
+    "label": "Tab Bar Overline Size",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.TabCloseButtonMinWidthSelected": {
-    "label": "選択タブの閉じるボタン表示幅",
-    "group": "寸法・表示",
+    "label": "Selected Tab Close Button Minimum Width",
+    "group": "Dimensions and Display",
     "value": -1,
     "min": -1,
     "max": 2000
   },
   "Style.TabCloseButtonMinWidthUnselected": {
-    "label": "未選択タブの閉じるボタン表示幅",
-    "group": "寸法・表示",
+    "label": "Unselected Tab Close Button Minimum Width",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": -1,
     "max": 2000
   },
   "Style.WindowTitleAlignX": {
-    "label": "タイトルの水平位置",
-    "group": "寸法・表示",
+    "label": "Window Title Horizontal Alignment",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 1
   },
   "Style.WindowTitleAlignY": {
-    "label": "タイトルの垂直位置",
-    "group": "寸法・表示",
+    "label": "Window Title Vertical Alignment",
+    "group": "Dimensions and Display",
     "value": 0.5,
     "min": 0,
     "max": 1
   },
   "Style.WindowMenuButtonPosition": {
-    "label": "ウィンドウメニューボタンの位置",
-    "group": "寸法・表示",
+    "label": "Window Menu Button Position",
+    "group": "Dimensions and Display",
     "value": -1,
     "min": -1,
     "max": 1
   },
   "Style.DockingNodeHasCloseButton": {
-    "label": "ドッキング領域に閉じるボタンを表示",
-    "group": "寸法・表示",
+    "label": "Dock Close Button",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 1
   },
   "Style.WindowBorderSize": {
-    "label": "ウィンドウの枠線幅",
-    "group": "寸法・表示",
+    "label": "Window Border Size",
+    "group": "Dimensions and Display",
     "value": 1,
     "min": 0,
     "max": 64
   },
   "Style.FrameBorderSize": {
-    "label": "入力欄の枠線幅",
-    "group": "寸法・表示",
+    "label": "Frame Border Size",
+    "group": "Dimensions and Display",
     "value": 0,
     "min": 0,
     "max": 64
   },
   "Style.DockingSeparatorSize": {
-    "label": "ドッキング境界の幅",
-    "group": "寸法・表示",
+    "label": "Docking Separator Size",
+    "group": "Dimensions and Display",
     "value": 2,
     "min": 0,
     "max": 64
   },
   "Style.PlatformBackgroundAlpha": {
-    "label": "マルチウィンドウ時の背景不透明度",
-    "group": "寸法・表示",
+    "label": "Detached Window Background Opacity",
+    "group": "Dimensions and Display",
     "value": 1,
     "min": 0,
     "max": 1

@@ -121,7 +121,8 @@ bool NEMTests::TestBeamRendererManaged() {
 			world.AddComponent<Engine::CollisionComponent>(wall);
 			world.GetComponent<Engine::CollisionComponent>(wall).shape.offset = {4, 0, 0};
 		}, [](Engine::AssetDatabase& database) {
-			return database.ImportOrGet("engine://Rendering/Builtin/Particle/Beam/defaultBeam.material.json", Engine::AssetType::Material) == Engine::BuiltinAssets::Materials::DefaultBeam &&
+			return static_cast<bool>(database.ImportOrGet("engine://Rendering/Builtin/Particle/Beam/defaultBeam.surface.shader.json", Engine::AssetType::Shader)) &&
+				database.ImportOrGet("engine://Rendering/Builtin/Particle/Beam/defaultBeam.material.json", Engine::AssetType::Material) == Engine::BuiltinAssets::Materials::DefaultBeam &&
 				database.ImportOrGet("engine://Textures/Lighting/LTC/ltcMatrix.dds", Engine::AssetType::Texture) == Engine::BuiltinAssets::Textures::RectLTCMatrix;
 		});
 }

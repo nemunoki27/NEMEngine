@@ -42,8 +42,15 @@ namespace Engine {
 	// 精度を指定してfloatを文字列へ変換する
 	std::string FormatFloat(float value, uint32_t precision);
 
-	// 値と独立したIDで全文表示とクリックコピーを行う
-	void DrawCopyableValue(const char* id, const std::string& value, float width);
+	enum class CopyableValueStyle {
+		Text,
+		Button,
+	};
+
+	// 値と独立したIDで表示し、ボタン形式では左クリックでもコピーする
+	void DrawCopyableValue(const char* id, const std::string& value, float width,
+		CopyableValueStyle style = CopyableValueStyle::Text);
+	bool DrawCollapsingHeader(const char* label, bool startOpen, const char* icon = nullptr, float iconScale = 1.0f);
 	// レイアウトを変更せず画像上に透明な操作領域を登録する
 	bool DrawOverlayButton(const char* id, const ImVec2& position, const ImVec2& size);
 
@@ -52,7 +59,7 @@ namespace Engine {
 		const float* values, uint32_t count, uint32_t precision);
 	// プロパティ行に軸ラベル付きのドラッグ編集フィールド群を描画する
 	ValueEditResult DrawDragFields(const char* label, const std::array<char, 4>& axes,
-		float* values, uint32_t count, const FloatEditSetting& setting);
+		float* values, uint32_t count, const FloatEditSetting& setting, PropertyRowButton* button = nullptr);
 
 	// アセット参照UIで使う共有ヘルパー
 	std::string MakeAssetDisplayNameFromPath(const std::string& assetPath);

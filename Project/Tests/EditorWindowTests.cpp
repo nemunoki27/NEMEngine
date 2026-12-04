@@ -7,6 +7,7 @@
 #include <Engine/Editor/UI/ImGui/EditorWindowPresentation.h>
 #include <Engine/Editor/UI/ImGui/EditorPalette.h>
 #include <Engine/Editor/Utility/EditorSourceNavigation.h>
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Editor/UI/ImGui/ImGuiAppearance.h>
@@ -124,6 +125,10 @@ namespace {
 
 		using namespace Engine;
 		EditorLayoutSnapshot layout;
+		if (ImHashStr("Create Asset###アセットの作成") != ImHashStr("アセットの作成") ||
+			FormatEditorDiagnostic("グラフのIDが無効です") != "The graph ID is invalid." ||
+			FormatEditorDiagnostic("参照先のTextureが見つかりません: 木の葉.png") != "Referenced texture not found: 木の葉.png" ||
+			FormatEditorDiagnostic("外部ツールの出力") != "外部ツールの出力") return false;
 		layout.layoutID = "tool.layout";
 		layout.displayName = "ツール編集用";
 		layout.imguiIniData = "[Window][Tool]\nPos=2100,100\nSize=600,450\nCollapsed=0\nDockId=0x1111,0\n";

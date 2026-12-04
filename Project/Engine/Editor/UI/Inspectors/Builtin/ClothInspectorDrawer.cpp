@@ -30,25 +30,25 @@ void ClothInspectorDrawer::DrawFields(const EditorPanelContext& context, ECSWorl
 	const auto* renderer = FindClothShape(world, entity);
 	if (!renderer) {
 		ImGui::PushStyleColor(ImGuiCol_Text, Engine::EditorPalette::Get("Panels.warning"));
-		MyGUI::Text("Mesh FilterとMesh RendererでPlaneを設定してください");
+		MyGUI::Text("Set a Plane in Mesh Filter and add a Mesh Renderer.");
 		ImGui::PopStyleColor();
 		return;
 	}
 	auto& s = settings_;
 	const auto field = [&](ValueEditResult edit) { PushEditResult(edit, active); };
-	field(MyGUI::CheckboxField("有効", s.enabled));
-	ImGui::SeparatorText("プレビュー");
-	field(MyGUI::CheckboxField("編集中に再生", s.playInEditMode));
+	field(MyGUI::CheckboxField("Enabled", s.enabled));
+	ImGui::SeparatorText("Preview");
+	field(MyGUI::CheckboxField("Play in Edit Mode", s.playInEditMode));
 
-	ImGui::SeparatorText("固定位置");
-	field(MyGUI::EnumCombo("固定方式", s.pinMode));
-	field(MyGUI::EnumCombo("固定辺", s.edge));
+	ImGui::SeparatorText("Pin Position");
+	field(MyGUI::EnumCombo("Pin Mode", s.pinMode));
+	field(MyGUI::EnumCombo("Pinned Edge", s.edge));
 	if (s.pinMode == ClothPinMode::Fasteners) {
-		field(MyGUI::DragInt("留め具の数", s.fasteners, {.minValue = 2, .maxValue = kMaxPrimitiveDivide + 1}));
+		field(MyGUI::DragInt("Pin Count", s.fasteners, {.minValue = 2, .maxValue = kMaxPrimitiveDivide + 1}));
 	}
-	field(MyGUI::DragFloat("ひだの深さ", s.foldDepth, {.dragSpeed = 0.001f, .minValue = 0.0f}));
+	field(MyGUI::DragFloat("Fold Depth", s.foldDepth, {.dragSpeed = 0.001f, .minValue = 0.0f}));
 
-	ImGui::SeparatorText("布の物性");
+	ImGui::SeparatorText("Cloth Properties");
 	// 柔らかさを百万倍して小さな値もプロパティ行で調整できるようにする
 	const auto compliance = [&](const char* label, float& value) {
 		float scaled = value * 1.0e6f;
@@ -56,25 +56,25 @@ void ClothInspectorDrawer::DrawFields(const EditorPanelContext& context, ECSWorl
 		if (edit.valueChanged) value = scaled * 1.0e-6f;
 		field(edit);
 	};
-	compliance("伸びやすさ", s.stretchCompliance);
-	compliance("ずれやすさ", s.shearCompliance);
-	compliance("曲がりやすさ", s.bendCompliance);
-	field(MyGUI::DragFloat("減衰", s.damping, {.minValue = 0.0f}));
-	field(MyGUI::DragFloat("重力倍率", s.gravityScale));
+	compliance("Stretch Compliance", s.stretchCompliance);
+	compliance("Shear Compliance", s.shearCompliance);
+	compliance("Bend Compliance", s.bendCompliance);
+	field(MyGUI::DragFloat("Falloff", s.damping, {.minValue = 0.0f}));
+	field(MyGUI::DragFloat("Gravity Scale", s.gravityScale));
 
-	ImGui::SeparatorText("風");
-	field(MyGUI::CheckboxField("風を有効", s.windEnabled));
-	field(MyGUI::CheckboxField("周囲の風の影響を受ける", s.receiveSceneWind));
-	if (s.receiveSceneWind) field(DrawInspectorMask(context, "風の衝突レイヤー", s.windCollisionMask, InspectorMaskDomain::Collision));
+	ImGui::SeparatorText("Wind");
+	field(MyGUI::CheckboxField("Enable Wind", s.windEnabled));
+	field(MyGUI::CheckboxField("Receive Scene Wind", s.receiveSceneWind));
+	if (s.receiveSceneWind) field(DrawInspectorMask(context, "Wind Collision Layers", s.windCollisionMask, InspectorMaskDomain::Collision));
 	ImGui::BeginDisabled(!s.windEnabled);
-	field(MyGUI::DragVector3("風向き", s.windDirection));
-	field(MyGUI::DragFloat("風の強さ", s.windStrength, {.minValue = 0.0f}));
-	field(MyGUI::DragFloat("突風の強さ", s.gustStrength, {.minValue = 0.0f}));
-	field(MyGUI::DragFloat("突風の速さ", s.gustFrequency, {.minValue = 0.0f}));
+	field(MyGUI::DragVector3("Wind Direction", s.windDirection));
+	field(MyGUI::DragFloat("Wind Strength", s.windStrength, {.minValue = 0.0f}));
+	field(MyGUI::DragFloat("Gust Strength", s.gustStrength, {.minValue = 0.0f}));
+	field(MyGUI::DragFloat("Gust Speed", s.gustFrequency, {.minValue = 0.0f}));
 
 	ImGui::EndDisabled();
 
-	ImGui::SeparatorText("衝突");
-	field(DrawInspectorMask(context, "衝突レイヤー", s.collisionMask, InspectorMaskDomain::Collision));
-	field(MyGUI::DragFloat("厚さ", s.thickness, {.dragSpeed = 0.001f, .minValue = 0.0f}));
+	ImGui::SeparatorText("Collision");
+	field(DrawInspectorMask(context, "Collision Layers", s.collisionMask, InspectorMaskDomain::Collision));
+	field(MyGUI::DragFloat("Thickness", s.thickness, {.dragSpeed = 0.001f, .minValue = 0.0f}));
 }

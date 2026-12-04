@@ -16,15 +16,15 @@ void Engine::HexTilingInspectorDrawer::DrawFields([[maybe_unused]] const EditorP
 	ECSWorld& world, const Entity& entity, bool& anyItemActive) {
 
 	auto& draft = GetDraft();
-	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("タイルサイズ", draft.tileSize, {.dragSpeed = 0.01f, .minValue = 0.001f, .maxValue = 100000.0f}); });
-	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("ランダム回転角", draft.randomRotation, {.dragSpeed = 0.5f, .minValue = 0.0f, .maxValue = 180.0f}); });
-	DrawField(anyItemActive, [&] { return MyGUI::DragInt("シード", draft.seed); });
+	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("Tile Size", draft.tileSize, {.dragSpeed = 0.01f, .minValue = 0.001f, .maxValue = 100000.0f}); });
+	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("Random Rotation Angle", draft.randomRotation, {.dragSpeed = 0.5f, .minValue = 0.0f, .maxValue = 180.0f}); });
+	DrawField(anyItemActive, [&] { return MyGUI::DragInt("Seed", draft.seed); });
 
 	const auto subMeshes = GetMeshSubMeshes(world, entity);
-	if (subMeshes.empty() || !MyGUI::CollapsingHeader("適用するサブメッシュ")) return;
+	if (subMeshes.empty() || !MyGUI::CollapsingHeader("Affected Submeshes")) return;
 	for (uint32_t index = 0; index < subMeshes.size(); ++index) {
 		const auto& subMesh = subMeshes[index];
-		const auto label = subMesh.name.empty() ? std::format("サブメッシュ {}", index) : subMesh.name;
+		const auto label = subMesh.name.empty() ? std::format("Submesh {}", index) : subMesh.name;
 		ImGui::PushID(static_cast<int>(index));
 		DrawField(anyItemActive, [&] {
 			bool enabled = IsHexTilingSubMeshEnabled(draft, subMesh, index);

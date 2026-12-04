@@ -20,24 +20,24 @@ void Engine::Rigidbody2DInspectorDrawer::DrawFields([[maybe_unused]] const Edito
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("種別", draft.bodyType);
+			return InspectorDrawerCommon::DrawEnumComboField("Type", draft.bodyType);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("衝突検出", draft.collisionDetection);
+			return InspectorDrawerCommon::DrawEnumComboField("Collision Detection", draft.collisionDetection);
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("質量", draft.mass,
+			return MyGUI::DragFloat("Mass", draft.mass,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("重力を使う", draft.useGravity);
+			return InspectorDrawerCommon::DrawCheckboxField("Use Gravity", draft.useGravity);
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("重力倍率", draft.gravityScale,
+			return MyGUI::DragFloat("Gravity Scale", draft.gravityScale,
 				{ .dragSpeed = 0.01f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("速度減衰", draft.linearDamping,
+			return MyGUI::DragFloat("Linear Damping", draft.linearDamping,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f });
 			});
 		DrawField(anyItemActive, [&]() {
@@ -49,11 +49,11 @@ void Engine::Rigidbody2DInspectorDrawer::DrawFields([[maybe_unused]] const Edito
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("角速度減衰", draft.angularDamping,
+			return MyGUI::DragFloat("Angular Damping", draft.angularDamping,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragVector2("初速度", draft.linearVelocity,
+			return MyGUI::DragVector2("Initial Velocity", draft.linearVelocity,
 				{ .dragSpeed = 0.01f });
 			});
 	}
@@ -63,13 +63,13 @@ void Engine::Rigidbody2DInspectorDrawer::DrawFields([[maybe_unused]] const Edito
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("X位置を固定", draft.freezePositionX);
+			return InspectorDrawerCommon::DrawCheckboxField("Freeze Position X", draft.freezePositionX);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("Y位置を固定", draft.freezePositionY);
+			return InspectorDrawerCommon::DrawCheckboxField("Freeze Position Y", draft.freezePositionY);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("回転を固定", draft.freezeRotation);
+			return InspectorDrawerCommon::DrawCheckboxField("Freeze Rotation", draft.freezeRotation);
 			});
 		DrawField(anyItemActive, [&]() {
 			return InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::AllowTopple), draft.allowTopple);

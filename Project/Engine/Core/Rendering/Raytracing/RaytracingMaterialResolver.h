@@ -46,6 +46,7 @@ namespace Engine {
 		void ResetPending(bool prepareTextures);
 		// 公開したSceneで使用しないTextureの所有を解除する
 		void CommitTextures();
+		bool AreTextureBindingsCurrent(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase) const;
 
 		//--------- accessor -----------------------------------------------------
 
@@ -74,6 +75,7 @@ namespace Engine {
 		std::unordered_map<AssetID, CachedTextureDescriptor> normalTextureDescriptorIndexCache_{};
 		// 読込中は次のFrameでもMaterial値を再解決
 		bool hasPendingTextureDescriptors_ = false;
+		bool hasFailedTextureDescriptors_ = false;
 		bool prepareTextures_ = false;
 	};
 }

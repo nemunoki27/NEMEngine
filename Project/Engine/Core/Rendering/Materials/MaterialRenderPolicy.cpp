@@ -4,7 +4,6 @@
 //	include
 //============================================================================
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
@@ -14,14 +13,6 @@ namespace {
 
 	// AlphaClipを評価する標準PBRの深度Pass
 	constexpr Engine::AssetID kMeshPBRDepth{0x4e454d4153534554ull, 0xa100000000000002ull};
-}
-
-uint64_t Engine::MaterialRenderPolicy::GetDefaultMaterialHash() {
-
-	const auto& settings = DefaultMaterialSettings::GetInstance();
-	uint64_t hash = std::hash<AssetID>{}(settings.GetMesh());
-	Algorithm::HashCombine(hash, std::hash<AssetID>{}(settings.GetPrimitive()));
-	return hash;
 }
 
 bool Engine::MaterialRenderPolicy::IsStandardSurface(const MaterialAsset& material) {

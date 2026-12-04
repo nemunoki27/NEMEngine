@@ -10,5 +10,5 @@
 //============================================================================
 bool Engine::ParticleCubeShapeDrawer::DrawImGui(ParticleSystemSettings& group) const {
 
-	return MyGUI::DragVector3("大きさ", group.cube.size, ParticleGUI::MakeDragSetting(0.0f, 10000.0f)).valueChanged;
+	return MyGUI::DragVector3("Size", group.cube.size, ParticleGUI::MakeDragSetting(0.0f, 10000.0f)).valueChanged;
 }

@@ -13,6 +13,7 @@
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 
 // c++
+#include <array>
 #include <functional>
 #include <initializer_list>
 #include <span>
@@ -28,6 +29,7 @@ namespace Engine {
 	// front
 	class AssetDatabase;
 	class ECSWorld;
+	class IEditorPanelHost;
 		class GraphicsCore;
 	struct TransformComponent;
 	struct SubMeshMaterial;
@@ -62,6 +64,12 @@ namespace Engine {
 		ImGuiSliderFlags flags = ImGuiSliderFlags_None;
 		// プロパティ行設定
 		PropertyRowSetting propertyRow{};
+	};
+	struct PropertyRowButton {
+
+		const char* label;
+		bool enabled = true;
+		bool pressed = false;
 	};
 	struct IntEditSetting {
 
@@ -131,6 +139,8 @@ namespace Engine {
 		AssetID defaultAssetID{};
 		// 実行時に解決したアセットの表示名
 		std::string resolvedLabel;
+		// 型に加えてドロップ先固有の条件を判定する
+		std::function<bool(AssetID)> acceptAsset;
 		// プロパティ行設定
 		PropertyRowSetting propertyRow{};
 	};
@@ -243,6 +253,31 @@ namespace Engine {
 			const std::function<void()>* previous_ = nullptr;
 		};
 
+		// コラプシングヘッダーだけに適用する配色
+		class ScopedHeaderColors {
+		public:
+
+			explicit ScopedHeaderColors(std::array<ImVec4, 3> colors);
+			~ScopedHeaderColors();
+			ScopedHeaderColors(const ScopedHeaderColors&) = delete;
+			ScopedHeaderColors& operator=(const ScopedHeaderColors&) = delete;
+		private:
+
+			std::array<ImVec4, 3> colors_;
+			const std::array<ImVec4, 3>* previous_;
+		};
+
+		// Inspector内の参照欄でProjectへの移動を受け付ける
+		class ScopedAssetReveal {
+		public:
+			explicit ScopedAssetReveal(IEditorPanelHost* host);
+			~ScopedAssetReveal();
+			ScopedAssetReveal(const ScopedAssetReveal&) = delete;
+			ScopedAssetReveal& operator=(const ScopedAssetReveal&) = delete;
+		private:
+			IEditorPanelHost* previous_;
+		};
+
 		//============================================================================
 		//	public Methods
 		//============================================================================
@@ -287,7 +322,8 @@ namespace Engine {
 		// ドラッグ編集
 		static ValueEditResult DragFloat(const char* label, float& value, const FloatEditSetting& setting = FloatEditSetting{});
 		static ValueEditResult DragInt(const char* label, int32_t& value, const IntEditSetting& setting = IntEditSetting{});
-		static ValueEditResult DragVector2(const char* label, Vector2& value, const FloatEditSetting& setting = FloatEditSetting{});
+		static ValueEditResult DragVector2(const char* label, Vector2& value,
+			const FloatEditSetting& setting = FloatEditSetting{}, PropertyRowButton* button = nullptr);
 		static ValueEditResult DragVector3(const char* label, Vector3& value, const FloatEditSetting& setting = FloatEditSetting{});
 		static ValueEditResult DragVector4(const char* label, Vector4& value, const FloatEditSetting& setting = FloatEditSetting{});
 		static ValueEditResult DragQuaternion(const char* label, Quaternion& value, bool displayEuler = false, const FloatEditSetting& setting = FloatEditSetting{});

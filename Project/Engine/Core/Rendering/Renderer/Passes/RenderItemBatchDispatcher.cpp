@@ -37,9 +37,12 @@ void Engine::RenderItemBatchDispatcher::Dispatch(GraphicsCore& graphicsCore, con
 	drawContext.materialResolver = &materialResolver;
 	drawContext.passKind = passKind;
 	drawContext.depthOnly = depthOnly;
+	drawContext.wireframe = sceneContext.wireframe && !depthOnly &&
+		(passKind == MaterialPassKind::Draw || passKind == MaterialPassKind::Masked || passKind == MaterialPassKind::Transparent);
 	drawContext.forceTwoSidedRasterizer = sceneContext.forceTwoSidedRasterizer;
 	drawContext.forceVertexMeshVariant = sceneContext.forceVertexMeshVariant;
 	drawContext.useThumbnailTextures = sceneContext.useThumbnailTextures;
+	drawContext.selectionCapture = sceneContext.selectionCapture;
 	// ScreenSpaceOutline Mask描画のper-draw値を引き継ぐ
 	drawContext.screenSpaceOutlineMaskStyleID = sceneContext.screenSpaceOutlineMaskStyleID;
 	drawContext.screenSpaceOutlineMaskRestrictSubMeshIndex = sceneContext.screenSpaceOutlineMaskRestrictSubMeshIndex;
@@ -50,6 +53,12 @@ void Engine::RenderItemBatchDispatcher::Dispatch(GraphicsCore& graphicsCore, con
 	drawContext.runtimeFeatures = graphicsCore.GetDXObject().GetFeatureController().GetRuntimeFeatures();
 	drawContext.occlusionDepthPyramidReady =
 		sceneContext.occlusionDepthPyramidReady;
+	if (drawContext.wireframe) {
+		drawContext.runtimeFeatures.useOcclusionCulling = false;
+		drawContext.runtimeFeatures.useContributionCulling = false;
+		drawContext.runtimeFeatures.useNormalConeCulling = false;
+		drawContext.occlusionDepthPyramidReady = false;
+	}
 	if (sceneContext.disableInlineRayTracing) {
 
 		drawContext.runtimeFeatures.useInlineRayTracing = false;

@@ -103,6 +103,13 @@ namespace Engine {
 		static constexpr const char* kHierarchyDragDropPayloadType = "EDITOR_HIERARCHY_ENTITY_UUID";
 		// ASSET
 		static constexpr const char* kProjectAssetDragDropPayloadType = "EDITOR_PROJECT_ASSET";
+		// 現在のProjectドラッグを受理せずに読み取る
+		static const EditorAssetDragDropPayload* GetProjectAssetDragPayload() {
+			const auto* payload = ImGui::GetDragDropPayload();
+			if (!payload || !payload->IsDataType(kProjectAssetDragDropPayloadType) || !payload->Data ||
+				payload->DataSize != sizeof(EditorAssetDragDropPayload)) return nullptr;
+			return static_cast<const EditorAssetDragDropPayload*>(payload->Data);
+		}
 	private:
 		//============================================================================
 		//	private Methods

@@ -1,5 +1,4 @@
 #include "MeshRenderItemExtractor.h"
-#include <Engine/Core/World/Components/Physics/ClothComponent.h>
 
 //============================================================================
 //	include
@@ -83,7 +82,7 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			if (foliage && foliage->enabled) item.foliageProfile = foliage->foliage;
 			item.backendID = RenderBackendID::Mesh;
 			item.material = renderState ?
-				renderState->material : renderer.material;
+				renderState->material : (renderer.HasSharedMaterial() ? renderer.sharedMaterial : renderer.material);
 			if (!item.material && !renderState && profile) item.material = profile->material;
 			item.castShadows = HasMeshRenderFlag(
 				renderer.renderFlags, MeshRenderFlags::CastShadow);
@@ -107,16 +106,7 @@ void Engine::MeshRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			item.blendMode = ResolveMaterialBlendMode(
 				item.surfaceMode, item.blendMode);
 
-			uint64_t batchKey = std::hash<AssetID>{}(mesh);
-			Algorithm::HashCombine(batchKey,
-				static_cast<uint64_t>(subMeshIndex));
-			Algorithm::HashCombine(batchKey,
-				static_cast<uint64_t>(subMeshGroupIndex));
-			if (IsProceduralMeshID(mesh) && world.HasComponent<ClothComponent>(entity)) {
-				Algorithm::HashCombine(batchKey, entity.index);
-				Algorithm::HashCombine(batchKey, entity.generation);
-			}
-			item.batchKey = batchKey;
+			item.batchKey = MeshDrawPathCommon::BuildMeshBatchKey(payload, world, entity);
 			item.payload = batch.PushPayload(payload);
 			batch.Add(std::move(item));
 			};

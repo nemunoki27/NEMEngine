@@ -23,12 +23,19 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 	try {
 		// Materialの用途と元Graphを読み込む
 		loaded.name = data.value("name", "UnnamedMaterial");
+		loaded.renderState.renderQueue = data.value("renderQueue", -1);
 		loaded.domain = EnumAdapter<MaterialDomain>::FromString(data.value("domain", "Surface"))
 			.value_or(MaterialDomain::Surface);
 		loaded.usage = EnumAdapter<MaterialUsage>::FromString(data.value("usage", "Generic"))
 			.value_or(MaterialUsage::Generic);
 		loaded.parent = ParseAssetID(data, "parent");
-		loaded.shaderGraph = ParseAssetID(data, "shaderGraph");
+		loaded.shader = ParseAssetReference(data, "shader", nullptr, AssetType::Unknown);
+		if (const auto source = data.find("shader"); source != data.end() && source->is_object() &&
+			source->value("type", "") == "ShaderGraph") {
+			loaded.shaderGraph = std::exchange(loaded.shader, {});
+		} else {
+			loaded.shaderGraph = ParseAssetID(data, "shaderGraph");
+		}
 		if (const auto it = data.find("decalGraph"); it != data.end()) {
 			auto program = std::make_shared<DecalGraphProgram>();
 			if (!ReadDecalGraph(*it, *program)) return false;
@@ -119,23 +126,28 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 	nlohmann::json data = nlohmann::json::object();
 
 	data["name"] = asset.name;
+	if (asset.renderState.renderQueue != -1) data["renderQueue"] = asset.renderState.renderQueue;
 	if (asset.parent) {
 		data["parent"] = ToAssetReferenceJson(asset.parent);
 		data["parameters"] = WriteMaterialInstance(asset.parameters);
 		return data;
 	}
-	if (asset.paintGraph) data["paintGraph"] = WriteDecalGraph(*asset.paintGraph);
-	if (asset.decalGraph) data["decalGraph"] = WriteDecalGraph(*asset.decalGraph);
-	data["domain"] = EnumAdapter<MaterialDomain>::ToString(asset.domain);
-	data["usage"] = EnumAdapter<MaterialUsage>::ToString(asset.usage);
+	if (!asset.shader && !asset.shaderGraph && asset.paintGraph) data["paintGraph"] = WriteDecalGraph(*asset.paintGraph);
+	if (!asset.shader && !asset.shaderGraph && asset.decalGraph) data["decalGraph"] = WriteDecalGraph(*asset.decalGraph);
+	if (asset.shader || asset.shaderGraph) {
+		data["shader"] = asset.shaderGraph ? nlohmann::json{{"guid", ToString(asset.shaderGraph)}, {"type", "ShaderGraph"}} :
+			ToAssetReferenceJson(asset.shader);
+	} else {
+		data["domain"] = EnumAdapter<MaterialDomain>::ToString(asset.domain);
+		data["usage"] = EnumAdapter<MaterialUsage>::ToString(asset.usage);
+	}
 	if (asset.shaderGraph) {
-		data["shaderGraph"] = ToAssetReferenceJson(asset.shaderGraph);
 		data["graphOverrides"] = nlohmann::json::array();
 		for (const auto id : asset.graphOverrides) {
 			data["graphOverrides"].push_back(ToString(UUID{ id.value }));
 		}
 	}
-	if (asset.renderState.overridesRenderer) {
+	if (asset.renderState.overridesRenderer && ((!asset.shader && !asset.shaderGraph) || asset.renderState.surfaceOverride)) {
 		data["renderState"] = {
 			{ "overridesRenderer", true },
 			{ "surfaceMode", EnumAdapter<MaterialSurfaceMode>::ToString(
@@ -152,20 +164,30 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 		};
 		if (asset.renderState.surfaceOverride) to_json(data["renderState"]["raster"], asset.renderState.raster);
 	}
-	data["passes"] = nlohmann::json::array();
-	for (const auto& pass : asset.passes) {
-		nlohmann::json item = nlohmann::json::object();
-		item["passKind"] = EnumAdapter<MaterialPassKind>::ToString(pass.passKind);
-		item["pipeline"] = ToAssetReferenceJson(pass.pipeline);
-		if (pass.shaderOverride) {
-			item["shaderOverride"] = ToAssetReferenceJson(pass.shaderOverride);
+	if (!asset.shader && !asset.shaderGraph) {
+		data["passes"] = nlohmann::json::array();
+		for (const auto& pass : asset.passes) {
+			nlohmann::json item = nlohmann::json::object();
+			item["passKind"] = EnumAdapter<MaterialPassKind>::ToString(pass.passKind);
+			item["pipeline"] = ToAssetReferenceJson(pass.pipeline);
+			if (pass.shaderOverride) {
+				item["shaderOverride"] = ToAssetReferenceJson(pass.shaderOverride);
+			}
+			item["preferredVariant"] = EnumAdapter<PipelineVariantKind>::ToString(pass.preferredVariant);
+			if (pass.target != MaterialPassTarget::Any) item["target"] = EnumAdapter<MaterialPassTarget>::ToString(pass.target);
+			data["passes"].push_back(item);
 		}
-		item["preferredVariant"] = EnumAdapter<PipelineVariantKind>::ToString(pass.preferredVariant);
-		if (pass.target != MaterialPassTarget::Any) item["target"] = EnumAdapter<MaterialPassTarget>::ToString(pass.target);
-		data["passes"].push_back(item);
 	}
 	data["parameters"] = WriteMaterialInstance(asset.parameters);
 	return data;
+}
+
+int32_t Engine::ResolveMaterialRenderQueue(const MaterialRenderState& state) {
+
+	const bool transparent = state.surfaceMode == MaterialSurfaceMode::Transparent || state.phase == RenderPhase::Transparent;
+	const bool masked = state.surfaceMode == MaterialSurfaceMode::Masked;
+	if (0 <= state.renderQueue && state.renderQueue <= 5000 && (2500 < state.renderQueue) == transparent) return state.renderQueue;
+	return transparent ? 3000 : (masked ? 2450 : 2000);
 }
 
 Engine::MaterialAsset Engine::ComposeMaterialVariant(const MaterialAsset& parent, const MaterialAsset& variant) {
@@ -174,6 +196,7 @@ Engine::MaterialAsset Engine::ComposeMaterialVariant(const MaterialAsset& parent
 	resolved.guid = variant.guid;
 	resolved.name = variant.name;
 	resolved.parent = variant.parent;
+	if (variant.renderState.renderQueue != -1) resolved.renderState.renderQueue = variant.renderState.renderQueue;
 	for (const auto& entry : variant.parameters.GetRecords()) {
 		const auto* previous = resolved.parameters.Find(entry.id);
 		if (!previous || previous->value.index() != entry.namedValue.second.value.index()) continue;

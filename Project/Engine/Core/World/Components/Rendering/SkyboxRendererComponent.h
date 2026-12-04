@@ -16,10 +16,9 @@ namespace Engine {
 	//============================================================================
 	struct SkyboxRendererComponent {
 
-		// 背景に使うcubemapテクスチャ
-		AssetID cubemapTexture{};
-		// cubemapへ掛ける色
-		Color4 color = Color4::White();
+		// 背景と環境光に使う素材
+		AssetID material{};
+		MaterialInstanceParameters materialInstance{};
 		// cubemapから作る拡散IBL環境光の強さ
 		float iblIntensity = 1.0f;
 		// GGX環境光と金属の拡散抑制を使う

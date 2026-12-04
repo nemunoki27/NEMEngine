@@ -1,19 +1,5 @@
 {
   "name": "DefaultSprite",
-  "domain": "UI",
-  "parameters": {
-    "color": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0 }
-  },
-  "passes": [
-    {
-      "passKind": "Draw",
-      "pipeline": "4e454d41535345543309336c2fa4669c",
-      "preferredVariant": "GraphicsVertex"
-    },
-    {
-      "passKind": "EditorPicking",
-      "pipeline": "33c93074be5d456a9b2ab0593cb8e2f7",
-      "preferredVariant": "GraphicsVertex"
-    }
-  ]
+  "shader": "bd29851adf8bd0aab731b685d6870fa7",
+  "parameters": {}
 }

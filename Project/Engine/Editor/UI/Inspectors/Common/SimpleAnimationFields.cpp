@@ -25,8 +25,8 @@ namespace {
 		Engine::Vector3 axis(storage->GetFloat(ImGui::GetID("AxisX"), 1.0f),
 			storage->GetFloat(ImGui::GetID("AxisY"), 0.0f), storage->GetFloat(ImGui::GetID("AxisZ"), 0.0f));
 		if (length > 0.00001f) axis = Engine::Vector3(normalized.x / length, normalized.y / length, normalized.z / length);
-		auto result = Engine::MyGUI::DragVector3((std::string(label) + "・回転軸").c_str(), axis, {.dragSpeed = 0.01f});
-		const auto angleEdit = Engine::MyGUI::DragFloat((std::string(label) + "・角度").c_str(), angle);
+		auto result = Engine::MyGUI::DragVector3((std::string(label) + "Rotation Axis").c_str(), axis, {.dragSpeed = 0.01f});
+		const auto angleEdit = Engine::MyGUI::DragFloat((std::string(label) + "Angle").c_str(), angle);
 		result.valueChanged |= angleEdit.valueChanged;
 		result.anyItemActive |= angleEdit.anyItemActive;
 		result.editFinished |= angleEdit.editFinished;
@@ -52,7 +52,8 @@ namespace {
 		if (!Engine::MyGUI::BeginPropertyRow(label)) return result;
 		ImGui::PushID(label);
 		const size_t index = static_cast<size_t>(value);
-		if (ImGui::BeginCombo("##Value", index < N ? names[index] : "未設定")) {
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+		if (ImGui::BeginCombo("##Value", index < N ? names[index] : "None")) {
 			for (size_t i = 0; i < N; ++i) if (ImGui::Selectable(names[i], index == i)) {
 				value = static_cast<T>(i); result.valueChanged = true;
 			}
@@ -111,13 +112,13 @@ Engine::ValueEditResult Engine::SimpleAnimationFields::DrawSettings(SimpleAnimat
 	};
 	if (allowTypeChange) {
 		size_t type = settings.start.index();
-		field([&] { auto edit = Select("値の型", type, std::array{"Float", "Vector2", "Vector3", "Vector4", "Color3", "Color4", "Quaternion", "Int"});
+		field([&] { auto edit = Select("Value Type", type, std::array{"Float", "Vector2", "Vector3", "Vector4", "Color3", "Color4", "Quaternion", "Int"});
 			if (edit.valueChanged) settings = MakeSimpleAnimationSettings(type); return edit; });
 	}
-	field([&] { return Select("アニメーション", settings.mode, std::array{"A→B補間", "Sin", "Cos"}); });
+	field([&] { return Select("Animation", settings.mode, std::array{"Interpolate A to B", "Sin", "Cos"}); });
 	if (settings.start.index() == 6) {
 		field([&] {
-			auto edit = Select("回転編集", settings.rotationMode, std::array{GetInspectorLabel(InspectorFieldID::AxisAngle), "オイラー角"});
+			auto edit = Select("Rotation Editing", settings.rotationMode, std::array{GetInspectorLabel(InspectorFieldID::AxisAngle), "Euler Angles"});
 			if (edit.valueChanged && settings.rotationMode == SimpleAnimationRotationMode::Euler) {
 				settings.startEuler = Quaternion::ToEulerAngles(std::get<Quaternion>(settings.start));
 				settings.endEuler = Quaternion::ToEulerAngles(std::get<Quaternion>(settings.end));
@@ -137,22 +138,22 @@ Engine::ValueEditResult Engine::SimpleAnimationFields::DrawSettings(SimpleAnimat
 		return edit;
 	};
 	if (settings.mode == SimpleAnimationMode::Interpolate) {
-		field([&] { return InspectorDrawerCommon::DrawCheckboxField("現在値から開始", settings.startFromCurrent); });
+		field([&] { return InspectorDrawerCommon::DrawCheckboxField("Start from Current Value", settings.startFromCurrent); });
 		ImGui::BeginDisabled(settings.startFromCurrent);
-		field([&] { return drawValue("A値", settings.start, settings.startEuler); });
+		field([&] { return drawValue("Value A", settings.start, settings.startEuler); });
 		ImGui::EndDisabled();
-		field([&] { return drawValue("B値", settings.end, settings.endEuler); });
+		field([&] { return drawValue("Value B", settings.end, settings.endEuler); });
 		number(GetInspectorLabel(InspectorFieldID::Duration), settings.duration);
 	} else {
-		field([&] { return drawValue("中心値", settings.center, settings.centerEuler); });
-		if (settings.center.index() == 6) field([&] { return MyGUI::DragVector3("角度振幅", settings.angularAmplitude); });
-		else field([&] { return DrawValue("振幅", settings.amplitude); });
-		number("周期秒", settings.period, 0.001f);
-		number("位相角度", settings.phaseDegrees, -1000000.0f);
+		field([&] { return drawValue("Center Value", settings.center, settings.centerEuler); });
+		if (settings.center.index() == 6) field([&] { return MyGUI::DragVector3("Angular Amplitude", settings.angularAmplitude); });
+		else field([&] { return DrawValue("Amplitude", settings.amplitude); });
+		number("Period (s)", settings.period, 0.001f);
+		number("Phase Angle", settings.phaseDegrees, -1000000.0f);
 	}
 	field([&] {
 		ValueEditResult edit;
-		if (!MyGUI::BeginPropertyRow("イージング")) return edit;
+		if (!MyGUI::BeginPropertyRow("Easing")) return edit;
 		const auto before = settings.easing;
 		Easing::SelectEasingType(settings.easing, "##Easing", ImGui::GetContentRegionAvail().x);
 		edit.valueChanged = settings.easing != before;
@@ -166,10 +167,10 @@ Engine::ValueEditResult Engine::SimpleAnimationFields::DrawSettings(SimpleAnimat
 	field([&] { return MyGUI::EnumCombo(GetInspectorLabel(InspectorFieldID::PlaybackMode), settings.repeat); });
 	if (settings.repeat != SimpleAnimationRepeat::Once) {
 		int32_t count = static_cast<int32_t>((std::min)(settings.cycleCount, uint32_t(INT32_MAX)));
-		field([&] { auto edit = MyGUI::DragInt("回数・0は無制限", count, {.minValue = 0});
+		field([&] { auto edit = MyGUI::DragInt("Repeat Count (0 = Unlimited)", count, {.minValue = 0});
 			if (edit.valueChanged) settings.cycleCount = static_cast<uint32_t>(count); return edit; });
 	}
-	if (settings.mode != SimpleAnimationMode::Interpolate) number("切替補間時間", settings.blendDuration);
+	if (settings.mode != SimpleAnimationMode::Interpolate) number("Transition Duration", settings.blendDuration);
 	if (showTimeSource) field([&] { return InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::UnscaledTime), settings.unscaledTime); });
 	return result;
 }

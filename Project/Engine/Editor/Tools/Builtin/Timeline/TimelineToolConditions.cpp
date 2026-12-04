@@ -14,44 +14,44 @@ using namespace Engine;
 
 void TimelineTool::DrawConditions(TimelineTrack& track) {
 
-	if (!MyGUI::CollapsingHeader("条件")) return;
+	if (!MyGUI::CollapsingHeader("Conditions")) return;
 	ImGui::Indent();
-	MyGUI::CheckboxField("すべての条件を満たす", track.conditionsAll);
+	MyGUI::CheckboxField("Match All Conditions", track.conditionsAll);
 	ImGui::BeginDisabled(track.fallback);
 	for (size_t i = 0; i < track.conditions.size(); ++i) {
 		auto& condition = track.conditions[i];
 		ImGui::PushID(static_cast<int>(i));
-		const char* kinds[]{"パラメーター", "対象との距離", "対象が存在する"};
+		const char* kinds[]{"Parameters", "Distance to Target", "Target Exists"};
 		int kind = static_cast<int>(condition.kind);
-		if (TimelineEditorFields::Select("条件", kind, kinds, 3).valueChanged) {
+		if (TimelineEditorFields::Select("Conditions", kind, kinds, 3).valueChanged) {
 			condition.kind = static_cast<TimelineConditionKind>(kind);
 			condition.value = true;
 		}
 		if (condition.kind == TimelineConditionKind::Parameter) {
-			if (TimelineEditorFields::Parameter("パラメーター", condition.parameter, session_.GetAsset()).valueChanged) {
+			if (TimelineEditorFields::Parameter("Parameters", condition.parameter, session_.GetAsset()).valueChanged) {
 				for (const auto& parameter : session_.GetAsset().parameters)
 					if (parameter.id == condition.parameter) condition.value = parameter.value;
 			}
-			TimelineEditorFields::ParameterValue("比較する値", condition.value);
+			TimelineEditorFields::ParameterValue("Comparison Value", condition.value);
 		} else {
-			TimelineEditorFields::Binding("対象", condition.firstBinding, session_.GetAsset());
+			TimelineEditorFields::Binding("Target", condition.firstBinding, session_.GetAsset());
 			if (condition.kind == TimelineConditionKind::Distance) {
-				TimelineEditorFields::Binding("相手", condition.secondBinding, session_.GetAsset());
-				const char* planes[]{"3D", "XZ平面", "XY平面"};
+				TimelineEditorFields::Binding("Other Object", condition.secondBinding, session_.GetAsset());
+				const char* planes[]{"3D", "XZ Plane", "XY Plane"};
 				int plane = static_cast<int>(condition.plane);
-				if (TimelineEditorFields::Select("計算する平面", plane, planes, 3).valueChanged)
+				if (TimelineEditorFields::Select("Distance Plane", plane, planes, 3).valueChanged)
 					condition.plane = static_cast<TimelineDistancePlane>(plane);
-				MyGUI::DragFloat("距離", condition.distance, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f});
-			} else TimelineEditorFields::ParameterValue("存在している", condition.value);
+				MyGUI::DragFloat("Distance", condition.distance, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f});
+			} else TimelineEditorFields::ParameterValue("Exists", condition.value);
 		}
 		const char* comparisons[]{"==", "!=", "<", "<=", ">", ">="};
 		int comparison = static_cast<int>(condition.comparison);
 		const int count = condition.kind == TimelineConditionKind::BindingExists ||
 			(condition.kind == TimelineConditionKind::Parameter && condition.value.index() != 1 && condition.value.index() != 2) ? 2 : 6;
 		comparison = (std::min)(comparison, count - 1);
-		if (TimelineEditorFields::Select("比較", comparison, comparisons, count).valueChanged)
+		if (TimelineEditorFields::Select("Comparison", comparison, comparisons, count).valueChanged)
 			condition.comparison = static_cast<TimelineComparison>(comparison);
-		if (ImGui::Button("条件を削除", ImVec2(-1, 0))) {
+		if (ImGui::Button("Remove Condition", ImVec2(-1, 0))) {
 			track.conditions.erase(track.conditions.begin() + i);
 			ImGui::PopID();
 			break;
@@ -59,19 +59,19 @@ void TimelineTool::DrawConditions(TimelineTrack& track) {
 		ImGui::Separator();
 		ImGui::PopID();
 	}
-	if (ImGui::Button("条件を追加", ImVec2(-1, 0))) track.conditions.push_back({});
+	if (ImGui::Button("Add Condition", ImVec2(-1, 0))) track.conditions.push_back({});
 	ImGui::EndDisabled();
 	ImGui::Unindent();
 }
 
 void TimelineTool::DrawBindings(const EditorToolContext& context) {
 
-	if (!MyGUI::CollapsingHeader("割り当て先")) return;
+	if (!MyGUI::CollapsingHeader("Binding")) return;
 	ECSWorld* world = context.GetWorld();
 	if (world && world->IsAlive(session_.GetOwner(context))) {
 		DrawTimelineBindingFields(*world, session_.GetOwner(context), session_.GetPreviewSettings(), session_.GetAsset());
 		ImGui::Separator();
-	} else MyGUI::Text("対象", "再生対象を設定するとオブジェクトを割り当てできます");
+	} else MyGUI::Text("Target", "Set a playback target to bind scene objects.");
 	ImGui::Indent();
 	auto& asset = session_.GetAsset();
 	for (size_t i = 0; i < asset.bindings.size(); ++i) {
@@ -80,8 +80,8 @@ void TimelineTool::DrawBindings(const EditorToolContext& context) {
 		std::string label(TimelineEditorFields::BindingLabel(binding.name));
 		if (MyGUI::CollapsingHeader(label.c_str(), false)) {
 			ImGui::Indent();
-			if (MyGUI::InputText("名前", label).valueChanged) binding.name = label;
-			MyGUI::InputText("必要コンポーネント", binding.component);
+			if (MyGUI::InputText("Name", label).valueChanged) binding.name = label;
+			MyGUI::InputText("Required Components", binding.component);
 			const bool used = std::any_of(asset.tracks.begin(), asset.tracks.end(), [&](const auto& track) {
 				if (track.binding == binding.id) return true;
 				for (const auto& clip : track.clips) {
@@ -94,9 +94,9 @@ void TimelineTool::DrawBindings(const EditorToolContext& context) {
 				});
 			});
 			ImGui::BeginDisabled(used);
-			const bool remove = ImGui::Button("割り当て先を削除", ImVec2(-1, 0));
+			const bool remove = ImGui::Button("Remove Binding", ImVec2(-1, 0));
 			ImGui::EndDisabled();
-			if (used) MyGUI::Text("使用中", "先にトラックと条件の割り当てを変更してください");
+			if (used) MyGUI::Text("In Use", "Change the bindings on tracks and conditions first.");
 			ImGui::Unindent();
 			if (remove) {
 				std::erase_if(session_.GetPreviewSettings().bindings, [&](const auto& value) { return value.slot == binding.id; });
@@ -107,7 +107,7 @@ void TimelineTool::DrawBindings(const EditorToolContext& context) {
 		}
 		ImGui::PopID();
 	}
-	if (ImGui::Button("割り当て先を追加", ImVec2(-1, 0))) {
+	if (ImGui::Button("Add Binding", ImVec2(-1, 0))) {
 		std::string name;
 		for (size_t index = 1;; ++index) {
 			name = "Target" + std::to_string(index);
@@ -120,7 +120,7 @@ void TimelineTool::DrawBindings(const EditorToolContext& context) {
 
 void TimelineTool::DrawParameters() {
 
-	if (!MyGUI::CollapsingHeader("パラメーター")) return;
+	if (!MyGUI::CollapsingHeader("Parameters")) return;
 	auto& asset = session_.GetAsset();
 	ImGui::Indent();
 	for (size_t i = 0; i < asset.parameters.size(); ++i) {
@@ -128,15 +128,15 @@ void TimelineTool::DrawParameters() {
 		ImGui::PushID(ToString(parameter.id).c_str());
 		if (MyGUI::CollapsingHeader(parameter.name.c_str(), false)) {
 			ImGui::Indent();
-			MyGUI::InputText("名前", parameter.name);
+			MyGUI::InputText("Name", parameter.name);
 			const size_t previousType = parameter.value.index();
-			TimelineEditorFields::ParameterValue("既定値", parameter.value, true);
+			TimelineEditorFields::ParameterValue("Default", parameter.value, true);
 			if (parameter.value.index() != previousType) {
 				for (auto& track : asset.tracks) for (auto& condition : track.conditions)
 					if (condition.kind == TimelineConditionKind::Parameter && condition.parameter == parameter.id) condition.value = parameter.value;
 				for (auto& value : session_.GetPreviewSettings().parameters) if (value.parameter == parameter.id) value.value = parameter.value;
 			}
-			const bool remove = ImGui::Button("パラメーターを削除", ImVec2(-1, 0));
+			const bool remove = ImGui::Button("Remove Parameter", ImVec2(-1, 0));
 			ImGui::Unindent();
 			if (remove) {
 				for (auto& track : asset.tracks) std::erase_if(track.conditions,
@@ -149,7 +149,7 @@ void TimelineTool::DrawParameters() {
 		}
 		ImGui::PopID();
 	}
-	if (ImGui::Button("パラメーターを追加", ImVec2(-1, 0))) {
+	if (ImGui::Button("Add Parameter", ImVec2(-1, 0))) {
 		std::string name;
 		for (size_t index = 1;; ++index) {
 			name = "Parameter" + std::to_string(index);
@@ -158,7 +158,7 @@ void TimelineTool::DrawParameters() {
 		asset.parameters.push_back({UUID::New(), name, 0.0f});
 	}
 	if (!asset.parameters.empty()) {
-		ImGui::SeparatorText("プレビュー用の上書き");
+		ImGui::SeparatorText("Preview Overrides");
 		DrawTimelineParameterOverrides(session_.GetPreviewSettings(), asset);
 	}
 	ImGui::Unindent();

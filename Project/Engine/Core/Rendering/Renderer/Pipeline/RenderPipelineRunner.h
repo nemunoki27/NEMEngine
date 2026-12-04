@@ -25,6 +25,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Common/FrameBatchResourcePool.h>
 #include <Engine/Core/Rendering/Renderer/Passes/RenderItemBatchDispatcher.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/FrameLightBatch.h>
+#include <Engine/Core/Rendering/Renderer/Lighting/AtmosphereEnvironment.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/Registry/LightExtractorRegistry.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/GPU/ViewLightBufferSet.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
@@ -93,6 +94,9 @@ namespace Engine {
 
 		ViewVertexCounter* viewVertexCounter = nullptr;
 		bool countDrawVertices = false;
+		SelectionCaptureMode selectionCapture = SelectionCaptureMode::None;
+		DepthTexture2D* renderFeatureOpaqueDepth = nullptr;
+		bool sceneColorSnapshotRequired = false;
 
 		// ビューの種類
 		RenderViewKind kind = RenderViewKind::Game;
@@ -109,6 +113,8 @@ namespace Engine {
 		const ResolvedRenderView* historyView = nullptr;
 		// 最終出力へ適用するCameraの画面設定
 		ResolvedCameraView postProcessCamera{};
+		std::optional<SceneSkyboxInfo> skybox;
+		AtmosphereViewData atmosphere{};
 		RenderTexture2D* ambientOcclusion = nullptr;
 		RenderTexture2D* diffuseGI = nullptr;
 		RenderTexture2D* diffuseGICache = nullptr;
@@ -150,6 +156,8 @@ namespace Engine {
 		uint64_t lightShadowFilterRevision = 0;
 		// SceneViewのデフォルトグリッドを描画する
 		bool drawSceneViewDefaultGrid = false;
+		bool drawSceneViewSelectionOutline = true;
+		bool wireframe = false;
 		// SceneViewへ現在の2Dゲームカメラ範囲を描画する
 		bool drawSceneView2DCameraBounds = false;
 		// 実エディターSceneViewの表示結果にだけSceneComponentOverlayを重ねる
@@ -164,6 +172,7 @@ namespace Engine {
 		ECSWorld* world = nullptr;
 		const SystemContext* systemContext = nullptr;
 		AssetDatabase* assetDatabase = nullptr;
+		RenderAssetLibrary* assetLibrary = nullptr;
 		// CameraのRender Passesから構築した実行計画
 		const RenderFeatureProfileRuntime* renderPassesRuntime = nullptr;
 		uint64_t renderPassesGeneration = 0;

@@ -69,7 +69,7 @@ void Engine::ShaderGraphPreviewController::Draw(const EditorToolContext& context
 			}
 		}
 		if (failed_) {
-			ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), "更新失敗");
+			ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), "Update failed");
 		}
 	}
 	ImGui::EndChild();

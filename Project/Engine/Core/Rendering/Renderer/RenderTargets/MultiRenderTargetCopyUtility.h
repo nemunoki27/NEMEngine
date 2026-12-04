@@ -19,5 +19,9 @@ namespace Engine {
 		// blit失敗時のfallback用途で、転送後にsourceはCOPY_SOURCEのまま残す
 		bool CopyColor0Resource(GraphicsCore& graphicsCore,
 			MultiRenderTarget* source, MultiRenderTarget* dest);
+		bool CopyColor0Region(GraphicsCore& graphicsCore,
+			MultiRenderTarget* source, MultiRenderTarget* dest, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+		bool CopyTextureRegion(GraphicsCore& graphicsCore,
+			RenderTexture2D* source, RenderTexture2D* dest, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 	} // MultiRenderTargetCopy
 } // Engine

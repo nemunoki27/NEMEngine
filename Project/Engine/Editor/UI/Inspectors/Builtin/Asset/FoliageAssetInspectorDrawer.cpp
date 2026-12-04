@@ -25,37 +25,37 @@ void FoliageAssetInspectorDrawer::Draw(const EditorPanelContext& context, const 
 		selected_ = meta.guid;
 		loaded_ = JsonFile::TryLoad(database.ResolveFullPath(selected_), sourceDocument_) && FromJson(sourceDocument_, saved_);
 		draft_ = saved_;
-		status_ = loaded_ ? "" : "植生アセットを読み込めません";
+		status_ = loaded_ ? "" : "Could not load the foliage asset.";
 	}
 	ImGui::BeginDisabled(!loaded_);
 
 	ImGui::Separator();
 
-	if (MyGUI::AssetReferenceField("メッシュ", draft_.model, &database, {AssetType::Mesh}).valueChanged) {
+	if (MyGUI::AssetReferenceField("Mesh", draft_.model, &database, {AssetType::Mesh}).valueChanged) {
 		draft_.subMeshes.clear();
 	}
 	AssetEditSetting materialField{};
 	materialField.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Mesh);
-	MyGUI::AssetReferenceField("マテリアル", draft_.material, &database, {AssetType::Material}, materialField);
-	MyGUI::EnumCombo("種類", draft_.kind);
-	MyGUI::DragFloat("根元の固定割合", draft_.rootFraction, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 0.99f });
-	MyGUI::DragFloat("硬さ", draft_.stiffness, { .dragSpeed = 0.01f, .minValue = 0.01f, .maxValue = 100 });
-	MyGUI::DragFloat("風の強さ", draft_.windStrength, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 100 });
-	MyGUI::DragFloat("葉の揺れ", draft_.flutterStrength, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 100 });
-	MyGUI::DragFloat("復元速度", draft_.recoverySpeed, { .dragSpeed = 0.1f, .minValue = 0.01f, .maxValue = 100 });
-	MyGUI::DragFloat("減衰", draft_.damping, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 1 });
-	MyGUI::Checkbox("頂点カラーのマスクを使用", draft_.useVertexMask);
-	if (MyGUI::CollapsingHeader("サブメッシュ設定", false)) {
+	MyGUI::AssetReferenceField("Material", draft_.material, &database, {AssetType::Material}, materialField);
+	MyGUI::EnumCombo("Type", draft_.kind);
+	MyGUI::DragFloat("Root Anchor Fraction", draft_.rootFraction, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 0.99f });
+	MyGUI::DragFloat("Stiffness", draft_.stiffness, { .dragSpeed = 0.01f, .minValue = 0.01f, .maxValue = 100 });
+	MyGUI::DragFloat("Wind Strength", draft_.windStrength, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 100 });
+	MyGUI::DragFloat("Leaf Sway", draft_.flutterStrength, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 100 });
+	MyGUI::DragFloat("Recovery Speed", draft_.recoverySpeed, { .dragSpeed = 0.1f, .minValue = 0.01f, .maxValue = 100 });
+	MyGUI::DragFloat("Falloff", draft_.damping, { .dragSpeed = 0.01f, .minValue = 0, .maxValue = 1 });
+	MyGUI::Checkbox("Use Vertex Color Mask", draft_.useVertexMask);
+	if (MyGUI::CollapsingHeader("Submesh Settings", false)) {
 		ImGui::Indent();
 		DrawSubMeshes(database, draft_.material ? draft_.material : materialField.defaultAssetID);
 		ImGui::Unindent();
 	}
 	ImGui::BeginDisabled(!HasPendingChanges());
-	if (ImGui::Button("保存して適用", { -1, 0 })) ApplyPendingChanges(context);
+	if (ImGui::Button("Save and Apply", { -1, 0 })) ApplyPendingChanges(context);
 	ImGui::EndDisabled();
 	ImGui::EndDisabled();
-	if (ImGui::Button("再読み込み", { -1, 0 })) selected_ = {};
-	if (!status_.empty()) MyGUI::Text("状態", status_);
+	if (ImGui::Button("Reload", { -1, 0 })) selected_ = {};
+	if (!status_.empty()) MyGUI::Text("Status", status_);
 }
 
 void FoliageAssetInspectorDrawer::DrawSubMeshes(AssetDatabase& database, AssetID inheritedMaterial) {
@@ -69,7 +69,7 @@ void FoliageAssetInspectorDrawer::DrawSubMeshes(AssetDatabase& database, AssetID
 		layoutStructureRevision_ = database.GetStructureRevision();
 	}
 	if (layout_.empty()) {
-		MyGUI::Text("サブメッシュ情報を読み込めません");
+		MyGUI::Text("Could not load submesh information.");
 		return;
 	}
 
@@ -82,8 +82,8 @@ void FoliageAssetInspectorDrawer::DrawSubMeshes(AssetDatabase& database, AssetID
 			auto part = std::ranges::find(draft_.subMeshes, index, &FoliageSubMesh::index);
 			FoliageSubMesh edit{index, ResolveFoliageRole(draft_, index)};
 			if (part != draft_.subMeshes.end()) edit = *part;
-			const auto material = MyGUI::AssetReferenceField("マテリアル", edit.material, &database, {AssetType::Material}, field);
-			const bool roleChanged = MyGUI::EnumCombo("役割", edit.role).valueChanged;
+			const auto material = MyGUI::AssetReferenceField("Material", edit.material, &database, {AssetType::Material}, field);
+			const bool roleChanged = MyGUI::EnumCombo("Role", edit.role).valueChanged;
 			if (material.valueChanged || roleChanged) {
 				if (part != draft_.subMeshes.end()) *part = edit;
 				else draft_.subMeshes.push_back(edit);
@@ -102,13 +102,13 @@ bool FoliageAssetInspectorDrawer::ApplyPendingChanges(const EditorPanelContext& 
 	auto command = std::make_unique<EditAssetDocumentCommand>(
 		AssetType::Foliage, selected_, database.GetProjectRoot(), sourceDocument_, document);
 	if (!context.host->ExecuteEditorCommand(std::move(command))) {
-		status_ = "植生アセットを保存できませんでした コンソールの診断を確認してください";
+		status_ = "Could not save the foliage asset. See the Console for details.";
 		return false;
 	}
 	saved_ = draft_;
 	sourceDocument_ = std::move(document);
 	databaseLifetime_ = database.GetCacheLifetime();
 	contentRevision_ = database.GetContentRevision(selected_);
-	status_ = "保存しました";
+	status_ = "Saved";
 	return true;
 }

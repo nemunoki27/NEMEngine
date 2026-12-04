@@ -48,7 +48,7 @@ void Engine::AudioSourceInspectorDrawer::DrawFields(const EditorPanelContext& co
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::AssetReferenceField("クリップ", draft.clip,
+			return MyGUI::AssetReferenceField("Clip", draft.clip,
 				context.editorContext->assetDatabase, { AssetType::Audio });
 			});
 	}
@@ -64,27 +64,27 @@ void Engine::AudioSourceInspectorDrawer::DrawFields(const EditorPanelContext& co
 			return InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::Loop), draft.loop);
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("音量", draft.volume,
+			return MyGUI::DragFloat("Volume", draft.volume,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("空間ブレンド", draft.spatialBlend,
+			return MyGUI::DragFloat("Spatial Blend", draft.spatialBlend,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 		});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ピッチ", draft.pitch,
+			return MyGUI::DragFloat("Pitch", draft.pitch,
 				{ .dragSpeed = 0.01f, .minValue = -3.0f, .maxValue = 3.0f });
 		});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("最小距離", draft.minDistance,
+			return MyGUI::DragFloat("Min Distance", draft.minDistance,
 				{ .dragSpeed = 0.1f, .minValue = 0.0001f, .maxValue = 100000.0f });
 		});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("最大距離", draft.maxDistance,
+			return MyGUI::DragFloat("Max Distance", draft.maxDistance,
 				{ .dragSpeed = 1.0f, .minValue = draft.minDistance, .maxValue = 100000.0f });
 		});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::EnumCombo("減衰", draft.rolloffMode);
+			return MyGUI::EnumCombo("Falloff", draft.rolloffMode);
 		});
 	}
 
@@ -95,14 +95,14 @@ void Engine::AudioSourceInspectorDrawer::DrawFields(const EditorPanelContext& co
 
 		const AssetDatabase* database = context.editorContext->assetDatabase;
 		const std::filesystem::path fullPath = database->ResolveFullPath(draft.clip);
+		const ImVec2 buttonSize(MyGUI::CalcEqualItemWidth(2), ImGui::GetFrameHeight());
 
-		if (EditorIconButton::Draw("AudioPlay", EditorIconButton::Playback::Play, "プレビュー再生", false,
-			ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
+		if (EditorIconButton::Draw("AudioPlay", EditorIconButton::Playback::Play, "Play Preview", false, buttonSize)) {
 
 			preview_.Play(fullPath, draft.loop, draft.volume, draft.pitch);
 		}
-		if (EditorIconButton::Draw("AudioStop", EditorIconButton::Playback::Stop, "プレビュー停止", false,
-			ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
+		ImGui::SameLine();
+		if (EditorIconButton::Draw("AudioStop", EditorIconButton::Playback::Stop, "Stop Preview", false, buttonSize)) {
 
 			preview_.Stop();
 		}

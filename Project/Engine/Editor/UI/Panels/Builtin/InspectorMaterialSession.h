@@ -22,9 +22,10 @@ namespace Engine {
 		//	public Methods
 		//========================================================================
 
+		~InspectorMaterialSession();
 		void DrawMaterialAssetInspector(const EditorPanelContext& context, const AssetMeta& meta);
 		// 未確定のプレビューを保存済みの状態へ戻す
-		void EndEdit(const EditorPanelContext& context);
+		void EndEdit();
 
 	private:
 		//========================================================================
@@ -40,6 +41,8 @@ namespace Engine {
 		nlohmann::json savedDocument_;
 		nlohmann::json savedFields_;
 		std::weak_ptr<const uint8_t> databaseLifetime_;
+		RenderAssetLibrary* previewLibrary_ = nullptr;
+		std::weak_ptr<const uint8_t> previewLibraryLifetime_;
 		uint64_t contentRevision_ = 0;
 		bool readOnly_ = false;
 		bool pendingEdit_ = false;
@@ -49,5 +52,7 @@ namespace Engine {
 
 		bool LoadMaterialDraft(const EditorPanelContext& context, const AssetMeta& meta);
 		void SaveMaterialDraft(const EditorPanelContext& context);
+		// このInspectorが登録した一時設定を解除する
+		void ClearMaterialPreview();
 	};
 }

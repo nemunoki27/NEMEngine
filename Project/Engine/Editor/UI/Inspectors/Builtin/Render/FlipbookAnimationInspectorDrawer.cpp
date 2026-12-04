@@ -25,11 +25,11 @@ void Engine::FlipbookAnimationInspectorDrawer::DrawFields([[maybe_unused]] const
 		return InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::Loop), draft.loop);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("ループ間隔", draft.loopInterval,
+		return MyGUI::DragFloat("Loop Interval", draft.loopInterval,
 			{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 600.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawCheckboxField("再生終了後に非表示", draft.endAnimUnDisplay);
+		return InspectorDrawerCommon::DrawCheckboxField("Hide at End", draft.endAnimUnDisplay);
 		});
 
 	// アニメーション設定
@@ -37,7 +37,7 @@ void Engine::FlipbookAnimationInspectorDrawer::DrawFields([[maybe_unused]] const
 		return MyGUI::DragFloat(GetInspectorLabel(InspectorFieldID::Duration), draft.duration, { .dragSpeed = 0.01f,.minValue = 0.001f,.maxValue = 600.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragInt("分割Y", draft.tilesY, { .minValue = 1,.maxValue = 256 });
+		return MyGUI::DragInt("Rows", draft.tilesY, { .minValue = 1,.maxValue = 256 });
 		});
 	NormalizeFlipbookTileLayout(tileColumnDraft_, draft.tilesY);
 	// 縦の分割数だけXタイル数を設定する
@@ -45,7 +45,7 @@ void Engine::FlipbookAnimationInspectorDrawer::DrawFields([[maybe_unused]] const
 
 		ImGui::PushID(index);
 		DrawField(anyItemActive, [&]() {
-			ValueEditResult result = MyGUI::DragInt("分割X", tileColumnDraft_[index],
+			ValueEditResult result = MyGUI::DragInt("Columns", tileColumnDraft_[index],
 				{ .minValue = 1, .maxValue = 16384 });
 			tileColumnDraft_[index] = (std::max)(tileColumnDraft_[index], 1);
 			return result;
@@ -53,10 +53,10 @@ void Engine::FlipbookAnimationInspectorDrawer::DrawFields([[maybe_unused]] const
 		ImGui::PopID();
 	}
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::EnumCombo("イージング", draft.easingType);
+		return MyGUI::EnumCombo("Easing", draft.easingType);
 		});
 	const auto* runtime = world.TryGetComponent<FlipbookAnimationRuntimeComponent>(entity);
-	MyGUI::TextFloat("再生時刻", runtime ? runtime->elapsed : 0.0f);
+	MyGUI::TextFloat("Playback Time", runtime ? runtime->elapsed : 0.0f);
 	const bool playing = runtime && runtime->playing && draft.enabled && (context.IsPlaying() || draft.playInEditMode);
 	MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState),
 		GetInspectorPlaybackState(playing, false, runtime && runtime->animationFinished));

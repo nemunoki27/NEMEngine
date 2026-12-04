@@ -43,6 +43,7 @@ namespace Engine {
 		bool renderThisFrame = true;
 		// 既定の画面出力をこのフレームに描画するか
 		bool renderDefaultSurfaceThisFrame = true;
+		bool wireframe = false;
 		// 表示先の出力設定
 		DisplayOutputSettings displayOutput{};
 
@@ -98,6 +99,7 @@ namespace Engine {
 
 		// SceneViewのデフォルトグリッドを描画する
 		bool drawSceneViewDefaultGrid = false;
+		bool drawSceneViewSelectionOutline = true;
 		// SceneViewへ現在の2Dゲームカメラ範囲を描画する
 		bool drawSceneView2DCameraBounds = false;
 

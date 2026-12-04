@@ -28,14 +28,15 @@ void Engine::MyGUI::TextMatrix4x4(const char* label, const Matrix4x4& value, uin
 	if (!BeginPropertyRow(label)) { return; }
 	const std::string tableID = std::string("##MyGUI_Matrix_") + label;
 	// 4x4の格子状に値を配置し、行列全体の構成を視覚的に把握しやすくする
-	if (ImGui::BeginTable(tableID.c_str(), 4, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
+	constexpr ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings;
+	if (ImGui::BeginTable(tableID.c_str(), 4, flags)) {
 		for (int row = 0; row < 4; ++row) {
 			ImGui::TableNextRow();
 			for (int col = 0; col < 4; ++col) {
 				ImGui::TableSetColumnIndex(col);
 				const std::string text = FormatFloat(value.m[row][col], precision);
 				ImGui::PushID(row * 4 + col);
-				DrawCopyableValue("##Value", text, ImGui::GetContentRegionAvail().x);
+				DrawCopyableValue("##Value", text, ImGui::GetContentRegionAvail().x, CopyableValueStyle::Button);
 				ImGui::PopID();
 			}
 		}
@@ -52,9 +53,10 @@ Engine::ValueEditResult Engine::MyGUI::DragFloat(const char* label, float& value
 	return result;
 }
 
-Engine::ValueEditResult Engine::MyGUI::DragVector2(const char* label, Vector2& value, const FloatEditSetting& setting) {
+Engine::ValueEditResult Engine::MyGUI::DragVector2(const char* label, Vector2& value,
+	const FloatEditSetting& setting, PropertyRowButton* button) {
 	float values[2] = { value.x, value.y };
-	ValueEditResult result = DrawDragFields(label, { 'X', 'Y', '\0', '\0' }, values, 2, setting);
+	ValueEditResult result = DrawDragFields(label, { 'X', 'Y', '\0', '\0' }, values, 2, setting, button);
 	if (result.valueChanged) { value.x = values[0]; value.y = values[1]; }
 	return result;
 }

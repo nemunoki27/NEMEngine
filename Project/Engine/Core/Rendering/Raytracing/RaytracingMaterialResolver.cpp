@@ -203,6 +203,7 @@ uint32_t Engine::RaytracingMaterialResolver::ResolveTextureDescriptorIndex(Graph
 	if (resolved.retry) return UINT32_MAX;
 	const uint32_t descriptorIndex =
 		resolved.srvIndex != UINT32_MAX ? resolved.srvIndex : errorIndex;
+	hasFailedTextureDescriptors_ |= descriptorIndex == errorIndex;
 	// 読み込み失敗はキャッシュせず次回再取得
 	if (!resolved.retry && descriptorIndex != errorIndex) {
 		descriptorCache[textureAssetID] = { descriptorIndex, resolved.ownership, true };
@@ -217,11 +218,13 @@ void Engine::RaytracingMaterialResolver::Clear() {
 	sRGBTextureDescriptorIndexCache_.clear();
 	normalTextureDescriptorIndexCache_.clear();
 	hasPendingTextureDescriptors_ = false;
+	hasFailedTextureDescriptors_ = false;
 }
 
 void Engine::RaytracingMaterialResolver::ResetPending(bool prepareTextures) {
 
 	hasPendingTextureDescriptors_ = false;
+	hasFailedTextureDescriptors_ = false;
 	prepareTextures_ = prepareTextures;
 	// 再構築中は旧SceneのTextureも保持する
 	const auto reset = [](auto& cache) {
@@ -243,4 +246,19 @@ void Engine::RaytracingMaterialResolver::CommitTextures() {
 	collect(textureDescriptorIndexCache_);
 	collect(sRGBTextureDescriptorIndexCache_);
 	collect(normalTextureDescriptorIndexCache_);
+}
+
+bool Engine::RaytracingMaterialResolver::AreTextureBindingsCurrent(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase) const {
+
+	if (hasPendingTextureDescriptors_ || hasFailedTextureDescriptors_) return false;
+	const auto matches = [&](const auto& cache, TextureColorSpace colorSpace, bool normalMap) {
+		for (const auto& [asset, cached] : cache) {
+			const auto current = RuntimeTextureResolver::ResolveBindless(graphicsCore, &assetDatabase, asset, colorSpace, normalMap);
+			if (current.retry || current.srvIndex != cached.index || current.ownership != cached.ownership) return false;
+		}
+		return true;
+	};
+	return matches(textureDescriptorIndexCache_, TextureColorSpace::Linear, false) &&
+		matches(sRGBTextureDescriptorIndexCache_, TextureColorSpace::SRGB, false) &&
+		matches(normalTextureDescriptorIndexCache_, TextureColorSpace::Linear, true);
 }

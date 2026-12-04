@@ -57,6 +57,7 @@ namespace Engine {
 		const MeshGPUResource* Find(AssetID meshAssetID) const;
 		// GPUメッシュの追加、再読込、破棄で進む世代
 		uint64_t GetResourceRevision() const { return resourceRevision_; }
+		bool IsRequestPending(AssetID meshAssetID) const;
 	private:
 		//============================================================================
 		//	private Methods

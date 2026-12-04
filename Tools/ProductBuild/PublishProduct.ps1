@@ -13,7 +13,7 @@ function Copy-ProductDotNet {
             [version]::TryParse($_.Name, [ref]$version) -and $version.Major -eq $required.Major -and
                 $version.Minor -eq $required.Minor -and $required -le $version
         } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-        if (-not $match) { throw ".NET $required のランタイムがありません: $source" }
+        if (-not $match) { throw ".NET $required runtime not found: $source" }
         $folder = Get-ChildPath $destination $relative
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
         $versionRoot = Get-ChildPath $folder $match.Name
@@ -63,17 +63,17 @@ function Publish-PackedProduct {
     $backup = Get-ChildPath $outputRoot $backupName
     $preserveBackup = $false
     if (Test-Path -LiteralPath $target) {
-        if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "リンク先には配置できません: $target" }
+        if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Cannot publish to a linked directory: $target" }
         $pack = Get-ChildPath $target 'Data/Content.nempak'
         if (Test-Path -LiteralPath $pack -PathType Leaf) {
             & $tool --verify-product $pack $projectGuid
-            if ($LASTEXITCODE -ne 0) { throw "既存の製品パックを検証できません: $target" }
+            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing game pack: $target" }
         } else {
             $descriptor = Get-ChildPath $target ([IO.Path]::ChangeExtension($executableName, '.nemproject'))
             if (-not (Test-Path -LiteralPath (Join-Path $target '.nemBuildManifest.json') -PathType Leaf) -or
                 -not (Test-Path -LiteralPath $descriptor -PathType Leaf) -or
                 (Get-Content -LiteralPath $descriptor -Raw -Encoding UTF8 | ConvertFrom-Json).projectGuid -ne $projectGuid) {
-                throw "同じプロジェクトの製品ビルド以外は上書きできません: $target"
+                throw "Only builds from this project may be replaced: $target"
             }
         }
         foreach ($directory in 'Saved','UserSettings') {

@@ -42,7 +42,7 @@ namespace Engine::MaterialParameterEditor {
 	bool DrawReloadButton(bool hasOverrides) {
 
 		ImGui::BeginDisabled(!hasOverrides);
-		const bool pressed = ImGui::Button("マテリアル値を再読み込み", ImVec2(-1.0f, 0.0f));
+		const bool pressed = ImGui::Button("Reload Material Values", ImVec2(-1.0f, 0.0f));
 		ImGui::EndDisabled();
 		return pressed;
 	}
@@ -56,10 +56,10 @@ namespace Engine::MaterialParameterEditor {
 
 	void DrawParameterCopyMenu(MaterialParameterID parameterID, std::string_view name) {
 
-		if (ImGui::MenuItem("バッファ名をコピー")) {
+		if (ImGui::MenuItem("Copy Buffer Name")) {
 			ImGui::SetClipboardText(std::string(name).c_str());
 		}
-		if (ImGui::MenuItem("マテリアルIDをコピー", nullptr, false, static_cast<bool>(parameterID))) {
+		if (ImGui::MenuItem("Copy Material ID", nullptr, false, static_cast<bool>(parameterID))) {
 			ImGui::SetClipboardText(Engine::ToString(UUID{ parameterID.value }).c_str());
 		}
 	}

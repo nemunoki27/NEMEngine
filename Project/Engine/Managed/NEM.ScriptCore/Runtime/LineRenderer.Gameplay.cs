@@ -5,26 +5,23 @@ namespace NEMEngine;
 // 自動生成されるLineRenderer拡張
 public sealed partial class LineRenderer {
 
-	private RendererMaterialAccess materialAccess => new(native, RendererMaterialTarget.Line, 1);
-	public Material? sharedMaterial { get => materialAccess.Read(0, false); set => materialAccess.Write(0, value); }
-	public Material? material { get => materialAccess.Read(0, true); set => materialAccess.Write(0, value); }
-	public Material?[] sharedMaterials { get => materialAccess.ReadAll(false); set => materialAccess.WriteAll(value); }
-	public Material?[] materials { get => materialAccess.ReadAll(true); set => materialAccess.WriteAll(value); }
-	public void SetPropertyBlock(MaterialPropertyBlock? block, int materialIndex = -1) => materialAccess.WriteBlock(block, materialIndex);
-	public void GetPropertyBlock(MaterialPropertyBlock block, int materialIndex = -1) => materialAccess.ReadBlock(block, materialIndex);
+	public override int sortingLayerID { get => Layer; set => Layer = value; }
+	public override int sortingOrder { get => Order; set => Order = value; }
+
+	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Line);
 
 
     public DynamicBuffer<LineRendererPoint> Points =>
         gameObject.GetBuffer<LineRendererPoint>();
 
-    public MaterialInstance MaterialInstance =>
+    internal MaterialInstance MaterialInstance =>
         new(gameObject, RendererMaterialTarget.Line);
 
-    public void SetColor(Color4 color) {
+    internal void SetColor(Color4 color) {
         MaterialInstance.SetColor(MaterialParameterIDs.BaseColor, MaterialParameterNames.BaseColor, color);
     }
 
-    public Color4 GetColor() {
+    internal Color4 GetColor() {
         return MaterialInstance.TryGetColor(MaterialParameterNames.BaseColor, out Color4 color)
             ? color
             : new Color4(1.0f, 1.0f, 1.0f, 1.0f);

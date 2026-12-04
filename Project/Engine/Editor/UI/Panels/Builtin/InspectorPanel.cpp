@@ -9,6 +9,7 @@
 #include <Engine/Editor/Assets/Importer/Font/FontCharacterUpdates.h>
 #include <Engine/Editor/Assets/Importer/Font/MSDFFontGenerator.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
+#include <Engine/Editor/Commands/Components/SetSerializedComponentCommand.h>
 #include <Engine/Editor/Settings/ProjectTagSettings.h>
 #include <Engine/Editor/Tools/Core/IEditorTool.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
@@ -108,10 +109,12 @@ bool Engine::InspectorPanel::CanDuplicate(const EditorPanelContext& context) con
 void Engine::InspectorPanel::EndPreview() {
 
 	componentSession_.EndPreview();
+	materialSession_.EndEdit();
 }
 
 void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 
+	const MyGUI::ScopedAssetReveal assetReveal(context.host);
 	// インスペクターパネルの表示状態を確認
 	bool* open = ResolveOpenState(&context.layoutState->showInspector);
 	ECSWorld* previewWorld = context.GetWorld();
@@ -126,7 +129,7 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 	componentSession_.SyncPreviewOwner(previewWorld, previewEntity);
 	if (!*open || lockedEntityUUID_ || lockedInspection_.IsSet() || !context.editorState ||
 		context.editorState->selectionKind != EditorSelectionKind::Asset) {
-		materialSession_.EndEdit(context);
+		materialSession_.EndEdit();
 	}
 	if (!*open) {
 		EndPreview();
@@ -140,7 +143,7 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 	ECSWorld* world = context.GetWorld();
 	Entity lockedEntity = Entity::Null();
 	std::string displayName = "Inspector";
-	if (lockedInspection_.IsSet()) displayName = "Inspector: タイムライン";
+	if (lockedInspection_.IsSet()) displayName = "Inspector: Timeline";
 	if (lockedEntityUUID_) {
 
 		lockedEntity = world ? world->FindByUUID(lockedEntityUUID_) : Entity::Null();
@@ -153,7 +156,7 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 	const bool visible = Engine::EditorWindowPresentation::Begin(windowName.c_str(), open);
 	assetEditSession_.KeepPanelOpen(*open);
 	if (assetEditSession_.ResolvePanelClose(context, *open)) {
-		materialSession_.EndEdit(context);
+		materialSession_.EndEdit();
 		ImGui::End();
 		return;
 	}
@@ -161,7 +164,7 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 		context.host->NotifyEditorCommandPanelFocused(EditorCommandPanelKind::Scene);
 	}
 	if (!visible) {
-		materialSession_.EndEdit(context);
+		materialSession_.EndEdit();
 		DrawTitleBarContextMenu(context);
 		ImGui::End();
 		return;
@@ -174,7 +177,7 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 			context.host->NotifyEditorCommandPanelFocused(EditorCommandPanelKind::Tool);
 		ImGui::SetWindowFontScale(fontScale_);
 		const auto& target = lockedInspection_.IsSet() ? lockedInspection_ : context.editorState->inspectionTarget;
-		if (!EditorToolUI::DrawInspection(context, target)) MyGUI::Text("選択", "編集対象が見つかりません");
+		if (!EditorToolUI::DrawInspection(context, target)) MyGUI::Text("Selection", "The item being edited could not be found.");
 		ImGui::SetWindowFontScale(1.0f);
 		ImGui::End();
 		return;
@@ -200,13 +203,13 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 
 	if (lockedEntityUUID_ && (!world || !world->IsAlive(lockedEntity))) {
 
-		ImGui::TextDisabled("固定したEntityが見つかりません");
+		ImGui::TextDisabled("The pinned object could not be found.");
 		ImGui::End();
 		return;
 	}
 	if (!lockedEntityUUID_ && !context.editorState->HasValidSelection(world)) {
 
-		ImGui::TextDisabled("オブジェクトが選択されていません");
+		ImGui::TextDisabled("No object selected");
 		ImGui::End();
 		return;
 	}
@@ -216,14 +219,10 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 
 	ImGui::SetWindowFontScale(fontScale_);
 
-	// サブメッシュが選択されている場合はサブメッシュのインスペクターを表示
+	// サブメッシュ選択中もコンポーネント一覧を表示する
 	if (!lockedEntityUUID_ && context.editorState->HasValidSubMeshSelection(world)) {
 
 		InspectorSelectionDisplay::DrawSelectedSubMeshHeader(context, *world, selected);
-		componentSession_.DrawSubMesh(context, *world, selected);
-		ImGui::SetWindowFontScale(1.0f);
-		ImGui::End();
-		return;
 	}
 
 	// エンティティのヘッダー部分を描画
@@ -296,7 +295,7 @@ void Engine::InspectorPanel::DrawEntityHeader(const EditorPanelContext& context,
 	}
 
 	// 名前の入力欄を表示する
-	auto editResult = MyGUI::InputText("名前", nameEditBuffer_);
+	auto editResult = MyGUI::InputText("Name", nameEditBuffer_);
 	if (editResult.editFinished) {
 		if (nameEditBuffer_ != currentName) {
 			if (context.IsPlaying()) {
@@ -349,6 +348,17 @@ void Engine::InspectorPanel::DrawEntityHeader(const EditorPanelContext& context,
 		}
 	}
 
+	if (const auto* object = world.TryGetComponent<SceneObjectComponent>(entity)) {
+		int layer = static_cast<int>(object->layer);
+		const auto edit = MyGUI::DragInt("Layer", layer, {.minValue = 0, .maxValue = 31});
+		if (edit.editFinished && static_cast<uint32_t>(layer) != object->layer) {
+			nlohmann::json before;
+			world.SerializeComponentToJson(entity, "SceneObject", before);
+			auto after = before;
+			after["layer"] = layer;
+			context.host->ExecuteEditorCommand(std::make_unique<SetSerializedComponentCommand>(entity, "SceneObject", before, after));
+		}
+	}
 	ImGui::Spacing();
 	ImGui::Separator();
 }
@@ -356,7 +366,7 @@ void Engine::InspectorPanel::DrawEntityHeader(const EditorPanelContext& context,
 void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext& context) {
 
 	if (!context.editorContext || !context.editorContext->assetDatabase || !context.editorState->selectedAsset) {
-		materialSession_.EndEdit(context);
+		materialSession_.EndEdit();
 		ImGui::TextDisabled("Asset is not selected.");
 		return;
 	}
@@ -365,7 +375,7 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 	const AssetMeta* meta = database->Find(context.editorState->selectedAsset);
 	if (!meta) {
 
-		materialSession_.EndEdit(context);
+		materialSession_.EndEdit();
 		ImGui::TextDisabled("Selected asset was not found.");
 		return;
 	}
@@ -376,7 +386,7 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 		return;
 	}
 
-	materialSession_.EndEdit(context);
+	materialSession_.EndEdit();
 	ImGui::Text("Asset");
 	ImGui::Separator();
 	MyGUI::Text("Path", meta->assetPath);
@@ -385,7 +395,7 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 	ImGui::Spacing();
 
 	const bool readOnly = !RuntimePaths::CanWritePath(database->ResolveFullPath(meta->guid));
-	if (readOnly) { ImGui::TextWrapped("共通エンジンのアセットです コピーしてGameAssetsへ貼り付けてから編集してください"); }
+	if (readOnly) { ImGui::TextWrapped("Copy this engine asset to GameAssets to edit it."); }
 	ImGui::BeginDisabled(readOnly);
 	const auto drawDetails = [&] {
 		if (meta->type == AssetType::Font && MSDFFontGenerator::IsFontSourceExtension(database->ResolveFullPath(meta->guid))) {
@@ -396,9 +406,9 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 				fontSettingsAsset_ = id;
 				additionalFontCharacters_ = saved;
 			}
-			MyGUI::InputText("追加文字", additionalFontCharacters_, { .multiLine = true });
+			MyGUI::InputText("Additional Characters", additionalFontCharacters_, { .multiLine = true });
 			ImGui::BeginDisabled(additionalFontCharacters_ == saved);
-			if (ImGui::Button("適用")) {
+			if (ImGui::Button("Apply")) {
 				auto settings = meta->importerSettings;
 				settings["additionalCharacters"] = additionalFontCharacters_;
 				if (database->UpdateImporterSettings(id, settings, meta->importerVersion)) {
@@ -431,7 +441,7 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 			return;
 		}
 
-		ImGui::TextDisabled("この種類のアセットには詳細編集がありません");
+		ImGui::TextDisabled("This asset type has no editable properties.");
 	};
 	drawDetails();
 	ImGui::EndDisabled();

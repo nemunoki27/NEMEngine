@@ -62,7 +62,7 @@ void Engine::DepthPrepass::Execute(GraphicsCore& graphicsCore,
 		context.resources->GetSceneMain(), MaterialPassKind::ZPrepass, false, true);
 
 	// カリング対象View自身の深度だけを生成し、SceneViewのGame基準時はGame側を再利用する
-	if (context.cullingResources == context.resources &&
+	if (!itemScratch_.empty() && context.cullingResources == context.resources &&
 		graphicsCore.GetDXObject().GetFeatureController()
 			.ShouldUseOcclusionCulling()) {
 		BuildDepthPyramid(graphicsCore, context);
@@ -223,7 +223,6 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 		commandList->Dispatch(
 			DxUtils::RoundUp(destinationWidth, 8),
 			DxUtils::RoundUp(destinationHeight, 8), 1);
-		dxCommand->UAVBarrier(pyramid.GetResource());
 		pyramid.TransitionMip(
 			*dxCommand, mipIndex,
 			D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);

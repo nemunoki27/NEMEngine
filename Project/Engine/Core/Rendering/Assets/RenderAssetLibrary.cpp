@@ -1,4 +1,5 @@
 #include "RenderAssetLibrary.h"
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 
 //============================================================================
@@ -21,6 +22,7 @@ struct Engine::RenderAssetLibrary::CachedShaderGraph {
 
 	uint64_t revision = 0;
 	ShaderGraphAsset settings;
+	MaterialAsset definition;
 	ShaderGraphArtifact artifact;
 };
 
@@ -82,8 +84,14 @@ void Engine::RenderAssetLibrary::Clear() {
 	runtimeRenderTextureBaselines_.clear();
 	pipelineCache_.clear();
 	materialCache_.clear();
+	importedMaterialRevisions_.clear();
 	shaderGraphCache_.clear();
-	materialVariantPreviews_.clear();
+	materialVariantSources_.clear();
+	materialEditPreviews_.clear();
+	composedMaterialPreviews_.clear();
+	materialPreviewRevisions_.clear();
+	materialEditLifetime_ = std::make_shared<const uint8_t>(0);
+	++materialPreviewRevision_;
 	materialVariantChildren_.clear();
 	loadingMaterials_.clear();
 	fontCache_.clear();
@@ -118,11 +126,79 @@ void Engine::RenderAssetLibrary::ResolveRuntimeReferences(ShaderAsset& asset) {
 	}
 }
 
+bool Engine::RenderAssetLibrary::ChangeMaterialShader(MaterialAsset& asset, AssetID shader) {
+
+	const auto* meta = database_ ? database_->Find(shader) : nullptr;
+	AssetType type = meta ? meta->type : AssetType::Unknown;
+	if (!meta) ShaderCook::TryGetAssetType(shader, type);
+	if (type != AssetType::Shader && type != AssetType::ShaderGraph) return false;
+	MaterialAsset next;
+	if (type == AssetType::ShaderGraph) {
+		next.shaderGraph = shader;
+		ResolveRuntimeReferences(next);
+		if (next.passes.empty() && !next.decalGraph) return false;
+	} else {
+		next.shader = shader;
+		if (!ApplyMaterialShader(next)) return false;
+	}
+	for (const auto& record : asset.parameters.GetRecords()) {
+		const auto* value = next.parameters.Find(record.id);
+		if (value && value->value.index() == record.namedValue.second.value.index()) {
+			next.parameters.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
+			if (next.shaderGraph) next.graphOverrides.emplace_back(record.id);
+		}
+	}
+	next.guid = asset.guid;
+	next.name = std::move(asset.name);
+	asset = std::move(next);
+	return true;
+}
+
+bool Engine::RenderAssetLibrary::ApplyMaterialShader(MaterialAsset& asset) {
+
+	const auto* shader = LoadShader(asset.shader);
+	if (!shader || !shader->materialDefinition) return false;
+	ApplyMaterialDefinition(asset, *shader->materialDefinition);
+	return true;
+}
+
+void Engine::RenderAssetLibrary::ApplyMaterialDefinition(MaterialAsset& asset, const MaterialAsset& definition) {
+
+	asset.domain = definition.domain;
+	asset.usage = definition.usage;
+	asset.passes = definition.passes;
+	asset.paintGraph = definition.paintGraph;
+	asset.decalGraph = definition.decalGraph;
+	const auto previous = asset.renderState;
+	asset.renderState = definition.renderState;
+	asset.renderState.renderQueue = previous.renderQueue;
+	if (definition.renderState.allowSurfaceOverride && previous.surfaceOverride) {
+		asset.renderState = previous;
+		asset.renderState.overridesRenderer = true;
+		asset.renderState.allowSurfaceOverride = true;
+	}
+	auto parameters = definition.parameters;
+	for (const auto& record : asset.parameters.GetRecords()) {
+		const auto* value = parameters.Find(record.id);
+		if (!value || value->value.index() == record.namedValue.second.value.index()) {
+			parameters.Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
+		}
+	}
+	asset.parameters = std::move(parameters);
+	if (asset.shaderGraph) ShaderGraphMaterialBuilder::ApplySurfaceBlend(asset);
+}
+
 void Engine::RenderAssetLibrary::ResolveRuntimeReferences(
 	MaterialAsset& asset) {
 
+	if (asset.shader) ApplyMaterialShader(asset);
+
 	// 製品のMaterialには元のGraph参照を残さず、Draw PassのShaderから投影式を取得する
 	if (ShaderCook::IsCookedProduct()) {
+		if (asset.shaderGraph) {
+			MaterialAsset definition;
+			if (ShaderCook::LoadGraphMaterial(asset.shaderGraph, definition)) ApplyMaterialDefinition(asset, definition);
+		}
 		for (const auto& pass : asset.passes) {
 			if (pass.shaderOverride && (pass.passKind == MaterialPassKind::Draw || pass.passKind == MaterialPassKind::Masked)) {
 				asset.paintGraph = ShaderCook::LoadPaintGraph(pass.shaderOverride);
@@ -145,6 +221,7 @@ void Engine::RenderAssetLibrary::ResolveRuntimeReferences(
 		if (found == shaderGraphCache_.end()) return;
 	}
 	const auto& cached = *found->second;
+	ApplyMaterialDefinition(asset, cached.definition);
 	ShaderGraphArtifactCache::ApplyToMaterial(cached.artifact, asset);
 	ShaderGraphMaterialBuilder::ApplyRenderDefaults(cached.settings, asset);
 }
@@ -184,6 +261,7 @@ void Engine::RenderAssetLibrary::RegisterCompiledShaderGraph(AssetID id, const S
 	cached->settings.target = graph.target;
 	cached->settings.surfaceMode = graph.surfaceMode;
 	cached->settings.renderState = graph.renderState;
+	cached->definition = ShaderGraphArtifactCache::CreateMaterial(graph, id);
 	cached->artifact = std::move(artifact);
 	shaderGraphCache_.insert_or_assign(id, std::move(cached));
 }
@@ -222,7 +300,47 @@ const Engine::RenderPipelineAsset* Engine::RenderAssetLibrary::LoadPipeline(Asse
 	return &found->second;
 }
 
+const Engine::MaterialAsset* Engine::RenderAssetLibrary::LoadImportedMeshMaterial(AssetID model, uint32_t slot) {
+
+	if (!database_ || !model) return nullptr;
+	const AssetID id = ShaderGraphArtifactCache::MakeDerivedID(model, 0x4d4f444d41540000ull + slot);
+	const auto revision = database_->GetContentRevision(model);
+	const auto cached = importedMaterialRevisions_.find(id);
+	if (cached != importedMaterialRevisions_.end() && cached->second == revision) return LoadMaterial(id);
+
+	std::vector<MeshSubMeshLayoutItem> layout;
+	if (!MeshSubMeshAuthoring::TryBuildLayout(database_, model, layout) || layout.size() <= slot) {
+		materialCache_.erase(id);
+		importedMaterialRevisions_.erase(id);
+		return nullptr;
+	}
+	auto material = MeshSubMeshAuthoring::BuildImportedMaterial(layout[slot]);
+	if (!ApplyMaterialShader(material)) return nullptr;
+	material.guid = id;
+	importedMaterialRevisions_.insert_or_assign(id, revision);
+	return &materialCache_.insert_or_assign(id, std::move(material)).first->second;
+}
+
 const Engine::MaterialAsset* Engine::RenderAssetLibrary::LoadMaterial(AssetID assetID) {
+
+	const auto* stored = LoadStoredMaterial(assetID);
+	if (materialEditPreviews_.empty() || !stored) return stored;
+	if (const auto cached = composedMaterialPreviews_.find(assetID); cached != composedMaterialPreviews_.end()) {
+		return &cached->second;
+	}
+	const auto edit = materialEditPreviews_.find(assetID);
+	const auto local = materialVariantSources_.find(assetID);
+	const MaterialAsset* draft = edit != materialEditPreviews_.end() ? &edit->second.draft :
+		(local == materialVariantSources_.end() ? nullptr : &local->second);
+	if (!draft) return stored;
+	if (!draft->parent) return draft;
+
+	const auto* parent = LoadMaterial(draft->parent);
+	if (!parent || (edit == materialEditPreviews_.end() && parent == LoadStoredMaterial(draft->parent))) return stored;
+	return &composedMaterialPreviews_.emplace(assetID, ComposeMaterialVariant(*parent, *draft)).first->second;
+}
+
+const Engine::MaterialAsset* Engine::RenderAssetLibrary::LoadStoredMaterial(AssetID assetID) {
 
 	if (!database_ || !assetID) return nullptr;
 	if (const auto cached = materialCache_.find(assetID); cached != materialCache_.end()) return &cached->second;
@@ -234,17 +352,14 @@ const Engine::MaterialAsset* Engine::RenderAssetLibrary::LoadMaterial(AssetID as
 	} guard{loadingMaterials_, assetID};
 
 	MaterialAsset material;
-	if (const auto preview = materialVariantPreviews_.find(assetID); preview != materialVariantPreviews_.end()) {
-		material = preview->second;
-	} else {
-		const auto path = database_->ResolveFullPath(assetID);
-		if (path.empty() || !FromJson(JsonAdapter::Load(path, true), material)) return nullptr;
-	}
+	const auto path = database_->ResolveFullPath(assetID);
+	if (path.empty() || !FromJson(JsonAdapter::Load(path, true), material)) return nullptr;
 	material.guid = assetID;
 	if (material.parent) {
 		const auto* meta = database_->Find(material.parent);
-		const auto* parent = meta && meta->type == AssetType::Material ? LoadMaterial(material.parent) : nullptr;
+		const auto* parent = meta && meta->type == AssetType::Material ? LoadStoredMaterial(material.parent) : nullptr;
 		if (!parent) return nullptr;
+		materialVariantSources_.insert_or_assign(assetID, material);
 		material = ComposeMaterialVariant(*parent, material);
 		materialVariantChildren_[material.parent].insert(assetID);
 	} else {
@@ -296,6 +411,7 @@ void Engine::RenderAssetLibrary::RegisterDerivedMaterial(
 	if (material.guid) {
 		InvalidateMaterialVariants(material.guid);
 		ForgetMaterialParent(material.guid);
+		composedMaterialPreviews_.erase(material.guid);
 		if (material.parent) materialVariantChildren_[material.parent].insert(material.guid);
 		const auto previous = materialCache_.find(material.guid);
 		if (material.domain == MaterialDomain::Decal &&
@@ -329,14 +445,6 @@ void Engine::RenderAssetLibrary::DiscardPreviewRenderPasses(AssetID assetID) {
 	}
 }
 
-void Engine::RenderAssetLibrary::RegisterPreviewMaterialVariant(MaterialAsset variant) {
-
-	if (!variant.guid || !variant.parent) return;
-	const AssetID id = variant.guid;
-	InvalidateMaterial(id);
-	materialVariantPreviews_.insert_or_assign(id, std::move(variant));
-}
-
 void Engine::RenderAssetLibrary::InvalidateMaterialVariants(AssetID parent) {
 
 	std::vector<AssetID> pending{parent};
@@ -348,6 +456,8 @@ void Engine::RenderAssetLibrary::InvalidateMaterialVariants(AssetID parent) {
 		for (const AssetID child : children.mapped()) {
 			pending.push_back(child);
 			materialCache_.erase(child);
+			composedMaterialPreviews_.erase(child);
+			materialVariantSources_.erase(child);
 		}
 	}
 }
@@ -366,10 +476,13 @@ void Engine::RenderAssetLibrary::InvalidateMaterial(AssetID assetID) {
 
 	// 静的な描画結果にもMaterialの再読込を伝える
 	const auto revision = std::make_shared<const uint64_t>(*materialRevision_ + 1);
+	if (materialEditPreviews_.contains(assetID)) InvalidateComposedMaterialPreviews(assetID, true);
 	InvalidateMaterialVariants(assetID);
 	ForgetMaterialParent(assetID);
 	materialCache_.erase(assetID);
-	materialVariantPreviews_.erase(assetID);
+	materialVariantSources_.erase(assetID);
+	composedMaterialPreviews_.erase(assetID);
+	materialEditPreviews_.erase(assetID);
 	materialRevision_ = revision;
 }
 

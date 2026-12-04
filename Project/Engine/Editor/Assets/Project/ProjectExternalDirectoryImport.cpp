@@ -41,18 +41,18 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::ImportExternalDi
 	try {
 		// 取り込み元と公開先を確定する
 		if (externalDirectoryPath.empty() || !std::filesystem::is_directory(externalDirectoryPath)) {
-			result.message = "取り込み元のフォルダーが見つかりません";
+			result.message = "Source folder for import not found.";
 			return result;
 		}
 		const auto targetDirectory = ProjectAssetPath::ResolveVirtualDirectory(targetSource, targetDirectoryVirtualPath);
 		if (targetDirectory.empty()) {
-			result.message = "取り込み先フォルダーが見つかりません";
+			result.message = "Import destination folder not found.";
 			return result;
 		}
 		std::filesystem::create_directories(targetDirectory);
 		const auto root = ProjectAssetPath::MakeUniquePath(targetDirectory / externalDirectoryPath.filename());
 		if (root.empty() || ProjectAssetPath::IsSameOrChildPath(root, externalDirectoryPath)) {
-			result.message = "取り込み先が無効か取り込み元の内部です";
+			result.message = "The import destination is invalid or inside the source folder.";
 			return result;
 		}
 
@@ -72,7 +72,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::ImportExternalDi
 			}
 			const auto relative = std::filesystem::relative(entry.path(), externalDirectoryPath);
 			if (!ProjectAssetPath::IsSafeRelativePath(relative)) {
-				result.message = "取り込み元の相対パスを解決できません";
+				result.message = "Could not resolve a relative path in the import source.";
 				return result;
 			}
 			entries.push_back({entry.path(), relative, directory});
@@ -106,7 +106,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetCopyUtility::ImportExternalDi
 		result.assetPath = ProjectAssetPath::ToAssetPath(root);
 		return result;
 	} catch (const std::exception& error) {
-		result.message = "フォルダーを取り込めません: " + std::string(error.what());
+		result.message = "Could not import the folder: " + std::string(error.what());
 		return result;
 	}
 }

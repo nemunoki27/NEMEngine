@@ -25,6 +25,16 @@ namespace {
 		return context.useViewportRect && (context.viewportX != 0 || context.viewportY != 0 ||
 			context.viewportWidth != surface.GetWidth() || context.viewportHeight != surface.GetHeight());
 	}
+
+	bool CopyViewColor(Engine::GraphicsCore& graphicsCore, const Engine::SceneExecutionContext& context,
+		Engine::MultiRenderTarget* source, Engine::MultiRenderTarget* dest) {
+
+		if (source && IsPartialView(context, *source)) {
+			return Engine::MultiRenderTargetCopy::CopyColor0Region(graphicsCore, source, dest,
+				context.viewportX, context.viewportY, context.viewportWidth, context.viewportHeight);
+		}
+		return Engine::MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, source, dest);
+	}
 }
 
 //============================================================================
@@ -52,9 +62,6 @@ Engine::MultiRenderTarget* Engine::AntialiasingPass::PrepareToneMapTarget(Graphi
 	desc.createUAV = false;
 	auto* target = deps.postProcessTargetPool->Acquire(graphicsCore, *context.targetRegistry, desc, *context.defaultSurface);
 	if (!target || target == context.defaultSurface) return nullptr;
-	// 失敗時の復帰にも使うため分割Cameraの範囲外を維持する
-	if (IsPartialView(context, *context.defaultSurface) &&
-		!MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, context.defaultSurface, target)) return nullptr;
 	return target;
 }
 
@@ -63,7 +70,7 @@ void Engine::AntialiasingPass::Execute(GraphicsCore& graphicsCore,
 
 	MultiRenderTarget* preparedSource = std::exchange(context.antialiasingSource, nullptr);
 	const auto restoreToneMap = [&] {
-		if (preparedSource) MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, preparedSource, context.defaultSurface);
+		if (preparedSource) CopyViewColor(graphicsCore, context, preparedSource, context.defaultSurface);
 	};
 	const auto& preferences = graphicsCore.GetDXObject().GetFeatureController().GetPreferences();
 	if (!IsEnabled(preferences) || !context.defaultSurface || !context.targetRegistry ||
@@ -82,8 +89,6 @@ void Engine::AntialiasingPass::Execute(GraphicsCore& graphicsCore,
 		targetDesc.format = source->GetColorTexture(0)->GetFormat();
 		target = deps_.postProcessTargetPool->Acquire(graphicsCore, *context.targetRegistry, targetDesc, *source);
 		if (!target) return;
-		// 全面書込みでは初期コピー不要、分割Cameraの範囲外だけ保持する
-		if (IsPartialView(context, *source) && !MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, source, target)) return;
 	}
 	PostProcessExecutionDesc desc{};
 	desc.material = BuiltinAssets::Materials::FXAA;
@@ -99,7 +104,7 @@ void Engine::AntialiasingPass::Execute(GraphicsCore& graphicsCore,
 		static_cast<float>(context.useViewportRect ? context.viewportWidth : source->GetWidth()),
 		static_cast<float>(context.useViewportRect ? context.viewportHeight : source->GetHeight()))});
 	if (deps_.postProcessExecutor->Execute(graphicsCore, {}, context, *deps_.assetLibrary, *deps_.pipelineCache, desc)) {
-		if (!directOutput) MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, target, context.defaultSurface);
+		if (!directOutput) CopyViewColor(graphicsCore, context, target, context.defaultSurface);
 	} else {
 		restoreToneMap();
 	}

@@ -5,7 +5,6 @@
 //============================================================================
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
-#include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Core/Rendering/Textures/RuntimeTextureResolver.h>
 
@@ -36,6 +35,8 @@ void Engine::SpriteRendererInspectorDrawer::DrawFields(const EditorPanelContext&
 
 	// ドラフトコンポーネントを参照
 	auto& draft = GetDraft();
+	InspectorDrawerCommon::DrawCommonRenderFields(
+		[&](auto&& field) { DrawField(anyItemActive, field); }, draft.layer, draft.order);
 
 	//============================================================================
 	//	アセットファイル
@@ -43,13 +44,11 @@ void Engine::SpriteRendererInspectorDrawer::DrawFields(const EditorPanelContext&
 	{
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
-				setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Sprite);
-				return MyGUI::AssetReferenceField("マテリアル", draft.material,
-					context.editorContext->assetDatabase, { AssetType::Material }, setting);
+			setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Sprite);
+			return MyGUI::AssetReferenceField("Material", draft.material,
+				context.editorContext->assetDatabase, { AssetType::Material }, setting);
 			});
 	}
-	PushEditResult(MaterialParameterEditor::DrawReload(draft.materialInstance), anyItemActive);
-	PushEditResult(DrawRendererRenderSettingsFields(draft.renderSettings), anyItemActive);
 	//============================================================================
 	//	スプライト見た目パラメータ
 	//============================================================================
@@ -59,51 +58,21 @@ void Engine::SpriteRendererInspectorDrawer::DrawFields(const EditorPanelContext&
 			draft.material, defaultMaterialID, draft.materialInstance, kBaseColorTextureParameter);
 
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragVector2("サイズ", draft.size,
-				{ .dragSpeed = 0.1f, .minValue = 0.0f, .maxValue = 100000.0f });
-			});
-
-		// サイズを設定中テクスチャの実サイズへ合わせる
-		DrawField(anyItemActive, [&]() {
-
-			ValueEditResult result{};
-			const float fullWidth = ImGui::GetContentRegionAvail().x;
-			const float buttonWidth = fullWidth * 0.5f;
-			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (fullWidth - buttonWidth) * 0.5f);
-			ImGui::BeginDisabled(!baseColorTexture);
-			if (ImGui::Button("サイズをテクスチャに合わせる", ImVec2(buttonWidth, 0.0f))) {
-
-				Vector2 textureSize{};
-				if (TryResolveTextureSize(context, baseColorTexture, textureSize)) {
-
-					draft.size = textureSize;
-					result.valueChanged = true;
-					result.editFinished = true;
-				}
+			PropertyRowButton button{ "Re Resolution", static_cast<bool>(baseColorTexture) };
+			auto result = MyGUI::DragVector2("Size", draft.size,
+				{ .dragSpeed = 0.1f, .minValue = 0.0f, .maxValue = 100000.0f }, &button);
+			Vector2 textureSize;
+			if (button.pressed && TryResolveTextureSize(context, baseColorTexture, textureSize) &&
+				draft.size != textureSize) {
+				draft.size = textureSize;
+				result.valueChanged = true;
+				result.editFinished = true;
 			}
-			ImGui::EndDisabled();
 			return result;
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragVector2("ピボット", draft.pivot,
+			return MyGUI::DragVector2("Pivot", draft.pivot,
 				{ .dragSpeed = 0.01f, .minValue = -1.0f, .maxValue = 1.0f });
 			});
-	}
-
-	//============================================================================
-	//	スプライト描画パラメータ
-	//============================================================================
-	// 描画設定
-	{
-		const AssetID defaultMaterialID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Sprite);
-		const AssetID previousTexture = materialParameterDrawer_.ResolveTextureParameter(context,
-			draft.material, defaultMaterialID, draft.materialInstance, kBaseColorTextureParameter);
-
-		InspectorDrawerCommon::DrawCommonRenderFields(context,
-			[&](auto&& f) { DrawField(anyItemActive, std::forward<decltype(f)>(f)); },
-			draft.layer, draft.order, draft.blendMode, draft.queue);
-		// シェーダーパラメータ
-		materialParameterDrawer_.Draw(context, draft.material, defaultMaterialID, draft.materialInstance,
-			[&](auto&& drawField) { DrawField(anyItemActive, std::forward<decltype(drawField)>(drawField)); });
 	}
 }

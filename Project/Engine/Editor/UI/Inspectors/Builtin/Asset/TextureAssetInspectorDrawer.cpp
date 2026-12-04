@@ -40,30 +40,30 @@ namespace {
 		};
 
 		if (has("normal") || has("ddn") || has("_nrm") || has("_norm")) {
-			return "法線マップ";
+			return "Normal Map";
 		}
 		if (has("basecolor") || has("base_color") || has("albedo") ||
 			has("diff") || has("_col") || has("_alb") || has("_bc")) {
-			return "ベースカラー";
+			return "Base Color";
 		}
 		if (has("metal") || has("rough") || has("_mr") ||
 			has("_orm") || has("_arm")) {
-			return "メタリック/ラフネス";
+			return "Metallic / Roughness";
 		}
 		if (has("specular") || has("_spec") || has("_spc")) {
-			return "スペキュラ";
+			return "Specular";
 		}
 		if (has("emiss") || has("emit")) {
-			return "発光";
+			return "Emission";
 		}
 		if (has("occlusion") || has("ambientocclusion") ||
 			has("_ao") || has("_occ")) {
-			return "遮蔽(AO)";
+			return "Occlusion (AO)";
 		}
 		if (has("height") || has("displace") || has("_disp") || has("_hgt")) {
-			return "ハイト/ディスプレース";
+			return "Height / Displacement";
 		}
-		return "不明";
+		return "Unknown";
 	}
 
 	// プレビュー背景へチェッカーを描画する
@@ -109,14 +109,14 @@ bool Engine::TextureAssetInspectorDrawer::ApplySettings(
 	if (!database || !database->UpdateImporterSettings(
 		meta.guid, ToJson(draftSettings_), kTextureImporterVersion)) {
 
-		statusMessage_ = "適用に失敗しました";
+		statusMessage_ = "Could not apply the settings.";
 		return false;
 	}
 	const std::filesystem::path fullPath = database->ResolveFullPath(meta.guid);
 	context.graphicsCore->GetTextureUploadService().RequestReloadByFile(
 		fullPath, &draftSettings_);
 	savedSettings_ = draftSettings_;
-	statusMessage_ = "適用しました";
+	statusMessage_ = "Applied";
 	return true;
 }
 
@@ -148,49 +148,49 @@ void Engine::TextureAssetInspectorDrawer::SyncSelection(const AssetMeta& meta) {
 void Engine::TextureAssetInspectorDrawer::DrawImportSettings(
 	const EditorPanelContext& context, const AssetMeta& meta) {
 
-	ImGui::SeparatorText("インポート設定");
+	ImGui::SeparatorText("Import Settings");
 	MyGUI::ScopedPropertyLabelWidth labelWidth("TextureImportSettings");
 	const TextureImportPreset previousPreset = draftSettings_.preset;
-	if (MyGUI::EnumCombo("プリセット", draftSettings_.preset).valueChanged &&
+	if (MyGUI::EnumCombo("Preset", draftSettings_.preset).valueChanged &&
 		previousPreset != draftSettings_.preset) {
 
 		draftSettings_ = MakeTextureImportSettings(draftSettings_.preset);
 	}
-	MyGUI::EnumCombo("色空間", draftSettings_.colorSpace);
-	MyGUI::EnumCombo("フィルタ", draftSettings_.filter);
-	MyGUI::EnumCombo("アドレスU", draftSettings_.addressU);
-	MyGUI::EnumCombo("アドレスV", draftSettings_.addressV);
-	MyGUI::Checkbox("ミップを生成", draftSettings_.generateMipmaps);
+	MyGUI::EnumCombo("Color Space", draftSettings_.colorSpace);
+	MyGUI::EnumCombo("Filter", draftSettings_.filter);
+	MyGUI::EnumCombo("Address U", draftSettings_.addressU);
+	MyGUI::EnumCombo("Address V", draftSettings_.addressV);
+	MyGUI::Checkbox("Generate Mipmaps", draftSettings_.generateMipmaps);
 
 	int32_t maxAnisotropy = static_cast<int32_t>(draftSettings_.maxAnisotropy);
 	ImGui::BeginDisabled(draftSettings_.filter != TextureFilterMode::Anisotropic);
-	if (MyGUI::DragInt("最大異方性", maxAnisotropy,
+	if (MyGUI::DragInt("Max Anisotropy", maxAnisotropy,
 		{ .dragSpeed = 1.0f,.minValue = 1,.maxValue = 16 }).valueChanged) {
 
 		draftSettings_.maxAnisotropy = static_cast<uint32_t>((std::clamp)(
 			maxAnisotropy, 1, 16));
 	}
 	ImGui::EndDisabled();
-	MyGUI::EnumCombo("法線規約", draftSettings_.normalConvention);
-	MyGUI::Checkbox("透過色ブリード", draftSettings_.alphaColorBleed);
+	MyGUI::EnumCombo("Normal Map Convention", draftSettings_.normalConvention);
+	MyGUI::Checkbox("Alpha Color Bleed", draftSettings_.alphaColorBleed);
 
 	const bool dirty = draftSettings_ != savedSettings_;
 	const float spacing = ImGui::GetStyle().ItemSpacing.x;
 	const float width = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
 	ImGui::BeginDisabled(!dirty);
-	if (ImGui::Button("適用", ImVec2(width, 0.0f))) {
+	if (ImGui::Button("Apply", ImVec2(width, 0.0f))) {
 
 		ApplySettings(context, meta);
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("元に戻す", ImVec2(width, 0.0f))) {
+	if (ImGui::Button("Revert", ImVec2(width, 0.0f))) {
 
 		draftSettings_ = savedSettings_;
 		statusMessage_.clear();
 	}
 	ImGui::EndDisabled();
 	if (!statusMessage_.empty()) {
-		MyGUI::Text("状態", statusMessage_);
+		MyGUI::Text("Status", statusMessage_);
 	}
 }
 
@@ -199,8 +199,8 @@ void Engine::TextureAssetInspectorDrawer::DrawPreview(
 
 	{
 		MyGUI::ScopedPropertyLabelWidth labelWidth("TexturePreviewSettings");
-		MyGUI::EnumCombo("表示色空間", previewColorSpace_);
-		MyGUI::EnumCombo("表示チャンネル", previewChannel_);
+		MyGUI::EnumCombo("Preview Color Space", previewColorSpace_);
+		MyGUI::EnumCombo("Preview Channel", previewChannel_);
 	}
 
 	TextureUploadService& textureService =
@@ -224,7 +224,7 @@ void Engine::TextureAssetInspectorDrawer::DrawPreview(
 	if (!texture || !texture->valid || !texture->resource) {
 
 		ImGui::Dummy(ImVec2(kPreviewSize, kPreviewSize));
-		Engine::MyGUI::Text("プレビューを読み込み中...");
+		Engine::MyGUI::Text("Loading preview...");
 		return;
 	}
 
@@ -269,7 +269,7 @@ void Engine::TextureAssetInspectorDrawer::DrawPreview(
 	} else {
 		MyGUI::Text("Format", std::format("DXGI_FORMAT({})", static_cast<uint32_t>(resourceDesc.Format)));
 	}
-	MyGUI::Text("サイズ", std::format("{} x {}", resourceDesc.Width, resourceDesc.Height));
-	MyGUI::TextUInt("ミップ数", resourceDesc.MipLevels);
-	MyGUI::Text("推測用途", GuessTextureUsageLabel(meta.assetPath));
+	MyGUI::Text("Size", std::format("{} x {}", resourceDesc.Width, resourceDesc.Height));
+	MyGUI::TextUInt("Mip Count", resourceDesc.MipLevels);
+	MyGUI::Text("Detected Usage", GuessTextureUsageLabel(meta.assetPath));
 }

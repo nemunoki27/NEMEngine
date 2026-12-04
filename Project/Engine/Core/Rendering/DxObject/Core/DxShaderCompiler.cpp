@@ -323,7 +323,7 @@ void DxShaderCompiler::Init() {
 }
 
 CompiledShader DxShaderCompiler::CompileShader(const std::wstring& filePath,
-	const wchar_t* profile, const wchar_t* entry, ShaderStage stage) {
+	const wchar_t* profile, const wchar_t* entry, ShaderStage stage, const wchar_t* libraryExports) {
 
 	// 初期設定
 	CompiledShader out{};
@@ -363,19 +363,21 @@ CompiledShader DxShaderCompiler::CompileShader(const std::wstring& filePath,
 	includePaths.emplace_back(RuntimePaths::GetEngineAssetPath("Rendering").wstring());
 	includePaths.emplace_back((RuntimePaths::GetGameRoot() / "GameAssets/Shaders").wstring());
 
-	std::vector<LPCWSTR> args{
-		filePath.c_str(),
-		L"-E", entry,
-		L"-T", profile,
+	std::vector<LPCWSTR> args{filePath.c_str(),
+		libraryExports ? L"-exports" : L"-E", libraryExports ? libraryExports : entry,
+		L"-T", profile};
+	if (!libraryExports) {
 		// GPUへ渡すDXILにはソースとデバッグ情報を埋め込まない
-		L"-Zi", L"-Qstrip_debug",
+		args.insert(args.end(), {L"-Zi", L"-Qstrip_debug"});
+	}
+	args.insert(args.end(), {
 		L"-Zpr",
 #if defined(_DEBUG)
 		L"-Od",
 #else
 		L"-O3",
 #endif
-	};
+	});
 	const std::wstring profileName(profile);
 	if (profileName.ends_with(L"_6_0")) {
 		args.emplace_back(L"-D");

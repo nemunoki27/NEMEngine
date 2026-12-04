@@ -71,8 +71,8 @@ namespace Engine {
 		// ToolPanelへ登録する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.sceneViewCamera",
-			.name = "シーンカメラ設定",
-			.category = "カメラ",
+			.name = "Scene Camera Settings",
+			.category = "Camera",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::EditOnly,
 			.order = 0,

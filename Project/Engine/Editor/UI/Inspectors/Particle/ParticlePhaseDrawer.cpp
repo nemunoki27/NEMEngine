@@ -4,7 +4,6 @@
 //	include
 //============================================================================
 #include "ParticleMaterialResolver.h"
-#include "ParticleTextureDrawer.h"
 #include "GUI/ParticleGUIHelpers.h"
 #include "ParticleEditorDescriptorRegistry.h"
 #include "Modules/ParticleCustomShaderParameterModuleDrawer.h"
@@ -29,7 +28,7 @@ ParticlePhaseDrawer::ParticlePhaseDrawer(ParticleSettingsEditSession& session, s
 bool ParticlePhaseDrawer::Draw(const EditorPanelContext& context,
 	ParticleSystemSettings& group, ParticleSettingsEditState& editorState, ParticleSimulationTarget simulationTarget) {
 
-	if (!ImGui::BeginTabItem("フェーズ")) return false;
+	if (!ImGui::BeginTabItem("Phase")) return false;
 	bool changed = false;
 	if (group.phases.empty()) group.phases.emplace_back();
 	int32_t& selected = editorState.selectedPhase;
@@ -37,7 +36,7 @@ bool ParticlePhaseDrawer::Draw(const EditorPanelContext& context,
 	editorState.moduleCache.resize(group.phases.size());
 
 	// 選択と順序を分けて表示する
-	if (MyGUI::BeginPropertyRow("フェーズ")) {
+	if (MyGUI::BeginPropertyRow("Phase")) {
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		if (ImGui::BeginCombo("##Value", group.phases[selected].name.c_str())) {
 			for (int32_t i = 0; i < static_cast<int32_t>(group.phases.size()); ++i) {
@@ -54,7 +53,7 @@ bool ParticlePhaseDrawer::Draw(const EditorPanelContext& context,
 	const float spacing = ImGui::GetStyle().ItemSpacing.x;
 	const float buttonWidth = (std::max)(1.0f, (ImGui::GetContentRegionAvail().x - spacing * 3.0f) / 4.0f);
 	const ImVec2 buttonSize(buttonWidth, 0.0f);
-	if (ImGui::Button("追加##Phase", buttonSize)) {
+	if (ImGui::Button("Add##Phase", buttonSize)) {
 		ParticlePhaseSettings phase;
 		phase.name = "Phase" + std::to_string(group.phases.size() + 1);
 		group.phases.push_back(std::move(phase));
@@ -64,7 +63,7 @@ bool ParticlePhaseDrawer::Draw(const EditorPanelContext& context,
 	}
 	ImGui::SameLine();
 	ImGui::BeginDisabled(group.phases.size() <= 1);
-	if (ImGui::Button("削除##Phase", buttonSize)) {
+	if (ImGui::Button("Remove##Phase", buttonSize)) {
 		group.phases.erase(group.phases.begin() + selected);
 		editorState.moduleCache.erase(editorState.moduleCache.begin() + selected);
 		selected = (std::max)(0, selected - 1);
@@ -79,49 +78,42 @@ bool ParticlePhaseDrawer::Draw(const EditorPanelContext& context,
 	};
 	ImGui::SameLine();
 	ImGui::BeginDisabled(selected == 0);
-	if (ImGui::Button("上へ##Phase", buttonSize)) move(selected - 1);
+	if (ImGui::Button("Move Up##Phase", buttonSize)) move(selected - 1);
 	ImGui::EndDisabled();
 	ImGui::SameLine();
 	ImGui::BeginDisabled(selected + 1 >= static_cast<int32_t>(group.phases.size()));
-	if (ImGui::Button("下へ##Phase", buttonSize)) move(selected + 1);
+	if (ImGui::Button("Move Down##Phase", buttonSize)) move(selected + 1);
 	ImGui::EndDisabled();
 
 	ParticlePhaseSettings& phase = group.phases[selected];
-	changed |= MyGUI::InputText("名前", phase.name).valueChanged;
-	changed |= ParticleGUI::DrawParticleValueFloat("寿命", phase.lifetime, MakeDragSetting(0.001f, 600.0f));
-	changed |= MyGUI::EnumCombo("寿命終了時の挙動", phase.lifeEndMode).valueChanged;
+	changed |= MyGUI::InputText("Name", phase.name).valueChanged;
+	changed |= ParticleGUI::DrawParticleValueFloat("Lifetime", phase.lifetime, MakeDragSetting(0.001f, 600.0f));
+	changed |= MyGUI::EnumCombo("Lifetime End Action", phase.lifeEndMode).valueChanged;
 	AssetEditSetting setting{};
-	changed |= MyGUI::AssetReferenceField("マテリアル", phase.material,
+	changed |= MyGUI::AssetReferenceField("Material", phase.material,
 		context.editorContext->assetDatabase, {AssetType::Material}, setting).valueChanged;
-	changed |= DrawPhaseMaterialSection(context, group, phase);
 	changed |= DrawPhaseParentSection(group, phase, selected);
 	changed |= DrawPhaseModules(context, group, editorState, phase, simulationTarget);
 	ImGui::EndTabItem();
 	return changed;
 }
 
-bool ParticlePhaseDrawer::DrawPhaseMaterialSection(const EditorPanelContext& context,
-	ParticleSystemSettings& group, ParticlePhaseSettings& phase) {
-
-	return ParticleTextureDrawer::Draw(context, phase.materialSettings, ResolvePhaseMaterialID(group, phase));
-}
-
 bool ParticlePhaseDrawer::DrawPhaseParentSection(ParticleSystemSettings& group, ParticlePhaseSettings& phase, int32_t selectedPhase) {
 
 	bool changed = false;
 	ParticlePhaseParentSettings& settings = phase.parentSettings;
-	if (!MyGUI::CollapsingHeader("ペアレント設定", false)) {
+	if (!MyGUI::CollapsingHeader("Parenting Settings", false)) {
 		return false;
 	}
 
-	changed |= MyGUI::Checkbox("所有オブジェクトへ追従", settings.useEmitter);
-	changed |= MyGUI::Checkbox("親の回転を無視", settings.ignoreParentRotation);
-	changed |= MyGUI::Checkbox("親のスケールを無視", settings.ignoreParentScale);
+	changed |= MyGUI::Checkbox("Follow Owner", settings.useEmitter);
+	changed |= MyGUI::Checkbox("Ignore Parent Rotation", settings.ignoreParentRotation);
+	changed |= MyGUI::Checkbox("Ignore Parent Scale", settings.ignoreParentScale);
 
 	const bool previousHasParent = 0 < selectedPhase &&
 		group.phases[selectedPhase - 1].parentSettings.HasParent();
 	if (previousHasParent && !settings.HasParent()) {
-		changed |= MyGUI::Checkbox("ワールドを保持", settings.keepWorldOnDetach);
+		changed |= MyGUI::Checkbox("Keep World Transform", settings.keepWorldOnDetach);
 	}
 
 	return changed;
@@ -136,9 +128,9 @@ bool ParticlePhaseDrawer::DrawPhaseModules(const EditorPanelContext& context,
 	auto& cache = editorState.moduleCache[editorState.selectedPhase];
 	cache.resize(phase.modules.size());
 	ImGui::Separator();
-	if (ImGui::Button("モジュール追加", ImVec2(-FLT_MIN, 0.0f))) ImGui::OpenPopup("##AddParticleModule");
+	if (ImGui::Button("Add Module", ImVec2(-FLT_MIN, 0.0f))) ImGui::OpenPopup("##AddParticleModule");
 	if (ImGui::BeginPopup("##AddParticleModule")) {
-		addModuleSearchFilter_.DrawInput("##ModuleSearch", {}, "検索...");
+		addModuleSearchFilter_.DrawInput("##ModuleSearch", {}, "Search...");
 		for (const auto& descriptor : ParticleModuleRegistry::GetInstance().GetDescriptors()) {
 			if (gpu && !IsParticleGPUModuleSupported(descriptor.id)) continue;
 			if (!gpu && IsParticleModuleGPUOnly(descriptor.id)) continue;
@@ -154,7 +146,7 @@ bool ParticlePhaseDrawer::DrawPhaseModules(const EditorPanelContext& context,
 		}
 		ImGui::EndPopup();
 	}
-	ImGui::SeparatorText("モジュール一覧");
+	ImGui::SeparatorText("Modules");
 	ImGui::Indent();
 	int32_t remove = -1;
 	int32_t from = -1;
@@ -166,18 +158,18 @@ bool ParticlePhaseDrawer::DrawPhaseModules(const EditorPanelContext& context,
 		ImGui::PushID(ToString(entry.instanceID).c_str());
 		const bool open = MyGUI::CollapsingHeader(entry.id.c_str(), false);
 		if (ImGui::BeginPopupContextItem()) {
-			if (ImGui::MenuItem("上へ", nullptr, false, i > 0)) { from = i; to = i - 1; }
-			if (ImGui::MenuItem("下へ", nullptr, false, i + 1 < static_cast<int32_t>(phase.modules.size()))) { from = i; to = i + 1; }
-			if (ImGui::MenuItem("削除")) remove = i;
+			if (ImGui::MenuItem("Move Up", nullptr, false, i > 0)) { from = i; to = i - 1; }
+			if (ImGui::MenuItem("Move Down", nullptr, false, i + 1 < static_cast<int32_t>(phase.modules.size()))) { from = i; to = i + 1; }
+			if (ImGui::MenuItem("Delete")) remove = i;
 			ImGui::EndPopup();
 		}
 		if (open) {
 			ImGui::Indent();
 			MyGUI::ScopedPropertyLabelWidth labelWidth(entry.id.c_str());
-			changed |= MyGUI::Checkbox("モジュールを有効にする", entry.enabled);
+			changed |= MyGUI::Checkbox("Enable Module", entry.enabled);
 			ImGui::BeginDisabled(!entry.enabled);
 			if (!gpu && IsParticleModuleGPUOnly(entry.id)) {
-				Engine::MyGUI::Text("このモジュールにはGPU実行が必要です");
+				Engine::MyGUI::Text("This module requires GPU execution.");
 			} else if (auto* module = session_.ResolveModuleCache(cache[i], entry)) {
 				if (auto* drawer = dynamic_cast<ParticleCustomShaderParameterModuleDrawer*>(cache[i].drawer.get())) {
 					if (const auto material = LoadMaterialAsset(context, ResolvePhaseMaterialID(group, phase))) {

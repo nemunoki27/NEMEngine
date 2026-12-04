@@ -30,15 +30,15 @@ bool Engine::ParticleGUI::DrawParticleValueFloat(const char* label, ParticleValu
 
 	ImGui::SeparatorText(label);
 
-	changed |= MyGUI::EnumCombo<ParticleValueType>("タイプ", value.type).valueChanged;
+	changed |= MyGUI::EnumCombo<ParticleValueType>("Type", value.type).valueChanged;
 
 	if (value.type == ParticleValueType::Constant) {
 
-		changed |= MyGUI::DragFloat("定数値", value.constant, setting).valueChanged;
+		changed |= MyGUI::DragFloat("Constant Value", value.constant, setting).valueChanged;
 	} else {
 
-		changed |= MyGUI::DragFloat("最小値", value.min, setting).valueChanged;
-		changed |= MyGUI::DragFloat("最大値", value.max, setting).valueChanged;
+		changed |= MyGUI::DragFloat("Minimum", value.min, setting).valueChanged;
+		changed |= MyGUI::DragFloat("Maximum", value.max, setting).valueChanged;
 	}
 	ImGui::PopID();
 	return changed;
@@ -51,7 +51,7 @@ bool Engine::ParticleGUI::DrawParticleValueUInt(const char* label, ParticleValue
 
 	ImGui::SeparatorText(label);
 
-	changed |= MyGUI::EnumCombo<ParticleValueType>("タイプ", value.type).valueChanged;
+	changed |= MyGUI::EnumCombo<ParticleValueType>("Type", value.type).valueChanged;
 
 	auto dragUInt = [&](const char* dragLabel, uint32_t& target) {
 		int32_t intValue = static_cast<int32_t>(target);
@@ -63,11 +63,11 @@ bool Engine::ParticleGUI::DrawParticleValueUInt(const char* label, ParticleValue
 		return false;
 		};
 	if (value.type == ParticleValueType::Constant) {
-		changed |= dragUInt("定数値", value.constant);
+		changed |= dragUInt("Constant Value", value.constant);
 	} else {
 
-		changed |= dragUInt("最小値", value.min);
-		changed |= dragUInt("最大値", value.max);
+		changed |= dragUInt("Minimum", value.min);
+		changed |= dragUInt("Maximum", value.max);
 	}
 	ImGui::PopID();
 	return changed;
@@ -79,15 +79,15 @@ bool Engine::ParticleGUI::DrawParticleValueVector3(const char* label, ParticleVa
 	bool changed = false;
 	ImGui::PushID(label);
 
-	changed |= MyGUI::EnumCombo<ParticleValueType>("タイプ", value.type).valueChanged;
+	changed |= MyGUI::EnumCombo<ParticleValueType>("Type", value.type).valueChanged;
 
 	if (value.type == ParticleValueType::Constant) {
 
 		changed |= MyGUI::DragVector3(label, value.constant, setting).valueChanged;
 	} else {
 
-		changed |= MyGUI::DragVector3((std::string(label) + " 最小").c_str(), value.min, setting).valueChanged;
-		changed |= MyGUI::DragVector3((std::string(label) + " 最大").c_str(), value.max, setting).valueChanged;
+		changed |= MyGUI::DragVector3((std::string(label) + " Min").c_str(), value.min, setting).valueChanged;
+		changed |= MyGUI::DragVector3((std::string(label) + " Max").c_str(), value.max, setting).valueChanged;
 	}
 	ImGui::PopID();
 	return changed;
@@ -98,18 +98,18 @@ bool Engine::ParticleGUI::DrawLoopSettings(ParticleLoopSettings& loop) {
 	bool changed = false;
 	ImGui::SeparatorText(Engine::GetInspectorLabel(Engine::InspectorFieldID::Loop));
 	int32_t loopCount = loop.loopCount;
-	if (MyGUI::DragInt("ループ回数", loopCount).valueChanged) {
+	if (MyGUI::DragInt("Loop Count", loopCount).valueChanged) {
 
 		loop.loopCount = std::clamp(loopCount, 1, 64);
 		changed = true;
 	}
-	changed |= MyGUI::EnumCombo<ParticleLoopType>("ループの種類", loop.type).valueChanged;
+	changed |= MyGUI::EnumCombo<ParticleLoopType>("Loop Type", loop.type).valueChanged;
 	return changed;
 }
 
 bool Engine::ParticleGUI::DrawInterpolationEasing(EasingType& easing) {
 
-	if (!MyGUI::BeginPropertyRow("イージング")) {
+	if (!MyGUI::BeginPropertyRow("Easing")) {
 		return false;
 	}
 

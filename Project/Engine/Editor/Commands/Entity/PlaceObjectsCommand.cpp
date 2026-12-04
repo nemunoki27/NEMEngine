@@ -92,7 +92,7 @@ bool PlaceObjectsCommand::Execute(EditorCommandContext& context) {
 				desc.renameRootToPrefabName = true;
 				PrefabInstantiateResult generated;
 				if (!prefabs.InstantiatePrefab(*database, hierarchy, *world, request_.source.prefab, generated, desc))
-					throw std::runtime_error("配置するPrefabを生成できません");
+					throw std::runtime_error("Could not instantiate the prefab for placement.");
 				object = generated.root;
 			} else {
 				EditorEntityTreeSnapshot copy;
@@ -103,14 +103,14 @@ bool PlaceObjectsCommand::Execute(EditorCommandContext& context) {
 				EntitySnapshotDuplicator::ClearRootParentLink(copy);
 				EntitySnapshotPlacement::Apply(std::span(&copy, 1), std::span(&destination, 1));
 				object = EditorEntityDuplicateUtility::InstantiatePreparedSnapshot(*world, copy, parentID);
-				if (!world->IsAlive(object)) throw std::runtime_error("配置するオブジェクトを複製できません");
+				if (!world->IsAlive(object)) throw std::runtime_error("Could not duplicate the object for placement.");
 				const auto restored = EditorEntitySnapshotUtility::CollectSubtreeEntities(*world, object);
 				EditorEntitySnapshotUtility::RefreshRestoredRuntimeState(context, *world, copy, restored);
 			}
-			if (!world->IsAlive(object)) throw std::runtime_error("配置したオブジェクトが見つかりません");
+			if (!world->IsAlive(object)) throw std::runtime_error("Placed object not found.");
 			JointAttachmentEditor::Detach(*world, object);
 			auto* transform = world->TryGetComponent<TransformComponent>(object);
-			if (!transform) throw std::runtime_error("配置元にTransformがありません");
+			if (!transform) throw std::runtime_error("The placement source has no Transform.");
 			transform->localPos = layout.points[index].position;
 			transform->localRotation = ResolveRotation(layout.points[index], layout.normal, sourceTransform.localRotation);
 			transform->localScale = sourceTransform.localScale;
@@ -136,9 +136,9 @@ void PlaceObjectsCommand::Undo(EditorCommandContext& context) {
 
 	auto* world = context.GetWorld();
 	if (!context.CanEditScene() || !world || world->GetLifetime() != lifetime_.lock() || !world->IsAlive(world->FindByUUID(rootID_)))
-		throw std::runtime_error("配置を取り消せるWorldまたはオブジェクトがありません");
+		throw std::runtime_error("The world or object needed to undo placement is missing.");
 	auto removal = std::make_unique<DeleteEntityCommand>(world->FindByUUID(rootID_));
-	if (!removal->Execute(context)) throw std::runtime_error("配置したオブジェクトを削除できません");
+	if (!removal->Execute(context)) throw std::runtime_error("Could not remove the placed object.");
 	previousSelection_.Restore(context);
 	removal_ = std::move(removal);
 }

@@ -45,6 +45,7 @@ Engine::RenderFrameRequest Engine::EditorRenderRequestBuilder::BuildRenderFrameR
 	// エディタの状態に応じて描画ビューの要求を構築する
 	bool showGameView = true;
 	bool showSceneView = false;
+	bool wireframe = false;
 	SceneViewCameraSelection sceneViewCameraSelection{};
 	ManualRenderCameraState manualSceneCamera{};
 
@@ -65,6 +66,7 @@ Engine::RenderFrameRequest Engine::EditorRenderRequestBuilder::BuildRenderFrameR
 
 			showGameView = layout.showGameView && editorState.gameViewportVisible;
 			showSceneView = layout.showSceneView && editorState.sceneViewportVisible;
+			wireframe = editorState.gbufferDebugView == GBufferDebugView::Wireframe;
 			if (editorState.fitViewportResolution) {
 				const Vector2I gameSize = editorState.gameViewportSizing.Resolve(windowSetting.gameSize);
 				const Vector2I sceneSize = editorState.sceneViewportSizing.Resolve(windowSetting.gameSize);
@@ -76,6 +78,7 @@ Engine::RenderFrameRequest Engine::EditorRenderRequestBuilder::BuildRenderFrameR
 			}
 			request.drawSceneViewDefaultGrid = showSceneView &&
 				editorManager_.ShouldDrawSceneViewDefaultGrid();
+			request.drawSceneViewSelectionOutline = editorState.drawSceneViewSelectionOutline;
 			request.drawSceneView2DCameraBounds = showSceneView &&
 				editorManager_.ShouldDrawSceneView2DCameraBounds();
 		}
@@ -98,6 +101,7 @@ Engine::RenderFrameRequest Engine::EditorRenderRequestBuilder::BuildRenderFrameR
 		viewRequest.enabled = true;
 		viewRequest.renderThisFrame = true;
 		viewRequest.renderDefaultSurfaceThisFrame = showGameView;
+		viewRequest.wireframe = wireframe;
 		viewRequest.width = gameRenderSize.x;
 		viewRequest.height = gameRenderSize.y;
 		viewRequest.referenceWidth = fixedRenderWidth;
@@ -114,6 +118,7 @@ Engine::RenderFrameRequest Engine::EditorRenderRequestBuilder::BuildRenderFrameR
 		viewRequest.enabled = BuildConfig::kEditorEnabled;
 		viewRequest.renderThisFrame = showSceneView;
 		viewRequest.renderDefaultSurfaceThisFrame = showSceneView;
+		viewRequest.wireframe = wireframe;
 		viewRequest.width = viewRequest.enabled ? sceneRenderSize.x : 0;
 		viewRequest.height = viewRequest.enabled ? sceneRenderSize.y : 0;
 		viewRequest.referenceWidth = fixedRenderWidth;

@@ -7,6 +7,7 @@
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewTypes.h>
 #include <Engine/Core/Rendering/Particle/ParticleSystemSettings.h>
 #include <Engine/Core/Rendering/Particle/ParticleEnvironmentConstants.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
 // c++
 #include <array>
@@ -116,7 +117,8 @@ void ParticleRenderBackend::BindGPUMaterialCurves(const RenderDrawContext& conte
 		[&](MaterialParameterSemantic semantic, const AssetID& id) {
 			return BackendDrawCommon::ResolveMaterialTextureIndex(context, semantic, id);
 		});
-	const uint64_t revision = context.pipelineCache->GetContentRevision() ^ (*context.assetLibrary->GetMaterialRevision() << 32);
+	uint64_t revision = context.pipelineCache->GetContentRevision() ^ (*context.assetLibrary->GetMaterialRevision() << 32);
+	Algorithm::HashCombine(revision, context.assetLibrary->GetMaterialPreviewRevision(material.materialID));
 	const auto& curves = materialCurveCache_.Get(settings, material.materialID, phase, revision, layout, phaseMaterial, customData);
 	const auto upload = [&](const char* name, const auto& values) {
 		const auto* binding = pipeline.FindBindingByName(name, ShaderBindingKind::SRV);

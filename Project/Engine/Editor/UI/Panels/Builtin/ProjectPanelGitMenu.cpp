@@ -4,7 +4,7 @@ void Engine::ProjectPanel::DrawGitContextMenu(const std::filesystem::path& path,
 
 	const auto* state = gitIgnore_.Request(path, directory);
 	if (!state) {
-		ImGui::TextDisabled("Gitの状態を確認中...");
+		ImGui::TextDisabled("Checking Git status...");
 		return;
 	}
 	if (!state->valid) {
@@ -14,11 +14,11 @@ void Engine::ProjectPanel::DrawGitContextMenu(const std::filesystem::path& path,
 	// 親の除外を個別のアセットから解除しない
 	const bool include = state->excluded;
 	const bool enabled = !gitIgnore_.IsBusy() && !(include && state->parentExcluded);
-	if (ImGui::MenuItem(include ? "Git管理に含める" : "Git管理から外す", nullptr, false, enabled)) {
+	if (ImGui::MenuItem(include ? "Include in Git" : "Exclude from Git", nullptr, false, enabled)) {
 		gitIgnore_.SetIncluded(include);
 	}
 	if (state->parentExcluded) {
-		ImGui::TextDisabled("親フォルダーがGit管理から除外されています");
+		ImGui::TextDisabled("The parent folder is excluded from Git.");
 	}
 	if (!state->message.empty()) { ImGui::TextDisabled("%s", state->message.c_str()); }
 	ImGui::Separator();

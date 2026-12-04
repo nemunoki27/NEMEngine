@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Editor/UI/ImGui/EditorPalette.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
@@ -97,7 +98,7 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 	AssetID profileAsset = editSession_.GetProfileID();
 	AssetEditSetting assetSetting{};
 	if (MyGUI::AssetReferenceField(
-			"プロファイル", profileAsset, context.toolContext.assetDatabase, {AssetType::RenderPasses}, assetSetting)
+			"Profile", profileAsset, context.toolContext.assetDatabase, {AssetType::RenderPasses}, assetSetting)
 			.valueChanged) {
 
 		RequestAssetSwitch(profileAsset);
@@ -110,31 +111,31 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 		const AssetID cameraProfile = camera ? camera->renderPasses : AssetID{};
 		AssetDatabase* database = context.toolContext.assetDatabase;
 		const AssetMeta* meta = database ? database->Find(cameraProfile) : nullptr;
-		MyGUI::Text("ゲームビューの設定", meta ? meta->assetPath : cameraProfile ? ToString(cameraProfile) : "未設定");
+		MyGUI::Text("Game View Settings", meta ? meta->assetPath : cameraProfile ? ToString(cameraProfile) : "None");
 		if (editSession_.GetProfileID() && editSession_.GetProfileID() != cameraProfile) {
-			ImGui::TextWrapped("この設定はゲームビューの主カメラに使用されていません");
-			if (cameraProfile && ImGui::Button("カメラで使用中の設定を開く")) {
+			ImGui::TextWrapped("The main Game View camera does not use these settings.");
+			if (cameraProfile && ImGui::Button("Open Camera Settings in Use")) {
 				RequestAssetSwitch(cameraProfile);
 			}
 		}
 		if (camera && !camera->postProcessEnabled) {
-			ImGui::TextDisabled("カメラのポストプロセス設定は無効です");
+			ImGui::TextDisabled("Post-processing is disabled on this camera.");
 		}
 	}
 
 	if (!editSession_.GetProfileID()) {
-		ImGui::TextDisabled("プロジェクトからレンダーパスを選択してください");
+		ImGui::TextDisabled("Select a render pass from the Project panel.");
 		ImGui::End();
 		return;
 	}
 	if (context.IsPlaying()) {
-		ImGui::TextDisabled("再生中の変更は実行用にだけ反映され、停止時に破棄されます");
+		ImGui::TextDisabled("Changes made during playback are discarded when playback stops.");
 		RenderFeatureRuntimeOverrides& overrides = RenderFeatureRuntimeOverrides::GetInstance();
 		const RenderFeatureProfileAsset& runtimeProfile = service.GetProfile();
 		bool gameView = overrides.IsViewEnabled(editSession_.GetProfileID(), false, runtimeProfile.gameView);
 		bool sceneView = overrides.IsViewEnabled(editSession_.GetProfileID(), true, runtimeProfile.sceneView);
-		bool viewChanged = MyGUI::Checkbox("ゲームビュー出力", gameView);
-		viewChanged |= MyGUI::Checkbox("シーンビュー出力", sceneView);
+		bool viewChanged = MyGUI::Checkbox("Game View Output", gameView);
+		viewChanged |= MyGUI::Checkbox("Scene View Output", sceneView);
 		if (viewChanged) overrides.SetViewEnabled(editSession_.GetProfileID(), gameView, sceneView);
 		for (const RenderFeaturePassSettings& pass : runtimeProfile.passes) {
 			ImGui::PushID(static_cast<int32_t>(pass.id.value));
@@ -156,29 +157,29 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 
 	const AssetDatabase* database = context.toolContext.assetDatabase;
 	const bool readOnly = database && !RuntimePaths::CanWritePath(database->ResolveFullPath(editSession_.GetProfileID()));
-	if (readOnly) { ImGui::TextWrapped("共通エンジンの設定です ProjectからGameAssetsへコピーして編集してください"); }
+	if (readOnly) { ImGui::TextWrapped("Copy this engine profile to GameAssets to edit it."); }
 	ImGui::BeginDisabled(readOnly);
 	AssetID importSource{};
 	AssetEditSetting importSetting{};
 	importSetting.allowDelete = false;
 	if (MyGUI::AssetReferenceField(
-			"設定をインポート", importSource, context.toolContext.assetDatabase, {AssetType::RenderPasses}, importSetting)
+			"Import Settings", importSource, context.toolContext.assetDatabase, {AssetType::RenderPasses}, importSetting)
 			.valueChanged) {
 
 		ImportProfileSettings(context, importSource);
 	}
 
 	// 全パスの出力先をまとめて切り替える
-	bool viewChanged = MyGUI::Checkbox("ゲームビュー出力", service.GetProfile().gameView);
-	viewChanged |= MyGUI::Checkbox("シーンビュー出力", service.GetProfile().sceneView);
+	bool viewChanged = MyGUI::Checkbox("Game View Output", service.GetProfile().gameView);
+	viewChanged |= MyGUI::Checkbox("Scene View Output", service.GetProfile().sceneView);
 	if (viewChanged) editSession_.SetDirty();
 
 	const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-	if (ImGui::Button("保存", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
 		editSession_.Save();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("再読み込み", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
 		editSession_.Reload();
 		ClearSelection();
 	}
@@ -187,7 +188,7 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 			editSession_.GetStatusMessage().c_str());
 	}
 	if (!service.GetRuntime().GetDiagnostic().empty()) {
-		ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "%s", service.GetRuntime().GetDiagnostic().c_str());
+		ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "%s", FormatEditorDiagnostic(service.GetRuntime().GetDiagnostic()).c_str());
 	}
 
 	const float listWidth = (std::max)(220.0f, ImGui::GetContentRegionAvail().x * 0.28f);
@@ -210,11 +211,11 @@ void Engine::RenderFeatureProfileTool::DrawUnsavedChangesPopup(const EditorToolC
 	if (!pendingClose_ && !pendingAsset_) {
 		return;
 	}
-	ImGui::OpenPopup("レンダーパスの未保存編集");
-	if (!MyGUI::BeginPopupModal("レンダーパスの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+	ImGui::OpenPopup("Unsaved Render Passes###レンダーパスの未保存編集");
+	if (!MyGUI::BeginPopupModal("Unsaved Render Passes###レンダーパスの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		return;
 	}
-	ImGui::TextWrapped("%s", "変更を保存しますか？");
+	ImGui::TextWrapped("%s", "Save changes?");
 	const auto finish = [&]() {
 		if (pendingAsset_) {
 			editSession_.SelectProfile(context, *pendingAsset_);
@@ -234,21 +235,21 @@ void Engine::RenderFeatureProfileTool::DrawUnsavedChangesPopup(const EditorToolC
 		}
 		ImGui::CloseCurrentPopup();
 	};
-	if (ImGui::Button("保存")) {
+	if (ImGui::Button("Save")) {
 		editSession_.Save();
 		if (!editSession_.HasError()) {
 			finish();
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("破棄")) {
+	if (ImGui::Button("Discard")) {
 		editSession_.Reload();
 		if (!editSession_.HasError()) {
 			finish();
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル")) {
+	if (ImGui::Button("Cancel")) {
 		pendingAsset_.reset();
 		pendingClose_ = false;
 		openWindow_ = true;
@@ -286,7 +287,7 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 			DrawSelectedGroupDetail(context, profile);
 			return;
 		}
-		ImGui::TextDisabled("編集するパスを選択してください");
+		ImGui::TextDisabled("Select a pass to edit.");
 		return;
 	}
 	if (!DrawSelectedPassControls(profile)) {
@@ -301,8 +302,8 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 
 	bool changed = false;
 	RenderFeaturePassSettings& editablePass = *selected;
-	changed |= MyGUI::InputText("名前", editablePass.name).valueChanged;
-	if (MyGUI::EnumCombo("種類", editablePass.type).valueChanged) {
+	changed |= MyGUI::InputText("Name", editablePass.name).valueChanged;
+	if (MyGUI::EnumCombo("Type", editablePass.type).valueChanged) {
 		changed = true;
 		if (editablePass.type == RenderFeaturePassType::Bloom) {
 			// Bloomの入出力は内部で一組として管理する
@@ -320,9 +321,9 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 		}
 	}
 	const bool bloom = editablePass.type == RenderFeaturePassType::Bloom;
-	changed |= bloom ? DrawBloomAnchor(editablePass.anchor) : MyGUI::EnumCombo("実行位置", editablePass.anchor).valueChanged;
+	changed |= bloom ? DrawBloomAnchor(editablePass.anchor) : MyGUI::EnumCombo("Injection Point", editablePass.anchor).valueChanged;
 	if (editablePass.anchor == RenderFeatureAnchor::AfterToneMap) {
-		ImGui::TextDisabled("トーンマッピング後、画面UIの前にビューへ描画します");
+		ImGui::TextDisabled("Draws after tone mapping and before screen UI.");
 	}
 	changed |= DrawSelectedPassApplicationSettings(context, profile, editablePass);
 
@@ -330,7 +331,7 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 		AssetEditSetting setting{};
 		AssetID selectedAsset = editablePass.material;
 		if (MyGUI::AssetReferenceField(
-				"マテリアル", selectedAsset, context.toolContext.assetDatabase, {AssetType::Material, AssetType::Shader}, setting)
+				"Material", selectedAsset, context.toolContext.assetDatabase, {AssetType::Material, AssetType::Shader}, setting)
 				.valueChanged) {
 
 			if (!selectedAsset) {
@@ -352,10 +353,10 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 				}
 			}
 		}
-		changed |= MyGUI::EnumCombo("マテリアルパス", editablePass.materialPass).valueChanged;
+		changed |= MyGUI::EnumCombo("Material Pass", editablePass.materialPass).valueChanged;
 		if (editablePass.type == RenderFeaturePassType::RayTracing) {
 			int32_t rayGeneration = static_cast<int32_t>(editablePass.rayGenerationIndex);
-			if (MyGUI::DragInt("レイ生成シェーダー", rayGeneration, {.minValue = 0}).valueChanged) {
+			if (MyGUI::DragInt("Ray Generation Shader", rayGeneration, {.minValue = 0}).valueChanged) {
 
 				editablePass.rayGenerationIndex = static_cast<uint32_t>(rayGeneration);
 				changed = true;
@@ -363,20 +364,22 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 		}
 
 	}
-	const auto sourceKindLabel = [](RenderFeatureSourceKind kind) {
+	const char* sceneColorLabel = editablePass.anchor == RenderFeatureAnchor::BeforeLighting ?
+		"GBuffer Albedo" : "Scene Color";
+	const auto sourceKindLabel = [&](RenderFeatureSourceKind kind) {
 		switch (kind) {
 		case RenderFeatureSourceKind::PreviousPass:
-			return "直前のパス";
+			return "Previous Pass";
 		case RenderFeatureSourceKind::SceneColor:
-			return "画面色";
+			return sceneColorLabel;
 		case RenderFeatureSourceKind::PassOutput:
-			return "指定パス";
+			return "Specified Pass";
 		}
-		return "不明";
+		return "Unknown";
 	};
-	static const std::vector<std::string> sourceItems{"直前のパス", "画面色", "指定パス"};
+	const std::vector<std::string> sourceItems{"Previous Pass", sceneColorLabel, "Specified Pass"};
 	std::string selectedSource = sourceKindLabel(editablePass.sourceKind);
-	if (MyGUI::StringCombo("主入力", selectedSource, sourceItems).valueChanged) {
+	if (MyGUI::StringCombo("Main Input", selectedSource, sourceItems).valueChanged) {
 
 		if (selectedSource == sourceItems[0]) {
 			editablePass.sourceKind = RenderFeatureSourceKind::PreviousPass;
@@ -391,7 +394,7 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 		changed = true;
 	}
 	if (editablePass.sourceKind == RenderFeatureSourceKind::PassOutput) {
-		changed |= DrawOutputReferenceCombo("参照出力", profile, editablePass, editablePass.source, "未設定");
+		changed |= DrawOutputReferenceCombo("Referenced Output", profile, editablePass, editablePass.source, "None");
 	}
 
 	if (changed) {
@@ -406,19 +409,19 @@ void Engine::RenderFeatureProfileTool::DrawPassDetail(const EditorToolContext& c
 	DrawResources(context, editablePass);
 
 	bool gpuChanged = false;
-	if (MyGUI::CollapsingHeader("GPU品質", false)) {
+	if (MyGUI::CollapsingHeader("GPU Quality", false)) {
 		MyGUI::ScopedPropertyLabelWidth width("RenderFeatureGPUQuality");
-		gpuChanged |= MyGUI::Checkbox("動的解像度", editablePass.adaptiveResolution);
+		gpuChanged |= MyGUI::Checkbox("Dynamic Resolution", editablePass.adaptiveResolution);
 		gpuChanged |=
-			MyGUI::DragFloat("GPU予算（ms）", editablePass.gpuBudgetMs, {.minValue = 0.1f, .maxValue = 33.0f}).valueChanged;
-		gpuChanged |= MyGUI::DragFloat("最小スケール", editablePass.minResolutionScale, {.minValue = 0.25f, .maxValue = 1.0f})
+			MyGUI::DragFloat("GPU Budget (ms)", editablePass.gpuBudgetMs, {.minValue = 0.1f, .maxValue = 33.0f}).valueChanged;
+		gpuChanged |= MyGUI::DragFloat("Min Scale", editablePass.minResolutionScale, {.minValue = 0.25f, .maxValue = 1.0f})
 						  .valueChanged;
-		gpuChanged |= MyGUI::DragFloat("最大スケール", editablePass.maxResolutionScale, {.minValue = 0.25f, .maxValue = 1.0f})
+		gpuChanged |= MyGUI::DragFloat("Max Scale", editablePass.maxResolutionScale, {.minValue = 0.25f, .maxValue = 1.0f})
 						  .valueChanged;
 		gpuChanged |=
-			MyGUI::DragFloat("調整幅", editablePass.resolutionStep, {.minValue = 0.05f, .maxValue = 0.5f}).valueChanged;
+			MyGUI::DragFloat("Adjustment Step", editablePass.resolutionStep, {.minValue = 0.05f, .maxValue = 0.5f}).valueChanged;
 		int32_t interval = static_cast<int32_t>(editablePass.adjustmentIntervalFrames);
-		if (MyGUI::DragInt("調整間隔", interval, {.minValue = 1, .maxValue = 240}).valueChanged) {
+		if (MyGUI::DragInt("Adjustment Interval", interval, {.minValue = 1, .maxValue = 240}).valueChanged) {
 
 			editablePass.adjustmentIntervalFrames = static_cast<uint32_t>(interval);
 			gpuChanged = true;

@@ -71,8 +71,8 @@ void AnimationClipTool::DrawEditorTool(const EditorToolContext& context) {
 	if (ImGui::BeginTable("AnimationClipToolTopLayout", 2,
 			ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
 
-		ImGui::TableSetupColumn("操作", ImGuiTableColumnFlags_WidthFixed, 420.0f);
-		ImGui::TableSetupColumn("プロパティ", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 420.0f);
+		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch);
 
 		ImGui::TableNextColumn();
 		// アセット、編集設定UI
@@ -90,8 +90,8 @@ void AnimationClipTool::DrawEditorTool(const EditorToolContext& context) {
 	if (ImGui::BeginTable("AnimationClipToolEditLayout", 2,
 			ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
 
-		ImGui::TableSetupColumn("カーブ", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("キー編集", ImGuiTableColumnFlags_WidthFixed, 340.0f);
+		ImGui::TableSetupColumn("Curve", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Edit Keys", ImGuiTableColumnFlags_WidthFixed, 340.0f);
 
 		ImGui::TableNextColumn();
 		// プロパティカーブ編集UI
@@ -150,7 +150,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 	//	アセット設定・保存
 	//============================================================================
 	{
-		MyGUI::BeginPropertyRow("アニメクリップのセット");
+		MyGUI::BeginPropertyRow("Animation Clip");
 
 		// アニメーションクリップアセットのセット
 		ValueEditResult result =
@@ -159,7 +159,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 					.buttonSize = ImVec2(ImGui::GetContentRegionAvail().x / 2.0f, ImGui::GetFrameHeight())});
 		ImGui::SameLine();
 		// 保存ボタン
-		if (ImGui::Button("保存", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
+		if (ImGui::Button("Save", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
 
 			session_.SaveClipToSelectedAsset(context);
 		}
@@ -184,7 +184,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 		ECSWorld* world = context.GetWorld();
 		UUID nextTargetUUID = session_.GetTargetEntityUUID();
 
-		MyGUI::BeginPropertyRow("対象オブジェクトのセット");
+		MyGUI::BeginPropertyRow("Target Object");
 
 		const float clearButtonWidth = 96.0f;
 		const float entityFieldWidth =
@@ -199,7 +199,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 		if (!hasTargetEntity) {
 			ImGui::BeginDisabled();
 		}
-		if (ImGui::Button("解除", ImVec2(clearButtonWidth, ImGui::GetFrameHeight()))) {
+		if (ImGui::Button("Clear", ImVec2(clearButtonWidth, ImGui::GetFrameHeight()))) {
 			session_.ClearPreviewTarget(context);
 		}
 		if (!hasTargetEntity) {
@@ -217,7 +217,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 	{
 		// アニメーションを再生する長さ
 		float duration = session_.GetClip().duration;
-		auto result = MyGUI::DragFloat("再生時間", duration,
+		auto result = MyGUI::DragFloat("Duration", duration,
 			{.dragSpeed = 0.01f,
 				.minValue = 0.01f,
 				.maxValue = 10000.0f,
@@ -230,7 +230,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 				(std::max)(session_.GetCurveState().visibleTimeMax, session_.GetClip().duration);
 			session_.MarkClipDirty();
 		}
-		if (MyGUI::Checkbox("最後のキーを再生時間に設定", session_.GetClip().autoDuration)) {
+		if (MyGUI::Checkbox("Set Duration to Last Key", session_.GetClip().autoDuration)) {
 
 			UpdateAnimationClipAutoDuration(session_.GetClip());
 			session_.GetPreviewTime() =
@@ -239,29 +239,29 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 		}
 
 		// 再生開始時の向きから位置と回転を適用する
-		if (MyGUI::Checkbox("向き相対(位置/回転)", session_.GetClip().relativeTransform)) {
+		if (MyGUI::Checkbox("Relative to Orientation (Position / Rotation)", session_.GetClip().relativeTransform)) {
 			// 適用方法を変える前に元の値へ戻す
 			session_.EndPreviewAndRestore(context);
 			session_.MarkClipDirty();
 		}
 
-		ImGui::SeparatorText("ループ再生についての設定");
+		ImGui::SeparatorText("Loop Settings");
 
-		if (MyGUI::Checkbox("ループ再生", session_.GetClip().loop)) {
+		if (MyGUI::Checkbox("Loop", session_.GetClip().loop)) {
 			session_.MarkClipDirty();
 		}
 		// ループ再生する場合のみの設定
 		if (session_.GetClip().loop) {
 
 			bool bridgeEnabled = session_.GetClip().loopBridge.enabled;
-			if (MyGUI::Checkbox("ループのつなぎ補間", bridgeEnabled)) {
+			if (MyGUI::Checkbox("Loop Transition", bridgeEnabled)) {
 				session_.GetClip().loopBridge.enabled = bridgeEnabled;
 				session_.MarkClipDirty();
 			}
 			if (session_.GetClip().loopBridge.enabled) {
 
 				result = {};
-				result = MyGUI::DragFloat("補間時間", session_.GetClip().loopBridge.duration,
+				result = MyGUI::DragFloat("Interpolation Duration", session_.GetClip().loopBridge.duration,
 					{.dragSpeed = 0.001f,
 						.minValue = 0.001f,
 						.maxValue = 10.0f,
@@ -271,7 +271,7 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 					session_.MarkClipDirty();
 				}
 				result = {};
-				result = MyGUI::EnumCombo<CurveInterpolationMode>("補間方法", session_.GetClip().loopBridge.interpolation,
+				result = MyGUI::EnumCombo<CurveInterpolationMode>("Interpolation", session_.GetClip().loopBridge.interpolation,
 					{.reserveRightWidth = ImGui::GetContentRegionAvail().x / 2.0f});
 				if (result.valueChanged) {
 					session_.MarkClipDirty();
@@ -283,20 +283,20 @@ void AnimationClipTool::DrawClipAssetUI(const EditorToolContext& context) {
 
 void Engine::AnimationClipTool::DrawAssetActions(const EditorToolContext& context) {
 
-	const float createWidth = (ImGui::CalcTextSize("新規作成").x + ImGui::GetStyle().FramePadding.x * 2.0f) * 2.0f;
-	if (ImGui::Button("新規作成", ImVec2(createWidth, 0.0f))) creationDialog_.Open();
+	const float createWidth = (ImGui::CalcTextSize("Create New").x + ImGui::GetStyle().FramePadding.x * 2.0f) * 2.0f;
+	if (ImGui::Button("Create New", ImVec2(createWidth, 0.0f))) creationDialog_.Open();
 	ImGui::Separator();
 
 	// 同種のアセットから編集中の設定だけ取り込む
 	ImGui::BeginDisabled(!session_.GetHasClip());
 	AssetID source{};
-	if (MyGUI::AssetReferenceField("設定をインポート", source, context.toolContext.assetDatabase,
+	if (MyGUI::AssetReferenceField("Import Settings", source, context.toolContext.assetDatabase,
 		{ AssetType::AnimationClip }, { .allowDelete = false }).valueChanged) {
 		if (session_.GetClipDirty()) pendingImport_ = source;
 		else session_.ImportSettings(context, source);
 	}
 	ImGui::EndDisabled();
-	creationDialog_.Draw("アニメーションクリップを作成", ProjectAssetFileKind::AnimationClip,
+	creationDialog_.Draw("Create Animation Clip###アニメーションクリップを作成", ProjectAssetFileKind::AnimationClip,
 		[&](const std::string& path, std::string& diagnostic) {
 			if (session_.GetClipDirty()) { pendingCreate_ = path; return true; }
 			const bool success = session_.CreateClip(context, path);
@@ -307,16 +307,16 @@ void Engine::AnimationClipTool::DrawAssetActions(const EditorToolContext& contex
 
 void Engine::AnimationClipTool::DrawEditAssetUI(const EditorToolContext& context) {
 
-	ImGui::SeparatorText("アニメ編集設定");
+	ImGui::SeparatorText("Animation Editing Settings");
 
 	MyGUI::EnumCombo(
-		"編集次元の設定", session_.GetEditDimension(), {.reserveRightWidth = ImGui::GetContentRegionAvail().x / 2.0f});
+		"Editing Dimension", session_.GetEditDimension(), {.reserveRightWidth = ImGui::GetContentRegionAvail().x / 2.0f});
 
 	if (!session_.GetHasClip()) {
 		return;
 	}
 
-	auto result = MyGUI::DragFloat("現在の時間", session_.GetPreviewTime(),
+	auto result = MyGUI::DragFloat("Current Time", session_.GetPreviewTime(),
 		{.dragSpeed = 0.01f,
 			.minValue = 0.0f,
 			.maxValue = session_.GetClip().duration,
@@ -334,7 +334,7 @@ void Engine::AnimationClipTool::DrawEditAssetUI(const EditorToolContext& context
 
 	MyGUI::EndPropertyRow();
 
-	MyGUI::DragFloat("再生速度", session_.GetPreviewSpeed(),
+	MyGUI::DragFloat("Playback Speed", session_.GetPreviewSpeed(),
 		{.dragSpeed = 0.01f,
 			.minValue = 0.01f,
 			.maxValue = 8.0f,
@@ -348,13 +348,13 @@ void Engine::AnimationClipTool::DrawEditAssetUI(const EditorToolContext& context
 		session_.GetCurveState().currentTime = session_.GetPreviewTime();
 		session_.ApplyPreviewAtCurrentTime(context, true);
 	};
-	if (EditorIconButton::Draw("Previous", Previous, "前のフレーム", false, size)) step(-1);
+	if (EditorIconButton::Draw("Previous", Previous, "Previous Frame", false, size)) step(-1);
 	ImGui::SameLine();
 	const bool playing = session_.GetPreviewPlaying();
-	if (EditorIconButton::Draw("Play", playing ? Pause : Play, playing ? "一時停止" : "再生", playing, size))
+	if (EditorIconButton::Draw("Play", playing ? Pause : Play, playing ? "Pause" : "Play", playing, size))
 		session_.TogglePreviewPlayback(context);
 	ImGui::SameLine();
-	if (EditorIconButton::Draw("Next", Next, "次のフレーム", false, size)) step(1);
+	if (EditorIconButton::Draw("Next", Next, "Next Frame", false, size)) step(1);
 	ImGui::SameLine();
-	if (EditorIconButton::Draw("Stop", Stop, "停止", false, size)) session_.StopPreviewPlayback(context);
+	if (EditorIconButton::Draw("Stop", Stop, "Stop", false, size)) session_.StopPreviewPlayback(context);
 }

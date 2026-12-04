@@ -63,8 +63,8 @@ namespace Engine {
 		// ツール一覧へ公開する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.shader_graph",
-			.name = "シェーダーグラフ",
-			.category = "レンダリング",
+			.name = "Shader Graph",
+			.category = "Rendering",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::EditOnly,
 			.order = 2,

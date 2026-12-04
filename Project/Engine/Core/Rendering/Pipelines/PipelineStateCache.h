@@ -45,6 +45,8 @@ namespace Engine {
 		bool depthForcedTestWrite = false;
 		// Shadow Map用にCullModeをNONEへ上書きした派生PSOか
 		bool twoSidedRasterizer = false;
+		bool wireframe = false;
+		SelectionCaptureMode selectionCapture = SelectionCaptureMode::None;
 		// 静的サンプラー上書きのハッシュ値
 		uint64_t samplerHash = 0;
 		// 正規化したRendererの個別描画状態
@@ -81,7 +83,8 @@ namespace Engine {
 			const PipelineVariantDesc** outVariant = nullptr, bool forceDepthTestWrite = false,
 			const PipelineStaticSamplerOverrideSet* samplerOverrides = nullptr,
 			AssetID shaderOverrideAssetID = {}, bool forceTwoSidedRasterizer = false,
-			const RendererRenderSettings* renderSettings = nullptr);
+			const RendererRenderSettings* renderSettings = nullptr, bool wireframe = false,
+			SelectionCaptureMode selectionCapture = SelectionCaptureMode::None);
 		// 状態、形状ステージ、Materialステージを合成して取得する
 		const PipelineState* GetORCreateComposed(GraphicsPlatform& graphicsPlatform,
 			RenderAssetLibrary& assetLibrary, AssetID pipelineAssetID, AssetID geometryPipelineAssetID,
@@ -90,7 +93,8 @@ namespace Engine {
 			const GraphicsRuntimeFeatures& runtimeFeatures,
 			const PipelineVariantDesc** outVariant = nullptr,
 			bool forceTwoSidedRasterizer = false,
-			const RendererRenderSettings* renderSettings = nullptr);
+			const RendererRenderSettings* renderSettings = nullptr, bool wireframe = false,
+			SelectionCaptureMode selectionCapture = SelectionCaptureMode::None);
 
 		// データクリア
 		void Clear();

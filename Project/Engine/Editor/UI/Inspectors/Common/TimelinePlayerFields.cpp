@@ -85,7 +85,7 @@ ValueEditResult Engine::DrawTimelineBindingField(const char* label, ECSWorld& wo
 		return HasTimelineBindingComponent(source, target, {}) && std::all_of(required.begin(), required.end(),
 			[&](const auto& component) { return HasTimelineBindingComponent(source, target, component); });
 	};
-	setting.rejectReason = "トラックに必要なコンポーネントを持つオブジェクトを設定してください";
+	setting.rejectReason = "Assign an object with the component required by this track.";
 	const auto edit = SceneEntityReferenceFields::Draw(label, world, owner,
 		candidate.target, setting, &candidate.runtimeTargetID);
 	if (edit.valueChanged) {
@@ -114,7 +114,7 @@ ValueEditResult Engine::DrawTimelineParameterOverrides(TimelinePlayerSettings& s
 		}
 		if (enabled) {
 			ImGui::Indent();
-			result.Merge(TimelineEditorFields::ParameterValue("上書き値", found->value));
+			result.Merge(TimelineEditorFields::ParameterValue("Override Value", found->value));
 			ImGui::Unindent();
 		}
 		ImGui::PopID();

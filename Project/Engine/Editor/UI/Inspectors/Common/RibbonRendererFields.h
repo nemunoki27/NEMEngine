@@ -15,18 +15,20 @@ namespace Engine::RibbonRendererFields {
 
 		AssetEditSetting material{};
 		material.defaultAssetID = defaultMaterial;
+		const auto compatible = [&](AssetID candidate) {
+			if (!candidate || candidate == defaultMaterial) return true;
+			const auto asset = ParticleMaterialResolver::LoadMaterialAsset(context, candidate);
+			const auto* pass = asset ? FindPass(*asset, MaterialPassKind::Transparent) : nullptr;
+			return pass && IsTrailMaterialPass(*asset, *pass);
+		};
+		material.acceptAsset = compatible;
 		AssetID selected = id == defaultMaterial ? AssetID{} : id;
-		const auto edit = MyGUI::AssetReferenceField("マテリアル", selected, context.editorContext->assetDatabase, { AssetType::Material }, material);
+		const auto edit = MyGUI::AssetReferenceField("Material", selected, context.editorContext->assetDatabase, { AssetType::Material }, material);
 		if (edit.valueChanged) {
-			invalid = false;
-			if (selected && selected != material.defaultAssetID) {
-				const auto asset = ParticleMaterialResolver::LoadMaterialAsset(context, selected);
-				const auto* pass = asset ? FindPass(*asset, MaterialPassKind::Transparent) : nullptr;
-				invalid = !pass || !IsTrailMaterialPass(*asset, *pass);
-			}
+			invalid = !compatible(selected);
 			if (!invalid) id = selected ? selected : defaultMaterial;
 		}
-		if (invalid) MyGUI::Text("Trail用のマテリアルを指定してください");
+		if (invalid) MyGUI::Text("Assign a compatible trail material.");
 		return invalid ? ValueEditResult{} : edit;
 	}
 

@@ -298,7 +298,7 @@ void Engine::DynamicGIPass::UpdateAtmosphere(const SceneExecutionContext& contex
 
 	Entity owner{};
 	const auto* component = context.world && context.viewLights ?
-		AtmosphereLighting::Find(*context.world, state.mask, owner) : nullptr;
+		AtmosphereLighting::Find(*context.world, state.mask, owner, context.sceneInstance ? context.sceneInstance->instanceID : UUID{}) : nullptr;
 	if (!component) {
 		state.atmosphere.lightIndices.fill(UINT32_MAX);
 		state.atmosphereRevision = 0;
@@ -306,8 +306,8 @@ void Engine::DynamicGIPass::UpdateAtmosphere(const SceneExecutionContext& contex
 	}
 	const auto sky = AtmosphereLighting::Sanitize(*component);
 	const auto& lights = context.viewLights->directionalLights;
-	const std::array bodies{ AtmosphereLighting::ResolveSun(*context.world, owner, sky),
-		AtmosphereLighting::ResolveMoon(*context.world, owner, sky) };
+	const std::array bodies{ AtmosphereLighting::ResolveSun(*context.world, owner, sky, state.mask),
+		AtmosphereLighting::ResolveMoon(*context.world, owner, sky, state.mask) };
 	std::array<uint32_t, 2> indices{ UINT32_MAX, UINT32_MAX };
 	const float ground = LightExtract::GetWorldPos(*context.world, owner).y;
 	uint64_t revision = 1;
@@ -408,7 +408,8 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 	}
 	Algorithm::HashCombine(environment, state.atmosphereRevision);
 	Algorithm::HashCombine(environment, context.materialPaintRevision);
-	const bool globalChange = directionalChanged || state.materialGeneration != scene.materialGeneration ||
+	const bool materialChanged = state.materialGeneration != scene.materialGeneration;
+	const bool globalChange = directionalChanged || materialChanged ||
 		state.environmentRevision != environment;
 	if (globalChange) {
 		state.environmentRevision = environment;
@@ -483,21 +484,24 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 		constantFrameSerial_ = GraphicsFrameState::GetFrameSerial();
 	}
 	auto& platform = graphicsCore.GetDXObject();
-	emitters_.clear();
-	for (uint32_t i = 0; i < scene.geometryBounds.size(); ++i) {
-		const auto& geometry = scene.geometryBounds[i];
-		if (!geometry.emissiveTriangleCount || geometry.instanceIndex >= scene.instanceData.size() ||
-			geometry.instanceIndex >= scene.instanceWorldMatrices.size()) continue;
-		const auto& instance = scene.instanceData[geometry.instanceIndex];
-		if (i < instance.geometryDataOffset || !((instance.renderFlags >> 8u) & state.mask)) continue;
-		const auto& world = scene.instanceWorldMatrices[geometry.instanceIndex];
-		Vector3 center = geometry.center;
-		float radius = geometry.radius;
-		MeshBoundsUtility::TransformSphere(world, center, radius);
-		emitters_.push_back({world, {center.x, center.y, center.z, radius}, geometry.instanceIndex,
-			i - instance.geometryDataOffset, geometry.emissiveTriangleCount, geometry.emitterFaceFlags | (geometry.deformed ? 1u : 0u)});
+	if (geometryChanged || materialChanged) {
+		emitters_.clear();
+		for (uint32_t i = 0; i < scene.geometryBounds.size(); ++i) {
+			const auto& geometry = scene.geometryBounds[i];
+			if (!geometry.emissiveTriangleCount || geometry.instanceIndex >= scene.instanceData.size() ||
+				geometry.instanceIndex >= scene.instanceWorldMatrices.size()) continue;
+			const auto& instance = scene.instanceData[geometry.instanceIndex];
+			if (i < instance.geometryDataOffset || !((instance.renderFlags >> 8u) & state.mask)) continue;
+			const auto& world = scene.instanceWorldMatrices[geometry.instanceIndex];
+			Vector3 center = geometry.center;
+			float radius = geometry.radius;
+			MeshBoundsUtility::TransformSphere(world, center, radius);
+			emitters_.push_back({world, {center.x, center.y, center.z, radius}, geometry.instanceIndex,
+				i - instance.geometryDataOffset, geometry.emissiveTriangleCount, geometry.emitterFaceFlags | (geometry.deformed ? 1u : 0u)});
+		}
+		BuildEmitterHierarchy();
+		state.emitters.swap(emitters_);
 	}
-	BuildEmitterHierarchy();
 	const State* other = shared_.frame == constantFrameSerial_ ? shared_.state : nullptr;
 	if (!other || other == &state || !shared_.color || !shared_.moments ||
 		other->world != state.world || other->sceneID != state.sceneID ||
@@ -533,7 +537,7 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 	};
 	const uint32_t refreshMode = state.settlingFrames ? 0u : (state.changeFrames || state.layoutPending ? 2u : 1u);
 	const CacheChanges changes{state.lightingChangeFrames != 0 ? 1u : 0u,
-		static_cast<uint32_t>(emitters_.size()), state.cacheFrame, refreshMode,
+		static_cast<uint32_t>(state.emitters.size()), state.cacheFrame, refreshMode,
 		state.hasCoarseBricks ? 1u : 0u,
 		platform.GetFeatureController().GetPreferences().dynamicGIDebug == DynamicGIDebug::CacheUpdates ? 1u : 0u,
 		lighting.giUpdateSpeed, state.layoutPending ? 1u : 0u, (scene.commonLayers & state.mask) != 0 ? 1u : 0u,
@@ -567,13 +571,13 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 		.gpuAddress = state.layoutPending ? uploadBricks(state.previousLookup) : lookup});
 	static_assert(sizeof(Emitter) == 96);
 	auto address = upload.gpuAddress;
-	if (!emitters_.empty()) {
-		const auto* bytes = reinterpret_cast<const uint8_t*>(emitters_.data());
+	if (!state.emitters.empty()) {
+		const auto* bytes = reinterpret_cast<const uint8_t*>(state.emitters.data());
 		address = changeConstants_.AllocateAndUploadBytes(platform.GetResourceRetirement(), platform.GetDevice(),
-			{bytes, emitters_.size() * sizeof(Emitter)}).gpuAddress;
+			{bytes, state.emitters.size() * sizeof(Emitter)}).gpuAddress;
 	}
 	context.bufferRegistry.Register({.alias = "gGIEmitters", .gpuAddress = address,
-		.elementCount = static_cast<uint32_t>(emitters_.size()), .stride = sizeof(Emitter)});
+		.elementCount = static_cast<uint32_t>(state.emitters.size()), .stride = sizeof(Emitter)});
 	return other;
 }
 

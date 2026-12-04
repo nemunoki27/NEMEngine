@@ -18,9 +18,10 @@ namespace Engine {
 	class DepthTextureSnapshot {
 	public:
 		// 現在のframeへ必要なときだけ深度をコピーする
-		DepthTexture2D* Copy(GraphicsCore& graphics, DepthTexture2D& source);
+		DepthTexture2D* Copy(GraphicsCore& graphics, DepthTexture2D& source, bool refresh = false);
 		// 描画側と検証側で同じ深度コピーを共有する
-		DepthTexture2D* Copy(DxCommand& commands, DSVDescriptor& depths, SRVDescriptor& shaders, DepthTexture2D& source);
+		DepthTexture2D* Copy(DxCommand& commands, DSVDescriptor& depths, SRVDescriptor& shaders,
+			DepthTexture2D& source, bool refresh = false);
 		// frameごとの所有を入れ替える
 		void Swap(DepthTextureSnapshot& other) noexcept;
 		// 全frameの深度を回収へ渡す

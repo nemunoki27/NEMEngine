@@ -23,16 +23,16 @@ bool Engine::ShaderGraphSettingsEditor::Draw() {
 
 	// Graphの名前と精度を編集する
 	MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphSettings");
-	editSession_.MarkDirty(MyGUI::InputText("名前", editSession_.GetDraft().name).valueChanged);
-	ImGui::Text("種類: %s", EnumAdapter<ShaderGraphDomain>::ToString(editSession_.GetDraft().domain));
-	editSession_.MarkDirty(MyGUI::EnumCombo("既定精度", editSession_.GetDraft().defaultPrecision).valueChanged);
+	editSession_.MarkDirty(MyGUI::InputText("Name", editSession_.GetDraft().name).valueChanged);
+	ImGui::Text("Type: %s", EnumAdapter<ShaderGraphDomain>::ToString(editSession_.GetDraft().domain));
+	editSession_.MarkDirty(MyGUI::EnumCombo("Default Precision", editSession_.GetDraft().defaultPrecision).valueChanged);
 	if (editSession_.GetDraft().domain != ShaderGraphDomain::Surface) {
 		return false;
 	}
 
 	bool targetChanged = false;
 	ShaderGraphTarget target = editSession_.GetDraft().target;
-	if (ShaderGraphWidgets::SurfaceTargetCombo("描画対象", target)) {
+	if (ShaderGraphWidgets::SurfaceTargetCombo("Render Target", target)) {
 
 		targetChanged = editSession_.ChangeTarget(target);
 	}
@@ -43,7 +43,7 @@ bool Engine::ShaderGraphSettingsEditor::Draw() {
 		const auto output = std::ranges::find(graph.nodes, graph.outputNode, &ShaderGraphNode::id);
 		auto lighting = output != graph.nodes.end() && output->kind == ShaderGraphNodeKind::UnlitOutput ?
 			ShaderGraphLightingModel::Unlit : ShaderGraphLightingModel::Lit;
-		if (MyGUI::EnumCombo("ライティング", lighting).valueChanged) {
+		if (MyGUI::EnumCombo("Lighting", lighting).valueChanged) {
 			targetChanged |= editSession_.ChangeLightingModel(lighting);
 		}
 	}
@@ -52,7 +52,7 @@ bool Engine::ShaderGraphSettingsEditor::Draw() {
 		editSession_.MarkDirty(MyGUI::Checkbox("Allow Material Override", editSession_.GetDraft().renderState.allowMaterialOverride));
 
 	// 描画条件の変更を編集sessionへ通知する
-	editSession_.MarkDirty(MyGUI::EnumCombo("サーフェス", editSession_.GetDraft().surfaceMode).valueChanged);
+	editSession_.MarkDirty(MyGUI::EnumCombo("Surface", editSession_.GetDraft().surfaceMode).valueChanged);
 	if (UsesShaderGraphSurfaceBlend(editSession_.GetDraft())) {
 		if (editSession_.GetDraft().surfaceMode == ShaderGraphSurfaceMode::Transparent) {
 			editSession_.MarkDirty(ShaderGraphWidgets::DrawSurfaceBlendMode("Blending Mode", editSession_.GetDraft().renderState.blendMode).valueChanged);
@@ -60,18 +60,18 @@ bool Engine::ShaderGraphSettingsEditor::Draw() {
 	} else {
 		editSession_.MarkDirty(MyGUI::EnumCombo(GetInspectorLabel(InspectorFieldID::BlendMode), editSession_.GetDraft().renderState.blendMode).valueChanged);
 	}
-	editSession_.MarkDirty(D3D12EnumCombo("塗りモード", editSession_.GetDraft().renderState.fillMode).valueChanged);
-	editSession_.MarkDirty(D3D12EnumCombo("カリング", editSession_.GetDraft().renderState.cullMode).valueChanged);
-	editSession_.MarkDirty(MyGUI::Checkbox("前面反時計回り", editSession_.GetDraft().renderState.frontCounterClockwise));
-	editSession_.MarkDirty(MyGUI::Checkbox("深度クリップ", editSession_.GetDraft().renderState.depthClipEnable));
+	editSession_.MarkDirty(D3D12EnumCombo("Fill Mode", editSession_.GetDraft().renderState.fillMode).valueChanged);
+	editSession_.MarkDirty(D3D12EnumCombo("Culling", editSession_.GetDraft().renderState.cullMode).valueChanged);
+	editSession_.MarkDirty(MyGUI::Checkbox("Counterclockwise Front Face", editSession_.GetDraft().renderState.frontCounterClockwise));
+	editSession_.MarkDirty(MyGUI::Checkbox("Depth Clip", editSession_.GetDraft().renderState.depthClipEnable));
 	editSession_.MarkDirty(MyGUI::EnumCombo("Depth Write", editSession_.GetDraft().renderState.depthWriteMode).valueChanged);
-	editSession_.MarkDirty(MyGUI::Checkbox("深度テスト", editSession_.GetDraft().renderState.depthTest));
-	editSession_.MarkDirty(D3D12EnumCombo("深度比較", editSession_.GetDraft().renderState.depthFunc).valueChanged);
-	editSession_.MarkDirty(MyGUI::Checkbox("ステンシル", editSession_.GetDraft().renderState.stencilEnable));
-	editSession_.MarkDirty(MyGUI::Checkbox("アルファクリップ", editSession_.GetDraft().renderState.alphaClipping));
+	editSession_.MarkDirty(MyGUI::Checkbox("Depth Test", editSession_.GetDraft().renderState.depthTest));
+	editSession_.MarkDirty(D3D12EnumCombo("Depth Comparison", editSession_.GetDraft().renderState.depthFunc).valueChanged);
+	editSession_.MarkDirty(MyGUI::Checkbox("Stencil", editSession_.GetDraft().renderState.stencilEnable));
+	editSession_.MarkDirty(MyGUI::Checkbox("Alpha Clipping", editSession_.GetDraft().renderState.alphaClipping));
 	if (IsShaderGraph3DTarget(editSession_.GetDraft().target)) {
-		editSession_.MarkDirty(MyGUI::Checkbox("影を落とす", editSession_.GetDraft().renderState.castShadows));
-		editSession_.MarkDirty(MyGUI::Checkbox("影を受ける", editSession_.GetDraft().renderState.receiveShadows));
+		editSession_.MarkDirty(MyGUI::Checkbox("Cast Shadows", editSession_.GetDraft().renderState.castShadows));
+		editSession_.MarkDirty(MyGUI::Checkbox("Receive Shadows", editSession_.GetDraft().renderState.receiveShadows));
 	}
 	return targetChanged;
 }

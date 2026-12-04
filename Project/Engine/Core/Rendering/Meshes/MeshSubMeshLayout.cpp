@@ -125,6 +125,8 @@ namespace {
 		source->contentRevision = contentRevision;
 		source->writeTime = writeTime;
 		source->fileSize = fileSize;
+		if (scene->mRootNode) source->info.subMeshHierarchy = std::make_shared<MeshNode>(
+			MeshImportUtility::ReadMeshNodeTree(scene->mRootNode));
 		source->items.reserve(scene->mNumMeshes);
 		// 頂点とMaterialの情報だけを確定してImporterを解放する
 		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {

@@ -344,7 +344,7 @@ namespace {
 		using namespace Engine;
 		using Action = InspectorPlaybackAction;
 		constexpr Action actions[]{Action::PreviousFrame, Action::Play, Action::NextFrame, Action::EmitOnce, Action::Pause, Action::Stop, Action::Clear};
-		constexpr const char* labels[]{"前のフレーム", "再生", "次のフレーム", "単発再生", "一時停止", "停止", "消去"};
+		constexpr const char* labels[]{"Previous Frame", "Play", "Next Frame", "Play Once", "Pause", "Stop", "Clear"};
 		auto* previous = ImGui::GetCurrentContext();
 		auto* gui = ImGui::CreateContext();
 		ScopedCleanup cleanup([=]() noexcept { ImGui::DestroyContext(gui); ImGui::SetCurrentContext(previous); });
@@ -497,15 +497,15 @@ bool NEMTests::TestInspectorPresentation() {
 	}
 	if (!TestRemovedComponentEditSession() || !TestSubMeshSelection() || !TestReadOnlyFields() ||
 		!TestPlaybackButtons() || !TestColorEditCompletion()) return false;
-	if (std::string_view(GetInspectorPlaybackState(true, false)) != "再生中" ||
-		std::string_view(GetInspectorPlaybackState(true, true)) != "一時停止" ||
-		std::string_view(GetInspectorPlaybackState(false, false, true)) != "完了" ||
-		std::string_view(GetInspectorPlaybackState(false, false)) != "停止中" ||
-		std::string_view(GetInspectorPlaybackState(true, false, false, true)) != "計測中" ||
-		std::string_view(GetInspectorLabel(InspectorFieldID::PlaybackMode)) != "繰り返し" ||
-		std::string_view(GetInspectorLabel(InspectorFieldID::Duration)) != "再生時間" ||
-		std::string_view(GetInspectorLabel(InspectorFieldID::StartDelay)) != "開始待ち" ||
-		std::string_view(GetInspectorLabel(InspectorFieldID::AxisAngle)) != "軸＋角度") return false;
+	if (std::string_view(GetInspectorPlaybackState(true, false)) != "Playing" ||
+		std::string_view(GetInspectorPlaybackState(true, true)) != "Paused" ||
+		std::string_view(GetInspectorPlaybackState(false, false, true)) != "Complete" ||
+		std::string_view(GetInspectorPlaybackState(false, false)) != "Stopped" ||
+		std::string_view(GetInspectorPlaybackState(true, false, false, true)) != "Running" ||
+		std::string_view(GetInspectorLabel(InspectorFieldID::PlaybackMode)) != "Repeat" ||
+		std::string_view(GetInspectorLabel(InspectorFieldID::Duration)) != "Duration" ||
+		std::string_view(GetInspectorLabel(InspectorFieldID::StartDelay)) != "Start Delay" ||
+		std::string_view(GetInspectorLabel(InspectorFieldID::AxisAngle)) != "Axis and Angle") return false;
 	SkyAtmosphereComponent atmosphere;
 	const auto zenith = AtmosphereLighting::SunTransmittance(atmosphere, 0.0f, Vector3(0, 1, 0));
 	const auto elevated = AtmosphereLighting::SunTransmittance(atmosphere, 10.0f, Vector3(0, 1, 0));
@@ -573,8 +573,8 @@ bool NEMTests::TestInspectorPresentation() {
 		lastCategory = order;
 		if (entry.typeName == "AnimationClipPlayer" && entry.menuLabel != "AnimationClipPlayer") return false;
 	}
-	if (std::string_view(GetInspectorCategoryLabel("Core")) != "空間・経路" ||
-		std::string_view(GetInspectorCategoryLabel("Time")) != "時間" || types.size() != 6 || GetInspectorComponentCategory("ForceField", "Physics") != "Particle" ||
+	if (std::string_view(GetInspectorCategoryLabel("Core")) != "Spatial" ||
+		std::string_view(GetInspectorCategoryLabel("Time")) != "Time" || types.size() != 6 || GetInspectorComponentCategory("ForceField", "Physics") != "Particle" ||
 		GetInspectorComponentCategory("FlipbookAnimation", "Rendering") != "Animation") return false;
 	for (const auto& drawer : registry.GetDrawers()) if (drawer->GetDisplayName().empty() || drawer->GetComponentTypeName().empty()) return false;
 	for (const char* name : EnumAdapter<EasingType>::GetEnumArray()) {
@@ -592,8 +592,8 @@ bool NEMTests::TestInspectorPresentation() {
 		if (std::string_view(ImGuiUtility::GetEnumDisplayName(type, name)) != name) return false;
 	}
 	for (const auto& [name, expected] : std::array{
-		std::pair{"Advance", "次のフェーズに進む"}, std::pair{"Clamp", "固定"},
-		std::pair{"Reset", "初期化して再生"}, std::pair{"Kill", "終了"}}) {
+		std::pair{"Advance", "Advance to Next Phase"}, std::pair{"Clamp", "Hold"},
+		std::pair{"Reset", "Restart"}, std::pair{"Kill", "End"}}) {
 		if (std::string_view(ImGuiUtility::GetEnumDisplayName("ParticleLifeEndMode", name)) != expected) return false;
 	}
 	for (const auto& [name, expected] : std::array{

@@ -134,7 +134,7 @@ namespace {
 		for (int32_t i = 0; i < static_cast<int32_t>(bindings.size()); ++i) {
 
 			ImGui::PushID(i);
-			const float removeWidth = ImGui::CalcTextSize("削除").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+			const float removeWidth = ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 2.0f;
 			ImGui::SetNextItemWidth(
 				(std::max)(ImGui::GetContentRegionAvail().x - removeWidth - ImGui::GetStyle().ItemSpacing.x, 1.0f));
 			if (drawCombo("##Input", bindings[static_cast<size_t>(i)])) {
@@ -143,7 +143,7 @@ namespace {
 			}
 			result.anyItemActive |= ImGui::IsItemActive();
 			ImGui::SameLine();
-			if (ImGui::SmallButton("削除")) {
+			if (ImGui::SmallButton("Delete")) {
 				removeIndex = i;
 			}
 			ImGui::PopID();
@@ -162,7 +162,7 @@ namespace {
 		if (next == candidates.end()) {
 			ImGui::BeginDisabled();
 		}
-		if (ImGui::Button("追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f)) && next != candidates.end()) {
+		if (ImGui::Button("Add", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f)) && next != candidates.end()) {
 			bindings.emplace_back(*next);
 			result.valueChanged = true;
 			result.editFinished = true;

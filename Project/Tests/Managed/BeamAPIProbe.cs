@@ -15,23 +15,29 @@ public sealed class BeamAPIProbe : MonoBehaviour {
 			var target = GameObject.Find("RuntimeTarget") ?? throw new InvalidOperationException("追従先がありません");
 			var wall = GameObject.Find("BeamWall") ?? throw new InvalidOperationException("壁がありません");
 
-			var other = target.GetComponent<BeamRenderer>()!.MaterialInstance;
-			var instance = beam.MaterialInstance;
+			var other = target.GetComponent<Renderer>() ?? throw new InvalidOperationException("Rendererがありません");
+			var shared = other.sharedMaterial ?? throw new InvalidOperationException("共通マテリアルがありません");
+			var instance = beam.material ?? throw new InvalidOperationException("個別マテリアルを生成できません");
 			foreach (var (name, color) in new[] { ("startColor", Color4.red), ("targetColor", Color4.blue), ("emissiveColor", Color4.green) }) {
-				if (!instance.SetColor(name, color) || !instance.TryGetColor(name, out var actual) || !actual.Equals(color) ||
-					!other.TryGetColor(name, out var unchanged) || !unchanged.Equals(Color4.white) ||
-					!instance.Clear(name) || !instance.TryGetColor(name, out actual) || !actual.Equals(Color4.white))
-					throw new InvalidOperationException(name + "の変更または解除に失敗しました");
+				int id = Shader.PropertyToID(name);
+				var previous = shared.GetColor(id);
+				instance.SetColor(id, color);
+				if (instance.GetColor(id).Equals(previous) || !shared.GetColor(id).Equals(previous))
+					throw new InvalidOperationException(name + "の変更が個別マテリアルに閉じていません");
 			}
-			if (!instance.SetFloat("emissiveIntensity", 2.5f) || !instance.TryGetFloat("emissiveIntensity", out var strength) || strength != 2.5f ||
-				!other.TryGetFloat("emissiveIntensity", out strength) || strength != 0 ||
-				!instance.Clear("emissiveIntensity") || !instance.TryGetFloat("emissiveIntensity", out strength) || strength != 0)
-				throw new InvalidOperationException("発光強度の変更または解除に失敗しました");
-			if (!other.TryGetTexture("baseColorTexture", out var texture) || texture == null ||
-				!instance.SetTexture("baseColorTexture", texture) || !instance.TryGetTexture("baseColorTexture", out var actualTexture) || actualTexture != texture ||
-				!instance.Clear("baseColorTexture") || !instance.TryGetTexture("baseColorTexture", out actualTexture) || actualTexture != null ||
-				!other.TryGetTexture("baseColorTexture", out actualTexture) || actualTexture != texture)
-				throw new InvalidOperationException("テクスチャの変更または解除に失敗しました");
+			instance.SetFloat("emissiveIntensity", 2.5f);
+			if (instance.GetFloat("emissiveIntensity") != 2.5f || shared.GetFloat("emissiveIntensity") == 2.5f)
+				throw new InvalidOperationException("発光強度を個別に変更できません");
+			var block = new MaterialPropertyBlock();
+			block.SetFloat("emissiveIntensity", 4.0f);
+			beam.SetPropertyBlock(block);
+			block.Clear();
+			beam.GetPropertyBlock(block);
+			if (block.GetFloat("emissiveIntensity") != 4.0f || instance.GetFloat("emissiveIntensity") != 2.5f)
+				throw new InvalidOperationException("Property Blockを取得できません");
+			beam.SetPropertyBlock(null);
+			beam.GetPropertyBlock(block);
+			if (!block.isEmpty) throw new InvalidOperationException("Property Blockを解除できません");
 
 			// 保存用IDのないオブジェクトも端点と経由点に使う
 			beam.Start = BeamEndpoint.Local(Vector3.zero);

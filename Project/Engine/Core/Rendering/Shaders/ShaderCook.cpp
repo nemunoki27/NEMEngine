@@ -50,6 +50,10 @@ namespace {
 	std::unordered_set<Engine::AssetID> FindEditorMaterialDependencies(const std::filesystem::path& path) {
 
 		auto material = Engine::JsonAdapter::Load(path, false);
+		if (material.is_object() && material.contains("materialDefinition")) {
+			auto definition = std::move(material["materialDefinition"]);
+			material = std::move(definition);
+		}
 		if (!material.is_object() || !material.contains("passes") || !material["passes"].is_array()) return {};
 		Engine::AssetDependencyScanner::IDReferences editor, runtime;
 		Engine::AssetDependencyScanner::PathReferences paths;
@@ -139,7 +143,7 @@ bool Engine::ShaderCook::Cook(const std::filesystem::path& manifestPath,
 				" path=" + Algorithm::PathToUTF8(path);
 			return false;
 		}
-		const auto editorDependencies = meta->type == AssetType::Material ?
+		const auto editorDependencies = (meta->type == AssetType::Material || meta->type == AssetType::Shader) ?
 			FindEditorMaterialDependencies(path) : std::unordered_set<AssetID>{};
 		for (const AssetID dependency : database.FindDependencies(assetID)) {
 			if (!editorDependencies.contains(dependency)) requiredAssets.push_back(dependency);
@@ -194,6 +198,7 @@ bool Engine::ShaderCook::Cook(const std::filesystem::path& manifestPath,
 			outError = "シェーダーアセットの読み込みに失敗しました: " + meta->assetPath;
 			return false;
 		}
+		if (shader.materialDefinition && shader.stages.empty()) continue;
 		shader.guid = meta->guid;
 		if (!cookShader(std::move(shader), meta->assetPath)) {
 			return false;
@@ -215,6 +220,12 @@ bool Engine::ShaderCook::Cook(const std::filesystem::path& manifestPath,
 			}
 			return false;
 		}
+		auto definition = ShaderGraphArtifactCache::CreateMaterial(graph, meta->guid);
+		ShaderGraphArtifactCache::ApplyToMaterial(artifact, definition);
+		definition.shaderGraph = {};
+		auto& graphMaterial = cookedManifest["graphMaterials"][ToString(meta->guid)];
+		graphMaterial = ToJson(definition);
+		graphMaterial["sourceAssetPath"] = meta->assetPath;
 		for (auto* compiled : {&artifact, artifact.alternate2D.get()}) {
 			if (!compiled) continue;
 			auto& target = *compiled;

@@ -86,7 +86,7 @@ bool AnimationClipDocument::Save(AssetDatabase& database, AnimationClipManager* 
 	error_.clear();
 	const auto path = database.ResolveFullPath(clip_.guid);
 	if (path.empty() || !SaveAnimationClipAsset(path, clip_)) {
-		error_ = "アニメーションクリップを保存できません";
+		error_ = "Could not save the animation clip.";
 		return false;
 	}
 	database.NotifyContentChanged(clip_.guid);
@@ -110,12 +110,12 @@ void AnimationClipDocument::SyncExternal(AssetDatabase& database) {
 	if (diskRevision_ == UINT64_MAX) { diskRevision_ = revision; return; }
 	if (revision == diskRevision_) return;
 	if (dirty_) {
-		error_ = "保存内容が変更されています 編集を保存するか破棄してください";
+		error_ = "The saved file changed. Save or discard your edits.";
 		return;
 	}
 	AnimationClipAsset loaded;
 	if (!LoadAnimationClipAsset(database.ResolveFullPath(clip_.guid), loaded)) {
-		error_ = "アニメーションクリップを読み込めません";
+		error_ = "Could not load the animation clip.";
 		return;
 	}
 	loaded.guid = clip_.guid;
@@ -139,7 +139,7 @@ std::shared_ptr<AnimationClipDocument> AnimationClipDocumentStore::Acquire(
 	}
 	AnimationClipAsset clip;
 	if (!asset || !LoadAnimationClipAsset(database.ResolveFullPath(asset), clip)) {
-		error = "アニメーションクリップを読み込めません";
+		error = "Could not load the animation clip.";
 		return {};
 	}
 	clip.guid = asset;

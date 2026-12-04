@@ -9,16 +9,20 @@
 #include <string>
 #include <unordered_map>
 
-namespace Engine { class GraphicsCore; class MultiRenderTarget; class RenderTargetRegistry; struct SceneExecutionContext; struct RenderPipelineDeps; struct RenderPassPhaseBuckets; }
+namespace Engine { class GraphicsCore; class MultiRenderTarget; class RenderTargetRegistry; struct SceneExecutionContext; struct RenderPipelineDeps; struct RenderPassPhaseBuckets; struct RenderFeaturePlanNode; }
 
 namespace Engine::RenderFeatureResourceUtility {
 
+	// 強度が0のBloomが元画像をそのまま出力できるか調べる
+	bool CanBypassBloomSetup(const RenderFeaturePlanNode& node);
+	// 透明描画を再現する選択適用が予定されているか調べる
+	bool RequiresSelectionDepth(const SceneExecutionContext& context);
 	// 後段の独自描画がScene属性のスナップショットを使うか調べる
 	bool RequiresSceneColorSnapshot(const SceneExecutionContext& context,
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps);
 	// 独自描画の暗黙参照を残し、標準描画で不要なScene入力だけ省略する
 	bool RequiresSceneInputResources(const SceneExecutionContext& context,
-		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps);
+		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps, bool needsColorSnapshot);
 	// Viewの固定Passより前に必要なScene入力を確保して登録する
 	void PrepareSceneInputs(GraphicsCore& graphicsCore, SceneExecutionContext& context,
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps);

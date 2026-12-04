@@ -62,7 +62,7 @@ namespace Engine::ScriptFieldInspector {
 		if (!sf.contains("unresolvedFields") || !sf["unresolvedFields"].is_object() || sf["unresolvedFields"].empty()) {
 			return;
 		}
-		if (ImGui::TreeNodeEx("未解決フィールド", ImGuiTreeNodeFlags_SpanAvailWidth)) {
+		if (ImGui::TreeNodeEx("Unresolved Field", ImGuiTreeNodeFlags_SpanAvailWidth)) {
 			for (auto& [name, val] : sf["unresolvedFields"].items()) {
 				MyGUI::Text(name.c_str(), val.dump());
 			}

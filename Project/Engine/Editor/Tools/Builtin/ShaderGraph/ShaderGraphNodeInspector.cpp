@@ -40,14 +40,14 @@ void Engine::ShaderGraphNodeInspector::Draw(
 	}
 
 	ShaderGraphNode& node = *found;
-	ImGui::SeparatorText("選択ノード");
+	ImGui::SeparatorText("Selected Node");
 	ImGui::TextUnformatted(GetShaderGraphNodeName(node.kind).data());
 	if (node.kind == ShaderGraphNodeKind::Redirect) return;
 	DrawPreviewSettings(session, node);
 	ShaderGraphGenericNodeInspector::Draw(session, node);
 	if (node.kind != ShaderGraphNodeKind::SamplerState) {
 		MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphSelectedNode");
-		session.MarkDirty(MyGUI::EnumCombo("精度", node.precision).valueChanged);
+		session.MarkDirty(MyGUI::EnumCombo("Precision", node.precision).valueChanged);
 	}
 	if (node.kind == ShaderGraphNodeKind::SamplerState) {
 
@@ -79,7 +79,7 @@ void Engine::ShaderGraphNodeInspector::Draw(
 	if (node.kind == ShaderGraphNodeKind::SubGraph) {
 		// 参照Graphの変更時に公開Portを作り直す
 		AssetID subGraph = node.subGraph;
-		if (MyGUI::AssetReferenceField("グラフ", subGraph, context.toolContext.assetDatabase, {AssetType::ShaderGraph})
+		if (MyGUI::AssetReferenceField("Graph", subGraph, context.toolContext.assetDatabase, {AssetType::ShaderGraph})
 				.valueChanged) {
 			node.subGraph = subGraph;
 			node.inputPorts.clear();
@@ -104,11 +104,11 @@ void Engine::ShaderGraphNodeInspector::Draw(
 
 	{
 		MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphCustomFunction");
-		session.MarkDirty(MyGUI::InputText("関数名", node.functionName).valueChanged);
-		session.MarkDirty(MyGUI::EnumCombo("ソース", node.customFunctionSource).valueChanged);
+		session.MarkDirty(MyGUI::InputText("Function Name", node.functionName).valueChanged);
+		session.MarkDirty(MyGUI::EnumCombo("Source", node.customFunctionSource).valueChanged);
 		if (node.customFunctionSource == ShaderGraphCustomFunctionSource::File) {
 			AssetID functionFile = node.functionFileAsset;
-			if (MyGUI::AssetReferenceField("HLSLファイル", functionFile, context.toolContext.assetDatabase, {AssetType::Shader})
+			if (MyGUI::AssetReferenceField("HLSL File", functionFile, context.toolContext.assetDatabase, {AssetType::Shader})
 					.valueChanged) {
 
 				node.functionFileAsset = functionFile;
@@ -119,7 +119,7 @@ void Engine::ShaderGraphNodeInspector::Draw(
 			TextEditSetting setting{};
 			setting.multiLine = true;
 			setting.size.y = ImGui::GetTextLineHeightWithSpacing() * 8.0f;
-			session.MarkDirty(MyGUI::InputText("関数本体", node.functionBody, setting).valueChanged);
+			session.MarkDirty(MyGUI::InputText("Function Body", node.functionBody, setting).valueChanged);
 		}
 	}
 
@@ -154,9 +154,9 @@ void Engine::ShaderGraphNodeInspector::Draw(
 			ShaderGraphPort& port = ports[index];
 			ImGui::PushID(static_cast<int>(index) + (input ? 0 : 1000));
 			MyGUI::ScopedPropertyLabelWidth labelWidth(input ? "ShaderGraphCustomInput" : "ShaderGraphCustomOutput");
-			session.MarkDirty(MyGUI::InputText("名前", port.name).valueChanged);
+			session.MarkDirty(MyGUI::InputText("Name", port.name).valueChanged);
 			const ShaderGraphValueType oldType = port.type;
-			if (MyGUI::EnumCombo("型", port.type).valueChanged) {
+			if (MyGUI::EnumCombo("Type", port.type).valueChanged) {
 				if (port.type == ShaderGraphValueType::Invalid || port.type == ShaderGraphValueType::Texture2D ||
 					port.type == ShaderGraphValueType::SamplerState) {
 					port.type = oldType;
@@ -165,7 +165,7 @@ void Engine::ShaderGraphNodeInspector::Draw(
 					session.MarkDirty();
 				}
 			}
-			if (ImGui::Button("削除", ImVec2(-FLT_MIN, 0.0f))) {
+			if (ImGui::Button("Delete", ImVec2(-FLT_MIN, 0.0f))) {
 				removePort(input, index);
 				ImGui::PopID();
 				continue;
@@ -173,7 +173,7 @@ void Engine::ShaderGraphNodeInspector::Draw(
 			ImGui::PopID();
 			++index;
 		}
-		const char* addButtonLabel = input ? "追加##CustomFunctionInput" : "追加##CustomFunctionOutput";
+		const char* addButtonLabel = input ? "Add##CustomFunctionInput" : "Add##CustomFunctionOutput";
 		if (ImGui::Button(addButtonLabel, ImVec2(-FLT_MIN, 0.0f))) {
 			const uint32_t suffix = static_cast<uint32_t>(ports.size() + 1);
 			ports.emplace_back(ShaderGraphPort{
@@ -185,8 +185,8 @@ void Engine::ShaderGraphNodeInspector::Draw(
 			session.MarkDirty();
 		}
 	};
-	drawPorts("入力", true);
-	drawPorts("出力", false);
+	drawPorts("Input", true);
+	drawPorts("Output", false);
 }
 
 void Engine::ShaderGraphNodeInspector::DrawPreviewSettings(ShaderGraphEditSession& session, ShaderGraphNode& node) {
@@ -196,7 +196,7 @@ void Engine::ShaderGraphNodeInspector::DrawPreviewSettings(ShaderGraphEditSessio
 	}
 
 	MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphNodePreview");
-	session.MarkDirty(MyGUI::EnumCombo("プレビュー", node.previewMode).valueChanged);
+	session.MarkDirty(MyGUI::EnumCombo("Preview", node.previewMode).valueChanged);
 	const uint32_t outputCount = GetShaderGraphOutputCount(node);
 	if (outputCount <= 1) {
 		return;
@@ -212,7 +212,7 @@ void Engine::ShaderGraphNodeInspector::DrawPreviewSettings(ShaderGraphEditSessio
 	}
 	const uint32_t selected = (std::min)(node.previewOutputSlot, outputCount - 1);
 	std::string output = outputs[selected];
-	if (MyGUI::StringCombo("プレビュー出力", output, outputs).valueChanged) {
+	if (MyGUI::StringCombo("Preview Output", output, outputs).valueChanged) {
 		const auto found = std::find(outputs.begin(), outputs.end(), output);
 		if (found != outputs.end()) {
 			node.previewOutputSlot = static_cast<uint32_t>(std::distance(outputs.begin(), found));

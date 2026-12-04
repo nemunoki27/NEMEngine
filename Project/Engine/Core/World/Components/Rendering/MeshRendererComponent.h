@@ -78,6 +78,7 @@ namespace Engine {
 
 		// シェーダーごとのマテリアルパラメータ
 		MaterialInstanceParameters materialInstance{};
+		MaterialInstanceParameters propertyBlock{};
 
 		// UV
 		Vector2 uvPos = Vector2::AnyInit(0.0f);
@@ -104,6 +105,15 @@ namespace Engine {
 		AssetID mesh{};
 		// マテリアル
 		AssetID material{};
+		// 全サブメッシュの描画に使う共通マテリアル
+		bool enableSharedMaterial = false;
+		AssetID sharedMaterial{};
+		// Viewからサブメッシュを直接選択するか
+		bool enableSubMeshViewSelection = false;
+
+		bool HasSharedMaterial() const { return enableSharedMaterial && static_cast<bool>(sharedMaterial); }
+
+		MaterialInstanceParameters propertyBlock{};
 
 		// 描画レイヤー
 		int32_t layer = 0;
@@ -129,7 +139,7 @@ namespace Engine {
 		// 投影デカールを受けるか
 		bool receiveDecals = true;
 
-		bool operator==(const MeshRendererComponent&) const = default;
+		bool operator==(const MeshRendererComponent& other) const;
 
 		// Registryから呼ばれるワールド依存Storageフック
 		static void OnAdded(ECSWorld& world, const Entity& entity, MeshRendererComponent& component);
@@ -153,6 +163,8 @@ namespace Engine {
 	void SetMeshSubMeshes(ECSWorld& world, const Entity& entity, std::span<const SubMeshMaterial> subMeshes);
 	// サブメッシュを含む保存データへ変換する
 	void SerializeMeshRenderer(const MeshRendererComponent& component, std::span<const SubMeshMaterial> subMeshes, nlohmann::json& out);
+
+	MaterialParameterSet ResolveMeshMaterialParameters(const MeshRendererComponent* renderer, const SubMeshMaterial& subMesh);
 
 	// helpers
 	namespace MeshSubMeshRuntime {

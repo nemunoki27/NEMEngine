@@ -7,6 +7,7 @@
 #include <Engine/Core/Rendering/Decals/DecalProjection.h>
 #include <Engine/Core/Rendering/Meshes/Utility/MeshBoundsUtility.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
 // c++
 #include <span>
@@ -28,11 +29,69 @@ void Engine::DecalPass::Prepare(GraphicsCore& graphicsCore, SceneExecutionContex
 	DecalCollector::Collect(graphicsCore, *deps_.assetLibrary, context, state.items);
 	const bool raytracingEnabled = context.raytracing.tlasResource && graphicsCore.GetDXObject().ShouldUseDispatchRays();
 	if (state.items.empty() && !raytracingEnabled) return;
-	state.gpuData.clear();
-	for (const auto& item : state.items) state.gpuData.push_back(item.gpu);
+	state.decalInputs.clear();
+	for (const auto& item : state.items) state.decalInputs.push_back(item.gpu);
+	uint64_t hash = 14695981039346656037ull;
+	HashValues(hash, state.decalInputs);
+	for (const auto& item : state.items) {
+		Algorithm::HashCombine(hash, item.graphWords.size());
+		HashValues(hash, item.graphWords);
+	}
+	if (raytracingEnabled && !state.items.empty()) {
+		Algorithm::HashCombine(hash, raytracingEnabled);
+		Algorithm::HashCombine(hash, context.raytracing.geometryGeneration);
+		Algorithm::HashCombine(hash, context.raytracing.materialGeneration);
+	}
+	if (hash == 0) hash = 1;
+	if (hash != state.sourceRevision) {
+		BuildCandidates(context, state, raytracingEnabled);
+		state.sourceRevision = hash;
+	}
+	if (!state.initialized) {
+		auto* device = graphicsCore.GetDXObject().GetDevice();
+		auto* descriptors = &graphicsCore.GetSRVDescriptor();
+		state.decals.Init(device, descriptors);
+		state.receivers.Init(device, descriptors);
+		state.candidates.Init(device, descriptors);
+		state.initialized = true;
+	}
+	auto& uploaded = state.uploadedRevisions[GraphicsFrameState::GetCurrentIndex()];
+	if (uploaded != state.contentRevision || !state.decals.GetResource() || !state.receivers.GetResource() || !state.candidates.GetResource()) {
+		state.decals.Upload(state.gpuData);
+		state.receivers.Upload(state.ranges);
+		state.candidates.Upload(state.indices);
+		uploaded = state.contentRevision;
+	} else {
+		state.decals.RetainCurrentForFrame();
+		state.receivers.RetainCurrentForFrame();
+		state.candidates.RetainCurrentForFrame();
+	}
+	const auto publish = [&](const char* name, const auto& buffer, uint32_t count, uint32_t stride) {
+		context.bufferRegistry.Register({.alias = name, .resource = buffer.GetResource(), .gpuAddress = buffer.GetGPUAddress(),
+			.srvGPUHandle = buffer.GetGPUHandle(), .elementCount = count, .stride = stride});
+	};
+	publish("gDecals", state.decals, state.decalCount, sizeof(DecalGPUData));
+	publish("gDecalReceiverRanges", state.receivers, state.receiverCount, sizeof(DecalReceiverRange));
+	publish("gDecalReceiverIndices", state.candidates, static_cast<uint32_t>(state.indices.size()), sizeof(uint32_t));
+	if (constantFrameSerial_ != GraphicsFrameState::GetFrameSerial()) {
+		constants_.BeginFrame();
+		constantFrameSerial_ = GraphicsFrameState::GetFrameSerial();
+	}
+	const uint32_t counts[]{state.decalCount, state.receiverCount, 0, 0};
+	const auto allocation = constants_.AllocateAndUpload(graphicsCore.GetDXObject().GetResourceRetirement(),
+		graphicsCore.GetDXObject().GetDevice(), counts);
+	context.bufferRegistry.Register({.alias = "DecalSceneConstants", .gpuAddress = allocation.gpuAddress});
+	// 削除や設定変更を反射の蓄積履歴へ伝える
+	context.raytracing.materialGeneration ^= state.contentRevision + 0x9e3779b97f4a7c15ull +
+		(context.raytracing.materialGeneration << 6) + (context.raytracing.materialGeneration >> 2);
+}
+
+void Engine::DecalPass::BuildCandidates(SceneExecutionContext& context, State& state, bool raytracingEnabled) {
+
+	state.gpuData = state.decalInputs;
 	const uint32_t decalCount = static_cast<uint32_t>(state.gpuData.size());
 	const auto& raytracing = context.raytracing;
-	state.ranges.assign(raytracingEnabled ? raytracing.geometryBounds.size() : 0, {});
+	state.ranges.assign(raytracingEnabled && decalCount != 0 ? raytracing.geometryBounds.size() : 0, {});
 	state.indices.clear();
 	// 反射先のGeometryと交差する投影だけをShaderへ渡す
 	for (size_t index = 0; index < state.ranges.size() && decalCount > 0; ++index) {
@@ -61,44 +120,15 @@ void Engine::DecalPass::Prepare(GraphicsCore& graphicsCore, SceneExecutionContex
 		state.gpuData[i].graphOffset = static_cast<uint32_t>(state.indices.size());
 		state.indices.insert(state.indices.end(), words.begin(), words.end());
 	}
+	// 小さな空Bufferも正しい範囲数と組み合わせて公開する
+	state.decalCount = decalCount;
+	state.receiverCount = static_cast<uint32_t>(state.ranges.size());
 	uint64_t hash = 14695981039346656037ull;
 	HashValues(hash, state.gpuData);
 	HashValues(hash, state.ranges);
 	HashValues(hash, state.indices);
-	if (hash == 0) hash = 1;
-	// 小さな空Bufferも正しい範囲数と組み合わせて公開する
-	const uint32_t receiverCount = static_cast<uint32_t>(state.ranges.size());
+	state.contentRevision = hash ? hash : 1;
 	if (state.gpuData.empty()) state.gpuData.emplace_back().channels = 0;
 	if (state.ranges.empty()) state.ranges.emplace_back();
 	if (state.indices.empty()) state.indices.push_back(0);
-	if (!state.initialized) {
-		auto* device = graphicsCore.GetDXObject().GetDevice();
-		auto* descriptors = &graphicsCore.GetSRVDescriptor();
-		state.decals.Init(device, descriptors);
-		state.receivers.Init(device, descriptors);
-		state.candidates.Init(device, descriptors);
-		state.initialized = true;
-	}
-	// 同frameの先行描画を残して待機済みslotへ転送する
-	state.decals.Upload(state.gpuData);
-	state.receivers.Upload(state.ranges);
-	state.candidates.Upload(state.indices);
-	const auto publish = [&](const char* name, const auto& buffer, uint32_t count, uint32_t stride) {
-		context.bufferRegistry.Register({.alias = name, .resource = buffer.GetResource(), .gpuAddress = buffer.GetGPUAddress(),
-			.srvGPUHandle = buffer.GetGPUHandle(), .elementCount = count, .stride = stride});
-	};
-	publish("gDecals", state.decals, decalCount, sizeof(DecalGPUData));
-	publish("gDecalReceiverRanges", state.receivers, receiverCount, sizeof(DecalReceiverRange));
-	publish("gDecalReceiverIndices", state.candidates, static_cast<uint32_t>(state.indices.size()), sizeof(uint32_t));
-	if (constantFrameSerial_ != GraphicsFrameState::GetFrameSerial()) {
-		constants_.BeginFrame();
-		constantFrameSerial_ = GraphicsFrameState::GetFrameSerial();
-	}
-	const uint32_t counts[]{decalCount, receiverCount, 0, 0};
-	const auto allocation = constants_.AllocateAndUpload(graphicsCore.GetDXObject().GetResourceRetirement(),
-		graphicsCore.GetDXObject().GetDevice(), counts);
-	context.bufferRegistry.Register({.alias = "DecalSceneConstants", .gpuAddress = allocation.gpuAddress});
-	// 削除や設定変更を反射の蓄積履歴へ伝える
-	context.raytracing.materialGeneration ^= hash + 0x9e3779b97f4a7c15ull +
-		(context.raytracing.materialGeneration << 6) + (context.raytracing.materialGeneration >> 2);
 }

@@ -43,11 +43,11 @@ namespace {
 
 		component.mesh = Engine::ParseAssetID(in, "mesh");
 		component.material = Engine::ParseAssetID(in, "material");
+		component.enableSharedMaterial = in.value("enableSharedMaterial", false);
+		component.sharedMaterial = Engine::ParseAssetID(in, "sharedMaterial");
+		component.enableSubMeshViewSelection = in.value("enableSubMeshViewSelection", false);
 		Engine::ReadRenderCommonFields(in, component.layer, component.order,
 			component.visible, component.blendMode, component.queue);
-		if (const auto it = in.find("renderSettings"); it != in.end()) Engine::from_json(*it, component.renderSettings);
-		component.enableZPrepass =
-			in.value("enableZPrepass", component.enableZPrepass);
 		Engine::ReadMeshRenderFlags(in, component.renderFlags);
 		component.receiveDecals = in.value("receiveDecals", component.receiveDecals);
 		component.renderingLayerMask =
@@ -61,10 +61,11 @@ namespace {
 
 		out["mesh"] = Engine::ToAssetReferenceJson(component.mesh);
 		out["material"] = Engine::ToAssetReferenceJson(component.material);
+		out["enableSharedMaterial"] = component.enableSharedMaterial;
+		out["sharedMaterial"] = Engine::ToAssetReferenceJson(component.sharedMaterial);
+		out["enableSubMeshViewSelection"] = component.enableSubMeshViewSelection;
 		Engine::WriteRenderCommonFields(out, component.layer, component.order,
 			component.visible, component.blendMode, component.queue);
-		out["renderSettings"] = component.renderSettings;
-		out["enableZPrepass"] = component.enableZPrepass;
 		Engine::WriteMeshRenderFlags(out, component.renderFlags);
 		out["receiveDecals"] = component.receiveDecals;
 		out["renderingLayerMask"] =
@@ -205,6 +206,16 @@ void Engine::WriteMeshRenderFlags(nlohmann::json& out, MeshRenderFlags flags) {
 	out["receiveReflection"] = HasMeshRenderFlag(flags, MeshRenderFlags::ReceiveReflection);
 }
 
+bool Engine::MeshRendererComponent::operator==(const MeshRendererComponent& other) const {
+
+	return mesh == other.mesh && material == other.material && layer == other.layer && order == other.order &&
+		enableSharedMaterial == other.enableSharedMaterial && sharedMaterial == other.sharedMaterial &&
+		enableSubMeshViewSelection == other.enableSubMeshViewSelection &&
+		visible == other.visible && renderSettings == other.renderSettings && blendMode == other.blendMode &&
+		queue == other.queue && enableZPrepass == other.enableZPrepass && renderFlags == other.renderFlags &&
+		renderingLayerMask == other.renderingLayerMask && receiveDecals == other.receiveDecals;
+}
+
 void Engine::from_json(const nlohmann::json& in, MeshRendererComponent& component) {
 
 	ReadMeshRendererSettings(in, component);
@@ -225,6 +236,19 @@ std::span<const Engine::SubMeshMaterial> Engine::GetMeshSubMeshes(
 	const ECSWorld& world, const Entity& entity) {
 
 	return world.GetBufferSpan<SubMeshMaterial>(entity);
+}
+
+Engine::MaterialParameterSet Engine::ResolveMeshMaterialParameters(const MeshRendererComponent* renderer,
+	const SubMeshMaterial& subMesh) {
+
+	if (renderer && renderer->HasSharedMaterial()) return renderer->propertyBlock;
+	MaterialParameterSet parameters = subMesh.materialInstance;
+	if (!subMesh.propertyBlock.empty()) {
+		parameters.MergeFrom(subMesh.propertyBlock);
+	} else if (renderer && !renderer->propertyBlock.empty()) {
+		parameters.MergeFrom(renderer->propertyBlock);
+	}
+	return parameters;
 }
 
 bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,

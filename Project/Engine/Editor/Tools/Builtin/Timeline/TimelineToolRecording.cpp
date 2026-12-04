@@ -42,10 +42,10 @@ bool TimelineTool::DrawTrackCurves(const EditorToolContext& context, UUID trackI
 	const bool result = recording_.DrawCurves(context, session_.GetAsset(), trackID, clipID,
 		ResolveTrackTarget(context, *track), session_.time, size);
 	if (!result) {
-		MyGUI::Text("アニメーションクリップを設定するか、記録を開始してください");
+		MyGUI::Text("Assign an animation clip or start recording.");
 		ImGui::BeginDisabled(context.IsPlaying() || track->locked || !context.GetWorld() ||
 			!context.GetWorld()->IsAlive(ResolveTrackTarget(context, *track)));
-		if (ImGui::Button("記録用クリップを作成")) ToggleTrackRecording(context, trackID);
+		if (ImGui::Button("Create Clip for Recording")) ToggleTrackRecording(context, trackID);
 		ImGui::EndDisabled();
 	}
 	const auto mouse = ImGui::GetIO().MousePos;

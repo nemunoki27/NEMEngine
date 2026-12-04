@@ -36,10 +36,10 @@ namespace NEMTests {
 			material.shaderGraph = Engine::AssetID::New();
 			material.paintGraph = compiled.paintGraph;
 			Engine::MaterialAsset loaded;
+			if (!Engine::FromJson(Engine::ToJson(material), loaded) || loaded.paintGraph || loaded.shaderGraph != material.shaderGraph) return false;
+			material.shaderGraph = {};
 			if (!Engine::FromJson(Engine::ToJson(material), loaded) || !loaded.paintGraph ||
 				!Engine::MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(loaded).empty()) return false;
-			loaded.shaderGraph = {};
-			if (!Engine::MaterialRenderPolicy::GetMaterialPaintUnsupportedReason(loaded).empty()) return false;
 			const auto has = [&](Engine::DecalGraphOp op, float port) {
 				return std::ranges::any_of(loaded.paintGraph->instructions, [&](const auto& i) { return i.op == op && i.value.x == port; });
 			};

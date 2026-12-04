@@ -10,5 +10,5 @@
 //============================================================================
 bool Engine::ParticleHemisphereShapeDrawer::DrawImGui(ParticleSystemSettings& group) const {
 
-	return MyGUI::DragFloat("半径", group.hemisphere.radius, ParticleGUI::MakeDragSetting(0.001f, 10000.0f)).valueChanged;
+	return MyGUI::DragFloat("Radius", group.hemisphere.radius, ParticleGUI::MakeDragSetting(0.001f, 10000.0f)).valueChanged;
 }

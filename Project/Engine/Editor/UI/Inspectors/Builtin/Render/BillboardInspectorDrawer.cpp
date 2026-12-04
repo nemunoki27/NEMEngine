@@ -24,7 +24,7 @@ namespace {
 	Engine::ValueEditResult DrawAllAxesButton(Engine::BillboardComponent& billboard) {
 
 		Engine::ValueEditResult result{};
-		if (ImGui::Button("全軸", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+		if (ImGui::Button("All Axes", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 			Engine::SetBillboardAllAxes(billboard);
 			result.valueChanged = true;
 			result.editFinished = true;

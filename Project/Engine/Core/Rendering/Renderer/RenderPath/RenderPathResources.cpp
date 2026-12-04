@@ -109,6 +109,7 @@ void Engine::RenderPathResources::Swap(RenderPathResources& other) noexcept {
 	sceneColorOpaque_.swap(other.sceneColorOpaque_);
 	depthPyramid_.Swap(other.depthPyramid_);
 	particleOpaqueDepth_.Swap(other.particleOpaqueDepth_);
+	renderFeatureSelectionDepth_.Swap(other.renderFeatureSelectionDepth_);
 	outlineDepth_.Swap(other.outlineDepth_);
 	rendererDepthAttachments_.Swap(other.rendererDepthAttachments_);
 	std::swap(runtimeOutline_, other.runtimeOutline_);
@@ -217,6 +218,7 @@ void Engine::RenderPathResources::Destroy() {
 	}
 	depthPyramid_.Destroy();
 	particleOpaqueDepth_.Destroy();
+	renderFeatureSelectionDepth_.Destroy();
 	outlineDepth_.Destroy();
 	rendererDepthAttachments_.Destroy();
 	runtimeOutline_.Destroy();

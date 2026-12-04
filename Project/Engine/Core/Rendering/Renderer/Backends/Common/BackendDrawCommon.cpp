@@ -89,7 +89,7 @@ const Engine::PipelineState* Engine::BackendDrawCommon::ResolveGraphicsPipeline(
 		passBinding.pipeline, desiredKind, context.GetRTVFormats(), context.dsvFormat,
 		context.runtimeFeatures, outVariant, forceDepthTestWrite, samplerOverrides,
 		passBinding.shaderOverride, context.forceTwoSidedRasterizer,
-		UsesRendererSettings(context) ? context.renderSettings : nullptr);
+		UsesRendererSettings(context) ? context.renderSettings : nullptr, context.wireframe, context.selectionCapture);
 }
 
 const Engine::PipelineState* Engine::BackendDrawCommon::ResolveComposedGraphicsPipeline(
@@ -99,7 +99,8 @@ const Engine::PipelineState* Engine::BackendDrawCommon::ResolveComposedGraphicsP
 	return context.pipelineCache->GetORCreateComposed(context.graphicsCore->GetDXObject(), *context.assetLibrary,
 		passBinding.pipeline, geometryPipeline, passBinding.shaderOverride, desiredKind,
 		context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures, outVariant,
-		context.forceTwoSidedRasterizer, UsesRendererSettings(context) ? context.renderSettings : nullptr);
+		context.forceTwoSidedRasterizer, UsesRendererSettings(context) ? context.renderSettings : nullptr,
+		context.wireframe, context.selectionCapture);
 }
 
 ID3D12GraphicsCommandList6* Engine::BackendDrawCommon::SetupGraphicsPipeline(const RenderDrawContext& context,

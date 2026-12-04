@@ -159,7 +159,7 @@ namespace {
 		if (mode == 3) settings_.intensity = 0.0f;
 		if (mode == 4) settings_.scatter = 0.0f;
 		if (mode == 5) settings_.threshold = 0.0f;
-		TestTexture source, output;
+		TestTexture source, output, selected;
 		if (!CreateTexture(source, width, height, false) || !CreateTexture(output, width, height, false)) return false;
 		const auto bloomSize = ResolveBloomReferenceSize({width, height}, {width, height}, referenceSize);
 		const auto sizes = BuildBloomLevelSizes(bloomSize.width, bloomSize.height);
@@ -186,28 +186,49 @@ namespace {
 				}
 			}
 		}
+		std::vector<Pixel> selectionPixels;
+		if (mode == 6) {
+			if (!CreateTexture(selected, width, height, false)) return false;
+			selectionPixels.resize(pixels.size(), Pixel{0, 0, 0, 0});
+			for (uint32_t y = height / 2 - 2; y <= height / 2 + 1; ++y) {
+				for (uint32_t x = 0; x < 4; ++x) {
+					const auto effect = y * width + width / 3 + x;
+					pixels[effect] = {40, 0.2f, 0.2f, 0.37f};
+					selectionPixels[effect] = {40, 0, 0, 1};
+					pixels[y * width + width * 2 / 3 + x] = {0.2f, 40, 0.2f, 0.37f};
+				}
+			}
+		}
 		D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout{};
 		UINT64 bytes = 0;
 		const auto resourceDesc = source.resource->GetDesc();
 		device_->GetCopyableFootprints(&resourceDesc, 0, 1, 0, &layout, nullptr, nullptr, &bytes);
-		ComPtr<ID3D12Resource> upload, readback;
-		DxUtils::CreateUploadBufferResource(device_.Get(), upload, bytes);
+		ComPtr<ID3D12Resource> upload, selectionUpload, readback;
 		DxUtils::CreateReadbackBufferResource(device_.Get(), readback, bytes);
 		void* mapped = nullptr;
 		const D3D12_RANGE empty{0, 0};
-		if (FAILED(upload->Map(0, &empty, &mapped))) return false;
-		for (uint32_t y = 0; y < height; ++y) std::memcpy(static_cast<std::byte*>(mapped) + y * layout.Footprint.RowPitch,
-			pixels.data() + y * width, width * sizeof(Pixel));
-		upload->Unmap(0, nullptr);
 		if (FAILED(allocator_->Reset()) || FAILED(commands_->Reset(allocator_.Get(), nullptr))) return false;
 		nextDescriptor_ = 0;
 		ID3D12DescriptorHeap* heaps[]{descriptors_.Get()};
 		commands_->SetDescriptorHeaps(1, heaps);
 		commands_->SetComputeRootSignature(root_.Get());
-		Transition(source, D3D12_RESOURCE_STATE_COPY_DEST);
-		const CD3DX12_TEXTURE_COPY_LOCATION uploadSource(upload.Get(), layout), uploadDest(source.resource.Get(), 0);
-		commands_->CopyTextureRegion(&uploadDest, 0, 0, 0, &uploadSource, nullptr);
-		for (size_t i = 0; i < sizes.size(); ++i) Dispatch(i == 0 ? 0 : 1, i == 0 ? source : down[i - 1], source, down[i]);
+		const auto uploadPixels = [&](TestTexture& texture, ComPtr<ID3D12Resource>& buffer, const std::vector<Pixel>& data) {
+			DxUtils::CreateUploadBufferResource(device_.Get(), buffer, bytes);
+			if (FAILED(buffer->Map(0, &empty, &mapped))) return false;
+			for (uint32_t y = 0; y < height; ++y) {
+				std::memcpy(static_cast<std::byte*>(mapped) + y * layout.Footprint.RowPitch,
+					data.data() + y * width, width * sizeof(Pixel));
+			}
+			buffer->Unmap(0, nullptr);
+			Transition(texture, D3D12_RESOURCE_STATE_COPY_DEST);
+			const CD3DX12_TEXTURE_COPY_LOCATION uploadSource(buffer.Get(), layout), uploadDest(texture.resource.Get(), 0);
+			commands_->CopyTextureRegion(&uploadDest, 0, 0, 0, &uploadSource, nullptr);
+			return true;
+		};
+		if (!uploadPixels(source, upload, pixels) ||
+			(mode == 6 && !uploadPixels(selected, selectionUpload, selectionPixels))) return false;
+		Dispatch(0, mode == 6 ? selected : source, source, down.front());
+		for (size_t i = 1; i < sizes.size(); ++i) Dispatch(1, down[i - 1], source, down[i]);
 		TestTexture* blurred = &down.back();
 		for (size_t i = sizes.size() - 1; 0 < i; --i) {
 			Dispatch(2, down[i - 1], *blurred, up[i - 1]);
@@ -234,6 +255,7 @@ namespace {
 			valid &= std::abs(result[i][3] - 0.37f) < 0.0001f;
 			if (mode == 0 || mode == 3) for (size_t c = 0; c < 3; ++c) valid &= std::abs(result[i][c] - pixels[i][c]) < 0.0001f;
 			if (mode == 1) for (size_t c = 0; c < 3; ++c) valid &= std::abs(result[i][c] - 5.8f) < 0.02f;
+			if (mode == 6) valid &= std::abs(result[i][1] - pixels[i][1]) < 0.0005f;
 		}
 		if (mode == 2 && width > 32 && height > 32) {
 			const Pixel nearby = result[(height / 2) * width + width / 2 + 12];
@@ -244,6 +266,7 @@ namespace {
 			valid &= result[(height / 2) * width + 5][0] > 0.201f;
 			valid &= std::abs(result[(height / 2) * width + width - 2][0] - 0.2f) < 0.0001f;
 		}
+		if (mode == 6) valid &= result[(height / 2) * width + width / 3 + 9][0] > 0.201f;
 		if (!valid) std::cerr << "Bloom output mismatch mode=" << mode << " size=" << width << "x" << height << "\n";
 		if (image) {
 			*image = result;
@@ -307,5 +330,5 @@ bool NEMTests::TestBloomGPU() {
 	for (uint32_t mode = 0; mode < 4; ++mode) {
 		if (!fixture.Check(129, 65, mode) || !fixture.Check(65, 129, mode) || !fixture.Check(1, 1, mode)) return false;
 	}
-	return fixture.Check(257, 129, 4) && fixture.CheckResolutionScale();
+	return fixture.Check(257, 129, 4) && fixture.Check(129, 65, 6) && fixture.CheckResolutionScale();
 }

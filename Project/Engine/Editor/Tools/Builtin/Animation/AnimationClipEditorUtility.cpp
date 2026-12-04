@@ -99,13 +99,13 @@ namespace Engine::AnimationClipEditorUtility {
 	const char* ApplyModeLabel(AnimationApplyMode mode) {
 		switch (mode) {
 		case AnimationApplyMode::Override:
-			return "上書き";
+			return "Override";
 		case AnimationApplyMode::Add:
-			return "加算";
+			return "Add";
 		case AnimationApplyMode::Multiply:
-			return "乗算";
+			return "Multiply";
 		}
-		return "上書き";
+		return "Override";
 	}
 
 	std::vector<CurveBakeTarget> BuildBakeTargets(const AnimationCurveTrack& track) {
@@ -135,7 +135,7 @@ namespace Engine::AnimationClipEditorUtility {
 			}
 			// Quaternionは角度だけを生成対象にする
 			if (channelCount >= 2) {
-				options = {{"角度", {1u}}};
+				options = {{"Angle", {1u}}};
 			}
 			break;
 		case AnimationValueType::Color3:
@@ -145,13 +145,13 @@ namespace Engine::AnimationClipEditorUtility {
 			break;
 		case AnimationValueType::Color4:
 			if (channelCount >= 4) {
-				options = {{"RGB", {0u, 1u, 2u}}, {"アルファ", {3u}}};
+				options = {{"RGB", {0u, 1u, 2u}}, {"Alpha", {3u}}};
 			}
 			break;
 		case AnimationValueType::Float:
 		default:
 			if (channelCount >= 1) {
-				options = {{"値", {0u}}};
+				options = {{"Value", {0u}}};
 			}
 			break;
 		}
@@ -167,7 +167,7 @@ namespace Engine::AnimationClipEditorUtility {
 		}
 		// 一括指定とSubMesh名を表示へ反映する
 		if (path.rfind("allMesh", 0) == 0) {
-			return "全メッシュ" + path.substr(std::string_view("allMesh").size());
+			return "All Meshes" + path.substr(std::string_view("allMesh").size());
 		}
 		if (path.rfind("subMeshes[", 0) == 0 && world && world->IsAlive(entity)) {
 
@@ -198,10 +198,10 @@ namespace Engine::AnimationClipEditorUtility {
 		case AnimationClipDetectedDimension::Mode3D:
 			return "3D";
 		case AnimationClipDetectedDimension::Mixed:
-			return "混在";
+			return "Mixed";
 		case AnimationClipDetectedDimension::Unknown:
 		default:
-			return "不明";
+			return "Unknown";
 		}
 	}
 

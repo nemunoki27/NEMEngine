@@ -24,7 +24,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameAsset(
 
 	const std::filesystem::path sourcePath = RuntimePaths::ResolveAssetPath(asset.assetPath);
 	if (sourcePath.empty() || !std::filesystem::exists(sourcePath)) {
-		result.message = "移動元のAssetが見つかりません";
+		result.message = "Source asset not found.";
 		return result;
 	}
 
@@ -45,28 +45,28 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameAsset(
 		return result;
 	}
 	if (std::filesystem::exists(targetPath)) {
-		result.message = "変更先のAssetが既に存在します";
+		result.message = "An asset already exists at the destination.";
 		return result;
 	}
 
 	const std::filesystem::path sourceMetaPath = ProjectAssetPath::MakeMetaPath(sourcePath);
 	const std::filesystem::path targetMetaPath = ProjectAssetPath::MakeMetaPath(targetPath);
 	if (std::filesystem::exists(targetMetaPath)) {
-		result.message = "変更先のmetaが既に存在します";
+		result.message = "A metadata file already exists at the destination.";
 		return result;
 	}
 
 	// 全ての移動先を確定してから改名する
 	ProjectAssetMoveTransaction transaction;
 	if (!transaction.Add(sourcePath, targetPath)) {
-		result.message = "Assetの改名計画を作成できません";
+		result.message = "Could not plan the asset rename.";
 		return result;
 	}
 
 	// メタファイルも連動してリネーム
 	if (std::filesystem::exists(sourceMetaPath)) {
 		if (!transaction.Add(sourceMetaPath, targetMetaPath)) {
-			result.message = "metaの改名先が重複しています";
+			result.message = "Multiple metadata files have the same rename destination.";
 			return result;
 		}
 	}
@@ -86,7 +86,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameAsset(
 		const std::filesystem::path sidecarTarget = ProjectAssetPath::MakeSiblingPath(targetPath, sidecarSource.extension());
 
 		if (!transaction.Add(sidecarSource, sidecarTarget)) {
-			result.message = "付随ファイルの改名先が重複しています";
+			result.message = "Multiple associated files have the same rename destination.";
 			return result;
 		}
 	}
@@ -111,7 +111,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameAsset(
 	result.assetPath = ProjectAssetPath::ToAssetPath(targetPath);
 	if (!transaction.Execute(result.message)) {
 		if (!transaction.Rollback()) {
-			result.message += " 元のファイルへ戻せません。ログを確認してください";
+			result.message += " Could not restore the original file. See the Console for details.";
 		}
 		return result;
 	}
@@ -132,7 +132,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameDirectory(
 	// ルートフォルダ自身はリネーム禁止
 	if (sourcePath.empty() || sourcePath == rootPath || !std::filesystem::exists(sourcePath) ||
 		!std::filesystem::is_directory(sourcePath)) {
-		result.message = "改名元のフォルダーが見つからないか変更できません";
+		result.message = "The source folder is missing or cannot be renamed.";
 		return result;
 	}
 
@@ -152,14 +152,14 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::RenameDirectory(
 		return result;
 	}
 	if (std::filesystem::exists(targetPath)) {
-		result.message = "変更先のフォルダーが既に存在します";
+		result.message = "The destination folder already exists.";
 		return result;
 	}
 
 	// フォルダー内のGUIDを維持して名前だけを変更する
 	ProjectAssetMoveTransaction transaction;
 	if (!transaction.Add(sourcePath, targetPath)) {
-		result.message = "フォルダーの改名計画を作成できません";
+		result.message = "Could not plan the folder rename.";
 		return result;
 	}
 	result.fullPath = targetPath;
@@ -181,7 +181,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::MoveAsset(
 	const std::filesystem::path targetDirectory =
 		ProjectAssetPath::ResolveVirtualDirectory(targetSource, targetDirectoryVirtualPath);
 	if (sourcePath.empty() || !std::filesystem::exists(sourcePath) || targetDirectory.empty()) {
-		result.message = "移動元のAssetまたは移動先のフォルダーが見つかりません";
+		result.message = "Source asset or destination folder not found.";
 		return result;
 	}
 
@@ -189,21 +189,21 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::MoveAsset(
 	std::error_code ec;
 	std::filesystem::create_directories(targetDirectory, ec);
 	if (ec) {
-		result.message = "移動先のフォルダーを作成できません";
+		result.message = "Could not create the destination folder.";
 		return result;
 	}
 
 	// 移動後のパスを重複回避で決定する
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(targetDirectory / sourcePath.filename());
 	if (targetPath.empty()) {
-		result.message = "移動先のパスを決定できません";
+		result.message = "Could not resolve the destination path.";
 		return result;
 	}
 
 	// 移動開始前に本体と付随ファイルの計画を確定する
 	ProjectAssetMoveTransaction transaction;
 	if (!transaction.Add(sourcePath, targetPath)) {
-		result.message = "Assetの移動計画を作成できません";
+		result.message = "Could not plan the asset move.";
 		return result;
 	}
 
@@ -218,7 +218,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::MoveAsset(
 														: targetPath.parent_path() / sidecarSource.filename();
 
 		if (!transaction.Add(sidecarSource, sidecarTarget)) {
-			result.message = "付随ファイルの移動先が重複しています";
+			result.message = "Multiple associated files have the same move destination.";
 			return result;
 		}
 	}
@@ -235,7 +235,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::MoveAsset(
 	result.assetPath = ProjectAssetPath::ToAssetPath(targetPath);
 	if (!transaction.Execute(result.message)) {
 		if (!transaction.Rollback()) {
-			result.message += " 元のファイルへ戻せません。ログを確認してください";
+			result.message += " Could not restore the original file. See the Console for details.";
 		}
 		return result;
 	}
@@ -258,31 +258,31 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetMoveUtility::MoveDirectory(
 	// 移動元と移動先の検証でルートフォルダの移動や自分自身への移動は禁止
 	if (sourcePath.empty() || targetDirectory.empty() || sourcePath == rootPath || !std::filesystem::exists(sourcePath) ||
 		!std::filesystem::is_directory(sourcePath)) {
-		result.message = "移動元または移動先のフォルダーが見つかりません";
+		result.message = "Source or destination folder not found.";
 		return result;
 	}
 	if (ProjectAssetPath::IsSameOrChildPath(targetDirectory, sourcePath)) {
-		result.message = "フォルダーを自身の内部へ移動できません";
+		result.message = "Cannot move a folder into itself.";
 		return result;
 	}
 
 	std::error_code ec;
 	std::filesystem::create_directories(targetDirectory, ec);
 	if (ec) {
-		result.message = "移動先のフォルダーを作成できません";
+		result.message = "Could not create the destination folder.";
 		return result;
 	}
 
 	const std::filesystem::path targetPath = ProjectAssetPath::MakeUniquePath(targetDirectory / sourcePath.filename());
 	if (targetPath.empty()) {
-		result.message = "移動先のパスを決定できません";
+		result.message = "Could not resolve the destination path.";
 		return result;
 	}
 
 	// ディレクトリ全体の移動
 	ProjectAssetMoveTransaction transaction;
 	if (!transaction.Add(sourcePath, targetPath)) {
-		result.message = "フォルダーの移動計画を作成できません";
+		result.message = "Could not plan the folder move.";
 		return result;
 	}
 	result.fullPath = targetPath;

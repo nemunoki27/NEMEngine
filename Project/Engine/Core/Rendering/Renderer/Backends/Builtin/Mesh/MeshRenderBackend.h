@@ -17,6 +17,7 @@
 #include <Engine/Core/Rendering/Materials/MaterialParameterBinder.h>
 #include <Engine/Core/Rendering/Primitive/PrimitiveGeometryManager.h>
 #include <Engine/Core/Rendering/DxObject/Buffers/FrameConstantBufferAllocator.h>
+#include <Engine/Core/World/ECS/Entity/WorldEntityKey.h>
 
 // c++
 #include <memory>
@@ -57,7 +58,8 @@ namespace Engine {
 
 		// 可視メッシュのGPUアップロード
 		void RequestMeshes(GraphicsCore& graphicsCore, AssetDatabase& assetDatabase, std::span<const AssetID> meshAssets);
-		void RequestProceduralMeshes(GraphicsCore& graphicsCore, const RenderSceneBatch& batch, std::span<const AssetID> meshes);
+		void RequestProceduralMeshes(GraphicsCore& graphicsCore, RenderSceneBatch& batch, std::span<const AssetID> meshes,
+			bool keepDisplayedShape = false);
 		// 指定メッシュがすべてGPUへ反映済みか
 		bool AreMeshesReady(std::span<const AssetID> meshAssets) const;
 		// 全メッシュのGPUリソースを同期作成する
@@ -156,6 +158,12 @@ namespace Engine {
 		// FallbackTextureを含む場合は後で本テクスチャに差し替わるため永続化しない
 		bool persistent = false;
 	};
+		struct ProceduralMeshState {
+
+			AssetID displayed{};
+			AssetID pending{};
+			uint64_t lastUsedFrame = 0;
+		};
 
 		//--------- variables ----------------------------------------------------
 
@@ -164,6 +172,7 @@ namespace Engine {
 
 		// メッシュのGPUリソース管理クラス
 		MeshGPUResourceManager meshResourceManager_{};
+		std::unordered_map<WorldEntityKey, ProceduralMeshState, WorldEntityKeyHash> proceduralMeshes_;
 		PrimitiveGeometryManager clothGeometryManager_{};
 
 		// バッファレジストリ→ Graphicsパイプラインスロットの対応キャッシュ
@@ -192,6 +201,8 @@ namespace Engine {
 
 		// 初期化されていない場合は初期化する
 		void EnsureInitialized(GraphicsCore& graphicsCore);
+		// 転送待ちの間は公開済みの形状を返す
+		AssetID ResolveProceduralMesh(const RenderItem& item, AssetID desired, const PrimitiveMeshShape& shape);
 
 		// 再利用条件に応じてバッチ資源を準備する
 		bool PrepareBatchResources(const RenderDrawContext& context,

@@ -128,6 +128,7 @@ namespace Engine {
 		void RequestNewScene() override;
 		// シーンを開く要求
 		void RequestOpenScene(AssetID sceneAsset) override;
+		void RequestRevealProjectAsset(AssetID asset) override;
 		// アクティブシーンの保存要求
 		void RequestSaveScene() override;
 		// アクティブシーンを未保存状態にする

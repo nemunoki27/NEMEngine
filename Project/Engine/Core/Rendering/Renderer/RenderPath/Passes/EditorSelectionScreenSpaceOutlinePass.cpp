@@ -23,7 +23,7 @@ void Engine::EditorSelectionScreenSpaceOutlinePass::Execute([[maybe_unused]] Gra
 
 #if defined(_DEBUG) || defined(_DEVELOPBUILD)
 	// 選択アウトラインはSceneViewのEditor描画専用
-	if (!context.resources || context.kind != RenderViewKind::Scene) {
+	if (!context.resources || context.kind != RenderViewKind::Scene || !context.drawSceneViewSelectionOutline) {
 		return;
 	}
 

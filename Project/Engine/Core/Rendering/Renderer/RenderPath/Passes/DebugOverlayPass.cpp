@@ -50,7 +50,7 @@ void Engine::DebugOverlayPass::Execute([[maybe_unused]] GraphicsCore& graphicsCo
 			}
 		}
 
-		// スナップグリッドだけは不透明メッシュに隠れるよう、シーン深度を渡して深度テストさせる
+		// グリッドと3Dデバッグ線の深度テストにシーン深度を渡す
 		DepthTexture2D* sceneDepth = (context.resources && context.resources->GetSceneMain()) ?
 			context.resources->GetSceneMain()->GetDepthTexture() : nullptr;
 		if (context.outputDepth) sceneDepth = context.outputDepth;

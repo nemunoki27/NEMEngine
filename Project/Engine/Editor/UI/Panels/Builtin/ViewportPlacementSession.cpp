@@ -39,24 +39,21 @@ void Engine::ViewportPlacementSession::HandleAssetDropPlacement(const EditorPane
 						   mousePos.y <= imagePos.y + viewSize_.y;
 
 	// ドラッグ中のAssetを取得
-	const ImGuiPayload* dragging = ImGui::GetDragDropPayload();
-	const bool draggingAsset = dragging && dragging->IsDataType(IEditorPanel::kProjectAssetDragDropPayloadType) &&
-							   dragging->Data && dragging->DataSize == static_cast<int>(sizeof(EditorAssetDragDropPayload));
-	const EditorAssetDragDropPayload* assetPayload =
-		draggingAsset ? static_cast<const EditorAssetDragDropPayload*>(dragging->Data) : nullptr;
+	const auto* assetPayload = IEditorPanel::GetProjectAssetDragPayload();
 
 	// ドラッグが終わったらキャンセル状態を解除する
-	if (!draggingAsset) {
+	if (!assetPayload) {
 		dropPreviewCanceled_ = false;
 	}
 	// 右クリックでこのドラッグのプレビューをキャンセルする
-	if (draggingAsset && overImage && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+	if (assetPayload && overImage && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
 		dropPreviewCanceled_ = true;
 	}
 
 	// 編集可能な画像上で配置プレビューを生成
-	const bool canPreview = draggingAsset && overImage && !dropPreviewCanceled_ && assetPayload && world && database &&
-							context.graphicsCore && context.CanEditScene() && AssetEntityFactory::CanSpawn(*assetPayload);
+	const bool canPreview = overImage && !dropPreviewCanceled_ && assetPayload && world && database &&
+		context.graphicsCore && context.host && context.CanEditScene() && database->Find(assetPayload->assetID) &&
+		AssetEntityFactory::CanSpawn(*assetPayload) && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 
 	if (canPreview) {
 
@@ -93,22 +90,19 @@ void Engine::ViewportPlacementSession::HandleAssetDropPlacement(const EditorPane
 	}
 
 	// ドロップ確定、Imageの上で離されたときだけ受理する
-	if (allowPlacement && ImGui::BeginDragDropTarget()) {
+	if (canPreview && preview_.IsActive() && world->IsAlive(preview_.GetEntity()) && ImGui::BeginDragDropTarget()) {
 
 		if (const ImGuiPayload* accepted = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
 
-			if (!dropPreviewCanceled_ && preview_.IsActive() && world && world->IsAlive(preview_.GetEntity())) {
-
 				// 履歴への登録成功後に仮Entityの所有を渡す
-				if (accepted->IsDelivery() && context.CanEditScene() && context.host && preview_.BelongsTo(*world) &&
-					context.host->ExecuteEditorCommand(std::make_unique<CreateDroppedEntityCommand>(preview_.GetEntity()))) {
+			if (accepted->IsDelivery() && preview_.BelongsTo(*world) &&
+				context.host->ExecuteEditorCommand(std::make_unique<CreateDroppedEntityCommand>(preview_.GetEntity()))) {
 
-					const Entity entity = preview_.Release();
-					if (context.editorState) {
-						context.editorState->SelectEntity(entity);
-					}
-					dropPreviewAsset_ = AssetID{};
+				const Entity entity = preview_.Release();
+				if (context.editorState) {
+					context.editorState->SelectEntity(entity);
 				}
+				dropPreviewAsset_ = AssetID{};
 			}
 		}
 		ImGui::EndDragDropTarget();

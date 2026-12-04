@@ -26,6 +26,20 @@
 
 namespace Engine {
 
+	struct SortingLayerEntry {
+		int32_t id = 0;
+		std::string name;
+	};
+
+	namespace SortingLayers {
+
+		void Load();
+		bool Save(std::span<const SortingLayerEntry> layers);
+		std::span<const SortingLayerEntry> GetEntries();
+		int32_t GetOrder(int32_t id);
+		int32_t GetNextID();
+	}
+
 	// front
 	class ECSWorld;
 	class ECSWorldLifetime;
@@ -74,6 +88,8 @@ namespace Engine {
 
 		// メッシュ
 		AssetID mesh{};
+		// 旧形状を描画中に転送を待つ形状
+		AssetID requestedProceduralMesh{};
 		// 描画対象サブメッシュ、UINT32_MAXは全サブメッシュ
 		uint32_t subMeshIndex = kAllMeshSubMeshes;
 		// 混在モデルを描画状態でまとめたグループ、UINT32_MAXは全グループ
@@ -107,6 +123,16 @@ namespace Engine {
 		uint32_t runtimeGeneration = 0;
 		ParticleRenderSource source = ParticleRenderSource::Emitter;
 	};
+	struct ExtractedMaterialState {
+
+		RendererRenderSettings raster{};
+		RenderPhase phase = RenderPhase::Opaque;
+		MaterialSurfaceMode surface = MaterialSurfaceMode::Opaque;
+		BlendMode blend = BlendMode::Normal;
+		bool castShadows = true;
+		bool receiveShadows = true;
+	};
+
 	// 描画アイテム
 	struct RenderItem {
 
@@ -131,6 +157,10 @@ namespace Engine {
 		// 描画のソートレイヤーと順序
 		int32_t sortingLayer = 0;
 		int32_t sortingOrder = 0;
+		int32_t materialQueue = 2000;
+		uint64_t materialStateRevision = 0;
+		uint64_t materialPreviewStateRevision = 0;
+		ExtractedMaterialState extractedMaterialState{};
 		// Canvas配下はマテリアルよりヒエラルキー順を優先する
 		bool orderedUI = false;
 		uint32_t hierarchyOrder = 0;
@@ -199,6 +229,8 @@ namespace Engine {
 		void Reserve(uint32_t itemCount, uint32_t payloadByteCount);
 		// 描画アイテムのソート
 		void Sort();
+		// 描画形状の差し替えを描画パスとレイ判定へ通知する
+		void RefreshGeometrySource();
 		// 抽出元Worldと描画データ、Transform世代を記録する
 		void SetSource(const ECSWorld* world,
 			uint64_t renderRevision, uint64_t transformRevision,
@@ -239,6 +271,8 @@ namespace Engine {
 
 		template<class T>
 		const T* GetPayload(const RenderItem& item) const { return payloadArena_.Get<T>(item.payload); }
+		template<class T>
+		T* GetMutablePayload(const RenderItem& item) { return payloadArena_.GetMutable<T>(item.payload); }
 	private:
 		//============================================================================
 		//	private Methods

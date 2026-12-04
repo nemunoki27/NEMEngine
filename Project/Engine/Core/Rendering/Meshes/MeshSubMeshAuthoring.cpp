@@ -1,4 +1,6 @@
 #include "MeshSubMeshAuthoring.h"
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
+#include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 
 //============================================================================
@@ -68,6 +70,28 @@ namespace {
 		return changed;
 	}
 
+}
+
+Engine::MaterialAsset Engine::MeshSubMeshAuthoring::BuildImportedMaterial(const MeshSubMeshLayoutItem& item) {
+
+	MaterialAsset material;
+	material.name = item.name.empty() ? "Model Material" : item.name;
+	material.shader = BuiltinAssets::MaterialShaders::Lit;
+	SubMeshMaterial slot;
+	ApplyLayoutItemToSubMesh(slot, item, true);
+	material.parameters = std::move(slot.materialInstance);
+	const bool transparent = item.sourceSurfaceMode == MaterialSurfaceMode::Transparent;
+	const bool masked = item.sourceSurfaceMode == MaterialSurfaceMode::Masked;
+	if (transparent || masked) {
+		material.renderState.overridesRenderer = true;
+		material.renderState.surfaceOverride = true;
+		material.renderState.surfaceMode = item.sourceSurfaceMode;
+		material.renderState.phase = transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
+		material.renderState.alphaClipping = masked;
+		material.renderState.raster.depthWrite = !transparent;
+	}
+	material.parameters.Set(MaterialParameterNames::AlphaClip, MaterialParameterValue{ .value = masked ? item.alphaCutoff : 0.0f });
+	return material;
 }
 
 bool Engine::MeshSubMeshAuthoring::SyncComponentToLayout(

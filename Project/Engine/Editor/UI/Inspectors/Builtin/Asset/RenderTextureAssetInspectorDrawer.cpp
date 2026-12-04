@@ -28,7 +28,7 @@ void Engine::RenderTextureAssetInspectorDrawer::Load(const EditorPanelContext& c
 			draft_ = saved_;
 		}
 	} catch (const std::exception&) {
-		status_ = "RenderTexture設定を読み込めません";
+		status_ = "Could not load Render Texture settings.";
 	}
 }
 
@@ -37,27 +37,27 @@ void Engine::RenderTextureAssetInspectorDrawer::Draw(const EditorPanelContext& c
 	if (selectedAsset_ != meta.guid) {
 		Load(context, meta);
 	}
-	ImGui::SeparatorText("RenderTexture設定");
+	ImGui::SeparatorText("Render Texture Settings");
 	ImGui::BeginDisabled(!loaded_);
 	int32_t width = static_cast<int32_t>(draft_.width);
 	int32_t height = static_cast<int32_t>(draft_.height);
-	MyGUI::DragInt("幅", width, { .dragSpeed = 1.0f, .minValue = 1, .maxValue = 16384 });
-	MyGUI::DragInt("高さ", height, { .dragSpeed = 1.0f, .minValue = 1, .maxValue = 16384 });
+	MyGUI::DragInt("Width", width, { .dragSpeed = 1.0f, .minValue = 1, .maxValue = 16384 });
+	MyGUI::DragInt("Height", height, { .dragSpeed = 1.0f, .minValue = 1, .maxValue = 16384 });
 	draft_.width = static_cast<uint32_t>(std::clamp(width, 1, 16384));
 	draft_.height = static_cast<uint32_t>(std::clamp(height, 1, 16384));
 	ImGui::EndDisabled();
 	const float buttonWidth = (std::max)(1.0f, (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f);
 	ImGui::BeginDisabled(!loaded_ || !HasPendingChanges());
-	if (ImGui::Button("保存", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
 		ApplyPendingChanges(context);
 	}
 	ImGui::EndDisabled();
 	ImGui::SameLine();
-	if (ImGui::Button("再読み込み", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
 		Load(context, meta);
 	}
 	if (!status_.empty()) {
-		MyGUI::Text("状態", status_);
+		MyGUI::Text("Status", status_);
 	}
 }
 
@@ -69,7 +69,7 @@ bool Engine::RenderTextureAssetInspectorDrawer::ApplyPendingChanges(const Editor
 	AssetDatabase& database = *context.editorContext->assetDatabase;
 	// 完成した設定を保存してから描画cacheを更新する
 	if (!StorageFileUtility::WriteBytes(database.ResolveFullPath(selectedAsset_), JsonAdapter::SerializeCanonical(ToJson(draft_), 2))) {
-		status_ = "RenderTexture設定を保存できません";
+		status_ = "Could not save Render Texture settings.";
 		return false;
 	}
 	database.NotifyContentChanged(selectedAsset_);
@@ -77,6 +77,6 @@ bool Engine::RenderTextureAssetInspectorDrawer::ApplyPendingChanges(const Editor
 		context.renderPipeline->ReloadAsset(database, selectedAsset_);
 	}
 	saved_ = draft_;
-	status_ = "保存しました";
+	status_ = "Saved";
 	return true;
 }

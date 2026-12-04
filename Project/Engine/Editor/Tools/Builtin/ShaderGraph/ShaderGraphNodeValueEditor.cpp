@@ -45,8 +45,8 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	case ShaderGraphValueType::Float: {
 		float value = std::get_if<float>(&node.value.value) ? std::get<float>(node.value.value) : 0.0f;
 		FloatEditSetting setting{};
-		setting.propertyRow = NodeValueRowSetting("値", nodeWidth);
-		if (MyGUI::DragFloat("値", value, setting).valueChanged) {
+		setting.propertyRow = NodeValueRowSetting("Value", nodeWidth);
+		if (MyGUI::DragFloat("Value", value, setting).valueChanged) {
 
 			node.value.value = value;
 			session.MarkDirty();
@@ -56,8 +56,8 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	case ShaderGraphValueType::Float2: {
 		Vector2 value = std::get_if<Vector2>(&node.value.value) ? std::get<Vector2>(node.value.value) : Vector2{};
 		FloatEditSetting setting{};
-		setting.propertyRow = NodeValueRowSetting("値", nodeWidth);
-		if (MyGUI::DragVector2("値", value, setting).valueChanged) {
+		setting.propertyRow = NodeValueRowSetting("Value", nodeWidth);
+		if (MyGUI::DragVector2("Value", value, setting).valueChanged) {
 
 			node.value.value = value;
 			session.MarkDirty();
@@ -67,8 +67,8 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	case ShaderGraphValueType::Float3: {
 		Vector3 value = std::get_if<Vector3>(&node.value.value) ? std::get<Vector3>(node.value.value) : Vector3{};
 		FloatEditSetting setting{};
-		setting.propertyRow = NodeValueRowSetting("値", nodeWidth);
-		if (MyGUI::DragVector3("値", value, setting).valueChanged) {
+		setting.propertyRow = NodeValueRowSetting("Value", nodeWidth);
+		if (MyGUI::DragVector3("Value", value, setting).valueChanged) {
 
 			node.value.value = value;
 			session.MarkDirty();
@@ -78,8 +78,8 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	case ShaderGraphValueType::Float4: {
 		Vector4 value = ShaderGraphEditOperations::GetVector4Value(node.value);
 		FloatEditSetting setting{};
-		setting.propertyRow = NodeValueRowSetting("値", nodeWidth);
-		if (MyGUI::DragVector4("値", value, setting).valueChanged) {
+		setting.propertyRow = NodeValueRowSetting("Value", nodeWidth);
+		if (MyGUI::DragVector4("Value", value, setting).valueChanged) {
 
 			node.value.value = value;
 			session.MarkDirty();
@@ -88,13 +88,13 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	}
 	case ShaderGraphValueType::Color: {
 		Color4 value = ShaderGraphEditOperations::GetColorValue(node.value);
-		const char* label = node.kind == ShaderGraphNodeKind::TextureSample ? "Fallback" : "値";
+		const char* label = node.kind == ShaderGraphNodeKind::TextureSample ? "Fallback" : "Value";
 		DrawNodeColorButton(node, label, value, nodeWidth);
 		break;
 	}
 	case ShaderGraphValueType::Boolean: {
 		bool value = std::get_if<bool>(&node.value.value) ? std::get<bool>(node.value.value) : false;
-		if (MyGUI::Checkbox("値", value, NodeValueRowSetting("値", nodeWidth))) {
+		if (MyGUI::Checkbox("Value", value, NodeValueRowSetting("Value", nodeWidth))) {
 			node.value.value = value;
 			session.MarkDirty();
 		}
@@ -103,8 +103,8 @@ void Engine::ShaderGraphNodeValueEditor::DrawValue(ShaderGraphEditSession& sessi
 	case ShaderGraphValueType::Integer: {
 		int32_t value = std::get_if<int32_t>(&node.value.value) ? std::get<int32_t>(node.value.value) : 0;
 		IntEditSetting setting{};
-		setting.propertyRow = NodeValueRowSetting("値", nodeWidth);
-		if (MyGUI::DragInt("値", value, setting).valueChanged) {
+		setting.propertyRow = NodeValueRowSetting("Value", nodeWidth);
+		if (MyGUI::DragInt("Value", value, setting).valueChanged) {
 			node.value.value = value;
 			session.MarkDirty();
 		}
@@ -128,7 +128,7 @@ void Engine::ShaderGraphNodeValueEditor::RequestNodeValuePopup(
 
 void Engine::ShaderGraphNodeValueEditor::DrawNodeValueTypeButton(ShaderGraphNode& node, float nodeWidth) {
 
-	if (!MyGUI::BeginPropertyRow("型", NodeValueRowSetting("型", nodeWidth))) {
+	if (!MyGUI::BeginPropertyRow("Type", NodeValueRowSetting("Type", nodeWidth))) {
 
 		return;
 	}

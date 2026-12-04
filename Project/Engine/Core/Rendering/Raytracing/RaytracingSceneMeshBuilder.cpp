@@ -253,7 +253,8 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			if (profile) renderState.material = ResolveFoliageMaterial(*profile, subMeshIndex);
 			if (src.placed && hasMesh) renderState.surfaceMode = subMeshes[subMeshIndex].sourceSurfaceMode;
 			if (src.renderer) {
-				if (src.renderer->material) renderState.material = src.renderer->material;
+				if (src.renderer->HasSharedMaterial()) renderState.material = src.renderer->sharedMaterial;
+				else if (src.renderer->material) renderState.material = src.renderer->material;
 				renderState.surfaceMode = src.renderer->queue == RenderPhase::Transparent ?
 					MaterialSurfaceMode::Transparent : MaterialSurfaceMode::Opaque;
 				if (hasMesh) renderState = MeshDrawPathCommon::ResolveSubMeshRenderState(*src.renderer, subMeshes[subMeshIndex], profile);
@@ -266,8 +267,11 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				renderState.surfaceMode = material->renderState.surfaceMode;
 			}
 			// 描画と同じMaterial既定値とサブメッシュ上書きを使用する
-			const auto* overrides = hasMesh ? &subMeshes[subMeshIndex].materialInstance : nullptr;
 			MaterialParameterSet filtered;
+			const bool usesSharedMaterial = src.renderer && src.renderer->HasSharedMaterial();
+			if (hasMesh) filtered = ResolveMeshMaterialParameters(src.renderer, subMeshes[subMeshIndex]);
+			else if (usesSharedMaterial) filtered = src.renderer->propertyBlock;
+			const auto* overrides = hasMesh || usesSharedMaterial ? &filtered : nullptr;
 			const bool usesFoliageMaterial = hasMesh && MeshDrawPathCommon::UsesFoliageMaterial(profile, src.renderer, subMeshes[subMeshIndex]);
 			if (usesFoliageMaterial) {
 				if (src.renderer) {
@@ -295,8 +299,8 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				material->renderState.blendMode : (src.renderer ? src.renderer->blendMode : BlendMode::Normal));
 			subMeshData.useRasterHitMaterial = material && !FindPass(*material, MaterialPassKind::RayTracing) &&
 				!MaterialRenderPolicy::IsStandardSurface(*material) && renderState.surfaceMode != MaterialSurfaceMode::Transparent;
-			float alphaCutoff = hasMesh ? subMeshes[subMeshIndex].alphaCutoff : 0.5f;
-			if (usesFoliageMaterial && material && !renderState.surfaceModeOverridden) {
+			float alphaCutoff = hasMesh && !usesSharedMaterial ? subMeshes[subMeshIndex].alphaCutoff : 0.5f;
+			if ((usesFoliageMaterial || usesSharedMaterial) && material && !renderState.surfaceModeOverridden) {
 				const auto* cutoff = overrides->Find(MaterialParameterIDs::AlphaClip);
 				if (!cutoff) cutoff = material->parameters.Find(MaterialParameterIDs::AlphaClip);
 				if (cutoff && std::holds_alternative<float>(cutoff->value)) alphaCutoff = std::get<float>(cutoff->value);
@@ -324,13 +328,16 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			geometryData.subMeshDataIndex = subMeshDataIndex;
 			const auto firstWord = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size());
 			AppendHitMaterial(work, material, overrides, geometryData);
-			if (src.world && src.renderer && hasMesh) {
+			if (src.world && material) {
 				work.scene.cachedMeshMaterials.push_back({
-					.key = {src.world, src.entity}, .material = material ? material->guid : AssetID{},
+					.key = {src.world, src.entity}, .material = material->guid,
 					.slot = subMeshIndex, .geometry = static_cast<uint32_t>(work.scene.result.sceneGeometryScratch_.size()),
 					.indexCount = importedSubMesh.indexCount, .wordOffset = firstWord,
 					.wordCount = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size()) - firstWord,
-					.revision = src.world->GetMeshMaterialRevision(src.entity), .hasFoliageOverrides = usesFoliageMaterial
+					.revision = src.world->GetMeshMaterialRevision(src.entity),
+					.previewRevision = work.assetLibrary.GetMaterialPreviewRevision(material->guid),
+					.hasFoliageOverrides = usesFoliageMaterial,
+					.cachedOverrides = usesFoliageMaterial && overrides ? *overrides : MaterialParameterSet{}
 				});
 			}
 			geometryData.indexOffset = importedSubMesh.indexOffset;

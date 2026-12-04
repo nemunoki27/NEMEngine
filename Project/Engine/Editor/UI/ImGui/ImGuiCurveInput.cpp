@@ -82,32 +82,32 @@ namespace Engine::CurveEditorUtility {
 		if (ImGui::BeginPopup("##CurveContextMenu")) {
 			// メニューから選択中のキーを削除する
 			if (!state.selectedKeys.empty()) {
-				if (ImGui::MenuItem("選択キーを削除")) {
+				if (ImGui::MenuItem("Delete Selected Keys")) {
 					DeleteSelectedKeys(channels, state, quaternionAxisKeys);
 					result.valueChanged = true;
 					result.selectionChanged = true;
 				}
-				if (ImGui::MenuItem("選択しているチャネルキーをすべて削除")) {
+				if (ImGui::MenuItem("Delete all keys in the selected channels.")) {
 					DeleteSelectedChannelKeys(channels, state, quaternionAxisKeys);
 					result.valueChanged = true;
 					result.selectionChanged = true;
 				}
 			}
 			if (!state.contextMenuOnKey) {
-				if (ImGui::BeginMenu("キー追加")) {
+				if (ImGui::BeginMenu("Add Key")) {
 
 					const float time =
 						SnapTime(ClampKeyTime(state, state.contextMenuWorld.x), state.snapEnabled, state.snapInterval);
 
 					if (IsQuaternionCurveSet(channels)) {
-						if (ImGui::MenuItem("軸")) {
+						if (ImGui::MenuItem("Axis")) {
 							const uint32_t newKeyIndex = AddQuaternionAxisKey(channels, quaternionAxisKeys, time);
 							state.ClearSelection();
 							state.selectedKeys.push_back({0, newKeyIndex});
 							result.valueChanged = true;
 							result.selectionChanged = true;
 						}
-						if (ImGui::MenuItem("角度")) {
+						if (ImGui::MenuItem("Angle")) {
 							const uint32_t newKeyIndex = AddQuaternionAngleKey(channels, time);
 							state.ClearSelection();
 							state.selectedKeys.push_back({1, newKeyIndex});
@@ -122,7 +122,7 @@ namespace Engine::CurveEditorUtility {
 							result.valueChanged = true;
 							result.selectionChanged = true;
 						}
-						if (HasAlphaChannel(channels) && ImGui::MenuItem("アルファ")) {
+						if (HasAlphaChannel(channels) && ImGui::MenuItem("Alpha")) {
 							const float alpha = (std::clamp)(channels[3].Evaluate(time), 0.0f, 1.0f);
 							const uint32_t newKeyIndex = channels[3].AddKey(time, alpha);
 							state.ClearSelection();

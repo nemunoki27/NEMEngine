@@ -16,15 +16,21 @@
 #include <array>
 
 bool Engine::BloomExecutor::Execute(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
-	UUID passID, const std::string& sourceAlias, const std::string& outputAlias, const BloomSettings& settings) {
+	UUID passID, const std::string& sourceAlias, const std::string& outputAlias, const BloomSettings& settings,
+	const std::string& selectionSource, const std::string& exposureSource) {
 
 	auto& registry = *context.targetRegistry;
 	RenderTargetSetReference sourceReference;
 	sourceReference.colors = {sourceAlias};
 	auto* source = registry.Resolve(sourceReference);
 	if (!source) return false;
+	auto* exposure = source;
+	if (!exposureSource.empty()) {
+		sourceReference.colors = {exposureSource};
+		exposure = registry.Resolve(sourceReference);
+	}
 	// Bloomで増えた輝度を自動露出の測定へ混ぜない
-	if (!deps.colorPipelineProcessor->PrepareExposure(graphicsCore, context, source, *deps.assetLibrary,
+	if (!exposure || !deps.colorPipelineProcessor->PrepareExposure(graphicsCore, context, exposure, *deps.assetLibrary,
 		*deps.pipelineCache, context.postProcessCamera.colorPipeline)) return false;
 
 	RenderTargetSize referenceSize{source->GetWidth(), source->GetHeight()};
@@ -60,7 +66,7 @@ bool Engine::BloomExecutor::Execute(GraphicsCore& graphicsCore, SceneExecutionCo
 		down[level] = prefix + "Down" + std::to_string(level);
 		if (!acquire(down[level], static_cast<uint32_t>(level))) return false;
 		if (!dispatch(level == 0 ? BuiltinAssets::Materials::BloomPrefilter : BuiltinAssets::Materials::BloomDownsample,
-			level == 0 ? sourceAlias : down[level - 1], down[level])) return false;
+			level == 0 ? (selectionSource.empty() ? sourceAlias : selectionSource) : down[level - 1], down[level])) return false;
 	}
 
 	// 小さい画像から戻し、強いにじみと広い光を重ねる

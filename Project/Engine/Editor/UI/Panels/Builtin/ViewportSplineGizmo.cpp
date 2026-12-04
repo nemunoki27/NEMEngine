@@ -16,6 +16,34 @@
 
 using namespace Engine;
 
+namespace {
+
+	constexpr float kTangentDistance = 20.0f;
+	constexpr float kTangentSeparation = 17.0f;
+
+	// 短い接線を画面上で制御点から離す
+	Vector2 PlaceTangent(Vector2 offset, float fallbackX) {
+
+		const float length = offset.Length();
+		if (length < 0.001f) return {fallbackX * kTangentDistance, 0.0f};
+		if (length < kTangentDistance) return offset * (kTangentDistance / length);
+		return offset;
+	}
+
+	// 入側と出側の接線が重なるときは左右に分ける
+	void SeparateTangents(Vector2& in, Vector2& out) {
+
+		if (kTangentSeparation <= (out - in).Length()) return;
+
+		Vector2 side = Vector2(-out.y, out.x).Normalize();
+		const float distance = Vector2::Dot(out - in, side);
+		if (distance < 0.0f) side = -side;
+		const auto offset = side * ((kTangentSeparation - std::abs(distance)) * 0.5f);
+		in -= offset;
+		out += offset;
+	}
+}
+
 ViewportSplineGizmo::~ViewportSplineGizmo() {
 
 	EndPreview();
@@ -89,6 +117,8 @@ bool ViewportSplineGizmo::Draw(const EditorPanelContext& context, ImVec2 imagePo
 	int32_t hoverPoint = -1;
 	uint32_t hoverPart = 0;
 	float hoverDepth = 0;
+	Vector2 hoverScreen;
+	Vector2 hoverDisplayOffset;
 	float bestDistance = 64;
 	for (size_t i = 0; i < data->points.size(); ++i) {
 		const auto& point = data->points[i];
@@ -96,17 +126,44 @@ bool ViewportSplineGizmo::Draw(const EditorPanelContext& context, ImVec2 imagePo
 		bool visible[3];
 		float depths[3];
 		const Vector3 handles[3] = {point.position, point.position + point.tangentIn, point.position + point.tangentOut};
-		for (uint32_t part = 0; part < 3; ++part) {
+		for (uint32_t part = 0; part < 3; ++part)
 			visible[part] = project(handles[part], pixels[part], depths[part]);
-			if (!visible[part]) continue;
-			draw->AddCircleFilled(pixels[part], part == 0 ? 5.0f : 4.0f, part == 0 ? splinePointColor : splineTangentColor);
-			const float dx = mouse.x - pixels[part].x;
-			const float dy = mouse.y - pixels[part].y;
-			const float distance = dx * dx + dy * dy;
-			if (distance < bestDistance) { bestDistance = distance; hoverPoint = static_cast<int32_t>(i); hoverPart = part; hoverDepth = depths[part]; }
+
+		ImVec2 display[3] = {pixels[0], pixels[1], pixels[2]};
+		if (data->is2D && visible[0] && visible[1] && visible[2]) {
+			const Vector2 center(pixels[0].x, pixels[0].y);
+			auto in = PlaceTangent(Vector2(pixels[1].x, pixels[1].y) - center, -1.0f);
+			auto out = PlaceTangent(Vector2(pixels[2].x, pixels[2].y) - center, 1.0f);
+			SeparateTangents(in, out);
+			display[1] = ImVec2(center.x + in.x, center.y + in.y);
+			display[2] = ImVec2(center.x + out.x, center.y + out.y);
+			if (static_cast<int32_t>(i) == point_) {
+				display[part_] = ImVec2(pixels[part_].x + dragDisplayOffset_.x, pixels[part_].y + dragDisplayOffset_.y);
+			}
+			for (uint32_t part = 1; part < 3; ++part)
+				draw->AddLine(display[0], display[part], splineTangentLineColor, 1);
 		}
-		for (uint32_t part = 1; part < 3; ++part) if (visible[0] && visible[part])
-			draw->AddLine(pixels[0], pixels[part], splineTangentLineColor, 1);
+
+		for (uint32_t part = 0; part < 3; ++part) {
+			if (!visible[part]) continue;
+			draw->AddCircleFilled(display[part], part == 0 ? 5.0f : 4.0f,
+				part == 0 ? splinePointColor : splineTangentColor);
+			const float dx = mouse.x - display[part].x;
+			const float dy = mouse.y - display[part].y;
+			const float distance = dx * dx + dy * dy;
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				hoverPoint = static_cast<int32_t>(i);
+				hoverPart = part;
+				hoverDepth = depths[part];
+				hoverScreen = {pixels[part].x, pixels[part].y};
+				hoverDisplayOffset = {display[part].x - pixels[part].x, display[part].y - pixels[part].y};
+			}
+		}
+		if (!data->is2D) {
+			for (uint32_t part = 1; part < 3; ++part) if (visible[0] && visible[part])
+				draw->AddLine(pixels[0], pixels[part], splineTangentLineColor, 1);
+		}
 	}
 	draw->PopClipRect();
 	if (!canEdit) return false;
@@ -121,12 +178,22 @@ bool ViewportSplineGizmo::Draw(const EditorPanelContext& context, ImVec2 imagePo
 		point_ = hoverPoint;
 		part_ = hoverPart;
 		depth_ = hoverDepth;
+		if (data->is2D) {
+			dragMouseStart_ = {mouse.x, mouse.y};
+			dragScreenStart_ = hoverScreen;
+			dragDisplayOffset_ = hoverDisplayOffset;
+			const auto& point = draft_.points[static_cast<size_t>(point_)];
+			dragLocalStart_ = part_ == 0 ? point.position : part_ == 1 ? point.tangentIn : point.tangentOut;
+		}
 	}
 	const bool captured = point_ >= 0 || (inside && hoverPoint >= 0);
 	if (point_ >= 0) {
 		auto& point = draft_.points[static_cast<size_t>(point_)];
-		const Vector3 ndc((mouse.x - imagePosition.x) / imageSize.x * 2 - 1,
-			1 - (mouse.y - imagePosition.y) / imageSize.y * 2, depth_);
+		auto& value = part_ == 0 ? point.position : part_ == 1 ? point.tangentIn : point.tangentOut;
+		const Vector2 mouseDelta = Vector2(mouse.x, mouse.y) - dragMouseStart_;
+		const Vector2 screen = draft_.is2D ? dragScreenStart_ + mouseDelta : Vector2(mouse.x, mouse.y);
+		const Vector3 ndc((screen.x - imagePosition.x) / imageSize.x * 2 - 1,
+			1 - (screen.y - imagePosition.y) / imageSize.y * 2, depth_);
 		auto local = Vector3::Transform(Vector3::Transform(ndc, inverseView), inverseWorld);
 		if (draft_.is2D) {
 			const auto nearPoint = Vector3::Transform(Vector3::Transform(Vector3(ndc.x, ndc.y, ViewDepth::kNear), inverseView), inverseWorld);
@@ -136,10 +203,12 @@ bool ViewportSplineGizmo::Draw(const EditorPanelContext& context, ImVec2 imagePo
 			local = nearPoint - direction * (nearPoint.z / direction.z);
 			local.z = 0;
 		}
-		if (part_ == 0) point.position = local;
-		else if (part_ == 1) point.tangentIn = local - point.position;
-		else point.tangentOut = local - point.position;
-		SetSpline(*world, entity, draft_);
+		Vector3 next = part_ == 0 ? local : local - point.position;
+		if (draft_.is2D && mouseDelta.x == 0.0f && mouseDelta.y == 0.0f) next = dragLocalStart_;
+		if (value != next) {
+			value = next;
+			SetSpline(*world, entity, draft_);
+		}
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
 			nlohmann::json after;
 			to_json(after, draft_);

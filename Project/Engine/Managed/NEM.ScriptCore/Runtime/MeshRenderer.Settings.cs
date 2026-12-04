@@ -15,8 +15,6 @@ public sealed class SubMeshSettings : SettingsObject {
 	public string name { get => Read("name", ""); set => Write("name", value); }
 	public bool visible { get => Read("visible", true); set => Write("visible", value); }
 	public Material? material { get { var id = ReadAsset("material"); return id.isValid ? new Material(id) : null; } set => WriteAsset("material", value?.assetID ?? AssetGUID.None); }
-	public MaterialSurfaceMode surfaceMode { get => ReadEnum("surfaceMode", MaterialSurfaceMode.Auto); set => WriteEnum("surfaceMode", value); }
-	public float alphaCutoff { get => Read("alphaCutoff", 0.5f); set => Write("alphaCutoff", value); }
 	public Vector2 uvPosition { get => ReadVector2("uvPos", Vector2.zero); set => WriteVector2("uvPos", value); }
 	public float uvRotation { get => Read("uvRotation", 0f); set => Write("uvRotation", value); }
 	public Vector2 uvScale { get => ReadVector2("uvScale", Vector2.one); set => WriteVector2("uvScale", value); }

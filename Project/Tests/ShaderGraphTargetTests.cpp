@@ -8,6 +8,7 @@
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphCompiler.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactCache.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphArtifactBuilder.h>
 #include <Engine/Core/Rendering/Shaders/ShaderCookStorage.h>
@@ -180,7 +181,9 @@ namespace NEMTests {
 		auto material = ShaderGraphArtifactCache::CreateMaterial(lit, graphID);
 		ShaderGraphArtifactCache::ApplyToMaterial(references, material);
 		MaterialAsset restored;
-		if (!FromJson(ToJson(material), restored)) return false;
+		if (!FromJson(ToJson(material), restored) || restored.shaderGraph != graphID || !restored.passes.empty()) return false;
+		RenderAssetLibrary::ApplyMaterialDefinition(restored, ShaderGraphArtifactCache::CreateMaterial(lit, graphID));
+		ShaderGraphArtifactCache::ApplyToMaterial(references, restored);
 		for (const auto kind : {MaterialPassKind::Draw, MaterialPassKind::ScreenSpaceOutlineMask,
 			MaterialPassKind::ScreenSpaceOutlineCoverageMask}) {
 			const auto* sprite = FindPass(restored, kind, MaterialPassTarget::Sprite);

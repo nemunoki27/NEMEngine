@@ -59,9 +59,9 @@ namespace {
 			if (!overridden && !defaults.binding.empty()) {
 				bool fixed = false;
 				if (MyGUI::BeginPropertyRow(label.c_str())) {
-					ImGui::TextUnformatted("組込み入力");
+					ImGui::TextUnformatted("Built-In Input");
 					ImGui::SameLine();
-					fixed = ImGui::SmallButton("固定値で編集");
+					fixed = ImGui::SmallButton("Use Constant Value");
 					MyGUI::EndPropertyRow();
 				}
 				if (fixed) {
@@ -84,7 +84,7 @@ namespace {
 			}
 			if (overridden) {
 				ImGui::SameLine();
-				if (ImGui::SmallButton("戻す")) { node.inputPorts[i].hasDefault = false; session.MarkDirty(); }
+				if (ImGui::SmallButton("Reset")) { node.inputPorts[i].hasDefault = false; session.MarkDirty(); }
 			}
 			ImGui::PopID();
 		}
@@ -104,13 +104,13 @@ namespace {
 			Color3 color{ key.x, key.y, key.z };
 			if (MyGUI::ColorEdit("Color", color).valueChanged) { key.x = color.r; key.y = color.g; key.z = color.b; changed = true; }
 			changed |= (MyGUI::DragFloat("Location", key.w, { .minValue = 0, .maxValue = 1 }).valueChanged);
-			if (1 < settings.gradientColors.size() && ImGui::SmallButton("色を削除")) {
+			if (1 < settings.gradientColors.size() && ImGui::SmallButton("Remove Color")) {
 				settings.gradientColors.erase(settings.gradientColors.begin() + static_cast<ptrdiff_t>(i));
 				changed = true; ImGui::PopID(); break;
 			}
 			ImGui::PopID();
 		}
-		if (settings.gradientColors.size() < 8 && ImGui::Button("色を追加")) {
+		if (settings.gradientColors.size() < 8 && ImGui::Button("Add Color")) {
 			settings.gradientColors.emplace_back(Vector4{ 1, 1, 1, 1 }); changed = true;
 		}
 		for (size_t i = 0; i < settings.gradientAlphas.size(); ++i) {
@@ -118,13 +118,13 @@ namespace {
 			auto& key = settings.gradientAlphas[i];
 			changed |= (MyGUI::DragFloat("Alpha", key.x, { .minValue = 0, .maxValue = 1 }).valueChanged);
 			changed |= (MyGUI::DragFloat("Location", key.y, { .minValue = 0, .maxValue = 1 }).valueChanged);
-			if (1 < settings.gradientAlphas.size() && ImGui::SmallButton("不透明度を削除")) {
+			if (1 < settings.gradientAlphas.size() && ImGui::SmallButton("Remove Opacity")) {
 				settings.gradientAlphas.erase(settings.gradientAlphas.begin() + static_cast<ptrdiff_t>(i));
 				changed = true; ImGui::PopID(); break;
 			}
 			ImGui::PopID();
 		}
-		if (settings.gradientAlphas.size() < 8 && ImGui::Button("不透明度を追加")) {
+		if (settings.gradientAlphas.size() < 8 && ImGui::Button("Add Opacity")) {
 			settings.gradientAlphas.emplace_back(Vector2{ 1, 1 }); changed = true;
 		}
 		if (changed) { stored = std::move(settings); session.MarkDirty(); }
@@ -185,7 +185,7 @@ void Engine::ShaderGraphGenericNodeInspector::Draw(ShaderGraphEditSession& sessi
 	case Kind::Transform:
 		session.MarkDirty(MyGUI::EnumCombo("From", settings.spaceFrom).valueChanged);
 		session.MarkDirty(MyGUI::EnumCombo("To", settings.spaceTo).valueChanged);
-		session.MarkDirty(MyGUI::EnumCombo("型", settings.transformType).valueChanged);
+		session.MarkDirty(MyGUI::EnumCombo("Type", settings.transformType).valueChanged);
 		session.MarkDirty(MyGUI::Checkbox("Normalize", settings.normalize));
 		break;
 	case Kind::TransformationMatrix:

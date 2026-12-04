@@ -73,7 +73,7 @@ void EditorGameBuildSession::Update() {
 		auto path = RuntimePaths::ToAssetPath(GameBuildUtility::NormalizeBuildPath(*selected));
 		std::ranges::replace(path, '\\', '/');
 		if (!GameBuildUtility::IsAdditionalAssetPath(path)) {
-			buildError_ = "GameAssetsまたはPackage内のアセットを選択してください";
+			buildError_ = "Select an asset in GameAssets or a package.";
 		} else if (std::ranges::find(draft_.additionalAssets, path) == draft_.additionalAssets.end()) {
 			auto assets = draft_.additionalAssets;
 			assets.push_back(path);
@@ -137,7 +137,7 @@ void EditorGameBuildSession::SaveAdditionalAssets(std::vector<std::string> asset
 	nlohmann::json data = JsonAdapter::Load(path, false);
 	if (!data.is_object()) {
 		if (std::filesystem::exists(path)) {
-			buildError_ = "ゲームのビルド設定を読み込めません";
+			buildError_ = "Could not load the game build settings.";
 			return;
 		}
 		data = nlohmann::json::object();
@@ -147,7 +147,7 @@ void EditorGameBuildSession::SaveAdditionalAssets(std::vector<std::string> asset
 		draft_.additionalAssets = std::move(assets);
 		buildError_.clear();
 	} else {
-		buildError_ = "追加アセットの設定を保存できません";
+		buildError_ = "Could not save the additional asset settings.";
 	}
 }
 
@@ -172,7 +172,7 @@ void EditorGameBuildSession::CompleteSceneSave(bool success) {
 
 	waitingForSceneSave_ = false;
 	sceneSaveReady_ = success;
-	if (!success) { buildError_ = "Sceneの保存が完了しなかったためビルドを中止しました"; }
+	if (!success) { buildError_ = "Build canceled because the scene could not be saved."; }
 }
 
 void EditorGameBuildSession::AdvanceBuildRequest(const EditorPanelContext& context) {
@@ -188,7 +188,7 @@ void EditorGameBuildSession::AdvanceBuildRequest(const EditorPanelContext& conte
 	pendingSettings_.reset();
 	if (context.editorContext && context.editorContext->assetDatabase &&
 		!PublishMaterialPaintMasks(*context.editorContext->assetDatabase, true)) {
-		buildError_ = "ペイントマスクを保存できなかったため、ビルドを開始できません";
+		buildError_ = "Could not start the build because the paint mask could not be saved.";
 		return;
 	}
 	if (!context.editorContext || !context.editorContext->assetDatabase ||
@@ -196,7 +196,7 @@ void EditorGameBuildSession::AdvanceBuildRequest(const EditorPanelContext& conte
 			context.editorContext->sceneStorage.get())) {
 
 		if (buildError_.empty()) {
-			buildError_ = "製品ビルドを開始できませんでした";
+			buildError_ = "Could not start the game build.";
 		}
 	}
 }
@@ -223,7 +223,7 @@ void Engine::EditorGameBuildSession::SetGameSize(int32_t width, int32_t height) 
 	data["gameWidth"] = draft_.gameWidth;
 	data["gameHeight"] = draft_.gameHeight;
 	if (!JsonAdapter::Save(path, data)) {
-		buildError_ = "ゲーム画像サイズを保存できませんでした";
+		buildError_ = "Could not save the game resolution.";
 		draft_.gameWidth = currentSize.x;
 		draft_.gameHeight = currentSize.y;
 		return;

@@ -7,11 +7,14 @@
 #include "defaultMesh.hlsli"
 #include "pbrShading.hlsli"
 #include "../../Common/temporalMotion.hlsli"
+#define NEM_FORWARD_LIGHT_CLUSTER
+#include "../../Lighting/lightCluster.hlsli"
+#undef NEM_FORWARD_LIGHT_CLUSTER
 
 //============================================================================
 //	Mesh surface lighting
 //============================================================================
-// 解決済みサーフェスへ全ライトと環境光を適用する
+// 解決済みサーフェスへ影響するライトと環境光を適用する
 float3 EvaluateMeshSurfaceLighting(VSOutput input, ResolvedPBRMaterial material, float transmission = 0.0f) {
 
 	uint instanceFlags = gMeshInstances[input.instanceID].flags;
@@ -22,39 +25,49 @@ float3 EvaluateMeshSurfaceLighting(VSOutput input, ResolvedPBRMaterial material,
 	float3 V = normalize(renderCameraPos - input.worldPos);
 	float3 F0 = lerp(0.04f.xxx, material.baseColor.rgb, material.metallic);
 	float diffuseWeight = 1.0f - saturate(transmission);
+	uint layerMask = instanceFlags >> 8u;
 
 	float3 lighting = 0.0f.xxx;
 	[loop]
 	for (uint i = 0; i < directionalCount; ++i) {
-		if (!IsLightRenderingLayerEnabled(gDirectionalLights[i].renderingLayerMask, instanceFlags >> 8u)) continue;
+		if (!IsLightRenderingLayerEnabled(gDirectionalLights[i].renderingLayerMask, layerMask)) continue;
 		lighting += EvaluatePBRDirectionalLight(
 			gDirectionalLights[i], material.N, V,
 			material.baseColor.rgb, material.metallic,
 			material.roughness, F0, diffuseWeight);
 	}
-	[loop]
-	for (uint i = 0; i < pointCount; ++i) {
-		if (!IsLightRenderingLayerEnabled(gPointLights[i].renderingLayerMask, instanceFlags >> 8u)) continue;
-		lighting += EvaluatePBRPointLight(
-			gPointLights[i], input.worldPos, material.N, V,
-			material.baseColor.rgb, material.metallic,
-			material.roughness, F0, diffuseWeight);
+
+	uint localLightCount = pointCount + spotCount + rectCount;
+	LightClusterHeader cluster = (LightClusterHeader)0;
+	bool clustered = false;
+	if (16u <= localLightCount) {
+		bool orthographic = all(viewProjection._m03_m13_m23 == 0.0f);
+		clustered = ResolveForwardLightCluster(mul(float4(input.worldPos, 1.0f), viewProjection), orthographic, cluster);
 	}
+	uint lightCount = clustered ? cluster.count : localLightCount;
 	[loop]
-	for (uint i = 0; i < spotCount; ++i) {
-		if (!IsLightRenderingLayerEnabled(gSpotLights[i].renderingLayerMask, instanceFlags >> 8u)) continue;
-		lighting += EvaluatePBRSpotLight(
-			gSpotLights[i], input.worldPos, material.N, V,
-			material.baseColor.rgb, material.metallic,
-			material.roughness, F0, diffuseWeight);
-	}
-	[loop]
-	for (uint i = 0; i < rectCount; ++i) {
-		if (!IsLightRenderingLayerEnabled(gRectLights[i].renderingLayerMask, instanceFlags >> 8u)) continue;
-		lighting += EvaluatePBRRectLight(
-			gRectLights[i], input.worldPos, material.N, V,
-			material.baseColor.rgb, material.metallic,
-			material.roughness, F0, diffuseWeight);
+	for (uint i = 0; i < lightCount; ++i) {
+		uint index = i;
+		if (clustered) index = gLightClusterIndices[cluster.offset + i];
+		if (index < pointCount) {
+			PointLight light = gPointLights[index];
+			if (IsLightRenderingLayerEnabled(light.renderingLayerMask, layerMask)) {
+				lighting += EvaluatePBRPointLight(light, input.worldPos, material.N, V,
+					material.baseColor.rgb, material.metallic, material.roughness, F0, diffuseWeight);
+			}
+		} else if (index < pointCount + spotCount) {
+			SpotLight light = gSpotLights[index - pointCount];
+			if (IsLightRenderingLayerEnabled(light.renderingLayerMask, layerMask)) {
+				lighting += EvaluatePBRSpotLight(light, input.worldPos, material.N, V,
+					material.baseColor.rgb, material.metallic, material.roughness, F0, diffuseWeight);
+			}
+		} else {
+			RectLight light = gRectLights[index - pointCount - spotCount];
+			if (IsLightRenderingLayerEnabled(light.renderingLayerMask, layerMask)) {
+				lighting += EvaluatePBRRectLight(light, input.worldPos, material.N, V,
+					material.baseColor.rgb, material.metallic, material.roughness, F0, diffuseWeight);
+			}
+		}
 	}
 
 	float3 ambient = 0.0f.xxx;

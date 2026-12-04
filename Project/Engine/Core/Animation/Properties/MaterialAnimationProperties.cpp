@@ -12,7 +12,7 @@
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/LineRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLayout.h>
 
 // c++
@@ -240,7 +240,7 @@ namespace {
 			if (Engine::MeshRendererComponent* renderer = world.TryGetComponent<Engine::MeshRendererComponent>(entity)) {
 				// 未指定のMaterialは描画時と同じ既定値を使う
 				const Engine::AssetID material =
-					renderer->material ? renderer->material : Engine::DefaultMaterialSettings::GetInstance().GetMeshOrBuiltin();
+					renderer->material ? renderer->material : Engine::BuiltinAssets::Materials::DefaultMesh;
 				const std::span<const Engine::SubMeshMaterial> subMeshes = Engine::GetMeshSubMeshes(world, entity);
 				for (size_t i = 0; i < subMeshes.size(); ++i) {
 					MaterialSlotInfo slot{};
@@ -338,7 +338,7 @@ namespace {
 			}
 			const auto* renderer = world.TryGetComponent<Engine::MeshRendererComponent>(entity);
 			if (renderer && Engine::ReadAnimationMaterialDefault(world,
-				renderer->material ? renderer->material : Engine::DefaultMaterialSettings::GetInstance().GetMeshOrBuiltin(),
+				renderer->material ? renderer->material : Engine::BuiltinAssets::Materials::DefaultMesh,
 				paramName, valueType, out)) return true;
 			out = Engine::ZeroAnimationValue(valueType);
 			return true;
@@ -433,13 +433,13 @@ void Engine::RegisterMaterialAnimationAccessors() {
 
 	RegisterMeshAnimationAccessor(registry);
 	RegisterMaterialSlotProvider(registry, MakeSingleSlotProvider<PrimitiveRendererComponent>("PrimitiveRenderer",
-		[]() { return DefaultMaterialSettings::GetInstance().GetPrimitiveOrBuiltin(); }));
+		[]() { return Engine::BuiltinAssets::Materials::DefaultPrimitive; }));
 	RegisterMaterialSlotProvider(registry, MakeSingleSlotProvider<LineRendererComponent>("LineRenderer",
-		[]() { return DefaultMaterialSettings::GetInstance().GetLineOrBuiltin(); }));
+		[]() { return Engine::BuiltinAssets::Materials::DefaultLine; }));
 	RegisterMaterialSlotProvider(registry, MakeSingleSlotProvider<DecalProjectorComponent>("DecalProjector",
-		[]() { return DefaultMaterialSettings::GetInstance().GetDecalOrBuiltin(); }));
+		[]() { return Engine::BuiltinAssets::Materials::DefaultDecal; }));
 	RegisterMaterialSlotProvider(registry, MakeSingleSlotProvider<SpriteRendererComponent>("SpriteRenderer",
-											   []() { return DefaultMaterialSettings::GetInstance().GetSpriteOrBuiltin(); }));
+											   []() { return Engine::BuiltinAssets::Materials::DefaultSprite; }));
 	RegisterMaterialSlotProvider(registry, MakeSingleSlotProvider<TextRendererComponent>("TextRenderer",
-											   []() { return DefaultMaterialSettings::GetInstance().GetTextOrBuiltin(); }));
+											   []() { return Engine::BuiltinAssets::Materials::DefaultText; }));
 }

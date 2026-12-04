@@ -93,7 +93,7 @@ void Engine::to_json(nlohmann::json& out, const BeamRendererSettings& s) {
 		{"width", s.width}, {"widthMultiplier", s.widthMultiplier},
 		{"widthCurve", s.widthCurve.channel},
 		{"timeSource", s.timeSource}, {"material", ToAssetReferenceJson(s.material)}, {"materialInstance", WriteMaterialInstance(s.materialInstance)},
-		{"renderSettings", s.renderSettings}, {"renderingLayerMask", s.renderingLayerMask}};
+		{"renderingLayerMask", s.renderingLayerMask}};
 	WriteRenderCommonFields(out, s.layer, s.order, s.visible, s.blendMode, s.queue);
 }
 
@@ -138,7 +138,6 @@ void Engine::from_json(const nlohmann::json& in, BeamRendererSettings& s) {
 		}
 	}
 	ReadRenderCommonFields(in, s.layer, s.order, s.visible, s.blendMode, s.queue);
-	if (auto it = in.find("renderSettings"); it != in.end()) from_json(*it, s.renderSettings);
 	s.renderingLayerMask = in.value("renderingLayerMask", s.renderingLayerMask) & kRenderingLayerMaskBits;
 }
 

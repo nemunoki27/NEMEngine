@@ -18,11 +18,11 @@ using TimelineAppearance::GetColor;
 void TimelineTool::DrawEditToolbar(const EditorToolContext& context) {
 
 	const float size = ImGui::GetFrameHeight();
-	if (EditorIconButton::Draw("AddTrack", "\xef\x81\xa7", "トラックを追加", false, size)) ImGui::OpenPopup("TimelineAddTrack");
+	if (EditorIconButton::Draw("AddTrack", "\xef\x81\xa7", "Add Track", false, size)) ImGui::OpenPopup("TimelineAddTrack");
 	if (ImGui::BeginPopup("TimelineAddTrack")) { DrawAddTrackMenu(context); ImGui::EndPopup(); }
 	ImGui::SameLine();
 	const char* icons[]{"\xef\x97\xbd", "\xef\x81\xa1", "\xef\x8d\xa2"};
-	const char* tips[]{"Mix: 重ねて配置", "Ripple: 後続を連動して配置", "Replace: 重なった素材を置き換え"};
+	const char* tips[]{"Mix: Allow overlapping clips", "Ripple: Move following clips", "Replace: Replace overlapping clips"};
 	if (labelWidth_ < 200.0f) {
 		if (EditorIconButton::Draw("EditModes", icons[static_cast<int>(editMode_)], tips[static_cast<int>(editMode_)], true, size))
 			ImGui::OpenPopup("TimelineEditModes");
@@ -39,13 +39,13 @@ void TimelineTool::DrawEditToolbar(const EditorToolContext& context) {
 		ImGui::PopID();
 		ImGui::SameLine();
 	}
-	if (EditorIconButton::Draw("Snap", "\xef\x81\xb6", "フレームと端点へスナップ Shiftで一時解除", snap_, size)) snap_ = !snap_;
+	if (EditorIconButton::Draw("Snap", "\xef\x81\xb6", "Snap to frames and clip edges. Hold Shift to bypass.", snap_, size)) snap_ = !snap_;
 	ImGui::SameLine();
 	if (labelWidth_ > size * 7.0f) {
-		if (EditorIconButton::Draw("Events", "\xef\x82\x8d", "イベントマーカーを表示", showEvents_, size)) showEvents_ = !showEvents_;
+		if (EditorIconButton::Draw("Events", "\xef\x82\x8d", "Show Event Markers", showEvents_, size)) showEvents_ = !showEvents_;
 		ImGui::SameLine();
 	}
-	if (EditorIconButton::Draw("TimelineSettings", "\xef\x87\x9e", "タイムラインの設定をInspectorに表示", false, size))
+	if (EditorIconButton::Draw("TimelineSettings", "\xef\x87\x9e", "Show Timeline Settings in Inspector", false, size))
 		SelectInspection(context);
 }
 

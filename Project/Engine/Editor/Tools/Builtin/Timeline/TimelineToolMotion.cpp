@@ -19,27 +19,27 @@ void TimelineTool::DrawMotionClipData(const EditorToolContext& context, Timeline
 	if (clip.data.contains("settings")) settings = clip.data.at("settings").get<MotionAnimationSettings>();
 	bool changed = false;
 	const auto edit = [&](const ValueEditResult& result) { changed |= result.valueChanged; };
-	const char* modes[]{"開始姿勢からの移動", "対象へ接近", "区間ごとの移動", "Splineの距離移動"};
+	const char* modes[]{"Offset from Start", "Approach Target", "Move by Segment", "Move Along Spline"};
 	int mode = static_cast<int>(settings.mode);
-	if (TimelineEditorFields::Select("移動方式", mode, modes, 4).valueChanged) {
+	if (TimelineEditorFields::Select("Movement Mode", mode, modes, 4).valueChanged) {
 		settings.mode = static_cast<MotionAnimationMode>(mode); changed = true;
 	}
-	const char* planes[]{"3D", "地面 XZ・高さを維持", "2D XY"};
+	const char* planes[]{"3D", "Ground Plane (Keep Y)", "2D XY"};
 	int plane = static_cast<int>(settings.plane);
-	if (TimelineEditorFields::Select("移動平面", plane, planes, 3).valueChanged) {
+	if (TimelineEditorFields::Select("Movement Plane", plane, planes, 3).valueChanged) {
 		settings.plane = static_cast<MotionAnimationPlane>(plane); changed = true;
 	}
-	if (settings.mode == MotionAnimationMode::Relative) edit(MyGUI::DragVector3("開始姿勢からの距離", settings.offset));
+	if (settings.mode == MotionAnimationMode::Relative) edit(MyGUI::DragVector3("Distance from Start", settings.offset));
 	if (settings.mode == MotionAnimationMode::ApproachTarget ||
 		(settings.applyRotation && settings.rotation == MotionAnimationRotation::LookAtTarget)) {
-		TimelineClipFields::Binding("対象", clip.data, "targetBinding", session_.GetAsset());
-		edit(MyGUI::CheckboxField("対象の移動を追跡", settings.trackTarget));
+		TimelineClipFields::Binding("Target", clip.data, "targetBinding", session_.GetAsset());
+		edit(MyGUI::CheckboxField("Track Moving Target", settings.trackTarget));
 	}
 	if (settings.mode == MotionAnimationMode::ApproachTarget)
-		edit(MyGUI::DragFloat("停止距離", settings.stoppingDistance, {.minValue = 0.0f, .maxValue = 1000000.0f}));
+		edit(MyGUI::DragFloat("Stopping Distance", settings.stoppingDistance, {.minValue = 0.0f, .maxValue = 1000000.0f}));
 	if (settings.mode == MotionAnimationMode::Spline) {
 		std::vector<UUID> ids{{}};
-		std::vector<std::string> labels{"未設定"};
+		std::vector<std::string> labels{"None"};
 		const std::string current = clip.data.value("splineBinding", "");
 		int selected = 0;
 		for (const auto& role : session_.GetAsset().bindings) {
@@ -55,21 +55,21 @@ void TimelineTool::DrawMotionClipData(const EditorToolContext& context, Timeline
 		for (const auto& name : labels) names.push_back(name.c_str());
 		if (TimelineEditorFields::Select("Spline", selected, names.data(), static_cast<int>(names.size())).valueChanged)
 			clip.data["splineBinding"] = ids[selected] ? ToString(ids[selected]) : std::string{};
-		edit(MyGUI::DragFloat("開始距離", settings.splineStart, {.minValue = 0.0f, .maxValue = 1000000.0f}));
-		edit(MyGUI::DragFloat("終了距離", settings.splineEnd, {.minValue = 0.0f, .maxValue = 1000000.0f}));
+		edit(MyGUI::DragFloat("Start Distance", settings.splineStart, {.minValue = 0.0f, .maxValue = 1000000.0f}));
+		edit(MyGUI::DragFloat("End Distance", settings.splineEnd, {.minValue = 0.0f, .maxValue = 1000000.0f}));
 	}
 	if (settings.mode == MotionAnimationMode::Segments) {
-		if (MyGUI::CollapsingHeader("移動の区間")) {
+		if (MyGUI::CollapsingHeader("Motion Segments")) {
 			ImGui::Indent();
 			for (size_t i = 0; i < settings.segments.size(); ++i) {
 				ImGui::PushID(static_cast<int>(i));
 				auto& segment = settings.segments[i];
-				if (MyGUI::CollapsingHeader(("区間 " + std::to_string(i + 1)).c_str(), false)) {
+				if (MyGUI::CollapsingHeader(("Segment " + std::to_string(i + 1)).c_str(), false)) {
 					ImGui::Indent();
-					edit(MyGUI::DragVector3("開始姿勢からの終点", segment.offset));
-					edit(MyGUI::DragFloat("時間の比率", segment.duration, {.minValue = 0.0001f, .maxValue = 1000000.0f}));
-					edit(MyGUI::EnumCombo("イージング", segment.easing));
-					const bool remove = settings.segments.size() > 1 && ImGui::Button("区間を削除", ImVec2(-1, 0));
+					edit(MyGUI::DragVector3("End Offset from Start", segment.offset));
+					edit(MyGUI::DragFloat("Time Ratio", segment.duration, {.minValue = 0.0001f, .maxValue = 1000000.0f}));
+					edit(MyGUI::EnumCombo("Easing", segment.easing));
+					const bool remove = settings.segments.size() > 1 && ImGui::Button("Remove Segment", ImVec2(-1, 0));
 					ImGui::Unindent();
 					if (remove) {
 						settings.segments.erase(settings.segments.begin() + i);
@@ -80,36 +80,36 @@ void TimelineTool::DrawMotionClipData(const EditorToolContext& context, Timeline
 				}
 				ImGui::PopID();
 			}
-			if (settings.segments.size() < 1024 && ImGui::Button("区間を追加", ImVec2(-1, 0))) {
+			if (settings.segments.size() < 1024 && ImGui::Button("Add Segment", ImVec2(-1, 0))) {
 				settings.segments.push_back({settings.segments.back().offset + Vector3(0, 0, 1)});
 				changed = true;
 			}
 			ImGui::Unindent();
 		}
 	}
-	edit(MyGUI::CheckboxField("位置を適用", settings.applyPosition));
-	edit(MyGUI::CheckboxField("回転を適用", settings.applyRotation));
+	edit(MyGUI::CheckboxField("Apply Position", settings.applyPosition));
+	edit(MyGUI::CheckboxField("Apply Rotation", settings.applyRotation));
 	if (settings.applyRotation) {
-		const char* rotations[]{"開始姿勢からの回転", "対象を向く", "進行方向を向く"};
+		const char* rotations[]{"Rotation from Start", "Face Target", "Face Movement Direction"};
 		int rotation = static_cast<int>(settings.rotation);
-		if (TimelineEditorFields::Select("回転方式", rotation, rotations, 3).valueChanged) {
+		if (TimelineEditorFields::Select("Rotation Mode", rotation, rotations, 3).valueChanged) {
 			settings.rotation = static_cast<MotionAnimationRotation>(rotation); changed = true;
 		}
 		if (settings.rotation == MotionAnimationRotation::Relative) {
-			const char* rotationModes[]{"軸と角度", "オイラー角"};
+			const char* rotationModes[]{"Axis and Angle", "Euler Angles"};
 			int rotationEdit = static_cast<int>(settings.rotationEdit);
-			if (TimelineEditorFields::Select("回転編集", rotationEdit, rotationModes, 2).valueChanged) {
+			if (TimelineEditorFields::Select("Rotation Editing", rotationEdit, rotationModes, 2).valueChanged) {
 				SetMotionAnimationRotationEdit(settings, static_cast<SimpleAnimationRotationMode>(rotationEdit));
 				changed = true;
 			}
-			if (settings.rotationEdit == SimpleAnimationRotationMode::Euler) edit(MyGUI::DragVector3("角度", settings.euler));
+			if (settings.rotationEdit == SimpleAnimationRotationMode::Euler) edit(MyGUI::DragVector3("Angle", settings.euler));
 			else {
-				edit(MyGUI::DragVector3("回転軸", settings.axis));
-				edit(MyGUI::DragFloat("角度", settings.angle));
+				edit(MyGUI::DragVector3("Rotation Axis", settings.axis));
+				edit(MyGUI::DragFloat("Angle", settings.angle));
 			}
 		}
 	}
-	edit(MyGUI::CheckboxField("デバッグ描画", settings.drawDebug));
+	edit(MyGUI::CheckboxField("Debug Draw", settings.drawDebug));
 	if (changed) {
 		settings.target = {};
 		settings.spline = {};

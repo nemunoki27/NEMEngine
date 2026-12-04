@@ -7,6 +7,8 @@
 
 namespace Engine::HierarchyDropTargets {
 
+	// 配置できる場合だけProjectのドラッグを受理する
+	void AcceptProjectAssetDrop(const EditorPanelContext& context, ECSWorld& world, const Entity& parent);
 	// Assetを親の下かルートに配置する
 	void DropProjectAssetToHierarchy(
 		const EditorPanelContext& context, ECSWorld& world, const EditorAssetDragDropPayload& payload, const Entity& parent);

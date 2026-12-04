@@ -139,7 +139,7 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tsurface.occlusion = graph.ambientOcclusion;\n"
 					  "\tsurface.emissive = graph.emissive;\n"
 					  "\tsurface.motion = ComputeGBufferMotion(input.currentClipPosition, input.previousClipPosition);\n"
-					  "\tsurface.flags = BuildMaterialFlags(input.flags);\n"
+					  "\tsurface.flags = BuildMaterialFlags(input.flags) | kMaterialFlagPrimitive;\n"
 					  "#if defined(NEM_SHADER_GRAPH_UNLIT)\n"
 					  "\tsurface.flags &= ~kMaterialFlagLighting;\n"
 					  "#endif\n"

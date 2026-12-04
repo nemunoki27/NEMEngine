@@ -86,7 +86,7 @@ namespace Engine::SeamlessTextureImage {
 		request.requestedColorSpace = TextureColorSpace::Linear;
 		auto decoded = TextureDecoder::Decode(request);
 		if (!decoded.success || decoded.metadata.dimension != DirectX::TEX_DIMENSION_TEXTURE2D || decoded.metadata.arraySize != 1)
-			throw std::runtime_error("2Dテクスチャを読み込めません");
+			throw std::runtime_error("Could not load the 2D texture.");
 
 		auto* input = decoded.image.GetImage(0, 0, 0);
 		const auto format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -94,7 +94,7 @@ namespace Engine::SeamlessTextureImage {
 		DirectX::ScratchImage rgba;
 		const HRESULT hr = DirectX::IsCompressed(input->format) ? DirectX::Decompress(*input, format, rgba) :
 			DirectX::Convert(*input, format, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, rgba);
-		if (FAILED(hr)) throw std::runtime_error("画像をRGBAに変換できません");
+		if (FAILED(hr)) throw std::runtime_error("Could not convert the image to RGBA.");
 		return rgba;
 	}
 
@@ -104,7 +104,7 @@ namespace Engine::SeamlessTextureImage {
 		if (source.format != DXGI_FORMAT_R8G8B8A8_UNORM || !source.pixels || source.rowPitch < source.width * 4 ||
 			widthPercent < 1 || 50 < widthPercent ||
 			FAILED(result.Initialize2D(source.format, source.width, source.height, 1, 1)))
-			throw std::runtime_error("シームレス画像を作成できません");
+			throw std::runtime_error("Could not create a seamless image.");
 
 		const auto& target = *result.GetImage(0, 0, 0);
 		for (size_t y = 0; y < source.height; ++y)

@@ -1,29 +1,7 @@
 #ifndef NEM_LOCAL_DIRECT_LIGHTING_HLSLI
 #define NEM_LOCAL_DIRECT_LIGHTING_HLSLI
 
-struct LightClusterHeader {
-
-	uint offset;
-	uint count;
-};
-cbuffer LightClusterConstants : register(b2) {
-
-	uint clusterTileCountX;
-	uint clusterTileCountY;
-	uint clusterZSliceCount;
-	uint clusterTileSize;
-
-	float clusterNearClip;
-	float clusterFarClip;
-	float clusterSliceScale;
-	float clusterSliceBias;
-
-	uint clusterCount;
-	uint clusterMaxLights;
-	uint2 _clusterPad;
-};
-StructuredBuffer<LightClusterHeader> gLightClusterHeaders : register(t9);
-StructuredBuffer<uint> gLightClusterIndices : register(t11);
+#include "lightCluster.hlsli"
 
 float3 EvaluatePBRLight(float3 N, float3 V, float3 L, float3 radiance,
 	float3 albedo, float metallic, float roughness, float3 F0) {
@@ -164,29 +142,8 @@ float3 EvaluateRectLightIndex(uint lightIndex,
 bool ResolveLightCluster(int2 pixel, float3 worldPos,
 	out LightClusterHeader header) {
 
-	header.offset = 0;
-	header.count = 0;
-	if (clusterCount == 0u || clusterTileCountX == 0u ||
-		clusterTileCountY == 0u || clusterZSliceCount == 0u) {
-		return false;
-	}
-
-	uint2 tile = min(
-		uint2(max(pixel, int2(0, 0))) / max(clusterTileSize, 1u),
-		uint2(clusterTileCountX - 1u, clusterTileCountY - 1u));
 	float viewDepth = mul(float4(worldPos, 1.0f), viewMatrix).z;
-	uint zSlice = (uint)clamp(
-		floor(log2(max(viewDepth, clusterNearClip)) *
-			clusterSliceScale + clusterSliceBias),
-		0.0f, float(clusterZSliceCount - 1u));
-	uint clusterIndex =
-		(zSlice * clusterTileCountY + tile.y) *
-		clusterTileCountX + tile.x;
-	if (clusterCount <= clusterIndex) {
-		return false;
-	}
-	header = gLightClusterHeaders[clusterIndex];
-	return true;
+	return ResolveLightClusterAt(pixel, viewDepth, header);
 }
 
 float3 EvaluateLocalLight(uint lightIndex, float3 pos, float3 N, float3 V,

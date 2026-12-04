@@ -1,0 +1,35 @@
+{
+  "name": "NEM/Particle/Dissolve",
+  "materialDefinition": {
+    "name": "NEM/Particle/Dissolve",
+    "domain": "Surface",
+    "usage": "Particle",
+    "passes": [
+      {
+        "passKind": "Transparent",
+        "pipeline": "4e454d4153534554a110000000000003",
+        "shaderOverride": "4e454d4153534554a110000000000002",
+        "preferredVariant": "GraphicsVertex"
+      }
+    ],
+    "parameters": {
+      "color": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "baseColorTexture": "",
+      "noiseTexture": ""
+    },
+    "renderState": {
+      "overridesRenderer": true,
+      "surfaceMode": "Transparent",
+      "phase": "Transparent",
+      "blendMode": "Add",
+      "depthWriteMode": "Auto",
+      "allowSurfaceOverride": false,
+      "surfaceOverride": false
+    }
+  }
+}

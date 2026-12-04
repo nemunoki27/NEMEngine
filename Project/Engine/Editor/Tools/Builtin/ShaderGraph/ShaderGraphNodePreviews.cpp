@@ -68,7 +68,7 @@ void Engine::ShaderGraphNodePreviews::DrawNodePreview(
 	} else {
 		drawList->AddRectFilled(imageMinimum, imageMaximum, EditorPalette::U32("Graph.previewBackground"));
 		ImGui::InvisibleButton("##NodePreviewStatus", ImVec2(displaySize, displaySize));
-		const char* message = preview && !preview->diagnostic.empty() ? "プレビューエラー" : "プレビューを準備中";
+		const char* message = preview && !preview->diagnostic.empty() ? "Preview Error" : "Preparing preview...";
 		const float textWidth = (std::max)(1.0f, displaySize - 8.0f);
 		const ImVec2 textSize = ImGui::CalcTextSize(message, nullptr, false, textWidth);
 		drawList->AddText(nullptr, 0.0f, ImVec2(imageMinimum.x + (displaySize - textSize.x) * 0.5f,

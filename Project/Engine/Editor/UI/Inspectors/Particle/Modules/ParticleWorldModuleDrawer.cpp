@@ -16,7 +16,7 @@ namespace {
 	// 共有する場と衝突対象のマスクを選ぶ
 	bool DrawLayerMask(const EditorPanelContext& context, uint32_t& mask, bool collision = false) {
 
-		return DrawInspectorMask(context, collision ? "衝突対象マスク" : "対象の衝突タイプ", mask,
+		return DrawInspectorMask(context, collision ? "Collision Mask" : "Target Collision Types", mask,
 			InspectorMaskDomain::Collision).valueChanged;
 	}
 
@@ -32,15 +32,15 @@ namespace {
 	// 力場の種類と共有範囲を編集する
 	bool DrawForce(const EditorPanelContext& context, ParticleForceFieldSettings& settings) {
 
-		bool changed = MyGUI::Checkbox("Sceneの力場を使う", settings.useSceneFields);
-		changed |= MyGUI::DragFloat("強さ", settings.strength).valueChanged;
+		bool changed = MyGUI::Checkbox("Use Scene Force Fields", settings.useSceneFields);
+		changed |= MyGUI::DragFloat("Strength", settings.strength).valueChanged;
 		if (settings.useSceneFields) changed |= DrawLayerMask(context, settings.layerMask);
 		if (!settings.useSceneFields) {
-			changed |= MyGUI::EnumCombo("種類", settings.type).valueChanged;
-			changed |= MyGUI::DragVector3("中心", settings.center).valueChanged;
-			changed |= MyGUI::DragVector3("軸方向", settings.axis).valueChanged;
-			changed |= MyGUI::DragFloat("範囲", settings.range, ParticleGUI::MakeDragSetting(0.001f, 100000)).valueChanged;
-			changed |= MyGUI::DragFloat("減衰", settings.falloff, ParticleGUI::MakeDragSetting(0, 16)).valueChanged;
+			changed |= MyGUI::EnumCombo("Type", settings.type).valueChanged;
+			changed |= MyGUI::DragVector3("Center", settings.center).valueChanged;
+			changed |= MyGUI::DragVector3("Axis Direction", settings.axis).valueChanged;
+			changed |= MyGUI::DragFloat("Range", settings.range, ParticleGUI::MakeDragSetting(0.001f, 100000)).valueChanged;
+			changed |= MyGUI::DragFloat("Falloff", settings.falloff, ParticleGUI::MakeDragSetting(0, 16)).valueChanged;
 		}
 		return changed;
 	}
@@ -49,12 +49,12 @@ namespace {
 	bool DrawSpline(const EditorPanelContext& context, ParticleSplineMovementSettings& settings) {
 
 		bool changed = DrawReference(context, "Spline", settings.spline);
-		changed |= MyGUI::DragFloat("速度", settings.speed).valueChanged;
-		changed |= MyGUI::DragFloat("開始距離", settings.startDistance).valueChanged;
-		changed |= MyGUI::DragFloat("周回半径", settings.orbitRadius, ParticleGUI::MakeDragSetting(0, 10000)).valueChanged;
-		changed |= MyGUI::DragFloat("距離あたりの周回数", settings.orbitTurnsPerMeter).valueChanged;
+		changed |= MyGUI::DragFloat("Speed", settings.speed).valueChanged;
+		changed |= MyGUI::DragFloat("Start Distance", settings.startDistance).valueChanged;
+		changed |= MyGUI::DragFloat("Orbit Radius", settings.orbitRadius, ParticleGUI::MakeDragSetting(0, 10000)).valueChanged;
+		changed |= MyGUI::DragFloat("Turns per Unit Distance", settings.orbitTurnsPerMeter).valueChanged;
 		changed |= MyGUI::Checkbox(Engine::GetInspectorLabel(Engine::InspectorFieldID::Loop), settings.loop);
-		changed |= MyGUI::Checkbox("接線方向へ向ける", settings.orientToTangent);
+		changed |= MyGUI::Checkbox("Align to Tangent", settings.orientToTangent);
 		return changed;
 	}
 
@@ -63,28 +63,28 @@ namespace {
 
 		bool changed = MyGUI::Checkbox(Engine::GetInspectorLabel(Engine::InspectorFieldID::Enabled), settings.enabled);
 		changed |= MyGUI::Checkbox("CollisionComponent", settings.sceneColliders);
-		changed |= MyGUI::Checkbox("Triggerを含む", settings.includeTriggers);
-		changed |= MyGUI::Checkbox("平面", settings.plane);
+		changed |= MyGUI::Checkbox("Include Triggers", settings.includeTriggers);
+		changed |= MyGUI::Checkbox("Plane", settings.plane);
 		if (settings.plane) {
-			changed |= MyGUI::DragVector3("平面の法線", settings.planeNormal).valueChanged;
-			changed |= MyGUI::DragFloat("平面の距離", settings.planeDistance).valueChanged;
+			changed |= MyGUI::DragVector3("Plane Normal", settings.planeNormal).valueChanged;
+			changed |= MyGUI::DragFloat("Plane Distance", settings.planeDistance).valueChanged;
 		}
 		changed |= MyGUI::Checkbox("Heightmap", settings.heightmap);
 		if (settings.sceneColliders || settings.heightmap) {
 			changed |= DrawLayerMask(context, settings.layerMask, settings.sceneColliders);
 			if (settings.sceneColliders && settings.heightmap)
-				MyGUI::Text("対象マスク", "高さ画像にも同じ衝突タイプを使用");
+				MyGUI::Text("Target Mask", "Use the same collision types for height maps.");
 		}
-		changed |= MyGUI::Checkbox("Camera深度", settings.depth);
+		changed |= MyGUI::Checkbox("Camera Depth", settings.depth);
 		if (settings.depth) {
-			changed |= DrawReference(context, "判定Camera", settings.depthCamera);
-			Engine::MyGUI::Text("未指定はメインGame Cameraを使用します");
-			changed |= MyGUI::DragFloat("深度の厚み", settings.depthThickness, ParticleGUI::MakeDragSetting(0.001f, 100)).valueChanged;
+			changed |= DrawReference(context, "Collision Camera", settings.depthCamera);
+			Engine::MyGUI::Text("Defaults to the main game camera.");
+			changed |= MyGUI::DragFloat("Depth Thickness", settings.depthThickness, ParticleGUI::MakeDragSetting(0.001f, 100)).valueChanged;
 		}
-		changed |= MyGUI::DragFloat("粒子半径", settings.radius, ParticleGUI::MakeDragSetting(0, 100)).valueChanged;
-		changed |= MyGUI::DragFloat("反発", settings.bounce, ParticleGUI::MakeDragSetting(0, 1)).valueChanged;
+		changed |= MyGUI::DragFloat("Particle Radius", settings.radius, ParticleGUI::MakeDragSetting(0, 100)).valueChanged;
+		changed |= MyGUI::DragFloat("Bounce", settings.bounce, ParticleGUI::MakeDragSetting(0, 1)).valueChanged;
 		changed |= MyGUI::DragFloat(Engine::GetInspectorLabel(Engine::InspectorFieldID::Friction), settings.friction, ParticleGUI::MakeDragSetting(0, 1)).valueChanged;
-		changed |= MyGUI::EnumCombo("応答", settings.response).valueChanged;
+		changed |= MyGUI::EnumCombo("Response", settings.response).valueChanged;
 		return changed;
 	}
 }
@@ -103,8 +103,8 @@ bool ParticleWorldModuleDrawer::Draw(IParticleModule& module, const EditorPanelC
 		if (changed) force->SetSettings(settings);
 	} else if (auto* vector = dynamic_cast<ParticleVectorFieldModule*>(&module)) {
 		auto settings = vector->GetSettings();
-		changed |= MyGUI::DragFloat("強さ", settings.intensity).valueChanged;
-		changed |= MyGUI::DragFloat("追従", settings.tightness, ParticleGUI::MakeDragSetting(0, 1)).valueChanged;
+		changed |= MyGUI::DragFloat("Strength", settings.intensity).valueChanged;
+		changed |= MyGUI::DragFloat("Follow", settings.tightness, ParticleGUI::MakeDragSetting(0, 1)).valueChanged;
 		changed |= DrawLayerMask(context, settings.layerMask);
 		if (changed) vector->SetSettings(settings);
 	} else if (auto* spline = dynamic_cast<ParticleSplineMovementModule*>(&module)) {

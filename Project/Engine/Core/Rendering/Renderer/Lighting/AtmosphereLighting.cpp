@@ -1,4 +1,5 @@
 #include "AtmosphereLighting.h"
+#include <Engine/Core/World/Scene/Utility/SceneObjectUtility.h>
 
 //============================================================================
 //	include
@@ -45,37 +46,43 @@ Engine::SkyAtmosphereComponent Engine::AtmosphereLighting::Sanitize(const SkyAtm
 }
 
 const Engine::SkyAtmosphereComponent* Engine::AtmosphereLighting::Find(ECSWorld& world,
-	uint32_t cullingMask, Entity& owner) {
+	uint32_t cullingMask, Entity& owner, UUID sceneInstance) {
 
 	const SkyAtmosphereComponent* result = nullptr;
 	world.ForEach<SkyAtmosphereComponent>([&](Entity entity, const SkyAtmosphereComponent& sky) {
-		if (result || !RenderItemExtract::IsVisible(world, entity, sky.enabled) ||
-			(RenderItemExtract::GetVisibilityLayerMask(world, entity, sky.renderingLayerMask) & cullingMask) == 0) return;
+		if (result || !SceneObjectUtility::IsInScene(world, entity, sceneInstance) ||
+			!RenderItemExtract::IsVisible(world, entity, sky.enabled) ||
+			(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) == 0) return;
 		result = &sky;
 		owner = entity;
 	});
 	return result;
 }
 
-Engine::Entity Engine::AtmosphereLighting::ResolveSun(ECSWorld& world, Entity owner, const SkyAtmosphereComponent& sky) {
+Engine::Entity Engine::AtmosphereLighting::ResolveSun(ECSWorld& world, Entity owner, const SkyAtmosphereComponent& sky,
+	uint32_t cullingMask) {
 
 	Entity controlledSun{}, controlledMoon{};
 	if (ResolveDayNightAtmosphereLights(world, owner, controlledSun, controlledMoon)) return controlledSun;
 	Entity sun = sky.sunEntity.Resolve(world, owner);
 	if (!sky.sunEntity.localFileID) {
+		const UUID sceneInstance = SceneObjectUtility::GetSceneInstanceID(world, owner);
 		world.ForEach<DirectionalLightComponent>([&](Entity entity, const auto& light) {
-			if (!sun.IsValid() && LightExtract::IsVisible(world, entity, light.enabled)) sun = entity;
+			if (!sun.IsValid() && SceneObjectUtility::IsInScene(world, entity, sceneInstance) &&
+				LightExtract::IsVisible(world, entity, light.enabled) &&
+				(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) != 0) sun = entity;
 		});
 	}
 	return sun;
 }
 
-Engine::Entity Engine::AtmosphereLighting::ResolveMoon(ECSWorld& world, Entity owner, const SkyAtmosphereComponent& sky) {
+Engine::Entity Engine::AtmosphereLighting::ResolveMoon(ECSWorld& world, Entity owner, const SkyAtmosphereComponent& sky,
+	uint32_t cullingMask) {
 
 	Entity sun{}, moon{};
 	if (ResolveDayNightAtmosphereLights(world, owner, sun, moon)) return moon;
 	const Entity configured = sky.moonEntity.Resolve(world, owner);
-	return configured != ResolveSun(world, owner, sky) ? configured : Entity::Null();
+	return configured != ResolveSun(world, owner, sky, cullingMask) ? configured : Entity::Null();
 }
 
 Engine::Vector3 Engine::AtmosphereLighting::SunTransmittance(const SkyAtmosphereComponent& source,

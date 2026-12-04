@@ -36,8 +36,8 @@ namespace Engine {
 		// ToolPanelへ登録する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.input_device",
-			.name = "入力デバイス",
-			.category = "入力",
+			.name = "Input Devices",
+			.category = "Input",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::AllowPlayMode,
 			.order = 0,

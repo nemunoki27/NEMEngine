@@ -86,8 +86,8 @@ namespace Engine {
 		// ツール一覧への登録情報
 		ToolDescriptor descriptor_{
 			.id = "engine.render_features",
-			.name = "レンダーパス",
-			.category = "レンダリング",
+			.name = "Render Passes",
+			.category = "Rendering",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::AllowPlayMode,
 			.order = 0,

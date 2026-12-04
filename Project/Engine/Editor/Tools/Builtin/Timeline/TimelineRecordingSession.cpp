@@ -36,7 +36,7 @@ namespace Engine {
 		bool Record(std::span<const RecordedAnimationProperty> changes) override {
 
 			if (!RecordAnimationProperties(document->GetClip(), changes, sourceTime, frameRate)) {
-				error = "現在の適用設定ではこの値を記録できません";
+				error = "The current binding settings cannot record this value.";
 				return false;
 			}
 			error.clear();
@@ -83,7 +83,7 @@ namespace {
 		case AnimationValueType::Color4: return Color4::FromJson(value);
 		case AnimationValueType::Quaternion: return Quaternion::FromJson(value);
 		}
-		throw std::invalid_argument("対応していない記録型です");
+		throw std::invalid_argument("This value type cannot be recorded.");
 	}
 
 	// 記録へ切り替える前の補間を素材キーへ保持する
@@ -186,13 +186,13 @@ void TimelineRecordingSession::EndRecording() {
 
 void TimelineRecordingSession::DrawCreateDialog(const EditorToolContext& context, TimelineAsset& asset) {
 
-	creationDialog_.Draw("記録用アニメーションクリップを作成", ProjectAssetFileKind::AnimationClip,
+	creationDialog_.Draw("Create Animation Clip for Recording", ProjectAssetFileKind::AnimationClip,
 		[&](const std::string& path, std::string& diagnostic) {
 			const auto [track, selected] = FindSource(asset, pendingTrack_, pendingClip_, pendingTime_);
 			ECSWorld* world = context.GetWorld();
 			const Entity target = world ? world->FindByUUID(pendingTarget_) : Entity::Null();
 			if (!track || !world || !world->IsAlive(target) || context.IsPlaying()) {
-				diagnostic = "記録対象が変更されています"; return false;
+				diagnostic = "The recording target has changed."; return false;
 			}
 			AnimationClipAsset preserved;
 			bool restore = true;
@@ -208,7 +208,7 @@ void TimelineRecordingSession::DrawCreateDialog(const EditorToolContext& context
 			TimelineClip* clip = selected;
 			if (!clip) {
 				TimelineClip added;
-				added.id = UUID::New(); added.name = "記録"; added.duration = asset.duration;
+				added.id = UUID::New(); added.name = "Record"; added.duration = asset.duration;
 				track->clips.push_back(std::move(added));
 				clip = &track->clips.back();
 			}
@@ -252,7 +252,7 @@ bool TimelineRecordingSession::DrawCurves(const EditorToolContext& context, Time
 	for (const auto& property : document->GetClip().curveTracks)
 		labels.push_back(property.binding.componentName + "." + property.binding.propertyPath);
 	for (const auto& label : labels) names.push_back(label.c_str());
-	if (!names.empty()) TimelineEditorFields::Select("プロパティ", curveSession.GetSelectedTrackIndex(),
+	if (!names.empty()) TimelineEditorFields::Select("Property", curveSession.GetSelectedTrackIndex(),
 		names.data(), static_cast<int>(names.size()));
 	if (curveSession.GetEditorViewTrackIndex() != curveSession.GetSelectedTrackIndex()) {
 		curveSession.LoadSelectedTrackEditorView();

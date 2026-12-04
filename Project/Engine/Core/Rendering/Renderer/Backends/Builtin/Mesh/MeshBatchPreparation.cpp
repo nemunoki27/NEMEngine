@@ -41,6 +41,58 @@
 
 // c++
 #include <cstdint>
+#include <unordered_set>
+
+void Engine::MeshRenderBackend::RequestProceduralMeshes(GraphicsCore& graphicsCore, RenderSceneBatch& batch,
+	std::span<const AssetID> meshes, bool keepDisplayedShape) {
+
+	if (std::ranges::none_of(meshes, IsProceduralMeshID)) return;
+	EnsureInitialized(graphicsCore);
+	std::unordered_set<AssetID> requested;
+	bool geometryChanged = false;
+	for (auto& item : batch.GetMutableItems()) {
+		if (item.backendID != RenderBackendID::Mesh) continue;
+		auto* payload = batch.GetMutablePayload<MeshRenderPayload>(item);
+		if (!payload || !item.world || !item.world->IsAlive(item.entity)) continue;
+		const AssetID desired = payload->requestedProceduralMesh ? payload->requestedProceduralMesh : payload->mesh;
+		if (!IsProceduralMeshID(desired) || std::ranges::find(meshes, desired) == meshes.end()) continue;
+		const auto* filter = std::as_const(*item.world).TryGetComponent<MeshFilterComponent>(item.entity);
+		if (!filter || !filter->procedural) continue;
+
+		if (!keepDisplayedShape) {
+			if (requested.insert(desired).second) meshResourceManager_.RequestProceduralMesh(desired, filter->shape);
+			continue;
+		}
+		const AssetID drawable = ResolveProceduralMesh(item, desired, filter->shape);
+		if (drawable != payload->mesh) {
+			payload->mesh = drawable;
+			payload->requestedProceduralMesh = drawable == desired ? AssetID{} : desired;
+			item.batchKey = MeshDrawPathCommon::BuildMeshBatchKey(*payload, *item.world, item.entity);
+			geometryChanged = true;
+		}
+	}
+	if (geometryChanged) batch.RefreshGeometrySource();
+}
+
+Engine::AssetID Engine::MeshRenderBackend::ResolveProceduralMesh(const RenderItem& item, AssetID desired,
+	const PrimitiveMeshShape& shape) {
+
+	auto& state = proceduralMeshes_[{item.world, item.entity}];
+	state.lastUsedFrame = frameIndex_;
+	if (meshResourceManager_.Find(desired)) {
+		state.displayed = desired;
+		state.pending = {};
+		return desired;
+	}
+
+	// 連続入力中は準備が済んだ形状を反映し、次の要求には最新値だけを使う
+	if (!state.pending || !meshResourceManager_.IsRequestPending(state.pending)) {
+		if (state.pending && meshResourceManager_.Find(state.pending)) state.displayed = state.pending;
+		meshResourceManager_.RequestProceduralMesh(desired, shape);
+		state.pending = desired;
+	}
+	return state.displayed && meshResourceManager_.Find(state.displayed) ? state.displayed : desired;
+}
 
 //============================================================================
 //	MeshRenderBackend classMethods
@@ -150,8 +202,10 @@ void Engine::RuntimeRenderPreloader::PrepareHiddenMeshPipelines(GraphicsCore& gr
 		const auto subMeshes = GetMeshSubMeshes(std::as_const(*scene.world), entity);
 		const auto* profile = MeshDrawPathCommon::FindFoliageProfile(scene.assetDatabase, *scene.world, entity);
 		if (subMeshes.empty() && hidden) {
-			prepare({ renderer.material || !profile ? renderer.material : profile->material, renderer.queue == RenderPhase::Transparent ?
-				MaterialSurfaceMode::Transparent : MaterialSurfaceMode::Opaque });
+			const AssetID material = renderer.HasSharedMaterial() ? renderer.sharedMaterial :
+				(renderer.material || !profile ? renderer.material : profile->material);
+			prepare({material, renderer.queue == RenderPhase::Transparent ?
+				MaterialSurfaceMode::Transparent : MaterialSurfaceMode::Opaque});
 		}
 		for (const auto& subMesh : subMeshes) {
 			if (hidden || !subMesh.visible) prepare(MeshDrawPathCommon::ResolveSubMeshRenderState(renderer, subMesh, profile));

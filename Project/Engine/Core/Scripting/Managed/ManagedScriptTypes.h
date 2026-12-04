@@ -281,6 +281,8 @@ namespace Engine {
 		Decal,
 		Trail,
 		Beam,
+		Skybox,
+		Particle,
 	};
 
 	// Native内部のvariant番号と独立したMaterial値種別
@@ -505,6 +507,7 @@ namespace Engine {
 		using CopyTimelineStringParameterCallback = int32_t(__cdecl*)(ManagedNativeEntity, const char*, char*, int32_t);
 		using SetTimelineStringParameterCallback = int32_t(__cdecl*)(ManagedNativeEntity, const char*, const char*);
 		using ApplyComponentSettingsCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, const char*, int32_t);
+		using FindMaterialShaderCallback = int32_t(__cdecl*)(const char*, ManagedAssetGUID*);
 		using GetAssetRuntimeParameterCallback = int32_t(__cdecl*)(ManagedAssetGUID, uint64_t, ManagedMaterialParameterValue*);
 		using SetAssetRuntimeParameterCallback = int32_t(__cdecl*)(ManagedAssetGUID, uint64_t, const char*, const ManagedMaterialParameterValue*);
 		using ClearAssetRuntimeParameterCallback = int32_t(__cdecl*)(ManagedAssetGUID, uint64_t);

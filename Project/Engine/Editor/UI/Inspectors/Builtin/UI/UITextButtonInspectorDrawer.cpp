@@ -19,8 +19,8 @@ void Engine::UITextButtonInspectorDrawer::DrawFields(
 	[[maybe_unused]] const EditorPanelContext& context, ECSWorld& world, const Entity& entity, bool& anyItemActive) {
 
 	auto& draft = GetDraft();
-	DrawField(anyItemActive, [&]() { return MyGUI::InputText("アクション名", draft.actionName); });
+	DrawField(anyItemActive, [&]() { return MyGUI::InputText("Action Name", draft.actionName); });
 	if (!world.HasComponent<TextRendererComponent>(entity)) {
-		Engine::MyGUI::Text("Text Rendererが必要です");
+		Engine::MyGUI::Text("Requires a Text Renderer.");
 	}
 }

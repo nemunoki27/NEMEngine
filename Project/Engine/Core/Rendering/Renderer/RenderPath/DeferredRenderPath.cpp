@@ -6,6 +6,9 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/ShadowSceneStamp.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
+#include <Engine/Core/Rendering/Renderer/Pipeline/RenderPassExecutionHelper.h>
+#include <Engine/Core/Rendering/Renderer/RenderPath/RenderPathResources.h>
+#include <Engine/Core/Foundation/Utility/ScopedValue.h>
 #include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Rendering/DxObject/Debug/DxGPUEventScope.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
@@ -144,6 +147,10 @@ void Engine::DeferredRenderPath::Finalize() {
 void Engine::DeferredRenderPath::Execute(GraphicsCore& graphicsCore,
 	const RenderPassPhaseBuckets& passBuckets, SceneExecutionContext& context) {
 
+	if (context.wireframe) {
+		ExecuteWireframe(graphicsCore, passBuckets, context);
+		return;
+	}
 	RenderFeatureResourceUtility::PrepareSceneInputs(graphicsCore, context, passBuckets, deps_);
 	auto* dxCommand = graphicsCore.GetDXObject().GetDxCommand();
 	for (auto& pass : passes_) {
@@ -170,6 +177,48 @@ void Engine::DeferredRenderPath::Execute(GraphicsCore& graphicsCore,
 
 		if (profileWholePass) {
 			GPUFrameProfiler::GetInstance().EndPass(commandList);
+		}
+	}
+}
+
+void Engine::DeferredRenderPath::ExecuteWireframe(GraphicsCore& graphicsCore,
+	const RenderPassPhaseBuckets& passBuckets, SceneExecutionContext& context) {
+
+	if (!context.resources || !context.resources->IsValid()) return;
+	auto* sceneFinal = context.resources->GetSceneFinal();
+	auto* sceneDepth = context.resources->GetSceneMain()->GetDepthTexture();
+	auto& commands = *graphicsCore.GetDXObject().GetDxCommand();
+	ScopedValue countVertices(context.countDrawVertices, true);
+	auto draw = [&](RenderPhase phase, MultiRenderTarget* target, MaterialPassKind pass, DepthTexture2D* depth = nullptr) {
+		RenderPassExecutionHelper::Execute(graphicsCore, context, passBuckets, deps_, phase, target, pass, false, depth);
+	};
+	for (const auto& pass : passes_) {
+		switch (pass->GetKind()) {
+		case RenderPathPassKind::ClearRenderTargets:
+			pass->Execute(graphicsCore, passBuckets, context);
+			sceneFinal->TransitionForRender(commands);
+			sceneFinal->Clear(commands, {.clearColor = true, .clearColorValue = Color4(0.015f, 0.018f, 0.024f, 1.0f)});
+			break;
+		case RenderPathPassKind::Opaque:
+			draw(RenderPhase::Opaque, sceneFinal, MaterialPassKind::Draw, sceneDepth);
+			break;
+		case RenderPathPassKind::Transparent:
+			draw(RenderPhase::Transparent, sceneFinal, MaterialPassKind::Transparent, sceneDepth);
+			break;
+		case RenderPathPassKind::PostProcessUI:
+			draw(RenderPhase::PostProcessUI, sceneFinal, MaterialPassKind::Draw);
+			break;
+		case RenderPathPassKind::ScreenUI:
+			draw(RenderPhase::ScreenUI, context.defaultSurface, MaterialPassKind::Draw);
+			break;
+		case RenderPathPassKind::EditorSelectionScreenSpaceOutline:
+		case RenderPathPassKind::BlitToView:
+		case RenderPathPassKind::DebugOverlay:
+		case RenderPathPassKind::EditorOverlay:
+			pass->Execute(graphicsCore, passBuckets, context);
+			break;
+		default:
+			break;
 		}
 	}
 }

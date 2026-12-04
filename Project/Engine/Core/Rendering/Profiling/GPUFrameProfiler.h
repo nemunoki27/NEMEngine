@@ -58,7 +58,7 @@ namespace Engine {
 		// フレーム開始で初回は遅延初期化し前フレームの計測結果をFrameProfilerへ反映してから記録をリセットする
 		void BeginFrame(ID3D12Device* device, ID3D12CommandQueue* commandQueue, GraphicsResourceRetirement& retirement);
 		// パス計測(BeginFrame～Resolveの間のみ有効)
-		void BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name);
+		void BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0);
 		void EndPass(ID3D12GraphicsCommandList* commandList);
 		// 次に記録するパスの描画先を設定する
 		void SetViewID(std::string viewID);
@@ -88,6 +88,7 @@ namespace Engine {
 			uint32_t beginIndex = 0;
 			uint32_t endIndex = 0;
 			std::string viewID{};
+			uint64_t passID = 0;
 		};
 		struct FrameQueryState {
 
@@ -108,6 +109,7 @@ namespace Engine {
 			std::string pendingName{};
 			uint32_t pendingBegin = 0;
 			std::string pendingViewID{};
+			uint64_t pendingPassID = 0;
 
 			bool hasResolved = false;
 			uint32_t resolvedCount = 0;
@@ -139,7 +141,7 @@ namespace Engine {
 	// GPU計測の終了を早期returnや例外でも揃える
 	class ScopedGPUProfile {
 	public:
-		ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name);
+		ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0);
 		~ScopedGPUProfile();
 		ScopedGPUProfile(const ScopedGPUProfile&) = delete;
 		ScopedGPUProfile& operator=(const ScopedGPUProfile&) = delete;

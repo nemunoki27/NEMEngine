@@ -42,7 +42,7 @@ bool Engine::DrawCurveGenerator(CurveGeneratorState& state,
 	}
 
 	// 生成条件を縦に並べる
-	MyGUI::EnumCombo("生成タイプ", state.type);
+	MyGUI::EnumCombo("Generation Type", state.type);
 
 	// 区間固定のときは時間を編集させず全区間へ生成する
 	if (state.fixedTimeRange && 0.0f < state.maxKeyTime) {
@@ -52,27 +52,27 @@ bool Engine::DrawCurveGenerator(CurveGeneratorState& state,
 	} else {
 
 		const float maxTime = 0.0f < state.maxKeyTime ? state.maxKeyTime : 10000.0f;
-		MyGUI::DragFloat("開始時間", state.startTime, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = maxTime, });
-		MyGUI::DragFloat("終了時間", state.endTime, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = maxTime, });
+		MyGUI::DragFloat("Start Time", state.startTime, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = maxTime, });
+		MyGUI::DragFloat("End Time", state.endTime, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = maxTime, });
 	}
 	if (state.type != CurveGeneratorType::Easing) {
 
-		MyGUI::DragFloat("基準値", state.baseValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
-		MyGUI::DragFloat("振幅", state.amplitude, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
-		MyGUI::DragFloat("周波数", state.frequency, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = 10000.0f, });
-		MyGUI::DragFloat("位相", state.phase, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
+		MyGUI::DragFloat("Base Value", state.baseValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
+		MyGUI::DragFloat("Amplitude", state.amplitude, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
+		MyGUI::DragFloat("Frequency", state.frequency, { .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = 10000.0f, });
+		MyGUI::DragFloat("Phase", state.phase, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
 	} else {
-		MyGUI::DragFloat("開始値", state.startValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
-		MyGUI::DragFloat("終了値", state.endValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
-		DrawEasingComboProperty("イージング", state.easingType);
+		MyGUI::DragFloat("Start Value", state.startValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
+		MyGUI::DragFloat("End Value", state.endValue, { .dragSpeed = 0.001f,.minValue = -10000.0f,.maxValue = 10000.0f, });
+		DrawEasingComboProperty("Easing", state.easingType);
 	}
 
-	MyGUI::DragInt("キー数", state.sampleCount, { .dragSpeed = 1.0f,.minValue = 2,.maxValue = 1024 });
+	MyGUI::DragInt("Key Count", state.sampleCount, { .dragSpeed = 1.0f,.minValue = 2,.maxValue = 1024 });
 	state.sampleCount = (std::max)(state.sampleCount, 2);
 
 	// 候補から適用先チャネルを選ぶ、候補が1つだけでも明示表示する
 	state.targetIndex = std::clamp(state.targetIndex, 0, static_cast<int32_t>(targets.size()) - 1);
-	if (MyGUI::BeginPropertyRow("適用先")) {
+	if (MyGUI::BeginPropertyRow("Target")) {
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		if (ImGui::BeginCombo("##BakeTarget", targets[static_cast<size_t>(state.targetIndex)].label.c_str())) {
 			for (int32_t t = 0; t < static_cast<int32_t>(targets.size()); ++t) {
@@ -88,9 +88,9 @@ bool Engine::DrawCurveGenerator(CurveGeneratorState& state,
 		}
 		MyGUI::EndPropertyRow();
 	}
-	MyGUI::Checkbox("範囲内のキーを置き換える", state.replaceKeys);
+	MyGUI::Checkbox("Replace Keys in Range", state.replaceKeys);
 
-	if (!ImGui::Button("生成", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
+	if (!ImGui::Button("Generate", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()))) {
 		return false;
 	}
 

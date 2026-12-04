@@ -66,6 +66,7 @@ ShaderGraphAsset ShaderGraphPBRBuilder::Build(
 	builder.Link(builder.Parameter("transmissionColor", Type::Color, {.value = Color4(1, 1, 1, 1)}), output, 9);
 	// 取り込めない設定が残っていないか確認
 	for (const auto& item : material.parameters) {
+		if (const auto* fallback = defaults.parameters.FindByName(item.first); fallback && fallback->value == item.second.value) continue;
 		Require(builder.consumed_.contains(item.first) ||
 					std::any_of(builder.consumed_.begin(), builder.consumed_.end(),
 						[&](const auto& name) {

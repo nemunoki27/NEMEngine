@@ -15,7 +15,7 @@ namespace Engine::ScriptFieldInspector {
 		Engine::ValueEditResult result{};
 		if (!value.is_array()) { value = nlohmann::json::array(); }
 		if (!field.element) {
-			MyGUI::Text(label, "要素の型情報がありません");
+			MyGUI::Text(label, "Element type information is unavailable.");
 			return result;
 		}
 
@@ -33,12 +33,12 @@ namespace Engine::ScriptFieldInspector {
 				ImGui::PushID(static_cast<int>(i));
 
 				// 要素はTreeNodeで折りたたみ、ノード自体を掴んで別要素のノードへドロップすると並び替えできる
-				const bool elementOpen = ImGui::TreeNodeEx("##element", ImGuiTreeNodeFlags_None, "要素 %d", static_cast<int>(i));
+				const bool elementOpen = ImGui::TreeNodeEx("##element", ImGuiTreeNodeFlags_None, "Element %d", static_cast<int>(i));
 				if (!ctx.readOnly) {
 					if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
 						const int srcIndex = static_cast<int>(i);
 						ImGui::SetDragDropPayload(kListElementDragDropType, &srcIndex, sizeof(int));
-						MyGUI::Text(("要素 " + std::to_string(srcIndex) + " を移動").c_str());
+						MyGUI::Text(("Element " + std::to_string(srcIndex) + " Move").c_str());
 						ImGui::EndDragDropSource();
 					}
 					if (ImGui::BeginDragDropTarget()) {
@@ -52,7 +52,7 @@ namespace Engine::ScriptFieldInspector {
 					}
 					// 削除はノードと同じ行に置く
 					ImGui::SameLine();
-					if (ImGui::SmallButton("削除")) { removeIndex = static_cast<int>(i); }
+					if (ImGui::SmallButton("Delete")) { removeIndex = static_cast<int>(i); }
 				}
 				if (elementOpen) {
 
@@ -61,7 +61,7 @@ namespace Engine::ScriptFieldInspector {
 						// 要素ノードの中で二重に折りたたまないようメンバを直接展開する
 						r = DrawObjectMembers(value[i], field.element->members, ctx);
 					} else {
-						r = DrawValue(*field.element, value[i], ctx, "値");
+						r = DrawValue(*field.element, value[i], ctx, "Value");
 					}
 					if (r.valueChanged) { result.valueChanged = true; }
 					result.anyItemActive |= r.anyItemActive;
@@ -73,7 +73,7 @@ namespace Engine::ScriptFieldInspector {
 
 			if (!ctx.readOnly) {
 				ImGui::Separator();
-				if (ImGui::SmallButton("要素追加")) {
+				if (ImGui::SmallButton("Add Element")) {
 					value.push_back(DefaultForKind(*field.element));
 					result.valueChanged = true;
 					result.editFinished = true;
@@ -146,7 +146,7 @@ namespace Engine::ScriptFieldInspector {
 
 		Engine::ValueEditResult result{};
 		if (field.members.empty()) {
-			MyGUI::Text(label, "編集できるメンバーがありません");
+			MyGUI::Text(label, "No editable members");
 			return result;
 		}
 
@@ -168,7 +168,7 @@ namespace Engine::ScriptFieldInspector {
 		if (value.is_object() && value.contains("$ref")) {
 			ImGui::PushID(label);
 			if (Engine::MyGUI::BeginPropertyRow(label)) {
-				Engine::MyGUI::Text("共有参照");
+				Engine::MyGUI::Text("Shared Reference");
 				ImGui::SameLine();
 				if (ImGui::SmallButton("None")) {
 					value = nlohmann::json{ {"type", ""}, {"value", nlohmann::json::object()} };
@@ -190,6 +190,7 @@ namespace Engine::ScriptFieldInspector {
 		const std::string currentType = value["type"].get<std::string>();
 		if (Engine::MyGUI::BeginPropertyRow(label)) {
 			const std::string preview = currentType.empty() ? "None" : ToShortTypeName(currentType);
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 			if (ImGui::BeginCombo("##managedRefType", preview.c_str())) {
 				if (ImGui::Selectable("None", currentType.empty()) && !currentType.empty()) {
 					value["type"] = "";
@@ -235,7 +236,7 @@ namespace Engine::ScriptFieldInspector {
 				result.anyItemActive |= r.anyItemActive;
 				result.editFinished |= r.editFinished;
 			} else {
-				MyGUI::Text("型が見つかりません", selectedType);
+				MyGUI::Text("Type not found", selectedType);
 			}
 		}
 		ImGui::PopID();

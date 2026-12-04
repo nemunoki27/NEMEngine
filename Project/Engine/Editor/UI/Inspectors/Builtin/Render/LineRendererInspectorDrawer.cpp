@@ -6,7 +6,6 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
-#include <Engine/Editor/UI/Inspectors/Common/RendererRenderSettingsFields.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 // c++
@@ -35,6 +34,8 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 
 	// ドラフトコンポーネントを参照
 	auto& draft = GetDraft();
+	InspectorDrawerCommon::DrawCommonRenderFields(
+		[&](auto&& field) { DrawField(anyItemActive, field); }, draft.layer, draft.order);
 
 	//============================================================================
 	//	マテリアル
@@ -43,53 +44,48 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 				setting.defaultAssetID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Line);
-				return MyGUI::AssetReferenceField("マテリアル", draft.material,
+				return MyGUI::AssetReferenceField("Material", draft.material,
 					context.editorContext->assetDatabase, { AssetType::Material }, setting);
 			});
 	}
-	PushEditResult(MaterialParameterEditor::DrawReload(draft.materialInstance), anyItemActive);
-	PushEditResult(DrawRendererRenderSettingsFields(draft.renderSettings), anyItemActive);
 	//============================================================================
 	//	ライン描画パラメータ
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("2D描画", draft.is2D);
+			return InspectorDrawerCommon::DrawCheckboxField("2D Rendering", draft.is2D);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("ワールド座標", draft.useWorldSpace);
+			return InspectorDrawerCommon::DrawCheckboxField("World Space", draft.useWorldSpace);
 			});
 		// ワールド座標でないときは親に追従する、親の設定とスケール/回転の無視を出す
 		if (!draft.useWorldSpace) {
 
 			DrawField(anyItemActive, [&]() {
-				return DrawParentField("親", world, draft.parentLocalFileID);
+				return DrawParentField("Parent", world, draft.parentLocalFileID);
 				});
 			DrawField(anyItemActive, [&]() {
-				return InspectorDrawerCommon::DrawCheckboxField("親のスケールを無視", draft.ignoreParentScale);
+				return InspectorDrawerCommon::DrawCheckboxField("Ignore Parent Scale", draft.ignoreParentScale);
 				});
 			DrawField(anyItemActive, [&]() {
-				return InspectorDrawerCommon::DrawCheckboxField("親の回転を無視", draft.ignoreParentRotation);
+				return InspectorDrawerCommon::DrawCheckboxField("Ignore Parent Rotation", draft.ignoreParentRotation);
 				});
 		}
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("始点と終点を閉じる", draft.loop);
+			return InspectorDrawerCommon::DrawCheckboxField("Close Loop", draft.loop);
 			});
-		InspectorDrawerCommon::DrawCommonRenderFields(context,
-			[&](auto&& f) { DrawField(anyItemActive, std::forward<decltype(f)>(f)); },
-			draft.layer, draft.order, draft.blendMode, draft.queue);
 	}
 	//============================================================================
 	//	点列
 	//============================================================================
 	{
-		MyGUI::TextUInt64("点数", pointDraft_.size());
+		MyGUI::TextUInt64("Point Count", pointDraft_.size());
 
 		// 末尾へ点を追加する、直前の点があればずらして置く
 		DrawField(anyItemActive, [&]() {
 
 			ValueEditResult result{};
-			if (ImGui::Button("点を追加")) {
+			if (ImGui::Button("Add Point")) {
 
 				LinePoint point{};
 				if (!pointDraft_.empty()) {
@@ -111,19 +107,19 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 			LinePoint& point = pointDraft_[i];
 
 			DrawField(anyItemActive, [&]() {
-				return MyGUI::DragVector3("座標", point.position, { .dragSpeed = 0.05f });
+				return MyGUI::DragVector3("Coordinates", point.position, { .dragSpeed = 0.05f });
 				});
 			DrawField(anyItemActive, [&]() {
-				return MyGUI::ColorEdit("色", point.color);
+				return MyGUI::ColorEdit("Color", point.color);
 				});
 			DrawField(anyItemActive, [&]() {
-				return MyGUI::DragFloat("太さ", point.thickness,
+				return MyGUI::DragFloat("Thickness", point.thickness,
 					{ .dragSpeed = 0.05f, .minValue = 0.0f, .maxValue = 1000.0f });
 				});
 			DrawField(anyItemActive, [&]() {
 
 				ValueEditResult result{};
-				if (ImGui::Button("この点を削除")) {
+				if (ImGui::Button("Remove Point")) {
 
 					pointDraft_.erase(pointDraft_.begin() + i);
 					result.valueChanged = true;

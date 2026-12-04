@@ -31,7 +31,7 @@ namespace Engine {
 
 		// シェーダーコンパイル
 		CompiledShader CompileShader(const std::wstring& filePath,
-			const wchar_t* profile, const wchar_t* entry, ShaderStage stage);
+			const wchar_t* profile, const wchar_t* entry, ShaderStage stage, const wchar_t* libraryExports = nullptr);
 
 		//--------- accessor -----------------------------------------------------
 

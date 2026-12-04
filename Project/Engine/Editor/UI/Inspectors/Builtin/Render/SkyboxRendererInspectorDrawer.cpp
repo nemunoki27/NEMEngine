@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 //============================================================================
@@ -17,16 +18,18 @@ void Engine::SkyboxRendererInspectorDrawer::DrawFields(const EditorPanelContext&
 
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		AssetEditSetting setting;
+		setting.acceptAsset = [&](AssetID id) {
+			const auto* material = context.renderPipeline ? context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(id) : nullptr;
+			return material && material->domain == MaterialDomain::Skybox;
+		};
+		return MyGUI::AssetReferenceField("Material", draft.material, context.editorContext->assetDatabase,
+			{ AssetType::Material }, setting);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("IBL強度", draft.iblIntensity, { .dragSpeed = 0.01f, .minValue = 0.0f });
+		return MyGUI::DragFloat("IBL Intensity", draft.iblIntensity, { .dragSpeed = 0.01f, .minValue = 0.0f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawCheckboxField("物理環境光", draft.physicalEnvironmentEnabled);
-		});
-	DrawField(anyItemActive, [&]() {
-		return MyGUI::AssetReferenceField("cubemap", draft.cubemapTexture,
-			context.editorContext->assetDatabase, { AssetType::Texture });
+		return InspectorDrawerCommon::DrawCheckboxField("Physical Ambient Lighting", draft.physicalEnvironmentEnabled);
 		});
 }

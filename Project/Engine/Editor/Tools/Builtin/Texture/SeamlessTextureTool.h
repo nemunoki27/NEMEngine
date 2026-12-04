@@ -20,7 +20,7 @@ namespace Engine {
 	private:
 
 		ToolDescriptor descriptor_{
-			.id = "engine.seamless_texture", .name = "シームレステクスチャ変換", .category = "テクスチャ",
+			.id = "engine.seamless_texture", .name = "Seamless Texture Converter", .category = "Texture",
 			.owner = ToolOwner::Engine, .flags = ToolFlags::EditOnly,
 		};
 		AssetID source_{};

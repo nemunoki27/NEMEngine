@@ -12,6 +12,7 @@
 #include <Engine/Editor/Utility/EditorTextureHelper.h>
 #include <Engine/Core/Rendering/Textures/TextureUploadService.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Editor/UI/ImGui/EditorWindowPresentation.h>
 #include <Engine/Editor/UI/Common/EditorIconButton.h>
 
 // c++
@@ -20,7 +21,10 @@
 
 namespace {
 
-	enum class ToolAction { None, Translate, Rotate, Scale, Pick, Selection, Dimension, Pivot, Snap, Grid, Manual, Camera, CameraSettings, Prefab };
+	enum class ToolAction {
+		None, Translate, Rotate, Scale, Pick, Dimension, Pivot, Snap, Grid,
+		Manual, Camera, CameraSettings, Prefab, SelectionOutline, Orientation,
+	};
 	struct ToolButton {
 
 		ToolAction action;
@@ -31,13 +35,10 @@ namespace {
 	};
 
 	// 三軸のアイコンで軸表示を切り替える
-	void DrawOrientationToggle(Engine::EditorState& state, const ImVec2& size) {
+	bool DrawOrientationToggle(const Engine::EditorState& state, const ImVec2& size) {
 
-		if (Engine::EditorIconButton::Draw("SceneOrientationToggle", "", "軸表示", state.drawSceneViewOrientation, size)) {
-			state.drawSceneViewOrientation = !state.drawSceneViewOrientation;
-			state.sceneOrientationHovered = state.sceneOrientationActive = false;
-			state.sceneOrientationMin = state.sceneOrientationMax = {};
-		}
+		const bool toggled = Engine::EditorIconButton::Draw(
+			"SceneOrientationToggle", "", "Show Axes", state.drawSceneViewOrientation, size);
 		const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
 		const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f + size.y * 0.1f);
 		const float scale = size.y / 24.0f;
@@ -48,6 +49,7 @@ namespace {
 			ImGui::GetWindowDrawList()->AddLine(center, ends[index], color, 2 * scale);
 			ImGui::GetWindowDrawList()->AddCircleFilled(ends[index], 2 * scale, color);
 		}
+		return toggled;
 	}
 }
 
@@ -61,32 +63,33 @@ void Engine::ViewportToolbar::Draw(const EditorPanelContext& context) {
 
 	if (!context.editorState) return;
 	auto& state = *context.editorState;
-	std::array<ToolButton, 14> buttons{};
+	std::array<ToolButton, 15> buttons{};
 	size_t count = 0;
 	auto add = [&](ToolAction action, const std::string& icon, const char* tip, bool selected, int group) {
 		buttons[count++] = {action, &icon, tip, selected, group};
 	};
 	if (context.editorContext && context.editorContext->isPrefabEditing)
-		add(ToolAction::Prefab, icons_.prefabExitKey, "In-Context編集の切り替え", context.editorContext->isPrefabInContext, -1);
-	add(ToolAction::None, icons_.noneKey, "マニピュレーター表示なし H", state.sceneViewManipulatorMode == SceneViewManipulatorMode::None, 0);
-	add(ToolAction::Translate, icons_.translateKey, "座標編集 T", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Translate, 0);
-	add(ToolAction::Rotate, icons_.rotateKey, "回転編集 R", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Rotate, 0);
-	add(ToolAction::Scale, icons_.scaleKey, "拡縮編集 S", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Scale, 0);
-	add(ToolAction::Pick, icons_.enablePickKey, "シーンオブジェクト選択の有効・無効\n左ドラッグで範囲選択、Shiftで追加、Ctrlで反転\nSpace＋左ドラッグで他のパネルへオブジェクトを渡す", state.enableScenePick, 1);
-	add(ToolAction::Selection, state.selectKind == EditorSelectionKind::Entity ? icons_.entitySelectKey : icons_.subMeshSelectKey,
-		"オブジェクト・サブメッシュ選択 E", state.selectKind == EditorSelectionKind::MeshSubMesh, 1);
+		add(ToolAction::Prefab, icons_.prefabExitKey, "Toggle In-Context Editing", context.editorContext->isPrefabInContext, -1);
 	add(ToolAction::Dimension, state.sceneViewPickDimension == SceneViewPickDimension::Type2D ? icons_.selection2DKey :
 		state.sceneViewPickDimension == SceneViewPickDimension::Type3D ? icons_.selection3DKey : icons_.selection2DAnd3DKey,
-		"選択対象の次元 3D・2D・両方", state.sceneViewPickDimension != SceneViewPickDimension::Type3D, 1);
+		"Selectable Objects: 3D, 2D, or Both", state.sceneViewPickDimension != SceneViewPickDimension::Type3D, 0);
+	add(ToolAction::None, icons_.noneKey, "Hide Manipulator (H)", state.sceneViewManipulatorMode == SceneViewManipulatorMode::None, 0);
+	add(ToolAction::Translate, icons_.translateKey, "Move (T)", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Translate, 0);
+	add(ToolAction::Rotate, icons_.rotateKey, "Rotate (R)", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Rotate, 0);
+	add(ToolAction::Scale, icons_.scaleKey, "Scale (S)", state.sceneViewManipulatorMode == SceneViewManipulatorMode::Scale, 0);
 	add(ToolAction::Pivot, state.gizmoPivotAtCenter ? icons_.gizmoCenterPivotKey : icons_.eachEntityOriginKey,
-		"ピボット 選択中心・各オブジェクト原点", state.gizmoPivotAtCenter, 2);
-	add(ToolAction::Snap, icons_.snapEditEntityKey, "スナップ G / 右クリックで設定", state.enableSnapEditEntity, 2);
-	add(ToolAction::Grid, icons_.drawGridKey, "SceneViewグリッド表示", state.drawSceneViewDefaultGrid, 2);
-	add(ToolAction::Manual, icons_.debugCameraKey, "マニュアルカメラ操作", state.sceneViewCamera.mode == SceneViewCameraMode::DebugManual, 3);
-	add(ToolAction::Camera, icons_.entityCameraKey, "オブジェクトカメラによる制御",
+		"Pivot: Selection Center or Individual Origins", state.gizmoPivotAtCenter, 2);
+	add(ToolAction::Snap, icons_.snapEditEntityKey, "Snap (G). Right-click for settings.", state.enableSnapEditEntity, 2);
+	add(ToolAction::Manual, icons_.debugCameraKey, "Manual Camera Controls", state.sceneViewCamera.mode == SceneViewCameraMode::DebugManual, 3);
+	add(ToolAction::Camera, icons_.entityCameraKey, "Control with Object Camera",
 		state.sceneViewCamera.mode == SceneViewCameraMode::SelectedEntityCamera, 3);
 
-	add(ToolAction::CameraSettings, icons_.cameraSettingsKey, "シーンカメラ設定", false, 3);
+	add(ToolAction::CameraSettings, icons_.cameraSettingsKey, "Scene Camera Settings", false, 3);
+	const size_t leftCount = count;
+	add(ToolAction::Pick, icons_.enablePickKey, "Toggle Scene Object Selection", state.enableScenePick, 4);
+	buttons[count++] = {ToolAction::SelectionOutline, nullptr, "Show Selection Outline", state.drawSceneViewSelectionOutline, 4};
+	buttons[count++] = {ToolAction::Orientation, nullptr, "Show Axes", state.drawSceneViewOrientation, 4};
+	add(ToolAction::Grid, icons_.drawGridKey, "Show Scene View Grid", state.drawSceneViewDefaultGrid, 4);
 
 	bool cameraPopup = false, snapPopup = false;
 	auto apply = [&](ToolAction action) {
@@ -96,9 +99,6 @@ void Engine::ViewportToolbar::Draw(const EditorPanelContext& context) {
 		case ToolAction::Rotate: state.sceneViewManipulatorMode = SceneViewManipulatorMode::Rotate; break;
 		case ToolAction::Scale: state.sceneViewManipulatorMode = SceneViewManipulatorMode::Scale; break;
 		case ToolAction::Pick: state.enableScenePick = !state.enableScenePick; break;
-		case ToolAction::Selection:
-			state.selectKind = state.selectKind == EditorSelectionKind::Entity ? EditorSelectionKind::MeshSubMesh : EditorSelectionKind::Entity;
-			break;
 		case ToolAction::Dimension:
 			state.sceneViewPickDimension = state.sceneViewPickDimension == SceneViewPickDimension::Type3D ? SceneViewPickDimension::Type2D :
 				state.sceneViewPickDimension == SceneViewPickDimension::Type2D ? SceneViewPickDimension::Both : SceneViewPickDimension::Type3D;
@@ -116,6 +116,12 @@ void Engine::ViewportToolbar::Draw(const EditorPanelContext& context) {
 			break;
 		case ToolAction::CameraSettings: EditorToolUI::OpenSceneCameraSettings(context); break;
 		case ToolAction::Prefab: if (context.host) context.host->RequestTogglePrefabInContext(); break;
+		case ToolAction::SelectionOutline: state.drawSceneViewSelectionOutline = !state.drawSceneViewSelectionOutline; break;
+		case ToolAction::Orientation:
+			state.drawSceneViewOrientation = !state.drawSceneViewOrientation;
+			state.sceneOrientationHovered = state.sceneOrientationActive = false;
+			state.sceneOrientationMin = state.sceneOrientationMax = {};
+			break;
 		}
 	};
 	const float scale = ImGui::GetFontSize() / 20.0f;
@@ -127,33 +133,55 @@ void Engine::ViewportToolbar::Draw(const EditorPanelContext& context) {
 	ImGui::PopStyleVar();
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
-	const float right = origin.x + ImGui::GetContentRegionAvail().x;
-	const float toolsRight = right - size.x;
-	size_t index = 0;
-	for (; index < count; ++index) {
-		const auto& item = buttons[index];
-		if (ImGui::GetCursorScreenPos().x + size.x * (index + 1 < count ? 2 : 1) > toolsRight) break;
+	const float available = ImGui::GetContentRegionAvail().x;
+	const float right = origin.x + available;
+	const size_t slots = static_cast<size_t>((std::max)(0.0f, available) / size.x);
+	const size_t visibleRight = (std::min)(count - leftCount, slots > 0 ? slots - 1 : 0);
+	const size_t visibleLeft = count <= slots ? leftCount :
+		(std::min)(leftCount, slots > visibleRight ? slots - visibleRight - 1 : 0);
+	auto drawButton = [&](const ToolButton& item) {
 		ImGui::PushID(static_cast<int>(item.action));
 		ImGui::BeginDisabled(item.action == ToolAction::CameraSettings && context.IsPlaying());
-		if (EditorIconButton::DrawImage("Tool", GetTextureID(*item.icon), item.tooltip, item.selected, size)) apply(item.action);
+		bool clicked = false;
+		if (item.action == ToolAction::Orientation) {
+			clicked = DrawOrientationToggle(state, size);
+		} else if (item.action == ToolAction::SelectionOutline) {
+			const char* glyph = EditorWindowPresentation::HasIconFont() ? "\xef\x89\x87" : "O";
+			clicked = EditorIconButton::Draw("Tool", glyph, item.tooltip, item.selected, size);
+		} else {
+			clicked = EditorIconButton::DrawImage("Tool", GetTextureID(*item.icon), item.tooltip, item.selected, size);
+		}
+		if (clicked) apply(item.action);
 		if (item.action == ToolAction::Snap && ImGui::IsItemClicked(ImGuiMouseButton_Right)) snapPopup = true;
 		ImGui::EndDisabled();
 		ImGui::PopID();
+	};
+	for (size_t index = 0; index < visibleLeft; ++index) {
+		drawButton(buttons[index]);
 		ImGui::SameLine();
 	}
-	if (index < count && ImGui::GetCursorScreenPos().x + size.x <= toolsRight &&
-		EditorIconButton::Draw("ToolOverflowButton", "...", "その他の操作", false, size)) ImGui::OpenPopup("ToolOverflow");
-	ImGui::SetCursorScreenPos(ImVec2((std::max)(origin.x, toolsRight), origin.y));
-	DrawOrientationToggle(state, ImVec2((std::min)(size.x, right - origin.x), size.y));
+	if (visibleLeft + visibleRight < count &&
+		EditorIconButton::Draw("ToolOverflowButton", "...", "More Controls", false,
+			ImVec2((std::min)(size.x, (std::max)(available, 1.0f)), size.y))) ImGui::OpenPopup("ToolOverflow");
+	if (visibleRight != 0) {
+		ImGui::SetCursorScreenPos(ImVec2(right - size.x * static_cast<float>(visibleRight), origin.y));
+		for (size_t index = 0; index < visibleRight; ++index) {
+			if (index != 0) ImGui::SameLine();
+			drawButton(buttons[leftCount + index]);
+		}
+	}
 	ImGui::PopStyleVar();
 	if (ImGui::BeginPopup("ToolOverflow")) {
-		for (size_t hidden = index; hidden < count; ++hidden) {
+		int previousGroup = -1;
+		for (size_t hidden = visibleLeft; hidden < count; ++hidden) {
+			if (leftCount <= hidden && hidden < leftCount + visibleRight) continue;
 			const auto& item = buttons[hidden];
-			if (hidden > index && item.group != buttons[hidden - 1].group) ImGui::Separator();
+			if (previousGroup != -1 && item.group != previousGroup) ImGui::Separator();
+			previousGroup = item.group;
 			if (ImGui::MenuItem(item.tooltip, nullptr, item.selected, item.action != ToolAction::CameraSettings || !context.IsPlaying())) apply(item.action);
 		}
 		ImGui::Separator();
-		if (ImGui::MenuItem("スナップ設定")) snapPopup = true;
+		if (ImGui::MenuItem("Snap Settings")) snapPopup = true;
 		ImGui::EndPopup();
 	}
 	if (cameraPopup) ImGui::OpenPopup("##SceneEntityCameraPopup");
@@ -226,20 +254,20 @@ void Engine::ViewportToolbar::DrawSnapSettingsPopup(const EditorPanelContext& co
 		ImGui::PopID();
 	};
 
-	ImGui::TextDisabled("スナップ単位 右のチェックで最寄りグリッドへ強制");
+	ImGui::TextDisabled("Snap Increments. Enable the checkbox to force snapping to the nearest grid point.");
 
 	ImGui::SeparatorText("2D");
-	drawSnapRow("t2d", "移動", settings.translate2D, 0.01f);
-	drawSnapRow("r2d", "回転", settings.rotate2D, 0.1f);
-	drawSnapRow("s2d", "拡縮", settings.scale2D, 0.01f);
+	drawSnapRow("t2d", "Move", settings.translate2D, 0.01f);
+	drawSnapRow("r2d", "Rotation", settings.rotate2D, 0.1f);
+	drawSnapRow("s2d", "Scale", settings.scale2D, 0.01f);
 
 	ImGui::SeparatorText("3D");
-	drawSnapRow("t3d", "移動", settings.translate3D, 0.01f);
-	drawSnapRow("r3d", "回転", settings.rotate3D, 0.1f);
-	drawSnapRow("s3d", "拡縮", settings.scale3D, 0.01f);
+	drawSnapRow("t3d", "Move", settings.translate3D, 0.01f);
+	drawSnapRow("r3d", "Rotation", settings.rotate3D, 0.1f);
+	drawSnapRow("s3d", "Scale", settings.scale3D, 0.01f);
 
 	ImGui::Separator();
-	ImGui::Checkbox("スナップグリッドを表示", &settings.drawSnapGrid);
+	ImGui::Checkbox("Show Snap Grid", &settings.drawSnapGrid);
 
 	ImGui::EndPopup();
 }

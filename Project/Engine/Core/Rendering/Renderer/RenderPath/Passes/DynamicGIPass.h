@@ -63,6 +63,7 @@ namespace Engine {
 				uint32_t renderFlags = 0;
 			};
 			std::vector<Geometry> geometry;
+			std::vector<Emitter> emitters;
 			std::vector<uint64_t> liveProbeMasks;
 			GIProbeSurfaceMask surfaceMask;
 			std::vector<GIProbeSurfaceMask::Bounds> changedBounds;

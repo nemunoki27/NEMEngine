@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Animation/Motion/MotionAnimationEvaluation.h>
 #include <Engine/Core/World/Components/Transform/SplineComponent.h>
 #include <Engine/Editor/UI/Common/SceneEntityReferenceFields.h>
@@ -25,6 +26,7 @@ namespace {
 		if (!MyGUI::BeginPropertyRow(label)) return edit;
 		ImGui::PushID(label);
 		int selected = static_cast<int>(value);
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		edit.valueChanged = ImGui::Combo("##Value", &selected, names, static_cast<int>(N));
 		edit.editFinished = edit.valueChanged;
 		edit.anyItemActive = ImGui::IsItemActive();
@@ -86,38 +88,38 @@ void MotionAnimationInspectorDrawer::DrawFields(const EditorPanelContext& contex
 	DrawField(active, [&] {
 		return DrawPlaybackStartFields(context, world, entity, settings.timeSource, settings.playInEditMode, &settings.playOnStart);
 	});
-	const char* modes[]{"開始姿勢からの移動", "対象へ接近", "区間ごとの移動", "Splineの距離移動"};
-	DrawField(active, [&] { return Select("移動方式", settings.mode, modes); });
-	const char* planes[]{"3D", "地面 XZ・高さを維持", "2D XY"};
-	DrawField(active, [&] { return Select("移動平面", settings.plane, planes); });
-	if (settings.mode == MotionAnimationMode::Relative) DrawField(active, [&] { return MyGUI::DragVector3("開始姿勢からの距離", settings.offset); });
+	const char* modes[]{"Offset from Start", "Approach Target", "Move by Segment", "Move Along Spline"};
+	DrawField(active, [&] { return Select("Movement Mode", settings.mode, modes); });
+	const char* planes[]{"3D", "Ground Plane (Keep Y)", "2D XY"};
+	DrawField(active, [&] { return Select("Movement Plane", settings.plane, planes); });
+	if (settings.mode == MotionAnimationMode::Relative) DrawField(active, [&] { return MyGUI::DragVector3("Distance from Start", settings.offset); });
 	if (settings.mode == MotionAnimationMode::ApproachTarget ||
 		(settings.applyRotation && settings.rotation == MotionAnimationRotation::LookAtTarget)) {
-		DrawField(active, [&] { return SceneEntityReferenceFields::Draw("対象", world, entity, settings.target, {}, &targetRuntimeID_); });
-		check("対象の移動を追跡", settings.trackTarget);
+		DrawField(active, [&] { return SceneEntityReferenceFields::Draw("Target", world, entity, settings.target, {}, &targetRuntimeID_); });
+		check("Track Moving Target", settings.trackTarget);
 	}
-	if (settings.mode == MotionAnimationMode::ApproachTarget) number("停止距離", settings.stoppingDistance);
+	if (settings.mode == MotionAnimationMode::ApproachTarget) number("Stopping Distance", settings.stoppingDistance);
 	if (settings.mode == MotionAnimationMode::Spline) {
 		EntityEditSetting referenceSetting;
 		referenceSetting.acceptEntity = [](ECSWorld& source, Entity target) {
 			return source.TryGetComponentForBinding<SplineComponent>(target) != nullptr;
 		};
-		referenceSetting.rejectReason = "Splineコンポーネントが必要です";
+		referenceSetting.rejectReason = "Requires a Spline component.";
 		DrawField(active, [&] {
 			return SceneEntityReferenceFields::Draw("Spline", world, entity, settings.spline, referenceSetting, &splineRuntimeID_);
 		});
-		number("開始距離", settings.splineStart);
-		number("終了距離", settings.splineEnd);
+		number("Start Distance", settings.splineStart);
+		number("End Distance", settings.splineEnd);
 	}
 	if (settings.mode == MotionAnimationMode::Segments) {
 		for (size_t i = 0; i < settings.segments.size(); ++i) {
 			ImGui::PushID(static_cast<int>(i));
-			if (ImGui::TreeNode("Segment", "区間 %zu", i + 1)) {
+			if (ImGui::TreeNode("Segment", "Segment %zu", i + 1)) {
 				auto& segment = settings.segments[i];
-				DrawField(active, [&] { return MyGUI::DragVector3("開始姿勢からの終点", segment.offset); });
-				number("所要時間", segment.duration, 0.0001f);
-				DrawField(active, [&] { return MyGUI::EnumCombo("イージング", segment.easing); });
-				if (settings.segments.size() > 1 && ImGui::Button("区間を削除")) {
+				DrawField(active, [&] { return MyGUI::DragVector3("End Offset from Start", segment.offset); });
+				number("Duration", segment.duration, 0.0001f);
+				DrawField(active, [&] { return MyGUI::EnumCombo("Easing", segment.easing); });
+				if (settings.segments.size() > 1 && ImGui::Button("Remove Segment")) {
 					settings.segments.erase(settings.segments.begin() + i); PushEditResult({true, false, true}, active);
 					ImGui::TreePop();
 					ImGui::PopID();
@@ -127,29 +129,29 @@ void MotionAnimationInspectorDrawer::DrawFields(const EditorPanelContext& contex
 			}
 			ImGui::PopID();
 		}
-		if (settings.segments.size() < 1024 && ImGui::Button("区間を追加")) {
+		if (settings.segments.size() < 1024 && ImGui::Button("Add Segment")) {
 			settings.segments.push_back({settings.segments.back().offset + Vector3(0, 0, 1)}); PushEditResult({true, false, true}, active);
 		}
-	} else number("所要時間", settings.duration, 0.0001f);
-	DrawField(active, [&] { return MyGUI::EnumCombo("イージング", settings.easing); });
-	check("位置を適用", settings.applyPosition);
-	check("回転を適用", settings.applyRotation);
+	} else number("Duration", settings.duration, 0.0001f);
+	DrawField(active, [&] { return MyGUI::EnumCombo("Easing", settings.easing); });
+	check("Apply Position", settings.applyPosition);
+	check("Apply Rotation", settings.applyRotation);
 	if (settings.applyRotation) {
-		const char* rotations[]{"開始姿勢からの回転", "対象を向く", "進行方向を向く"};
-		DrawField(active, [&] { return Select("回転方式", settings.rotation, rotations); });
+		const char* rotations[]{"Rotation from Start", "Face Target", "Face Movement Direction"};
+		DrawField(active, [&] { return Select("Rotation Mode", settings.rotation, rotations); });
 		if (settings.rotation == MotionAnimationRotation::Relative) {
-			const char* editModes[]{"軸と角度", "オイラー角"};
+			const char* editModes[]{"Axis and Angle", "Euler Angles"};
 			DrawField(active, [&] {
 				auto mode = settings.rotationEdit;
-				const auto edit = Select("回転編集", mode, editModes);
+				const auto edit = Select("Rotation Editing", mode, editModes);
 				if (edit.valueChanged) SetMotionAnimationRotationEdit(settings, mode);
 				return edit;
 			});
 			if (settings.rotationEdit == SimpleAnimationRotationMode::Euler)
-				DrawField(active, [&] { return MyGUI::DragVector3("角度", settings.euler); });
+				DrawField(active, [&] { return MyGUI::DragVector3("Angle", settings.euler); });
 			else {
-				DrawField(active, [&] { return MyGUI::DragVector3("回転軸", settings.axis); });
-				number("角度", settings.angle, -1000000.0f);
+				DrawField(active, [&] { return MyGUI::DragVector3("Rotation Axis", settings.axis); });
+				number("Angle", settings.angle, -1000000.0f);
 			}
 		}
 	}
@@ -159,13 +161,13 @@ void MotionAnimationInspectorDrawer::DrawFields(const EditorPanelContext& contex
 	if (settings.repeat != SimpleAnimationRepeat::Once) {
 		int cycles = static_cast<int>((std::min)(settings.cycleCount, 1000000u));
 		DrawField(active, [&] {
-			auto edit = MyGUI::DragInt("回数・0は無制限", cycles);
+			auto edit = MyGUI::DragInt("Repeat Count (0 = Unlimited)", cycles);
 			if (edit.valueChanged) settings.cycleCount = static_cast<uint32_t>((std::max)(0, cycles));
 			return edit;
 		});
 	}
-	check("自動適用", settings.autoApply);
-	check("デバッグ描画", settings.drawDebug);
+	check("Auto Apply", settings.autoApply);
+	check("Debug Draw", settings.drawDebug);
 	ImGui::Separator();
 	auto* record = TryGetMotionAnimation(world, entity);
 	if (!record) return;
@@ -175,15 +177,15 @@ void MotionAnimationInspectorDrawer::DrawFields(const EditorPanelContext& contex
 	if (action != InspectorPlaybackAction::None) runtime.request = static_cast<int32_t>(action);
 	ImGui::BeginDisabled(previewDisabled);
 	float time = static_cast<float>(runtime.time);
-	if (MyGUI::DragFloat("再生時刻", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}).valueChanged) {
+	if (MyGUI::DragFloat("Playback Time", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}).valueChanged) {
 		runtime.seekTime = time;
 		runtime.request = 6;
 	}
 	ImGui::EndDisabled();
-	if (previewDisabled) MyGUI::Text("操作", "編集中も再生を有効にしてください");
-	SimpleAnimationFields::DrawCurrentValue("現在位置", runtime.position);
-	SimpleAnimationFields::DrawCurrentValue("現在回転", Quaternion::ToEulerDegrees(runtime.rotation));
+	if (previewDisabled) MyGUI::Text("Controls", "Enable Playback in Edit Mode.");
+	SimpleAnimationFields::DrawCurrentValue("Current Position", runtime.position);
+	SimpleAnimationFields::DrawCurrentValue("Current Rotation", Quaternion::ToEulerDegrees(runtime.rotation));
 	MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState),
 		GetInspectorPlaybackState(runtime.playing, runtime.paused, runtime.finished));
-	if (!runtime.diagnostic.empty()) MyGUI::Text("適用状態", runtime.diagnostic);
+	if (!runtime.diagnostic.empty()) MyGUI::Text("Applied State", FormatEditorDiagnostic(runtime.diagnostic));
 }

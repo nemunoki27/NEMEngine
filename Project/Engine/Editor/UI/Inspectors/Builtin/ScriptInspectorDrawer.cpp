@@ -81,6 +81,7 @@ void Engine::ScriptInspectorDrawer::DrawFields(const EditorPanelContext& context
 	const ManagedBuildDiagnostic* globalBuildError = FindGlobalBuildError(buildSnapshot.buildID);
 	for (size_t i = 0; i < draftScripts_.size(); ++i) {
 
+		if (i != 0) DrawInspectorComponentSpacing();
 		ImGui::PushID(static_cast<int32_t>(i));
 		ScriptEntry& entry = draftScripts_[i];
 
@@ -94,31 +95,31 @@ void Engine::ScriptInspectorDrawer::DrawFields(const EditorPanelContext& context
 		std::string headerText;
 		if (resolutionReason == ManagedScriptResolutionReason::BuildFailed) {
 			headerText = entry.lastKnownTypeName.empty()
-				? "スクリプト読込失敗"
-				: ("スクリプト読込失敗 (" + ScriptTypeShortName(entry.lastKnownTypeName) + ")");
+				? "Script Load Failed"
+				: ("Script Load Failed (" + ScriptTypeShortName(entry.lastKnownTypeName) + ")");
 		} else if (resolutionReason == ManagedScriptResolutionReason::TypeNotRegistered) {
 			headerText = entry.lastKnownTypeName.empty()
-				? "スクリプトなし"
-				: ("スクリプトなし (" + ScriptTypeShortName(entry.lastKnownTypeName) + ")");
+				? "No Script"
+				: ("No Script (" + ScriptTypeShortName(entry.lastKnownTypeName) + ")");
 		} else if (!entry.lastKnownTypeName.empty()) {
 			headerText = ScriptTypeShortName(entry.lastKnownTypeName);
 		} else if (resolutionReason == ManagedScriptResolutionReason::Unassigned) {
-			headerText = "スクリプト未設定";
+			headerText = "No Script Assigned";
 		} else {
 			headerText = "Script " + std::to_string(i);
 		}
 
 		const std::string headerID = headerText + "##ScriptEntry";
-		const bool headerOpen = MyGUI::CollapsingHeader(headerID.c_str());
+		const bool headerOpen = DrawInspectorComponentHeader(headerID.c_str(), "Script");
 		if (ImGui::BeginPopupContextItem()) {
 
 			// ビルドの成否にかかわらず定義元を開けるようにする
 			const auto* database = context.editorContext ? context.editorContext->assetDatabase : nullptr;
 			const auto source = EditorSourceNavigation::ResolveScriptFile(entry, database);
-			if (ImGui::MenuItem("スクリプトを開く", nullptr, false, !source.empty())) {
+			if (ImGui::MenuItem("Open Script", nullptr, false, !source.empty())) {
 				EditorSourceNavigation::OpenScript(entry, database);
 			}
-			if (ImGui::MenuItem("スクリプトを削除")) {
+			if (ImGui::MenuItem("Remove Script")) {
 				removeIndex = static_cast<int32_t>(i);
 			}
 			InspectorDrawerCommon::DrawComponentManualMenu("Script");
@@ -147,7 +148,7 @@ void Engine::ScriptInspectorDrawer::DrawFields(const EditorPanelContext& context
 				if (playing) {
 
 					// 実行中は実体の値を表示編集し保存しない
-					Engine::MyGUI::Text("実行中の値");
+					Engine::MyGUI::Text("Runtime Values");
 					const BehaviorHandle handle = FindLiveHandle(world, entity, entry.scriptSlotID);
 
 					nlohmann::json& state = runtimeValues_.GetState(handle);
@@ -167,22 +168,22 @@ void Engine::ScriptInspectorDrawer::DrawFields(const EditorPanelContext& context
 				resolutionReason == ManagedScriptResolutionReason::TypeNotRegistered ||
 				resolutionReason == ManagedScriptResolutionReason::Unassigned) {
 				// 未登録のときだけ欠落表示し値は保持する
-				Engine::MyGUI::Text("スクリプト型を読み込めません。保存済みの値は保持されます。");
-				MyGUI::Text("直前の型", entry.lastKnownTypeName.empty() ? "不明" : entry.lastKnownTypeName);
-				MyGUI::Text("スクリプト型ID", entry.scriptTypeID);
-				MyGUI::Text("ソースアセット", ToString(entry.scriptAsset));
-				MyGUI::Text("スロットID", ToString(entry.scriptSlotID));
-				MyGUI::Text("理由", ResolutionReasonLabel(resolutionReason));
+				Engine::MyGUI::Text("Could not load the script type. Saved values are preserved.");
+				MyGUI::Text("Previous Type", entry.lastKnownTypeName.empty() ? "Unknown" : entry.lastKnownTypeName);
+				MyGUI::Text("Script Type ID", entry.scriptTypeID);
+				MyGUI::Text("Source Asset", ToString(entry.scriptAsset));
+				MyGUI::Text("Slot ID", ToString(entry.scriptSlotID));
+				MyGUI::Text("Reason", ResolutionReasonLabel(resolutionReason));
 				if (resolutionReason == ManagedScriptResolutionReason::BuildFailed) {
 					const ManagedBuildDiagnostic* diagnostic = sourceBuildError ? sourceBuildError : globalBuildError;
 					if (diagnostic) {
-						MyGUI::Text("ビルドエラー", diagnostic->code + " (" + std::to_string(diagnostic->line) + ":" +
+						MyGUI::Text("Build Errors", diagnostic->code + " (" + std::to_string(diagnostic->line) + ":" +
 							std::to_string(diagnostic->column) + "): " + diagnostic->message);
 					} else {
-						MyGUI::Text("ビルドエラー", buildSnapshot.lastFailureSummary);
+						MyGUI::Text("Build Errors", buildSnapshot.lastFailureSummary);
 					}
 				}
-				if (ImGui::SmallButton("GUID をコピー")) {
+				if (ImGui::SmallButton("Copy GUID")) {
 					ImGui::SetClipboardText(entry.scriptTypeID.c_str());
 				}
 			}
@@ -203,7 +204,7 @@ void Engine::ScriptInspectorDrawer::DrawFields(const EditorPanelContext& context
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			if (ImGui::Button("スクリプトを削除")) {
+			if (ImGui::Button("Remove Script")) {
 				removeIndex = static_cast<int32_t>(i);
 			}
 		}

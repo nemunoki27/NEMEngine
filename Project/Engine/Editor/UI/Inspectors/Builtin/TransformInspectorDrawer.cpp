@@ -44,7 +44,7 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 	}
 
 	// 折り畳み中でも編集元を開けるようにする
-	const bool headerOpen = MyGUI::CollapsingHeader("Transform");
+	const bool headerOpen = DrawInspectorComponentHeader("Transform", "Transform");
 	if (ImGui::BeginPopupContextItem()) {
 		InspectorDrawerCommon::DrawComponentSourceMenu(GetEditorSourceFile());
 		InspectorDrawerCommon::DrawComponentManualMenu("Transform");
@@ -57,7 +57,7 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 	// アイテムを操作しているか
 	bool anyItemActive = false;
 
-	auto dimensionResult = MyGUI::EnumCombo("次元", draftTransform_.dimension);
+	auto dimensionResult = MyGUI::EnumCombo("Dimension", draftTransform_.dimension);
 	if (dimensionResult.valueChanged) {
 		previewRequested_ = true;
 	}
@@ -77,10 +77,10 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 	{
 		editSetting.dragSpeed = is3D ? 0.01f : 1.0f;
 
-		auto editResult = MyGUI::DragVector3("位置", draftTransform_.localPos, editSetting);
+		auto editResult = MyGUI::DragVector3("Position", draftTransform_.localPos, editSetting);
 		// リセット
 		ImGui::SameLine();
-		if (ImGui::Button("リセット##DragPosition", resetButtonSize)) {
+		if (ImGui::Button("Reset##DragPosition", resetButtonSize)) {
 			draftTransform_.localPos.Init();
 			editResult.valueChanged = true;
 			editResult.editFinished = true;
@@ -103,16 +103,16 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 		ValueEditResult editResult{};
 		if (is3D) {
 
-			editResult = MyGUI::DragVector3("回転", draftEulerDegrees_, editSetting);
+			editResult = MyGUI::DragVector3("Rotation", draftEulerDegrees_, editSetting);
 		} else {
 
 			editSetting.floatAxis = Axis::Z;
-			editResult = MyGUI::DragFloat("回転", draftEulerDegrees_.z, editSetting);
+			editResult = MyGUI::DragFloat("Rotation", draftEulerDegrees_.z, editSetting);
 			editSetting.floatAxis = std::nullopt;
 		}
 		// リセット
 		ImGui::SameLine();
-		if (ImGui::Button("リセット##DragRotation", resetButtonSize)) {
+		if (ImGui::Button("Reset##DragRotation", resetButtonSize)) {
 			draftEulerDegrees_.Init();
 			editResult.valueChanged = true;
 			editResult.editFinished = true;
@@ -136,17 +136,17 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 		ValueEditResult editResult{};
 		if (is3D) {
 
-			editResult = MyGUI::DragVector3("スケール", draftTransform_.localScale, editSetting);
+			editResult = MyGUI::DragVector3("Scale", draftTransform_.localScale, editSetting);
 		} else {
 
 			Vector2 scale2D{ draftTransform_.localScale.x, draftTransform_.localScale.y };
-			editResult = MyGUI::DragVector2("スケール", scale2D, editSetting);
+			editResult = MyGUI::DragVector2("Scale", scale2D, editSetting);
 			draftTransform_.localScale.x = scale2D.x;
 			draftTransform_.localScale.y = scale2D.y;
 		}
 		// リセット
 		ImGui::SameLine();
-		if (ImGui::Button("リセット##DragScale", resetButtonSize)) {
+		if (ImGui::Button("Reset##DragScale", resetButtonSize)) {
 			draftTransform_.localScale = Vector3::AnyInit(1.0f);
 			editResult.valueChanged = true;
 			editResult.editFinished = true;
@@ -168,8 +168,8 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 		// 親エンティティやスキンメッシュのジョイントへ追従する際、回転とスケールを任意で無視できる
 		// 座標は常に追従するので位置の無視フラグは設けない
 		bool changed = false;
-		changed |= MyGUI::Checkbox("親の回転を無視", draftTransform_.ignoreParentRotation);
-		changed |= MyGUI::Checkbox("親のスケールを無視", draftTransform_.ignoreParentScale);
+		changed |= MyGUI::Checkbox("Ignore Parent Rotation", draftTransform_.ignoreParentRotation);
+		changed |= MyGUI::Checkbox("Ignore Parent Scale", draftTransform_.ignoreParentScale);
 		if (changed) {
 
 			draftTransform_.isDirty = true;
@@ -190,7 +190,7 @@ void Engine::TransformInspectorDrawer::Draw(const EditorPanelContext& context, E
 	ResolvedWorldTransform resolved;
 	const Matrix4x4& worldMatrix = currentTransform.isDirty &&
 		TransformWorldUtility::ResolveWorldTransform(world, entity, resolved) ? resolved.matrix : currentTransform.worldMatrix;
-	MyGUI::TextMatrix4x4("ワールド行列", worldMatrix);
+	MyGUI::TextMatrix4x4("World Matrix", worldMatrix);
 
 	// アイテムを操作している場合は編集状態にする
 	isEditing_ = anyItemActive;

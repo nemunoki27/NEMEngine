@@ -297,25 +297,27 @@ void Engine::EditorState::SelectInspectionTarget(const EditorInspectionTarget& t
 	selectionKind = target.IsSet() ? EditorSelectionKind::Tool : EditorSelectionKind::None;
 }
 
-void Engine::EditorState::SelectFromScenePick(const Entity& entity, uint32_t subMeshIndex, UUID stableID) {
+void Engine::EditorState::SelectFromScenePick(ECSWorld& world, const Entity& entity, uint32_t subMeshIndex, UUID stableID) {
 
 	if (!entity.IsValid()) {
 		ClearSelection();
 		return;
 	}
 
-	// シーンピックからの選択は現在の選択モードに従う
-	switch (selectKind) {
-	case EditorSelectionKind::MeshSubMesh:
-
-		SelectMeshSubMesh(entity, subMeshIndex, stableID);
-		break;
-
-	case EditorSelectionKind::Entity:
-
-		SelectEntity(entity);
-		break;
+	if (const auto* renderer = world.TryGetComponent<MeshRendererComponent>(entity); renderer && renderer->enableSubMeshViewSelection) {
+		const auto slots = GetMeshSubMeshes(static_cast<const ECSWorld&>(world), entity);
+		if (stableID) {
+			const int32_t index = MeshSubMeshAuthoring::FindSubMeshIndexByStableID(slots, stableID);
+			if (0 <= index) {
+				SelectMeshSubMesh(entity, static_cast<uint32_t>(index), stableID);
+				return;
+			}
+		} else if (subMeshIndex < slots.size()) {
+			SelectMeshSubMesh(entity, subMeshIndex, slots[subMeshIndex].stableID);
+			return;
+		}
 	}
+	SelectEntity(entity);
 }
 
 void Engine::EditorState::CommitScenePick(ECSWorld& world) {
@@ -332,7 +334,7 @@ void Engine::EditorState::CommitScenePick(ECSWorld& world) {
 			CanMultiSelect(world, scenePickDragEntity)) {
 			ToggleEntityInSelection(scenePickDragEntity);
 		} else {
-			SelectFromScenePick(scenePickDragEntity, scenePickCandidateSubMesh, scenePickCandidateSubMeshID);
+			SelectFromScenePick(world, scenePickDragEntity, scenePickCandidateSubMesh, scenePickCandidateSubMeshID);
 		}
 	} else if (!scenePickClickAdditive) {
 		ClearSelection();

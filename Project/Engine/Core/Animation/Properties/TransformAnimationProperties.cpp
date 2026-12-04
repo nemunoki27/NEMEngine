@@ -30,6 +30,7 @@ namespace {
 		}
 		if (Engine::TransformComponent* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
 
+			if (transform->localPos == typed) return true;
 			transform->localPos = typed;
 			// 親子階層を持つ場合、子のworldMatrixも再計算対象にする必要がある
 			Engine::MarkTransformSubtreeDirty(world, entity);
@@ -59,6 +60,7 @@ namespace {
 		if (Engine::TransformComponent* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
 
 			// 2D編集ではZを保持したままXYだけをAnimationClipから上書きする
+			if (transform->localPos.x == typed.x && transform->localPos.y == typed.y) return true;
 			transform->localPos.x = typed.x;
 			transform->localPos.y = typed.y;
 			Engine::MarkTransformSubtreeDirty(world, entity);
@@ -87,7 +89,9 @@ namespace {
 		}
 		if (Engine::TransformComponent* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
 
-			transform->localRotation = Engine::Quaternion::Normalize(typed);
+			const Engine::Quaternion rotation = Engine::Quaternion::Normalize(typed);
+			if (transform->localRotation == rotation) return true;
+			transform->localRotation = rotation;
 			// Quaternionは4ch保存だが、適用時は正規化して行列生成の誤差を抑える
 			Engine::MarkTransformSubtreeDirty(world, entity);
 			return true;
@@ -119,7 +123,9 @@ namespace {
 			// 2D編集用に、既存のX/Y回転は残してZ回転だけ差し替える
 			Engine::Vector3 euler = Engine::Quaternion::ToEulerDegrees(transform->localRotation);
 			euler.z = typed;
-			transform->localRotation = Engine::Quaternion::FromEulerDegrees(euler);
+			const Engine::Quaternion rotation = Engine::Quaternion::FromEulerDegrees(euler);
+			if (transform->localRotation == rotation) return true;
+			transform->localRotation = rotation;
 			Engine::MarkTransformSubtreeDirty(world, entity);
 			return true;
 		}
@@ -146,6 +152,7 @@ namespace {
 		}
 		if (Engine::TransformComponent* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
 
+			if (transform->localScale == typed) return true;
 			transform->localScale = typed;
 			Engine::MarkTransformSubtreeDirty(world, entity);
 			return true;
@@ -174,6 +181,7 @@ namespace {
 		if (Engine::TransformComponent* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
 
 			// 2D編集ではZ Scaleを保持して、Sprite系の見た目に必要なXYだけ動かす
+			if (transform->localScale.x == typed.x && transform->localScale.y == typed.y) return true;
 			transform->localScale.x = typed.x;
 			transform->localScale.y = typed.y;
 			Engine::MarkTransformSubtreeDirty(world, entity);

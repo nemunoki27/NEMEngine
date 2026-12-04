@@ -71,6 +71,7 @@ void Engine::ProjectPanel::DrawBreadcrumb([[maybe_unused]] const EditorPanelCont
 		ImGui::PushID(trail[i]->virtualPath.c_str());
 		if (ImGui::Button(name(i))) navigate(trail[i]->virtualPath);
 		DrawProjectItemMoveDropTarget(database, trail[i]->virtualPath);
+		DrawPrefabCreateDropTarget(trail[i]->virtualPath);
 		ImGui::PopID();
 		separator();
 	};
@@ -84,6 +85,7 @@ void Engine::ProjectPanel::DrawBreadcrumb([[maybe_unused]] const EditorPanelCont
 				ImGui::PushID(trail[i]->virtualPath.c_str());
 				if (ImGui::Selectable(name(i))) navigate(trail[i]->virtualPath);
 				DrawProjectItemMoveDropTarget(database, trail[i]->virtualPath);
+				DrawPrefabCreateDropTarget(trail[i]->virtualPath);
 				ImGui::PopID();
 			}
 			ImGui::EndPopup();
@@ -101,4 +103,5 @@ void Engine::ProjectPanel::DrawBreadcrumb([[maybe_unused]] const EditorPanelCont
 		{ start.x + width, start.y + ImGui::GetFrameHeight() }, start.x + width, name(last), nullptr, nullptr);
 	if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", trail[last]->virtualPath.c_str());
 	DrawProjectItemMoveDropTarget(database, trail[last]->virtualPath);
+	DrawPrefabCreateDropTarget(trail[last]->virtualPath);
 }

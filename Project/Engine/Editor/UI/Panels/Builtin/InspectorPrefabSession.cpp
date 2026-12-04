@@ -41,13 +41,13 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	}
 	// Play中は実行状態をプレファブ差分として計算しない
 	if (context.IsPlaying()) {
-		ImGui::TextDisabled("Prefab上書きはPlay停止後に操作できます");
+		ImGui::TextDisabled("Stop playback to edit prefab overrides.");
 		ImGui::Spacing();
 		return;
 	}
 
 	// 差分一覧を開くまで所属同期と差分計算を行わない
-	if (ImGui::Button("Prefab 上書きパラメータ###PrefabOverrideButton", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+	if (ImGui::Button("Prefab Overrides###PrefabOverrideButton", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 		overrideChoices_.clear();
 		prefabBaseCache_.Clear();
 		ImGui::OpenPopup("PrefabOverridesPopup");
@@ -63,7 +63,7 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	// 一覧表示に必要なインスタンス差分を取得
 	const auto baseSnapshot = prefabBaseCache_.Load(*database, link.prefabAsset);
 	if (!baseSnapshot) {
-		ImGui::TextWrapped("%s", "Prefabの基準データを読み込めません");
+		ImGui::TextWrapped("%s", "Could not load the original prefab.");
 		ImGui::EndPopup();
 		return;
 	}
@@ -71,7 +71,7 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	PrefabOverrideUtility::SynchronizeNestedPrefabOwnership(world);
 	PrefabInstanceData data = PrefabOverrideUtility::CaptureInstance(world, *database, link.prefabInstanceID, base);
 	if (!data.instanceID) {
-		ImGui::TextWrapped("%s", "Prefabの差分を取得できません。参照先のAssetを確認してください");
+		ImGui::TextWrapped("%s", "Could not read prefab overrides. Check the referenced asset.");
 		ImGui::EndPopup();
 		return;
 	}
@@ -113,9 +113,9 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 						 addedEntityRoots.size() + data.removedEntities.size());
 
 	// 件数は差分を計算した一覧内だけに表示
-	ImGui::TextDisabled("上書きパラメータ: %d", overrideCount);
+	ImGui::TextDisabled("Overrides: %d", overrideCount);
 
-	const bool applyClicked = ImGui::Button("設定を適用");
+	const bool applyClicked = ImGui::Button("Apply Settings");
 	ImGui::Separator();
 
 	// 各差分の選択ボタンを描画する、アクティブな選択を青で強調しデフォルトはそのまま
@@ -139,15 +139,15 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 				ImGui::PopStyleColor();
 			}
 		};
-		button("プレファブへ反映", 1, allowApply);
+		button("Apply to Prefab", 1, allowApply);
 		ImGui::SameLine();
-		button("元に戻す", 2, true);
+		button("Revert", 2, true);
 		ImGui::SameLine();
-		button("このインスタンスのみ維持", 0, true);
+		button("Keep on This Instance", 0, true);
 	};
 
 	if (overrideCount == 0) {
-		ImGui::TextDisabled("差分はありません");
+		ImGui::TextDisabled("No overrides");
 	}
 
 	// プロパティ差分
@@ -169,7 +169,7 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	for (const auto& added : data.addedComponents) {
 
 		const std::string key = "AC|" + ToString(added.target) + "|" + added.type;
-		ImGui::Text("+ %s  追加コンポーネント", added.type.c_str());
+		ImGui::Text("+ %s  Added Component", added.type.c_str());
 		drawChoice(key, true);
 		ImGui::Separator();
 	}
@@ -177,7 +177,7 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	for (const auto& removed : data.removedComponents) {
 
 		const std::string key = "RC|" + ToString(removed.target) + "|" + removed.type;
-		ImGui::Text("- %s  削除コンポーネント", removed.type.c_str());
+		ImGui::Text("- %s  Removed Component", removed.type.c_str());
 		drawChoice(key, true);
 		ImGui::Separator();
 	}
@@ -189,16 +189,16 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 		const std::string name =
 			world.HasComponent<NameComponent>(addedRoot) ? world.GetComponent<NameComponent>(addedRoot).name : "GameObject";
 		const bool canApply = PrefabOverrideUtility::CanPromoteAddedEntitySubtree(world, addedRoot, link.prefabInstanceID);
-		ImGui::Text("+ %s  追加Entity", name.c_str());
+		ImGui::Text("+ %s  Added Object", name.c_str());
 		drawChoice(key, canApply);
 		if (!canApply) {
-			ImGui::TextDisabled("Nested Prefabを含むサブツリーは反映できません");
+			ImGui::TextDisabled("Overrides containing a nested prefab cannot be applied.");
 		}
 		ImGui::Separator();
 	}
 	// 旧Sceneの削除差分は復元用に読み込みを維持する
 	for (size_t i = 0; i < data.removedEntities.size(); ++i) {
-		ImGui::TextDisabled("- 取り除かれた子オブジェクト");
+		ImGui::TextDisabled("- Removed Child Object");
 	}
 
 	// 適用ボタンで各差分の選択を反映する

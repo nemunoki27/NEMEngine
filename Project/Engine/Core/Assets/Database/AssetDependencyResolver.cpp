@@ -80,7 +80,8 @@ std::vector<Engine::AssetID> AssetDependencyResolver::ExtractDependencies(const 
 	}
 	// 編集時の派生参照は元グラフから再生成され、通常アセットには登録されない
 	if (!RuntimePaths::IsProductBuild() && meta.type == AssetType::Material) {
-		const AssetID graphID = ParseAssetReference(data, "shaderGraph", nullptr, AssetType::ShaderGraph);
+		AssetID graphID = ParseAssetReference(data, "shader", nullptr, AssetType::Unknown);
+		if (!graphID) graphID = ParseAssetReference(data, "shaderGraph", nullptr, AssetType::ShaderGraph);
 		const AssetMeta* graphMeta = database.Find(graphID);
 		if (graphMeta && graphMeta->type == AssetType::ShaderGraph) {
 			const auto graphData = LoadJsonFileNoThrow(database.ResolveFullPath(graphID));

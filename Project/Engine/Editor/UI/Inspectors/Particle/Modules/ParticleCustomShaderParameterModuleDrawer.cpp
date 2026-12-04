@@ -34,7 +34,7 @@ namespace {
 
 		std::array<Engine::CurveChannelRef, 4> refs{};
 		if (parameter.componentCount <= 1) {
-			refs[0] = { &parameter.curveW.channel, "値" };
+			refs[0] = { &parameter.curveW.channel, "Value" };
 			return refs;
 		}
 
@@ -61,7 +61,7 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::Draw(IParticleModule& mo
 	auto parameters = concrete->GetParameters();
 
 	if (reflectedParameters_.empty()) {
-		Engine::MyGUI::Text("アニメーション可能なカスタムパラメータがありません");
+		Engine::MyGUI::Text("No animatable custom parameters.");
 		return false;
 	}
 
@@ -74,7 +74,7 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::Draw(IParticleModule& mo
 			ImGui::Indent();
 			// 未指定と明示的な0を区別する
 			bool enabled = parameters.contains(variable.name);
-			if (MyGUI::Checkbox("値を上書き", enabled)) {
+			if (MyGUI::Checkbox("Override Value", enabled)) {
 				if (enabled) {
 					parameters.emplace(variable.name, ParticleMaterialAnimatedParameter{});
 				} else {
@@ -112,7 +112,7 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::DrawParameter(
 	const ShaderConstantBufferVariable& variable,
 	ParticleMaterialAnimatedParameter& parameter, ParameterUIState& uiState) {
 
-	bool changed = MyGUI::EnumCombo("更新方法", parameter.mode).valueChanged;
+	bool changed = MyGUI::EnumCombo("Update Mode", parameter.mode).valueChanged;
 	auto drawValue = [&](const char* label, Vector4& value) {
 
 		const uint32_t count = parameter.componentCount;
@@ -160,14 +160,14 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::DrawParameter(
 		};
 
 	if (parameter.mode == ParticleMaterialParameterMode::Constant) {
-		changed |= drawValue("定数", parameter.constant);
+		changed |= drawValue("Constant", parameter.constant);
 		return changed;
 	}
 
-	changed |= drawValue("開始", parameter.start);
-	changed |= drawValue("終了", parameter.end);
+	changed |= drawValue("Start", parameter.start);
+	changed |= drawValue("End", parameter.end);
 	changed |= ParticleGUI::DrawInterpolationEasing(parameter.easingType);
-	changed |= MyGUI::Checkbox("カーブを使用", parameter.useCurve);
+	changed |= MyGUI::Checkbox("Use Curve", parameter.useCurve);
 	if (parameter.useCurve) {
 
 		CurveEditSetting setting{};
@@ -175,15 +175,15 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::DrawParameter(
 		setting.fixedTimeRange = true;
 		const bool isColor = IsColorParameter(variable) && parameter.componentCount >= 3;
 		auto channelRefs = BuildCurveChannelRefs(parameter, isColor);
-		changed |= MyGUI::CurveEditor("カーブ", std::span(channelRefs.data(), parameter.componentCount),
+		changed |= MyGUI::CurveEditor("Curve", std::span(channelRefs.data(), parameter.componentCount),
 			uiState.curveState, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			if (parameter.componentCount <= 1) {
 
-				static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+				static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 				changed |= DrawCurveGenerator(uiState.curveWGeneratorState_,
 					GetCurveChannels(parameter.curveW), targets);
 			} else {
@@ -211,7 +211,7 @@ bool Engine::ParticleCustomShaderParameterModuleDrawer::DrawParameter(
 
 					ImGui::PushID("WCurveGenerator");
 					ImGui::SeparatorText(isColor ? "A" : "W");
-					static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+					static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 					changed |= DrawCurveGenerator(uiState.curveWGeneratorState_,
 						GetCurveChannels(parameter.curveW), targets);
 					ImGui::PopID();

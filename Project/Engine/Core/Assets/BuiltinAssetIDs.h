@@ -132,6 +132,12 @@ namespace Engine::BuiltinAssets {
 		inline constexpr AssetID ReflectionCompositeInPlace{ 0x4e454d4153534554ull, 0x9ef313c263b8d691ull };
 	}
 
+	namespace MaterialShaders {
+
+		inline constexpr AssetID Lit{0x815c1a09f24aec97ull, 0x058b885681c4c166ull};
+		inline constexpr AssetID Decal{0x41806cc325f2180eull, 0xdcd22f640977b8e3ull};
+	}
+
 	namespace Shaders {
 		inline constexpr AssetID GICache{ 0x4e454d4153534554ull, 0x4749000000000002ull };
 		inline constexpr AssetID GICacheSelect{ 0x4e454d4153534554ull, 0x4749000000000042ull };

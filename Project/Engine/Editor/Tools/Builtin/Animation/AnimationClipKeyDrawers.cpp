@@ -17,7 +17,7 @@ bool Engine::AnimationClipEditorUtility::DrawColorKeyValueEditor(AnimationCurveT
 		track.channels[2].Evaluate(time),
 	};
 	Color3 color(values[0], values[1], values[2]);
-	const ValueEditResult result = MyGUI::ColorEdit("キー色 RGB", color);
+	const ValueEditResult result = MyGUI::ColorEdit("Key Color RGB", color);
 	if (!result.valueChanged) return false;
 	values[0] = color.r;
 	values[1] = color.g;

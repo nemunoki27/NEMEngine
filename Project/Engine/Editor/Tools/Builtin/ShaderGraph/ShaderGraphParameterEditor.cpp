@@ -23,7 +23,7 @@ using Engine::ShaderGraphEditOperations::DefaultValueForGraphType;
 void Engine::ShaderGraphParameterEditor::Draw(const EditorToolContext& context, ShaderGraphEditSession& session) {
 
 	// 一覧から編集するParameterを選ぶ
-	ImGui::SeparatorText("公開パラメータ");
+	ImGui::SeparatorText("Exposed Parameters");
 	for (uint32_t index = 0; index < session.GetDraft().parameters.size(); ++index) {
 
 		const ShaderGraphParameter& parameter = session.GetDraft().parameters[index];
@@ -36,7 +36,7 @@ void Engine::ShaderGraphParameterEditor::Draw(const EditorToolContext& context, 
 	}
 
 	const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-	if (ImGui::Button("追加", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Add", ImVec2(buttonWidth, 0.0f))) {
 
 		const uint32_t suffix = static_cast<uint32_t>(session.GetDraft().parameters.size() + 1);
 		ShaderGraphParameter parameter{
@@ -51,7 +51,7 @@ void Engine::ShaderGraphParameterEditor::Draw(const EditorToolContext& context, 
 	}
 	ImGui::SameLine();
 	ImGui::BeginDisabled(selected_ < 0 || static_cast<size_t>(selected_) >= session.GetDraft().parameters.size());
-	if (ImGui::Button("削除", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Delete", ImVec2(buttonWidth, 0.0f))) {
 
 		Remove(session, static_cast<uint32_t>(selected_));
 	}
@@ -59,7 +59,7 @@ void Engine::ShaderGraphParameterEditor::Draw(const EditorToolContext& context, 
 
 	if (0 <= selected_ && static_cast<size_t>(selected_) < session.GetDraft().parameters.size()) {
 
-		ImGui::SeparatorText("パラメータ設定");
+		ImGui::SeparatorText("Parameter Settings");
 		MyGUI::ScopedPropertyLabelWidth labelWidth("ShaderGraphParameterSettings");
 		DrawValue(context, session, session.GetDraft().parameters[static_cast<size_t>(selected_)]);
 	}
@@ -71,16 +71,16 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	const std::string parameterID = ToString(parameter.id);
 	ImGui::TextDisabled("ID: %s", parameterID.c_str());
 	ImGui::SameLine();
-	if (ImGui::SmallButton("コピー##ParameterID")) {
+	if (ImGui::SmallButton("Copy##ParameterID")) {
 		ImGui::SetClipboardText(parameterID.c_str());
-		session.GetStatusMessage() = "パラメータIDをコピーしました";
+		session.GetStatusMessage() = "Copied parameter ID.";
 	}
 
-	session.MarkDirty(MyGUI::InputText("名前", parameter.name).valueChanged);
-	session.MarkDirty(MyGUI::InputText("参照名", parameter.referenceName).valueChanged);
-	session.MarkDirty(MyGUI::EnumCombo("精度", parameter.precision).valueChanged);
-	session.MarkDirty(MyGUI::EnumCombo("更新単位", parameter.scope).valueChanged);
-	session.MarkDirty(MyGUI::Checkbox("公開", parameter.exposed));
+	session.MarkDirty(MyGUI::InputText("Name", parameter.name).valueChanged);
+	session.MarkDirty(MyGUI::InputText("Reference Name", parameter.referenceName).valueChanged);
+	session.MarkDirty(MyGUI::EnumCombo("Precision", parameter.precision).valueChanged);
+	session.MarkDirty(MyGUI::EnumCombo("Update Frequency", parameter.scope).valueChanged);
+	session.MarkDirty(MyGUI::Checkbox("Exposed", parameter.exposed));
 
 	const ShaderGraphValueType oldType = parameter.type;
 	static const auto typeOptions = [] {
@@ -90,12 +90,12 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 			if (type == ShaderGraphValueType::Invalid || type == ShaderGraphValueType::SamplerState ||
 				type == ShaderGraphValueType::Matrix2 || type == ShaderGraphValueType::Matrix3 ||
 				type == ShaderGraphValueType::Matrix4 || type == ShaderGraphValueType::Gradient) {
-				options[index] = { false, "専用ノードを使用" };
+				options[index] = { false, "Use Dedicated Node" };
 			}
 		}
 		return options;
 	}();
-	if (MyGUI::EnumCombo("型", parameter.type, {}, typeOptions).valueChanged) {
+	if (MyGUI::EnumCombo("Type", parameter.type, {}, typeOptions).valueChanged) {
 
 		if (parameter.type == ShaderGraphValueType::Invalid || parameter.type == ShaderGraphValueType::SamplerState) {
 			parameter.type = oldType;
@@ -110,12 +110,12 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 			session.MarkDirty();
 		}
 	}
-	session.MarkDirty(MyGUI::EnumCombo("用途", parameter.semantic).valueChanged);
+	session.MarkDirty(MyGUI::EnumCombo("Usage", parameter.semantic).valueChanged);
 
 	switch (parameter.type) {
 	case ShaderGraphValueType::Float: {
 		float value = std::get_if<float>(&parameter.defaultValue.value) ? std::get<float>(parameter.defaultValue.value) : 0.0f;
-		if (MyGUI::DragFloat("既定値", value).valueChanged) {
+		if (MyGUI::DragFloat("Default", value).valueChanged) {
 
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
@@ -125,7 +125,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	case ShaderGraphValueType::Float2: {
 		Vector2 value =
 			std::get_if<Vector2>(&parameter.defaultValue.value) ? std::get<Vector2>(parameter.defaultValue.value) : Vector2{};
-		if (MyGUI::DragVector2("既定値", value).valueChanged) {
+		if (MyGUI::DragVector2("Default", value).valueChanged) {
 
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
@@ -135,7 +135,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	case ShaderGraphValueType::Float3: {
 		Vector3 value =
 			std::get_if<Vector3>(&parameter.defaultValue.value) ? std::get<Vector3>(parameter.defaultValue.value) : Vector3{};
-		if (MyGUI::DragVector3("既定値", value).valueChanged) {
+		if (MyGUI::DragVector3("Default", value).valueChanged) {
 
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
@@ -144,7 +144,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	}
 	case ShaderGraphValueType::Float4: {
 		Vector4 value = ShaderGraphEditOperations::GetVector4Value(parameter.defaultValue);
-		if (MyGUI::DragVector4("既定値", value).valueChanged) {
+		if (MyGUI::DragVector4("Default", value).valueChanged) {
 
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
@@ -153,7 +153,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	}
 	case ShaderGraphValueType::Color: {
 		Color4 value = ShaderGraphEditOperations::GetColorValue(parameter.defaultValue);
-		if (MyGUI::ColorEdit("既定値", value, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoInputs).valueChanged) {
+		if (MyGUI::ColorEdit("Default", value, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoInputs).valueChanged) {
 
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
@@ -165,7 +165,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 			std::get_if<AssetID>(&parameter.defaultValue.value) ? std::get<AssetID>(parameter.defaultValue.value) : AssetID{};
 		AssetEditSetting setting{};
 		setting.graphicsCore = context.panelContext ? context.panelContext->graphicsCore : nullptr;
-		if (MyGUI::AssetReferenceField("既定値", value, context.toolContext.assetDatabase, {AssetType::Texture}, setting)
+		if (MyGUI::AssetReferenceField("Default", value, context.toolContext.assetDatabase, {AssetType::Texture}, setting)
 				.valueChanged) {
 
 			parameter.defaultValue.value = value;
@@ -175,7 +175,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	}
 	case ShaderGraphValueType::Boolean: {
 		bool value = std::get_if<bool>(&parameter.defaultValue.value) ? std::get<bool>(parameter.defaultValue.value) : false;
-		if (MyGUI::Checkbox("既定値", value)) {
+		if (MyGUI::Checkbox("Default", value)) {
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
 		}
@@ -184,7 +184,7 @@ void Engine::ShaderGraphParameterEditor::DrawValue(
 	case ShaderGraphValueType::Integer: {
 		int32_t value =
 			std::get_if<int32_t>(&parameter.defaultValue.value) ? std::get<int32_t>(parameter.defaultValue.value) : 0;
-		if (MyGUI::DragInt("既定値", value).valueChanged) {
+		if (MyGUI::DragInt("Default", value).valueChanged) {
 			parameter.defaultValue.value = value;
 			session.MarkDirty();
 		}

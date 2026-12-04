@@ -10,7 +10,7 @@
 #include <algorithm>
 
 float Engine::RenderFeatureTemporalState::UpdateResolution(const RenderFeaturePassSettings& pass,
-	const std::string& stateKey, const std::string& profileName) {
+	const std::string& stateKey, const std::string& viewID) {
 
 	AdaptiveResolutionState& state =
 		adaptiveResolutionStates_[stateKey];
@@ -25,7 +25,7 @@ float Engine::RenderFeatureTemporalState::UpdateResolution(const RenderFeaturePa
 	if (frameSerial >= state.lastAdjustmentFrame + interval) {
 
 		const float gpuMs = FrameProfiler::GetInstance().
-			FindGPUPassMs(profileName);
+			FindGPUPassMs(viewID, pass.id.value);
 		const float step = std::clamp(
 			pass.resolutionStep, 0.05f, 0.5f);
 		if (gpuMs > 0.0f) {

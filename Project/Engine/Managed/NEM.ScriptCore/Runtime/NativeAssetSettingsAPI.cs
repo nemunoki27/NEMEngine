@@ -23,22 +23,76 @@ internal static unsafe class NativeAssetSettingsAPI {
 
 public sealed partial class Material {
 
-	// 同じAssetを参照する全Rendererへ反映する
-	public MaterialInstance parameters => new(this);
-	public bool SetFloat(string name, float value) => parameters.SetFloat(name, value);
-	public bool SetInt(string name, int value) => parameters.SetInt(name, value);
-	public bool SetUInt(string name, uint value) => parameters.SetUInt(name, value);
-	public bool SetBool(string name, bool value) => parameters.SetBool(name, value);
-	public bool SetColor(string name, Color4 value) => parameters.SetColor(name, value);
-	public bool SetVector(string name, Vector4 value) => parameters.SetVector(name, value);
-	public bool SetTexture(string name, Texture? value) => parameters.SetTexture(name, value);
-	public float GetFloat(string name) => parameters.TryGetFloat(name, out var value) ? value : 0f;
-	public int GetInt(string name) => parameters.TryGetInt(name, out var value) ? value : 0;
+	internal MaterialInstance parameters => new(this);
+
+	public Color color {
+		get => GetColor("_BaseColor");
+		set => SetColor("_BaseColor", value);
+	}
+	public Texture? mainTexture {
+		get => GetTexture("_BaseMap");
+		set => SetTexture("_BaseMap", value);
+	}
+	public Shader? shader {
+		get => NativeAssetSettingsAPI.Read(id, MaterialParameterID.FromName("__nemMaterialShader").value, out var value) &&
+			value.assetID.isValid ? new Shader(value.assetID) : null;
+		set {
+			ArgumentNullException.ThrowIfNull(value);
+			if (!NativeAssetSettingsAPI.Write(id, MaterialParameterID.FromName("__nemMaterialShader").value, "__nemMaterialShader",
+				new NativeMaterialParameterValue { type = NativeMaterialParameterValueType.Texture, assetID = value.id }))
+				throw new InvalidOperationException("Shaderを変更できません");
+		}
+	}
+	public int renderQueue {
+		get => NativeAssetSettingsAPI.Read(id, MaterialParameterID.FromName("__nemRenderQueue").value, out var value) ? value.intValue : -1;
+		set {
+			if (!NativeAssetSettingsAPI.Write(id, MaterialParameterID.FromName("__nemRenderQueue").value, "__nemRenderQueue",
+				new NativeMaterialParameterValue { type = NativeMaterialParameterValueType.Int, intValue = value }))
+				throw new ArgumentOutOfRangeException(nameof(value));
+		}
+	}
+
+	public bool HasProperty(string name) => NativeAssetSettingsAPI.Read(id,
+		MaterialParameterID.FromName(ResolvePropertyName(name)).value, out _);
+	public bool HasProperty(int nameID) => HasProperty(Shader.GetPropertyName(nameID));
+	public void SetInt(string name, int value) => SetInteger(name, value);
+	public void SetInt(int nameID, int value) => SetInteger(nameID, value);
+	public int GetInt(string name) => GetInteger(name);
+	public int GetInt(int nameID) => GetInteger(nameID);
+	public void SetUInt(string name, uint value) => parameters.SetUInt(name, value);
 	public uint GetUInt(string name) => parameters.TryGetUInt(name, out var value) ? value : 0u;
+	public void SetBool(string name, bool value) => parameters.SetBool(name, value);
 	public bool GetBool(string name) => parameters.TryGetBool(name, out var value) && value;
-	public Color4 GetColor(string name) => parameters.TryGetColor(name, out var value) ? value : new Color4(0, 0, 0, 0);
-	public Vector4 GetVector(string name) => parameters.TryGetVector4(name, out var value) ? value : new Vector4(0, 0, 0, 0);
-	public Texture? GetTexture(string name) => parameters.TryGetTexture(name, out var value) ? value : null;
+
+	internal static string ResolvePropertyName(string name) => name switch {
+		"_BaseColor" or "_Color" => MaterialParameterNames.BaseColor,
+		"_BaseMap" or "_MainTex" => MaterialParameterNames.BaseColorTexture,
+		"_EmissionColor" => MaterialParameterNames.EmissiveColor,
+		"_Metallic" => MaterialParameterNames.Metallic,
+		_ => name,
+	};
+
+	public void SetFloat(string name, float value) => parameters.SetFloat(ResolvePropertyName(name), value);
+	public void SetFloat(int nameID, float value) => SetFloat(Shader.GetPropertyName(nameID), value);
+	public float GetFloat(string name) => parameters.TryGetFloat(ResolvePropertyName(name), out var value) ? value : 0f;
+	public float GetFloat(int nameID) => GetFloat(Shader.GetPropertyName(nameID));
+	public void SetInteger(string name, int value) => parameters.SetInt(ResolvePropertyName(name), value);
+	public void SetInteger(int nameID, int value) => SetInteger(Shader.GetPropertyName(nameID), value);
+	public int GetInteger(string name) => parameters.TryGetInt(ResolvePropertyName(name), out var value) ? value : 0;
+	public int GetInteger(int nameID) => GetInteger(Shader.GetPropertyName(nameID));
+	public void SetVector(string name, Vector4 value) => parameters.SetVector(ResolvePropertyName(name), value);
+	public void SetVector(int nameID, Vector4 value) => SetVector(Shader.GetPropertyName(nameID), value);
+	public Vector4 GetVector(string name) => parameters.TryGetVector4(ResolvePropertyName(name), out var value) ? value : new Vector4(0, 0, 0, 0);
+	public Vector4 GetVector(int nameID) => GetVector(Shader.GetPropertyName(nameID));
+	public void SetColor(string name, Color value) => parameters.SetColor(ResolvePropertyName(name), value);
+	public void SetColor(int nameID, Color value) => SetColor(Shader.GetPropertyName(nameID), value);
+	public Color GetColor(string name) => parameters.TryGetColor(ResolvePropertyName(name), out var value) ? (Color)value : Color.clear;
+	public Color GetColor(int nameID) => GetColor(Shader.GetPropertyName(nameID));
+	public void SetTexture(string name, Texture? value) => parameters.SetTexture(ResolvePropertyName(name), value);
+	public void SetTexture(int nameID, Texture? value) => SetTexture(Shader.GetPropertyName(nameID), value);
+	public Texture? GetTexture(string name) => parameters.TryGetTexture(ResolvePropertyName(name), out var value) ? value : null;
+	public Texture? GetTexture(int nameID) => GetTexture(Shader.GetPropertyName(nameID));
+
 }
 
 public sealed partial class RenderTexture {

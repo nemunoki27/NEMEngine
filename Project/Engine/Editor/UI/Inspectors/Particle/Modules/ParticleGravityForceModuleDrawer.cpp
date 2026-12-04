@@ -14,12 +14,12 @@ bool ParticleGravityForceModuleDrawer::Draw(IParticleModule& module) {
 	auto settings = concrete->GetSettings();
 
 	bool changed = false;
-	changed |= MyGUI::DragVector3("重力", settings.gravity, ParticleGUI::MakeDragSetting(-1000.0f, 1000.0f)).valueChanged;
-	changed |= MyGUI::Checkbox("地面で反射", settings.reflectGround);
+	changed |= MyGUI::DragVector3("Gravity", settings.gravity, ParticleGUI::MakeDragSetting(-1000.0f, 1000.0f)).valueChanged;
+	changed |= MyGUI::Checkbox("Bounce on Ground", settings.reflectGround);
 	if (settings.reflectGround) {
 
-		changed |= MyGUI::DragFloat("地面の高さ", settings.reflectGroundY, ParticleGUI::MakeDragSetting(-10000.0f, 10000.0f)).valueChanged;
-		changed |= MyGUI::DragFloat("反発係数", settings.restitution, ParticleGUI::MakeDragSetting(0.0f, 1.0f, 0.005f)).valueChanged;
+		changed |= MyGUI::DragFloat("Ground Height", settings.reflectGroundY, ParticleGUI::MakeDragSetting(-10000.0f, 10000.0f)).valueChanged;
+		changed |= MyGUI::DragFloat("Restitution", settings.restitution, ParticleGUI::MakeDragSetting(0.0f, 1.0f, 0.005f)).valueChanged;
 	}
 	if (changed) {
 		concrete->SetSettings(settings);

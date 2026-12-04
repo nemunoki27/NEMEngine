@@ -6,22 +6,22 @@
 const char* Engine::ImGuiUtility::GetEnumDisplayName(std::string_view type, const char* name) {
 
 	if (type.ends_with("TextCharAnimationOrder")) {
-		if (std::string_view(name) == "Simultaneous") return "同時";
-		if (std::string_view(name) == "LeftToRight") return "左から右";
-		if (std::string_view(name) == "RightToLeft") return "右から左";
-		if (std::string_view(name) == "EndsToCenter") return "端から中央";
-		if (std::string_view(name) == "CenterToEnds") return "中央から端";
-		if (std::string_view(name) == "Random") return "ランダム";
+		if (std::string_view(name) == "Simultaneous") return "Simultaneous";
+		if (std::string_view(name) == "LeftToRight") return "Left to Right";
+		if (std::string_view(name) == "RightToLeft") return "Right to Left";
+		if (std::string_view(name) == "EndsToCenter") return "Edges to Center";
+		if (std::string_view(name) == "CenterToEnds") return "Center to Edges";
+		if (std::string_view(name) == "Random") return "Random";
 		return name;
 	}
 	if (type.ends_with("TextCharAnimationTiming")) {
-		if (std::string_view(name) == "Interval") return "文字間隔";
-		if (std::string_view(name) == "TotalDuration") return "全体時間";
+		if (std::string_view(name) == "Interval") return "Character Interval";
+		if (std::string_view(name) == "TotalDuration") return "Total Duration";
 		return name;
 	}
 	if (type.ends_with("TextCharAnimationLines")) {
-		if (std::string_view(name) == "WholeText") return "テキスト全体";
-		if (std::string_view(name) == "PerLine") return "行ごと";
+		if (std::string_view(name) == "WholeText") return "Whole Text";
+		if (std::string_view(name) == "PerLine") return "Per Line";
 		return name;
 	}
 	if (type.ends_with("TextCharAnimationRepeat")) return name;
@@ -69,49 +69,49 @@ const char* Engine::ImGuiUtility::GetEnumDisplayName(std::string_view type, cons
 		return name;
 	}
 	if (type.ends_with("AntialiasingMethod")) {
-		if (std::string_view(name) == "None") return "なし";
+		if (std::string_view(name) == "None") return "None";
 		return name;
 	}
-	if (type.ends_with("SceneViewCameraControlStyle") && std::string_view(name) == "Original") return "オリジナル";
-	if (type.ends_with("SceneViewCameraControlSource") && std::string_view(name) == "Disabled") return "使用しない";
+	if (type.ends_with("SceneViewCameraControlStyle") && std::string_view(name) == "Original") return "Original";
+	if (type.ends_with("SceneViewCameraControlSource") && std::string_view(name) == "Disabled") return "Do Not Use";
 
 	if (type.ends_with("ParticleLifeEndMode")) {
 		const std::string_view value = name;
-		if (value == "Advance") return "次のフェーズに進む";
-		if (value == "Clamp") return "固定";
-		if (value == "Reset") return "初期化して再生";
-		if (value == "Kill") return "終了";
+		if (value == "Advance") return "Advance to Next Phase";
+		if (value == "Clamp") return "Hold";
+		if (value == "Reset") return "Restart";
+		if (value == "Kill") return "End";
 		return name;
 	}
 	if (type.ends_with("ParticleForceFieldType")) {
-		if (std::string_view(name) == "Attraction") return "引力";
-		if (std::string_view(name) == "Repulsion") return "斥力";
-		if (std::string_view(name) == "Vortex") return "渦";
-		if (std::string_view(name) == "Wind") return "風";
+		if (std::string_view(name) == "Attraction") return "Attract";
+		if (std::string_view(name) == "Repulsion") return "Repel";
+		if (std::string_view(name) == "Vortex") return "Vortex";
+		if (std::string_view(name) == "Wind") return "Wind";
 	}
 	if (type.ends_with("ParticleSourceKind")) {
-		if (std::string_view(name) == "Analytic") return "基本形状";
-		if (std::string_view(name) == "MeshVertex") return "メッシュ頂点";
-		if (std::string_view(name) == "MeshEdge") return "メッシュ辺";
-		if (std::string_view(name) == "MeshSurface") return "メッシュ表面";
-		if (std::string_view(name) == "Texture") return "画像";
-		if (std::string_view(name) == "CameraSurface") return "Camera表面";
+		if (std::string_view(name) == "Analytic") return "Primitive Shape";
+		if (std::string_view(name) == "MeshVertex") return "Mesh Vertex";
+		if (std::string_view(name) == "MeshEdge") return "Mesh Edge";
+		if (std::string_view(name) == "MeshSurface") return "Mesh Surface";
+		if (std::string_view(name) == "Texture") return "Image";
+		if (std::string_view(name) == "CameraSurface") return "Camera Surface";
 	}
 	if (type.ends_with("ParticleSourceChannel")) {
-		if (std::string_view(name) == "Red") return "赤";
-		if (std::string_view(name) == "Green") return "緑";
-		if (std::string_view(name) == "Blue") return "青";
-		if (std::string_view(name) == "Luminance") return "輝度";
+		if (std::string_view(name) == "Red") return "Red";
+		if (std::string_view(name) == "Green") return "Green";
+		if (std::string_view(name) == "Blue") return "Blue";
+		if (std::string_view(name) == "Luminance") return "Luminance";
 	}
 	if (type.ends_with("ParticleVectorFieldPreset")) {
-		if (std::string_view(name) == "Wind") return "風";
-		if (std::string_view(name) == "Vortex") return "渦";
+		if (std::string_view(name) == "Wind") return "Wind";
+		if (std::string_view(name) == "Vortex") return "Vortex";
 		if (std::string_view(name) == "Asset") return "FGA";
 	}
 	if (type.ends_with("ParticleCollisionResponse")) {
-		if (std::string_view(name) == "Bounce") return "反射";
-		if (std::string_view(name) == "Stop") return "停止";
-		if (std::string_view(name) == "Kill") return "消滅";
+		if (std::string_view(name) == "Bounce") return "Bounce";
+		if (std::string_view(name) == "Stop") return "Stop";
+		if (std::string_view(name) == "Kill") return "Death";
 	}
 	return GetDisplayName(name);
 }

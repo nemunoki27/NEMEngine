@@ -41,14 +41,16 @@ namespace {
 		component.renderSettings.backFace.comparison = RendererDepthComparison::NOT_EQUAL;
 		component.renderSettings.backFace.depthFail = RendererStencilOperation::DECR;
 		saved = component;
+		if (saved.contains("renderSettings") || saved.contains("blendMode") || saved.contains("queue")) return false;
+		saved["renderSettings"] = component.renderSettings;
 		loaded = saved.get<T>();
-		if (loaded.renderSettings != component.renderSettings) return false;
+		if (loaded.renderSettings != legacy) return false;
 		ECSWorld world(ECSWorldKind::Runtime);
 		const auto entity = SceneAuthoring::CreateGameObject(world, "RendererSettings");
 		world.AddComponent<T>(entity);
 		auto* settings = ResolveRendererSettings(world, entity, type);
 		if (!settings || *settings != legacy) return false;
-		*settings = loaded.renderSettings;
+		*settings = component.renderSettings;
 		return world.TryGetComponent<T>(entity)->renderSettings == component.renderSettings;
 	}
 }

@@ -8,6 +8,7 @@
 
 // c++
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <filesystem>
@@ -91,6 +92,8 @@ namespace Engine {
 		ProjectAssetSource GetSource() const { return source_; }
 		const ProjectDirectoryNode* FindDirectory(const std::string& virtualPath) const;
 		const ProjectAssetEntry* FindAssetByPath(const std::string& assetPath) const;
+		// Projectに表示可能なアセットの所属を取得する
+		static std::optional<ProjectAssetSource> ResolveAssetSource(const AssetDatabase& database, AssetID asset);
 
 	private:
 		//============================================================================

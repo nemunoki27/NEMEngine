@@ -22,7 +22,7 @@ namespace Engine {
 		bool Execute(EditorCommandContext& context) override;
 		void Undo(EditorCommandContext& context) override;
 		bool Redo(EditorCommandContext& context) override;
-		const char* GetName() const override { return "ロジック配置"; }
+		const char* GetName() const override { return "Pattern Placement"; }
 	private:
 
 		LogicPlacementRequest request_;

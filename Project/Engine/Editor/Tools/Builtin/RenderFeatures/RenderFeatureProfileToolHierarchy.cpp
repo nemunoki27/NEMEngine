@@ -47,7 +47,7 @@ namespace {
 
 			name.erase(name.size() - suffix.size());
 		}
-		return name.empty() ? "レンダーパス" : name;
+		return name.empty() ? "Render Passes" : name;
 	}
 
 	bool IsSelected(const std::vector<Engine::UUID>& selected, Engine::UUID id) {
@@ -90,17 +90,27 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 		profile.passes.emplace_back(std::move(pass));
 		editSession_.SetDirty();
 	};
+	const auto resolvePassType = [](const MaterialAsset& material) -> std::optional<RenderFeaturePassType> {
+		const auto* postProcess = FindPass(material, MaterialPassKind::PostProcess);
+		const auto* rayTracing = FindPass(material, MaterialPassKind::RayTracing);
+		const bool validPostProcess = postProcess && postProcess->preferredVariant == PipelineVariantKind::Compute;
+		const bool validRayTracing = rayTracing && rayTracing->preferredVariant == PipelineVariantKind::Raytracing;
+		if (material.domain == MaterialDomain::RayTracing && validRayTracing) return RenderFeaturePassType::RayTracing;
+		if (validPostProcess) return RenderFeaturePassType::Compute;
+		if (validRayTracing) return RenderFeaturePassType::RayTracing;
+		return std::nullopt;
+	};
 	const auto addMaterialPass = [&](AssetID sourceAsset, AssetType assetType = AssetType::Material,
 									 std::string_view assetPath = {}) {
 		const AssetID materialID = editSession_.ResolvePassMaterial(context, sourceAsset, assetType, assetPath);
 		if (materialID == BuiltinAssets::Materials::FXAA) {
-			editSession_.SetStatusMessage("FXAAはグラフィックス設定のアンチエイリアスで設定してください", true);
+			editSession_.SetStatusMessage("Configure FXAA under Anti-Aliasing in Graphics Settings.", true);
 			return;
 		}
 		if (!context.panelContext || !context.panelContext->renderPipeline || !materialID) {
 
 			if (materialID) {
-				editSession_.SetStatusMessage("マテリアルを読み込めません", true);
+				editSession_.SetStatusMessage("Could not load the material.", true);
 			}
 			return;
 		}
@@ -108,30 +118,18 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 		assetLibrary.InvalidateMaterial(materialID);
 		const MaterialAsset* material = assetLibrary.LoadMaterial(materialID);
 		if (!material) {
-			editSession_.SetStatusMessage("マテリアルを読み込めません", true);
+			editSession_.SetStatusMessage("Could not load the material.", true);
 			return;
 		}
 
-		const MaterialPassBinding* postProcess = FindPass(*material, MaterialPassKind::PostProcess);
-		const MaterialPassBinding* rayTracing = FindPass(*material, MaterialPassKind::RayTracing);
-		const bool validPostProcess = postProcess && postProcess->preferredVariant == PipelineVariantKind::Compute;
-		const bool validRayTracing = rayTracing && rayTracing->preferredVariant == PipelineVariantKind::Raytracing;
-		const std::string name = MakeMaterialPassName(*material);
-		if (material->domain == MaterialDomain::RayTracing && validRayTracing) {
-
-			addPass(RenderFeaturePassType::RayTracing, name, materialID, MaterialPassKind::RayTracing);
-		} else if (validPostProcess) {
-
-			addPass(RenderFeaturePassType::Compute, name, materialID, MaterialPassKind::PostProcess);
-		} else if (validRayTracing) {
-
-			addPass(RenderFeaturePassType::RayTracing, name, materialID, MaterialPassKind::RayTracing);
-		} else {
-
-			editSession_.SetStatusMessage("ComputeまたはRayTracingパスがありません", true);
+		const auto passType = resolvePassType(*material);
+		if (!passType) {
+			editSession_.SetStatusMessage("No compute or ray tracing pass", true);
 			return;
 		}
-		editSession_.SetStatusMessage("マテリアルからパスを追加しました", false);
+		addPass(*passType, MakeMaterialPassName(*material), materialID,
+			*passType == RenderFeaturePassType::RayTracing ? MaterialPassKind::RayTracing : MaterialPassKind::PostProcess);
+		editSession_.SetStatusMessage("Added pass from material.", false);
 	};
 
 	PendingAction pending{};
@@ -193,14 +191,14 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 						selectedGroup_ = {};
 					}
 					const bool canGroup = CanGroupSelection(profile, selectedPasses_);
-					if (ImGui::MenuItem("グループ化", nullptr, false, canGroup)) {
+					if (ImGui::MenuItem("Group", nullptr, false, canGroup)) {
 
 						pending.type = PendingActionType::GroupSelection;
 					}
 					HierarchyItemLocation location{};
 					const bool grouped =
 						FindItemLocation(profile.hierarchy, HierarchyItemType::Pass, item.id, location) && location.parentGroup;
-					if (ImGui::MenuItem("グループ化解除", nullptr, false, grouped)) {
+					if (ImGui::MenuItem("Ungroup", nullptr, false, grouped)) {
 
 						pending = {
 							.type = PendingActionType::UngroupPass,
@@ -209,7 +207,7 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 						};
 					}
 					ImGui::Separator();
-					if (ImGui::MenuItem("削除")) {
+					if (ImGui::MenuItem("Delete")) {
 						pending = {
 							.type = PendingActionType::DeleteItem,
 							.itemType = HierarchyItemType::Pass,
@@ -266,7 +264,7 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 				selectedGroup_ = item.id;
 				selectedPass_ = {};
 				selectedPasses_.clear();
-				if (ImGui::MenuItem("削除")) {
+				if (ImGui::MenuItem("Delete")) {
 					pending = {
 						.type = PendingActionType::DeleteItem,
 						.itemType = HierarchyItemType::Group,
@@ -288,7 +286,7 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 	if (ImGui::BeginPopupContextWindow(
 			"RenderFeaturePassListContext", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
 
-		if (ImGui::BeginMenu("追加")) {
+		if (ImGui::BeginMenu("Add")) {
 			for (const auto [type, label] : {std::pair{RenderFeaturePassType::Compute, "Compute"},
 					 std::pair{RenderFeaturePassType::RayTracing, "DispatchRays"},
 					 std::pair{RenderFeaturePassType::Bloom, "Bloom"}}) {
@@ -302,25 +300,18 @@ void Engine::RenderFeatureProfileTool::DrawPassList(const EditorToolContext& con
 		ImGui::EndPopup();
 	}
 
-	const ImGuiPayload* dragging = ImGui::GetDragDropPayload();
-	if (dragging && dragging->IsDataType(IEditorPanel::kProjectAssetDragDropPayloadType) &&
-		dragging->DataSize == sizeof(EditorAssetDragDropPayload)) {
-
-		const auto* asset = static_cast<const EditorAssetDragDropPayload*>(dragging->Data);
+	const auto* asset = IEditorPanel::GetProjectAssetDragPayload();
+	if (asset && !asset->isDirectory && asset->assetID != BuiltinAssets::Materials::FXAA &&
+		context.panelContext && context.panelContext->renderPipeline &&
+		editSession_.IsPassMaterialSource(asset->assetType, asset->assetPath) &&
+		context.toolContext.assetDatabase && context.toolContext.assetDatabase->Find(asset->assetID)) {
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
-		if (!asset->isDirectory && asset->assetID && editSession_.IsPassMaterialSource(asset->assetType, asset->assetPath) &&
-			ImGui::BeginDragDropTargetCustom(window->InnerRect, window->GetID("##RenderFeatureAssetDropTarget"))) {
-
-			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
-
-				if (payload->IsDelivery() && payload->DataSize == sizeof(EditorAssetDragDropPayload)) {
-
-					const auto* dropped = static_cast<const EditorAssetDragDropPayload*>(payload->Data);
-					if (!dropped->isDirectory && editSession_.IsPassMaterialSource(dropped->assetType, dropped->assetPath)) {
-
-						addMaterialPass(dropped->assetID, dropped->assetType, dropped->assetPath);
-					}
-				}
+		if (ImGui::BeginDragDropTargetCustom(window->InnerRect, window->GetID("##RenderFeatureAssetDropTarget"))) {
+			const auto* material = asset->assetType == AssetType::Material ?
+				context.panelContext->renderPipeline->GetRenderAssetLibrary().LoadMaterial(asset->assetID) : nullptr;
+			if (asset->assetType == AssetType::Shader || (material && resolvePassType(*material))) {
+				const auto* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
+				if (payload && payload->IsDelivery()) addMaterialPass(asset->assetID, asset->assetType, asset->assetPath);
 			}
 			ImGui::EndDragDropTarget();
 		}

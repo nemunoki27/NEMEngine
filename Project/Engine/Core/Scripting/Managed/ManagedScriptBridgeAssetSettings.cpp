@@ -1,4 +1,5 @@
 #include "ManagedScriptRuntime.h"
+#include <Engine/Core/Rendering/Shaders/ShaderCook.h>
 
 //============================================================================
 //	include
@@ -8,6 +9,7 @@
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterHash.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
 
 // c++
@@ -19,6 +21,9 @@ using namespace Engine::ManagedMaterialConversion;
 namespace {
 
 	// 最初のゲーム更新でもAssetの参照先を解決する
+	const auto kRenderQueue = MaterialParameterID::FromName("__nemRenderQueue");
+	const auto kMaterialShader = MaterialParameterID::FromName("__nemMaterialShader");
+
 	RenderAssetLibrary* ResolveLibrary() {
 
 		const auto* context = ManagedScriptRuntime::GetCurrentContext();
@@ -31,6 +36,33 @@ namespace {
 //============================================================================
 //	ManagedScriptRuntime assetSettingsMethods
 //============================================================================
+int32_t ManagedScriptRuntime::FindMaterialShaderCallback(const char* name, ManagedAssetGUID* output) {
+
+	if (!name || !output) return 0;
+	try {
+		auto* library = ResolveLibrary();
+		if (!library) return 0;
+		const auto& database = *library->GetDatabase();
+		for (const auto& [id, meta] : database.GetAssets()) {
+			if (meta.type == AssetType::Shader && meta.assetPath.ends_with(".surface.shader.json")) {
+				const auto* shader = library->LoadShader(id);
+				if (!shader || !shader->materialDefinition || shader->name != name) continue;
+			} else if (meta.type == AssetType::ShaderGraph) {
+				if (meta.assetPath != name) continue;
+			} else {
+				continue;
+			}
+			*output = ToManagedAssetGUID(id);
+			return 1;
+		}
+		if (const AssetID graph = ShaderCook::FindGraphMaterial(name)) {
+			*output = ToManagedAssetGUID(graph);
+			return 1;
+		}
+	} catch (...) {}
+	return 0;
+}
+
 int32_t ManagedScriptRuntime::GetAssetRuntimeParameterCallback(ManagedAssetGUID assetID, uint64_t parameterID,
 	ManagedMaterialParameterValue* output) {
 
@@ -39,7 +71,7 @@ int32_t ManagedScriptRuntime::GetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		auto* library = ResolveLibrary();
 		const auto id = ToAssetID(assetID);
 		const auto* meta = library ? library->GetDatabase()->Find(id) : nullptr;
-		if (!meta && (!library || !library->IsMaterialInstance(id))) return 0;
+		if (!library) return 0;
 		if (meta && meta->type == AssetType::RenderTexture) {
 			const auto* texture = library->LoadRenderTexture(id);
 			if (!texture || (parameterID != MaterialParameterID::FromName("width").value &&
@@ -50,7 +82,13 @@ int32_t ManagedScriptRuntime::GetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		}
 		if (meta && meta->type != AssetType::Material) return 0;
 		const auto* material = library->LoadMaterial(id);
-		const auto* value = material ? FindParameter(material->parameters, MaterialParameterID{parameterID}) : nullptr;
+		if (!material) return 0;
+		if (parameterID == kRenderQueue.value) return EncodeMaterialParameterValue({.value = ResolveMaterialRenderQueue(material->renderState)}, *output);
+		if (parameterID == kMaterialShader.value) {
+			const auto shader = material->shaderGraph ? material->shaderGraph : material->shader;
+			return shader && EncodeMaterialParameterValue({.value = shader}, *output);
+		}
+		const auto* value = FindParameter(material->parameters, MaterialParameterID{parameterID});
 		return value && EncodeMaterialParameterValue(*value, *output);
 	} catch (...) { return 0; }
 }
@@ -63,7 +101,7 @@ int32_t ManagedScriptRuntime::SetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		auto* library = ResolveLibrary();
 		const auto id = ToAssetID(assetID);
 		const auto* meta = library ? library->GetDatabase()->Find(id) : nullptr;
-		if (!meta && (!library || !library->IsMaterialInstance(id))) return 0;
+		if (!library) return 0;
 		MaterialParameterValue decoded;
 		if (!DecodeMaterialParameterValue(*value, decoded)) return 0;
 		if (meta && meta->type == AssetType::RenderTexture) {
@@ -86,6 +124,20 @@ int32_t ManagedScriptRuntime::SetAssetRuntimeParameterCallback(ManagedAssetGUID 
 		const auto* original = library->LoadMaterial(id);
 		if (!original) return 0;
 		auto material = *original;
+		if (parameterID == kMaterialShader.value) {
+			const auto* shader = std::get_if<AssetID>(&decoded.value);
+			if (!shader || !library->ChangeMaterialShader(material, *shader)) return 0;
+			library->SetRuntimeMaterial(std::move(material));
+			return 1;
+		}
+		if (parameterID == kRenderQueue.value) {
+			const auto* queue = std::get_if<int32_t>(&decoded.value);
+			if (!queue) return 0;
+			material.renderState.renderQueue = *queue;
+			if (*queue != -1 && ResolveMaterialRenderQueue(material.renderState) != *queue) return 0;
+			library->SetRuntimeMaterial(std::move(material));
+			return 1;
+		}
 		const auto resolved = ResolveParameterID(material.parameters, MaterialParameterID{parameterID});
 		const auto* previous = material.parameters.Find(resolved);
 		if (!IsParameterTypeCompatible(previous, decoded)) return 0;

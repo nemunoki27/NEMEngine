@@ -55,7 +55,7 @@ bool TimelineTool::DrawSelectionInspector(const EditorPanelContext& panel, const
 			track = FindTrack(target.primary);
 			if (track && track->binding && context.GetWorld() && context.GetWorld()->IsAlive(session_.GetOwner(context))) {
 				ImGui::Separator();
-				if (DrawTimelineBindingField("再生対象", *context.GetWorld(), session_.GetOwner(context),
+				if (DrawTimelineBindingField("Playback Target", *context.GetWorld(), session_.GetOwner(context),
 					session_.GetPreviewSettings(), session_.GetAsset(), track->binding).valueChanged) session_.SaveBindings(context);
 			}
 		}
@@ -80,17 +80,17 @@ bool TimelineTool::DrawSelectionInspector(const EditorPanelContext& panel, const
 void TimelineTool::DrawInspector(const EditorToolContext& context) {
 
 	auto& asset = session_.GetAsset();
-	MyGUI::Text("種類", "Timeline");
-	MyGUI::InputText("名前", asset.name);
-	const char* durationModes[]{"固定長", "クリップの末尾に追従"};
+	MyGUI::Text("Type", "Timeline");
+	MyGUI::InputText("Name", asset.name);
+	const char* durationModes[]{"Fixed Duration", "Match End of Last Clip"};
 	int mode = static_cast<int>(asset.durationMode);
-	if (TimelineEditorFields::Select("長さの設定", mode, durationModes, 2).valueChanged)
+	if (TimelineEditorFields::Select("Duration Mode", mode, durationModes, 2).valueChanged)
 		asset.durationMode = static_cast<TimelineDurationMode>(mode);
 	if (asset.durationMode == TimelineDurationMode::FixedLength)
-		TimelineEditorFields::Time("長さ", asset.duration, asset.frameRate, frames_, 0.001);
-	else MyGUI::TextDouble("長さ", asset.duration);
+		TimelineEditorFields::Time("Duration", asset.duration, asset.frameRate, frames_, 0.001);
+	else MyGUI::TextDouble("Duration", asset.duration);
 	float fps = static_cast<float>(asset.frameRate);
-	if (MyGUI::DragFloat("基準FPS", fps, {.dragSpeed = 1.0f, .minValue = 1.0f, .maxValue = 1000.0f}).valueChanged && std::isfinite(fps))
+	if (MyGUI::DragFloat("Reference Frame Rate", fps, {.dragSpeed = 1.0f, .minValue = 1.0f, .maxValue = 1000.0f}).valueChanged && std::isfinite(fps))
 		asset.frameRate = (std::clamp)(fps, 1.0f, 1000.0f);
 	ImGui::Separator();
 	DrawBindings(context);
@@ -99,14 +99,14 @@ void TimelineTool::DrawInspector(const EditorToolContext& context) {
 
 void TimelineTool::DrawTrackInspector(TimelineTrack& track) {
 
-	MyGUI::Text("種類", TimelineEditorFields::TrackLabel(track.kind));
-	MyGUI::InputText("名前", track.name);
-	MyGUI::CheckboxField("ミュート", track.muted);
-	MyGUI::CheckboxField("ロック", track.locked);
+	MyGUI::Text("Type", TimelineEditorFields::TrackLabel(track.kind));
+	MyGUI::InputText("Name", track.name);
+	MyGUI::CheckboxField("Mute", track.muted);
+	MyGUI::CheckboxField("Lock", track.locked);
 	ImGui::BeginDisabled(track.locked);
-	if (track.kind != TimelineTrackKind::Group) TimelineEditorFields::Binding("割り当て", track.binding, session_.GetAsset());
+	if (track.kind != TimelineTrackKind::Group) TimelineEditorFields::Binding("Bindings", track.binding, session_.GetAsset());
 	std::vector<UUID> groups{{}};
-	std::vector<std::string> labels{"なし"};
+	std::vector<std::string> labels{"None"};
 	int selected = 0;
 	for (const auto& group : session_.GetAsset().tracks) {
 		if (group.kind != TimelineTrackKind::Group || group.id == track.id) continue;
@@ -124,14 +124,14 @@ void TimelineTool::DrawTrackInspector(TimelineTrack& track) {
 	}
 	std::vector<const char*> names;
 	for (const auto& name : labels) names.push_back(name.c_str());
-	if (TimelineEditorFields::Select("親グループ", selected, names.data(), static_cast<int>(names.size())).valueChanged)
+	if (TimelineEditorFields::Select("Parent Group", selected, names.data(), static_cast<int>(names.size())).valueChanged)
 		track.parent = groups[selected];
 	auto& tracks = session_.GetAsset().tracks;
 	const size_t index = static_cast<size_t>(&track - tracks.data());
 	const float width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-	const bool up = ImGui::Button("上へ", ImVec2(width, 0));
+	const bool up = ImGui::Button("Move Up", ImVec2(width, 0));
 	ImGui::SameLine();
-	const bool down = ImGui::Button("下へ", ImVec2(width, 0));
+	const bool down = ImGui::Button("Move Down", ImVec2(width, 0));
 	if (up || down) {
 		for (ptrdiff_t next = static_cast<ptrdiff_t>(index) + (up ? -1 : 1);
 			next >= 0 && next < static_cast<ptrdiff_t>(tracks.size()); next += up ? -1 : 1) {
@@ -143,11 +143,11 @@ void TimelineTool::DrawTrackInspector(TimelineTrack& track) {
 		return;
 	}
 	if (track.kind == TimelineTrackKind::Group) {
-		TimelineEditorFields::Time("開始", track.start, session_.GetAsset().frameRate, frames_);
-		TimelineEditorFields::Time("区間・0は全体", track.duration, session_.GetAsset().frameRate, frames_);
-		MyGUI::CheckboxField("それ以外の分岐", track.fallback);
+		TimelineEditorFields::Time("Start", track.start, session_.GetAsset().frameRate, frames_);
+		TimelineEditorFields::Time("Range (0 = Entire Timeline)", track.duration, session_.GetAsset().frameRate, frames_);
+		MyGUI::CheckboxField("Fallback Branch", track.fallback);
 		std::vector<UUID> branches{{}};
-		std::vector<std::string> branchLabels{"独立した条件"};
+		std::vector<std::string> branchLabels{"Independent Condition"};
 		selected = 0;
 		for (const auto& group : session_.GetAsset().tracks) {
 			if (group.kind != TimelineTrackKind::Group || group.parent != track.parent || !group.branchGroup) continue;
@@ -158,12 +158,12 @@ void TimelineTool::DrawTrackInspector(TimelineTrack& track) {
 		}
 		names.clear();
 		for (const auto& label : branchLabels) names.push_back(label.c_str());
-		if (TimelineEditorFields::Select("分岐グループ", selected, names.data(), static_cast<int>(names.size())).valueChanged)
+		if (TimelineEditorFields::Select("Branch Group", selected, names.data(), static_cast<int>(names.size())).valueChanged)
 			track.branchGroup = branches[selected];
-		if (ImGui::Button("新しい分岐グループにする", ImVec2(-1, 0))) track.branchGroup = UUID::New();
-		if (track.branchGroup && ImGui::Button("それ以外の分岐を追加", ImVec2(-1, 0))) {
+		if (ImGui::Button("Create New Branch Group", ImVec2(-1, 0))) track.branchGroup = UUID::New();
+		if (track.branchGroup && ImGui::Button("Add Fallback Branch", ImVec2(-1, 0))) {
 			TimelineTrack other;
-			other.id = UUID::New(); other.name = "それ以外"; other.kind = TimelineTrackKind::Group;
+			other.id = UUID::New(); other.name = "Otherwise"; other.kind = TimelineTrackKind::Group;
 			other.parent = track.parent; other.branchGroup = track.branchGroup; other.fallback = true;
 			other.start = track.start; other.duration = track.duration;
 			session_.GetAsset().tracks.push_back(std::move(other));
@@ -177,15 +177,15 @@ void TimelineTool::DrawTrackInspector(TimelineTrack& track) {
 
 void TimelineTool::DrawClipInspector(const EditorToolContext& context, TimelineTrack& track, TimelineClip& clip) {
 
-	MyGUI::Text("クリップ", TimelineEditorFields::TrackLabel(track.kind));
+	MyGUI::Text("Clip", TimelineEditorFields::TrackLabel(track.kind));
 	ImGui::BeginDisabled(track.locked);
-	MyGUI::CheckboxField("有効", clip.enabled);
-	MyGUI::InputText("名前", clip.name);
+	MyGUI::CheckboxField("Enabled", clip.enabled);
+	MyGUI::InputText("Name", clip.name);
 	const double fps = session_.GetAsset().frameRate;
 	double start = clip.start;
 	double duration = clip.duration;
-	const auto startEdit = TimelineEditorFields::Time("開始", start, fps, frames_);
-	const auto durationEdit = TimelineEditorFields::Time("長さ", duration, fps, frames_, frames_ ? 1.0 / fps : 0.001);
+	const auto startEdit = TimelineEditorFields::Time("Start", start, fps, frames_);
+	const auto durationEdit = TimelineEditorFields::Time("Duration", duration, fps, frames_, frames_ ? 1.0 / fps : 0.001);
 	if (startEdit.valueChanged || durationEdit.valueChanged) {
 		const UUID trackID = track.id, clipID = clip.id;
 		ApplyClipTiming(trackID, clipID, start, duration, clip.clipIn);
@@ -196,28 +196,28 @@ void TimelineTool::DrawClipInspector(const EditorToolContext& context, TimelineT
 		track.kind == TimelineTrackKind::Particle || track.kind == TimelineTrackKind::Camera || track.kind == TimelineTrackKind::Audio ||
 		track.kind == TimelineTrackKind::Property || track.kind == TimelineTrackKind::SubTimeline || track.kind == TimelineTrackKind::Custom;
 	if (sourceTime) {
-		TimelineEditorFields::Time("素材の開始位置", clip.clipIn, fps, frames_);
+		TimelineEditorFields::Time("Source Start", clip.clipIn, fps, frames_);
 		float speed = static_cast<float>(clip.speed);
-		if (MyGUI::DragFloat("素材の再生速度", speed, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f}).valueChanged)
+		if (MyGUI::DragFloat("Source Playback Speed", speed, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f}).valueChanged)
 			if (std::isfinite(speed)) clip.speed = (std::clamp)(speed, 0.0f, 100.0f);
 	}
 	if (TimelineEditOperations::SupportsBlend(track.kind)) {
-		const auto begin = TimelineEditorFields::Time("ブレンド開始", clip.blendIn, fps, frames_);
-		const auto end = TimelineEditorFields::Time("ブレンド終了", clip.blendOut, fps, frames_);
+		const auto begin = TimelineEditorFields::Time("Blend In", clip.blendIn, fps, frames_);
+		const auto end = TimelineEditorFields::Time("Blend Out", clip.blendOut, fps, frames_);
 		if (begin.valueChanged || end.valueChanged) autoBlend_ = false;
 		clip.blendIn = (std::min)(clip.blendIn, clip.duration);
 		clip.blendOut = (std::min)(clip.blendOut, clip.duration);
 	}
-	if (track.kind == TimelineTrackKind::Motion || track.kind == TimelineTrackKind::Property) MyGUI::EnumCombo("イージング", clip.easing);
+	if (track.kind == TimelineTrackKind::Motion || track.kind == TimelineTrackKind::Property) MyGUI::EnumCombo("Easing", clip.easing);
 	ImGui::Separator();
 	try {
 		if (!ValidateClipData(track, clip)) throw std::invalid_argument(clipDataError_);
 		DrawClipData(context, track, clip);
 	}
 	catch (const std::exception&) {
-		MyGUI::Text("設定", "クリップの設定形式が正しくありません");
-		if (!clipDataError_.empty()) MyGUI::Text("詳細", clipDataError_);
-		if (ImGui::Button("このクリップの設定を初期化")) {
+		MyGUI::Text("Settings", "Invalid clip settings format.");
+		if (!clipDataError_.empty()) MyGUI::Text("Details", clipDataError_);
+		if (ImGui::Button("Reset Clip Settings")) {
 			clip.data = CreateDefaultTimelineClipData(track.kind);
 		}
 	}

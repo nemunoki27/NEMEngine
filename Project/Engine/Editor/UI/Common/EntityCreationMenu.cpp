@@ -162,7 +162,7 @@ namespace Engine::EntityCreationMenu {
 		if (!ImGui::BeginMenu(label, context.CanEditScene())) {
 			return;
 		}
-		if (ImGui::MenuItem("空オブジェクト")) {
+		if (ImGui::MenuItem("Empty Object")) {
 			CreateEntityFromMenu(context, parentStableUUID, "GameObject",
 				Engine::EntityCreationPreset::Empty, defaultDimension);
 		}

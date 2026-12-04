@@ -12,7 +12,8 @@ public sealed class BeamAttack : MonoBehaviour {
         if (beam == null) return;
 
         // 銃口から先端へ色を変え、このビームだけを発光させる
-        var material = beam.MaterialInstance;
+        var material = beam.material;
+        if (material == null) return;
         material.SetColor("startColor", Color4.white);
         material.SetColor("targetColor", Color4.blue);
         material.SetColor("emissiveColor", Color4.blue);

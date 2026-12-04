@@ -23,17 +23,17 @@ void Engine::CollisionInspectorDrawer::DrawFields([[maybe_unused]] const EditorP
 
 	// CollisionComponent全体の設定
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawCheckboxField("静的", draft.isStatic);
+		return InspectorDrawerCommon::DrawCheckboxField("Static", draft.isStatic);
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawCheckboxField("押し戻し", draft.enablePushback);
+		return InspectorDrawerCommon::DrawCheckboxField("Depenetration", draft.enablePushback);
 		});
 	DrawField(anyItemActive, [&]() {
 		return DrawTypeMaskField(draft);
 		});
 
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("形状")) {
+	if (MyGUI::CollapsingHeader("Shape")) {
 		PushEditResult(DrawShapeField(draft.shape), anyItemActive);
 	}
 	ImGui::Unindent();
@@ -42,7 +42,7 @@ void Engine::CollisionInspectorDrawer::DrawFields([[maybe_unused]] const EditorP
 Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawTypeMaskField(CollisionComponent& component) {
 
 	ValueEditResult result{};
-	if (!MyGUI::BeginPropertyRow("自身の衝突タイプ")) {
+	if (!MyGUI::BeginPropertyRow("Collision Type")) {
 		return result;
 	}
 
@@ -71,14 +71,14 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawTypeMaskField(Coll
 			ImGui::Dummy(ImVec2(pad, 0.0f));
 			ImGui::SameLine();
 		}
-		if (ImGui::SmallButton("削除")) {
+		if (ImGui::SmallButton("Delete")) {
 			removeIndex = static_cast<int32_t>(i);
 		}
 		result.anyItemActive |= ImGui::IsItemActive();
 		ImGui::PopID();
 	}
 	if (assignedCount == 0) {
-		Engine::MyGUI::Text("未設定");
+		Engine::MyGUI::Text("None");
 	}
 
 	// 解除指定があればビットを下ろす
@@ -90,7 +90,7 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawTypeMaskField(Coll
 
 	// まだ付与していないタイプをコンボから選んで追加する、選択した時点で付与する
 	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-	if (ImGui::BeginCombo("##AddCollisionType", "＋ タイプを追加", ImGuiComboFlags_HeightLargest)) {
+	if (ImGui::BeginCombo("##AddCollisionType", "+ Add Type", ImGuiComboFlags_HeightLargest)) {
 		for (uint32_t i = 0; i < static_cast<uint32_t>(types.size()); ++i) {
 
 			if (HasCollisionType(component.typeMask, i)) {
@@ -112,10 +112,11 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawTypeMaskField(Coll
 Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawShapeTypeField(ColliderShapeType& type) {
 
 	ValueEditResult result{};
-	if (!MyGUI::BeginPropertyRow("タイプ")) {
+	if (!MyGUI::BeginPropertyRow("Type")) {
 		return result;
 	}
 
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 	if (Engine::ImGuiUtility::EnumCombo<ColliderShapeType>("##Value", &type)) {
 		result.valueChanged = true;
 		result.editFinished = true;
@@ -129,20 +130,21 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawCapsuleAxisField(
 	CapsuleAxis& axis, bool is2D) {
 
 	ValueEditResult result{};
-	if (!MyGUI::BeginPropertyRow("方向")) {
+	if (!MyGUI::BeginPropertyRow("Direction")) {
 		return result;
 	}
 
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 	if (is2D) {
 
 		const bool horizontal = axis == CapsuleAxis::X;
-		if (ImGui::BeginCombo("##Value", horizontal ? "横" : "縦")) {
-			if (ImGui::Selectable("横", horizontal)) {
+		if (ImGui::BeginCombo("##Value", horizontal ? "Horizontal" : "Vertical")) {
+			if (ImGui::Selectable("Horizontal", horizontal)) {
 				axis = CapsuleAxis::X;
 				result.valueChanged = true;
 				result.editFinished = true;
 			}
-			if (ImGui::Selectable("縦", !horizontal)) {
+			if (ImGui::Selectable("Vertical", !horizontal)) {
 				axis = CapsuleAxis::Y;
 				result.valueChanged = true;
 				result.editFinished = true;
@@ -170,13 +172,13 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawShapeField(
 
 	accumulate(DrawShapeTypeField(shape.type));
 	accumulate(InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::Enabled), shape.enabled));
-	accumulate(InspectorDrawerCommon::DrawCheckboxField("コールバックのみ", shape.isTrigger));
-	accumulate(InspectorDrawerCommon::DrawCheckboxField("トランスフォーム回転使用", shape.useTransformRotation));
+	accumulate(InspectorDrawerCommon::DrawCheckboxField("Callbacks Only", shape.isTrigger));
+	accumulate(InspectorDrawerCommon::DrawCheckboxField("Use Transform Rotation", shape.useTransformRotation));
 	if (shape.type == ColliderShapeType::Capsule2D) {
 
 		Vector2 offset(shape.offset.x, shape.offset.y);
 		const ValueEditResult offsetResult =
-			MyGUI::DragVector2("オフセット", offset);
+			MyGUI::DragVector2("Offset", offset);
 		if (offsetResult.valueChanged) {
 			shape.offset.x = offset.x;
 			shape.offset.y = offset.y;
@@ -184,7 +186,7 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawShapeField(
 		accumulate(offsetResult);
 
 		const ValueEditResult rotationResult = MyGUI::DragFloat(
-			"回転", shape.rotationDegrees.z, { .dragSpeed = 0.1f });
+			"Rotation", shape.rotationDegrees.z, { .dragSpeed = 0.1f });
 		accumulate(rotationResult);
 		if (shape.offset.z != 0.0f ||
 			shape.rotationDegrees.x != 0.0f ||
@@ -198,32 +200,32 @@ Engine::ValueEditResult Engine::CollisionInspectorDrawer::DrawShapeField(
 		}
 	} else {
 
-		accumulate(MyGUI::DragVector3("オフセット", shape.offset));
+		accumulate(MyGUI::DragVector3("Offset", shape.offset));
 		accumulate(MyGUI::DragVector3(
-			"回転", shape.rotationDegrees, { .dragSpeed = 0.1f }));
+			"Rotation", shape.rotationDegrees, { .dragSpeed = 0.1f }));
 	}
 
 	// 形状タイプに必要なパラメータだけを表示する
 	if (shape.type == ColliderShapeType::Circle2D ||
 		shape.type == ColliderShapeType::Sphere3D ||
 		shape.type == ColliderShapeType::Capsule3D) {
-		accumulate(MyGUI::DragFloat("半径", shape.radius, { .dragSpeed = 0.1f, .minValue = 0.0f }));
+		accumulate(MyGUI::DragFloat("Radius", shape.radius, { .dragSpeed = 0.1f, .minValue = 0.0f }));
 	}
 	if (shape.type == ColliderShapeType::Quad2D) {
-		accumulate(InspectorDrawerCommon::DrawCheckboxField("回転四角", shape.rotatedQuad));
-		accumulate(MyGUI::DragVector2("半サイズ", shape.halfSize2D, { .dragSpeed = 0.1f, .minValue = 0.0f }));
+		accumulate(InspectorDrawerCommon::DrawCheckboxField("Oriented Box", shape.rotatedQuad));
+		accumulate(MyGUI::DragVector2("Half Extents", shape.halfSize2D, { .dragSpeed = 0.1f, .minValue = 0.0f }));
 	}
 	if (shape.type == ColliderShapeType::AABB3D || shape.type == ColliderShapeType::OBB3D) {
-		accumulate(MyGUI::DragVector3("半サイズ", shape.halfExtents3D, { .dragSpeed = 0.01f, .minValue = 0.0f }));
+		accumulate(MyGUI::DragVector3("Half Extents", shape.halfExtents3D, { .dragSpeed = 0.01f, .minValue = 0.0f }));
 	}
 	if (shape.type == ColliderShapeType::Capsule2D) {
 		accumulate(MyGUI::DragVector2(
-			"サイズ", shape.capsuleSize2D, { .dragSpeed = 0.1f, .minValue = 0.0f }));
+			"Size", shape.capsuleSize2D, { .dragSpeed = 0.1f, .minValue = 0.0f }));
 		accumulate(DrawCapsuleAxisField(shape.capsuleAxis, true));
 	}
 	if (shape.type == ColliderShapeType::Capsule3D) {
 		accumulate(MyGUI::DragFloat(
-			"高さ", shape.capsuleHeight, { .dragSpeed = 0.1f, .minValue = 0.0f }));
+			"Height", shape.capsuleHeight, { .dragSpeed = 0.1f, .minValue = 0.0f }));
 		accumulate(DrawCapsuleAxisField(shape.capsuleAxis, false));
 	}
 	return result;

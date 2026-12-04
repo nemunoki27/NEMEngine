@@ -11,6 +11,7 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
 #include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
+#include <Engine/Core/Rendering/PostProcess/Bloom/BloomSettings.h>
 #include <Engine/Core/Rendering/PostProcess/PostProcessBindingNames.h>
 #include <Engine/Core/Rendering/PostProcess/PostProcessExecutor.h>
 #include <Engine/Core/Rendering/PostProcess/PostProcessDebugInjector.h>
@@ -39,26 +40,73 @@
 
 namespace Engine::RenderFeatureResourceUtility {
 
+	bool CanBypassBloomSetup(const RenderFeaturePlanNode& node) {
+
+		return !node.selectionGroup || (node.selectionBegin && node.selectionEnd && !node.source.pass &&
+			node.selectionGroup->selection.mode == RenderFeatureSelectionMode::MaskedSceneColor);
+	}
+
+	static bool IsInactiveBloom(const RenderFeaturePlanNode& node) {
+
+		if (!node.pass || node.pass->type != RenderFeaturePassType::Bloom || !CanBypassBloomSetup(node)) return false;
+		const auto* runtime = RenderFeatureRuntimeOverrides::GetInstance().Find(node.pass->id);
+		return ReadBloomSettings(node.pass->parameterOverrides, runtime ? &runtime->parameters : nullptr).intensity == 0.0f;
+	}
+
+	bool RequiresSelectionDepth(const SceneExecutionContext& context) {
+
+		const auto* runtime = context.renderPassesRuntime;
+		if (!runtime || runtime->GetProfile().passes.empty()) return false;
+		for (const auto anchor : { RenderFeatureAnchor::AfterTransparent, RenderFeatureAnchor::AfterPostProcessUI,
+			RenderFeatureAnchor::BeforeBlit, RenderFeatureAnchor::AfterToneMap }) {
+			const auto plan = runtime->GetPlan(anchor, context.kind);
+			for (const auto& node : plan->nodes) {
+				if (!node.selectionBegin || !node.selectionGroup || !runtime->IsSelectionEnabled(*node.selectionGroup, context.kind)) continue;
+				if (IsInactiveBloom(node)) continue;
+				const auto& selection = node.selectionGroup->selection;
+				if (selection.mode == RenderFeatureSelectionMode::MaskedSceneColor ||
+					(selection.phaseMask & MakeRenderFeaturePhaseMask(RenderPhase::Transparent)) != 0u) return true;
+			}
+		}
+		return false;
+	}
+
 	bool RequiresSceneColorSnapshot(const SceneExecutionContext& context,
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps) {
 
 		if (context.particleCameraCaptureRequired) return true;
 		if (!passBuckets.Get(RenderPhase::PostProcessUI).IsEmpty() || !passBuckets.Get(RenderPhase::ScreenUI).IsEmpty()) return true;
 		if (deps.postProcessDebugInjector && deps.postProcessDebugInjector->IsEnabled()) return true;
-		if (!context.renderPassesRuntime || context.renderPassesRuntime->GetProfile().passes.empty()) return false;
+		for (const auto* item : passBuckets.Get(RenderPhase::Transparent).items) {
+			if (!item) continue;
+			if ((item->backendID != RenderBackendID::Mesh && item->backendID != RenderBackendID::Primitive) ||
+				!deps.assetLibrary || !deps.materialResolver || !context.assetDatabase) return true;
+			const auto materialID = deps.materialResolver->ResolveORDefault(*context.assetDatabase, item->material,
+				item->backendID == RenderBackendID::Mesh ? DefaultMaterialSlot::Mesh : DefaultMaterialSlot::Primitive);
+			const auto* material = deps.assetLibrary->LoadMaterial(materialID);
+			if (!material || !MaterialRenderPolicy::IsStandardSurface(*material)) return true;
+		}
+		const auto* runtime = context.renderPassesRuntime;
+		if (!runtime || runtime->GetProfile().passes.empty()) return false;
 		for (const auto anchor : {RenderFeatureAnchor::AfterTransparent, RenderFeatureAnchor::AfterPostProcessUI,
 			RenderFeatureAnchor::BeforeBlit, RenderFeatureAnchor::AfterToneMap}) {
-			// 独自Shaderの暗黙入力も含め、追加Passがある経路は互換性を保つ
-			if (!context.renderPassesRuntime->GetPlan(anchor, context.kind)->nodes.empty()) return true;
+			const auto plan = runtime->GetPlan(anchor, context.kind);
+			for (const auto& node : plan->nodes) {
+				if (!node.pass || !RenderFeatureRuntimeOverrides::GetInstance().IsEnabled(node.pass->id, node.pass->enabled)) continue;
+				if (IsInactiveBloom(node)) continue;
+				// 独自Shaderの暗黙入力は保持する
+				if (node.pass->type != RenderFeaturePassType::Bloom) return true;
+				if (node.selectionGroup && node.selectionGroup->selection.mode == RenderFeatureSelectionMode::MaskedSceneColor &&
+					(node.selectionGroup->selection.phaseMask & MakeRenderFeaturePhaseMask(RenderPhase::Opaque)) != 0u) return true;
+			}
 		}
 		return false;
 	}
 
 	bool RequiresSceneInputResources(const SceneExecutionContext& context,
-		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps) {
+		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps, bool needsColorSnapshot) {
 
-		if (RequiresSceneColorSnapshot(context, passBuckets, deps)) return true;
-		if (!passBuckets.Get(RenderPhase::Transparent).IsEmpty()) return true;
+		if (needsColorSnapshot) return true;
 		if (context.renderPassesRuntime) {
 			for (const auto anchor : {RenderFeatureAnchor::BeforeLighting, RenderFeatureAnchor::AfterLighting,
 				RenderFeatureAnchor::BeforeTransparent}) {
@@ -95,9 +143,10 @@ namespace Engine::RenderFeatureResourceUtility {
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps) {
 
 		if (!context.resources) return;
-		const bool sceneInputs = RequiresSceneInputResources(context, passBuckets, deps);
+		context.sceneColorSnapshotRequired = RequiresSceneColorSnapshot(context, passBuckets, deps);
+		const bool sceneInputs = RequiresSceneInputResources(context, passBuckets, deps, context.sceneColorSnapshotRequired);
 		if (sceneInputs) context.resources->PrepareSceneColorOpaque(graphicsCore);
-		if (auto* opaque = context.resources->GetSceneColorOpaque()) {
+		if (auto* opaque = sceneInputs ? context.resources->GetSceneColorOpaque() : nullptr) {
 			if (context.targetRegistry) context.targetRegistry->Register("SceneColorOpaque", opaque,
 				{RenderTargetNames::kSceneColorOpaque}, std::nullopt);
 			if (auto* texture = opaque->GetColorTexture(0)) {
@@ -251,8 +300,15 @@ namespace Engine::RenderFeatureResourceUtility {
 		const Engine::RenderPipelineDeps& deps, const Engine::RenderFeatureOutputReference& output,
 		Engine::MultiRenderTarget* source, Engine::MultiRenderTarget* destination, const std::string& destinationAlias) {
 
+		const auto copyColor = [&](MultiRenderTarget* input) {
+			if (destination == context.defaultSurface && context.useViewportRect) {
+				return MultiRenderTargetCopy::CopyColor0Region(graphicsCore, input, destination,
+					context.viewportX, context.viewportY, context.viewportWidth, context.viewportHeight);
+			}
+			return MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, input, destination);
+		};
 		if (CanCopyColor(source, destination)) {
-			return Engine::MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, source, destination);
+			return copyColor(source);
 		}
 		// αを保持して最終出力の解像度と形式へ変換
 		const auto sourceAlias = MakeOutputAlias(output);
@@ -281,7 +337,7 @@ namespace Engine::RenderFeatureResourceUtility {
 			return false;
 		}
 		// UAVを持たないViewにも変換済みカラーを転送
-		return Engine::MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, temporary, destination);
+		return copyColor(temporary);
 	}
 
 }

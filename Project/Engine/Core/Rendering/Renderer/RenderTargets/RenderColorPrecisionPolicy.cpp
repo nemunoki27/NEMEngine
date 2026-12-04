@@ -87,7 +87,6 @@ DXGI_FORMAT Engine::RenderColorPrecisionPolicy::Resolve(GraphicsCore& graphics, 
 	InputKey key;
 	key.renderRevision = batch.GetSourceRevision();
 	key.materialRevision = *assets.GetMaterialRevision();
-	Algorithm::HashCombine(key.materialRevision, MaterialRenderPolicy::GetDefaultMaterialHash());
 	key.textureRevision = graphics.GetTextureUploadService().GetContentRevision() + RuntimeTextureResolver::GetBindingRevision();
 	const auto lifetime = world ? world->GetLifetime() : nullptr;
 	if (batch_ == &batch && lifetime_ == lifetime && key_ == key) return format_;

@@ -70,7 +70,7 @@ bool Engine::InspectorAssetEditSession::ResolvePendingAssetEdit(const EditorPane
 
 	EditorState& state = *context.editorState;
 	const char* popupName =
-		activeAssetDrawer_->GetAssetType() == AssetType::Mesh ? "Meshインポート設定の確認" : "Textureインポート設定の確認";
+		activeAssetDrawer_->GetAssetType() == AssetType::Mesh ? "Mesh Import Settings###Meshインポート設定の確認" : "Texture Import Settings###Textureインポート設定の確認";
 	const AssetID selectedAsset = state.selectionKind == EditorSelectionKind::Asset ? state.selectedAsset : AssetID{};
 	const bool selectionChanged = state.selectionKind != EditorSelectionKind::Asset || selectedAsset != activeInspectedAsset_;
 	if (!closing && !selectionChanged && !pendingAssetEditPrompt_) {
@@ -94,17 +94,17 @@ bool Engine::InspectorAssetEditSession::ResolvePendingAssetEdit(const EditorPane
 
 	if (MyGUI::BeginPopupModal(popupName, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 
-		ImGui::TextWrapped("%s", "未適用のインポート設定があります。");
-		if (ImGui::Button("適用") && activeAssetDrawer_->ApplyPendingChanges(context)) {
+		ImGui::TextWrapped("%s", "There are unapplied import settings.");
+		if (ImGui::Button("Apply") && activeAssetDrawer_->ApplyPendingChanges(context)) {
 			CompleteAssetEdit(state);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("破棄")) {
+		if (ImGui::Button("Discard")) {
 			activeAssetDrawer_->DiscardPendingChanges();
 			CompleteAssetEdit(state);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("キャンセル")) {
+		if (ImGui::Button("Cancel")) {
 			state.SelectAsset(activeInspectedAsset_);
 			pendingAssetSelection_ = {};
 			pendingSelectionKind_ = EditorSelectionKind::None;

@@ -48,7 +48,9 @@ internal static class ManagedBindingEmitter {
         // Component参照を生成する
         foreach (ComponentModel comp in components) {
             sb.Append($"// {comp.NativeType}の公開プロパティを操作する\n");
-            sb.Append($"public sealed unsafe partial class {comp.ManagedType} : Component, IComponentRef<{comp.ManagedType}> {{\n\n");
+            var baseType = comp.ManagedType is "MeshRenderer" or "SpriteRenderer" or "TextRenderer" or "LineRenderer" or "PrimitiveRenderer" or "BeamRenderer" or "TrailRenderer" or "DecalProjector" or "SkyboxRenderer"
+                ? "Renderer" : "Component";
+            sb.Append($"public sealed unsafe partial class {comp.ManagedType} : {baseType}, IComponentRef<{comp.ManagedType}> {{\n\n");
             sb.Append($"    internal {comp.ManagedType}(GameObject gameObject) {{ this.gameObject = gameObject; }}\n\n");
             sb.Append($"    public static int componentTypeID => {comp.ID};\n");
             sb.Append($"    public static {comp.ManagedType} FromEntity(GameObject gameObject) => new(gameObject);\n\n");
@@ -70,12 +72,14 @@ internal static class ManagedBindingEmitter {
         sb.Append("    internal static int GetTypeID(Type type) {\n");
         foreach (ComponentModel component in factories) {
             sb.Append($"        if (type == typeof({component.ManagedType})) return {component.ID};\n");
+            if (component.ManagedType == "ParticleSystem") sb.Append($"        if (type == typeof(ParticleSystemRenderer)) return {component.ID};\n");
         }
         sb.Append("        return -1;\n");
         sb.Append("    }\n\n");
         sb.Append("    internal static T? Create<T>(GameObject gameObject) where T : class {\n");
         foreach (ComponentModel component in factories) {
             sb.Append($"        if (typeof(T) == typeof({component.ManagedType})) return (T)(object)new {component.ManagedType}(gameObject);\n");
+            if (component.ManagedType == "ParticleSystem") sb.Append("        if (typeof(T) == typeof(ParticleSystemRenderer)) return (T)(object)new ParticleSystemRenderer(gameObject);\n");
         }
         sb.Append("        return null;\n");
         sb.Append("    }\n");
@@ -83,6 +87,10 @@ internal static class ManagedBindingEmitter {
         foreach (ComponentModel component in factories) {
             sb.Append($"        if (typeof(T).IsAssignableFrom(typeof({component.ManagedType})) && NativeEntityAPI.ReadHasComponent(GameObject.RawNative(owner), {component.ID}))\n");
             sb.Append($"            results.Add((T)(object)new {component.ManagedType}(owner));\n");
+            if (component.ManagedType == "ParticleSystem") {
+                sb.Append($"        if (typeof(T).IsAssignableFrom(typeof(ParticleSystemRenderer)) && NativeEntityAPI.ReadHasComponent(GameObject.RawNative(owner), {component.ID}))\n");
+                sb.Append("            results.Add((T)(object)new ParticleSystemRenderer(owner));\n");
+            }
         }
         sb.Append("    }\n");
         sb.Append("}\n");

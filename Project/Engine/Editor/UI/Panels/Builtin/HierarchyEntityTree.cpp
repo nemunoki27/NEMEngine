@@ -26,7 +26,9 @@
 
 // c++
 #include <algorithm>
+#include <cmath>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 using namespace Engine::HierarchyEntityOperations;
@@ -40,21 +42,22 @@ namespace {
 }
 
 Engine::HierarchyEntityTree::HierarchyEntityTree(TextureUploadService& textureUploadService)
-	: textureUploadService_(textureUploadService) {
-}
+	: textureUploadService_(textureUploadService) {}
 
 void Engine::HierarchyEntityTree::DrawSearch() {
 
 	// 表示アイコンを要求して検索欄を描画
 	RequestActiveIconTextures();
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(textureUploadService_);
-	searchFilter_.DrawInput("##HierarchySearch", searchIcon, "検索...");
+	searchFilter_.DrawInput("##HierarchySearch", searchIcon, "Search...");
 }
 
 void Engine::HierarchyEntityTree::BeginFrame() {
 
-	// 行の交互表示を先頭から開始
 	visibleEntityRowIndex_ = 0;
+	rowHeight_ = std::ceil(ImGui::GetFrameHeight()) - 6.0f;
+	activeIconSize_ = ImGui::GetTextLineHeight() * kActiveIconScale;
+	entityNodeFontScale_ = ImGui::GetCurrentWindow()->FontWindowScale * kEntityNodeFontScale;
 }
 
 void Engine::HierarchyEntityTree::RequestActiveIconTextures() {
@@ -80,23 +83,29 @@ void Engine::HierarchyEntityTree::DrawActiveToggleIcon(const EditorPanelContext&
 	const char* textureKey = activeSelf ? kActiveEyeTextureKey : kInactiveEyeTextureKey;
 	const ImTextureID textureID = EditorTextureHelper::GetImTextureID(textureUploadService_, textureKey);
 
-	const float iconSize = ImGui::GetTextLineHeight() * kActiveIconScale;
-	const ImVec2 buttonSize(iconSize, iconSize);
-
 	bool toggled = false;
 	if (textureID != ImTextureID{}) {
 
-		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+		const float paddingY = (rowHeight_ - activeIconSize_) * 0.5f;
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, paddingY));
 		ImGui::PushStyleColor(ImGuiCol_Button, Engine::EditorPalette::Get("Panels.Hierarchy.eye"));
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Engine::EditorPalette::Get("Panels.Hierarchy.eyeHover"));
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, Engine::EditorPalette::Get("Panels.Hierarchy.eyePress"));
-		toggled = ImGui::ImageButton("##ActiveEye", textureID, buttonSize);
+		toggled = ImGui::ImageButton("##ActiveEye", textureID, ImVec2(activeIconSize_, activeIconSize_));
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar();
 	} else {
 
+		// 行の基準線に代替のチェックボックスを揃える
+		const float previousFontScale = ImGui::GetCurrentWindow()->FontWindowScale;
+		ImGui::SetWindowFontScale(entityNodeFontScale_);
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (rowHeight_ - ImGui::GetTextLineHeight()) * 0.5f);
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2.0f);
 		bool editedActiveSelf = activeSelf;
-		toggled = MyGUI::SmallCheckbox("##Active", editedActiveSelf);
+		toggled = ImGui::Checkbox("##Active", &editedActiveSelf);
+		ImGui::PopStyleVar(2);
+		ImGui::SetWindowFontScale(previousFontScale);
 	}
 
 	leftClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
@@ -138,11 +147,6 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 		firstChild = hierarchy.firstChild;
 		hasChildren = world.IsAlive(firstChild);
 	}
-	// サブメッシュを持っているか
-	bool hasSubMeshChildren = false;
-	if (world.HasComponent<MeshRendererComponent>(entity)) {
-		hasSubMeshChildren = !GetMeshSubMeshes(world, entity).empty();
-	}
 	// スキンメッシュのジョイントを持っているか
 	bool hasSkinnedMeshChildren = false;
 	if (world.HasComponent<SkinnedAnimationComponent>(entity)) {
@@ -152,10 +156,10 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 	}
 
 	// ツリー表示できる子がいるか
-	bool hasAnyTreeChildren = hasChildren || hasSubMeshChildren || hasSkinnedMeshChildren;
+	bool hasAnyTreeChildren = hasChildren || hasSkinnedMeshChildren;
 
 	// ノードのフラグを設定
-	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
 	if (isSelected) {
 		flags |= ImGuiTreeNodeFlags_Selected;
 	}
@@ -174,7 +178,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 
 	// 階層全体の左側にアクティブ切り替えの固定列を確保する
 	const bool isRootNode = ImGui::GetCurrentWindow()->DC.TreeDepth == 0;
-	const float activeColumnWidth = ImGui::GetTextLineHeight() * kActiveIconScale + ImGui::GetStyle().ItemSpacing.x;
+	const float activeColumnWidth = activeIconSize_ + ImGui::GetStyle().ItemSpacing.x;
 	if (isRootNode) {
 		ImGui::Indent(activeColumnWidth);
 	}
@@ -191,7 +195,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 		const ImVec2 contentMax = ImGui::GetWindowContentRegionMax();
 		const float rowY = ImGui::GetCursorScreenPos().y;
 		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(windowPosition.x + contentMin.x, rowY),
-			ImVec2(windowPosition.x + contentMax.x, rowY + ImGui::GetFrameHeight()), ImGui::GetColorU32(rowColor));
+			ImVec2(windowPosition.x + contentMax.x, rowY + rowHeight_), ImGui::GetColorU32(rowColor));
 	}
 
 	const bool additiveSelect = ImGui::IsKeyDown(ImGuiKey_LeftShift);
@@ -209,7 +213,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 		} else {
 			context.editorState->SelectEntity(entity);
 		}
-	};
+		};
 
 	//============================================================================
 	//	ツリーノード本体
@@ -235,16 +239,16 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 		pushedTextColor = true;
 	}
 
-	const ImGuiStyle& style = ImGui::GetStyle();
-	const float entityNodeFontHeight = ImGui::GetFontSize() * kEntityNodeFontScale;
-	const float entityNodePaddingY = std::max(0.0f, (ImGui::GetFrameHeight() - entityNodeFontHeight) * 0.5f);
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, entityNodePaddingY));
-	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 1.0f));
-	ImGui::SetWindowFontScale(kEntityNodeFontScale);
+	const std::string_view name(displayName);
+	const size_t labelLength = (std::min)(name.find_first_of("\r\n"), name.size());
+	const float previousFontScale = ImGui::GetCurrentWindow()->FontWindowScale;
+	ImGui::SetWindowFontScale(entityNodeFontScale_);
+	const float paddingY = (rowHeight_ - ImGui::GetTextLineHeight()) * 0.5f;
+	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, paddingY));
 	ImGui::SetNextItemAllowOverlap();
-	bool opened = ImGui::TreeNodeEx("##HierarchyNode", flags, "%s", displayName);
-	ImGui::SetWindowFontScale(1.0f);
-	ImGui::PopStyleVar(2);
+	bool opened = ImGui::TreeNodeEx("##HierarchyNode", flags, "%.*s", static_cast<int>(labelLength), displayName);
+	ImGui::PopStyleVar();
+	ImGui::SetWindowFontScale(previousFontScale);
 
 	if (pushedTextColor) {
 		ImGui::PopStyleColor();
@@ -254,7 +258,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 	bool nodeRightClicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
 	// ドラッグせずボタンを離した時だけ選択
 	bool nodeLeftClickedNoDrag = ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
-								 !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
+		!ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
 
 	// 右クリックでは既存の複数選択を維持
 	if (nodeLeftClickedNoDrag) {
@@ -297,7 +301,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 
 				std::vector<Entity> draggedEntities = ResolveDraggedEntities(context, world, payload);
 				draggedEntities.erase(std::remove_if(draggedEntities.begin(), draggedEntities.end(),
-										  [&](const Entity& dragged) { return !CanReparent(context, world, dragged, entity); }),
+					[&](const Entity& dragged) { return !CanReparent(context, world, dragged, entity); }),
 					draggedEntities.end());
 				if (!draggedEntities.empty()) {
 					context.host->ExecuteEditorCommand(
@@ -305,16 +309,7 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 				}
 			}
 		}
-		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
-			if (payload->IsDelivery() && context.CanEditScene() && payload->DataSize == sizeof(EditorAssetDragDropPayload)) {
-
-				// 重なっているエンティティの子としてアセットエンティティを原点に作成する
-				const auto* assetPayload = static_cast<const EditorAssetDragDropPayload*>(payload->Data);
-				if (assetPayload) {
-					HierarchyDropTargets::DropProjectAssetToHierarchy(context, world, *assetPayload, entity);
-				}
-			}
-		}
+		HierarchyDropTargets::AcceptProjectAssetDrop(context, world, entity);
 		ImGui::EndDragDropTarget();
 	}
 
@@ -361,24 +356,15 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 			HierarchyDropTargets::DrawSiblingDropTarget(context, world, lastVisibleChild, true);
 		}
 
-		// サブメッシュノードの表示
-		if (hasSubMeshChildren) {
-
-			ImGui::SetWindowFontScale(0.72f);
-
-			HierarchyMeshTree::DrawSubMeshNodes(context, world, entity);
-
-			ImGui::SetWindowFontScale(1.0f);
-		}
 		// スキンメッシュのジョイント階層の表示
 		if (hasSkinnedMeshChildren) {
 
-			ImGui::SetWindowFontScale(0.72f);
+			ImGui::SetWindowFontScale(previousFontScale * 0.72f);
 
 			HierarchyMeshTree::DrawSkinnedMeshNodes(
 				context, world, entity, [&](const Entity& attached) { DrawEntityNode(context, world, attached, true); });
 
-			ImGui::SetWindowFontScale(1.0f);
+			ImGui::SetWindowFontScale(previousFontScale);
 		}
 		ImGui::TreePop();
 	}

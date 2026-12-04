@@ -1,0 +1,13 @@
+{
+  "name": "Checker Decal",
+  "shader": "41806cc325f2180edcd22f640977b8e3",
+  "parameters": {
+    "baseColorTexture": "b20eac21f9fc3aa73d023a41b9f337b7",
+    "color": {
+      "r": 0.32,
+      "g": 0.8,
+      "b": 1,
+      "a": 0.8
+    }
+  }
+}

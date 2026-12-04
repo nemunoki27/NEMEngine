@@ -16,21 +16,21 @@ using namespace Engine;
 
 std::string_view Engine::TimelineEditorFields::BindingLabel(std::string_view name) {
 
-	if (name == "Actor") return "アクター";
-	if (name == "Camera") return "カメラ";
-	if (name == "Audio") return "音声";
-	if (name == "Hitbox") return "衝突判定";
-	if (name == "Trail") return "トレイル";
-	if (name == "Beam") return "ビーム";
-	if (name == "Effect") return "エフェクト";
+	if (name == "Actor") return "Actor";
+	if (name == "Camera") return "Camera";
+	if (name == "Audio") return "Audio";
+	if (name == "Hitbox") return "Collision";
+	if (name == "Trail") return "Trail";
+	if (name == "Beam") return "Beam";
+	if (name == "Effect") return "Effects";
 	return name;
 }
 
 namespace {
 
 	constexpr const char* kTrackNames[]{
-		"グループ", "骨アニメーション", "移動・回転", "パーティクル", "Prefabの発生", "衝突判定",
-		"カメラ", "音声", "プロパティ", "有効状態", "時間倍率", "イベント", "受付区間", "子Timeline", "C#独自クリップ", "トレイル", "ビーム"
+		"Group", "Skinned Animation", "Motion", "Particles", "Spawn Prefab", "Collision",
+		"Camera", "Audio", "Property", "Activation", "Time Scale", "Event", "Input Window", "Child Timeline", "Custom C# Clip", "Trail", "Beam"
 	};
 	constexpr const char* kTrackColors[]{
 		"Panels.Track.Group", "Panels.Track.SkinnedAnimation", "Panels.Track.Motion",
@@ -87,14 +87,14 @@ ValueEditResult TimelineEditorFields::Binding(const char* label, UUID& selected,
 
 	std::vector<std::string> labels;
 	std::vector<const char*> names;
-	if (allowNone) labels.emplace_back("未設定");
+	if (allowNone) labels.emplace_back("None");
 	int index = 0;
 	for (size_t i = 0; i < asset.bindings.size(); ++i) {
 		labels.emplace_back(BindingLabel(asset.bindings[i].name));
 		if (asset.bindings[i].id == selected) index = static_cast<int>(i) + (allowNone ? 1 : 0);
 	}
 	for (const auto& text : labels) names.push_back(text.c_str());
-	if (names.empty()) { MyGUI::Text(label, "割り当て先を追加してください"); return {}; }
+	if (names.empty()) { MyGUI::Text(label, "Add a binding first."); return {}; }
 	const auto result = Select(label, index, names.data(), static_cast<int>(names.size()));
 	if (result.valueChanged) selected = allowNone && index == 0 ? UUID{} : asset.bindings[index - (allowNone ? 1 : 0)].id;
 	return result;
@@ -108,7 +108,7 @@ ValueEditResult TimelineEditorFields::Parameter(const char* label, UUID& selecte
 		names.push_back(asset.parameters[i].name.c_str());
 		if (asset.parameters[i].id == selected) index = static_cast<int>(i);
 	}
-	if (names.empty()) { MyGUI::Text(label, "パラメーターを追加してください"); return {}; }
+	if (names.empty()) { MyGUI::Text(label, "Add a parameter first."); return {}; }
 	auto result = Select(label, index, names.data(), static_cast<int>(names.size()));
 	if (!selected) { result.valueChanged = true; result.editFinished = true; }
 	if (result.valueChanged) selected = asset.parameters[index].id;
@@ -121,7 +121,7 @@ ValueEditResult TimelineEditorFields::ParameterValue(const char* label, Timeline
 	if (chooseType) {
 		const char* names[]{"bool", "int", "float", "Vector3", "string"};
 		int type = static_cast<int>(value.index());
-		const auto edit = Select("型", type, names, static_cast<int>(std::size(names)));
+		const auto edit = Select("Type", type, names, static_cast<int>(std::size(names)));
 		result.Merge(edit);
 		if (edit.valueChanged) {
 			switch (type) {

@@ -20,6 +20,8 @@ public sealed class NeecBoard : IDisposable {
     }
 
     public ButtonState Switch { get; } = new();
+    internal event Action? SwitchPressed;
+    internal event Action<int>? DistanceSampleReceived;
     public bool IsConnected => device?.IsConnected == true && identified && Error.Length == 0;
     private string error = "";
     public string Error => device is { Error.Length: > 0 } ? device.Error : error;
@@ -104,11 +106,13 @@ public sealed class NeecBoard : IDisposable {
                 Switch.IsPressed = pressed;
                 Switch.WasPressedThisFrame |= pressed;
                 Switch.WasReleasedThisFrame |= !pressed;
+                if (pressed) SwitchPressed?.Invoke();
             }
         } else if (message.StartsWith("DIST ", StringComparison.Ordinal) &&
             int.TryParse(message.AsSpan(5), out int mm) && mm >= -1 && mm <= 65535) {
             distance = mm;
             lastSample = Environment.TickCount64;
+            DistanceSampleReceived?.Invoke(mm);
         }
     }
 

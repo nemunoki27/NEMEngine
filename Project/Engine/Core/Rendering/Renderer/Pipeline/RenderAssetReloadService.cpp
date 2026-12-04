@@ -252,40 +252,58 @@ bool RenderAssetReloadService::ApplyMaterialRenderStates(RenderSceneBatch& rende
 		materialRenderStateCache_.clear();
 		materialStateRevision_ = revision;
 	}
+	const uint64_t generation = *revision;
 	bool sortChanged = false;
 	for (RenderItem& item : renderBatch.GetMutableItems()) {
 
-		if (!item.material) {
+		if (!item.material) continue;
+		const uint64_t previewRevision = renderAssetLibrary_.GetMaterialPreviewStateRevision(item.material);
+		if (item.materialStateRevision == generation && item.materialPreviewStateRevision == previewRevision) {
 			continue;
 		}
 
 		auto found = materialRenderStateCache_.find(item.material);
-		if (found == materialRenderStateCache_.end()) {
+		if (found == materialRenderStateCache_.end() || found->second.previewRevision != previewRevision) {
 			const MaterialAsset* material =
 				renderAssetLibrary_.LoadMaterial(item.material);
 			const MaterialRenderState state =
 				material ? material->renderState :
 				MaterialRenderState{};
-			found = materialRenderStateCache_.
-				emplace(item.material, state).first;
+			found = materialRenderStateCache_.insert_or_assign(item.material, CachedMaterialState{state, previewRevision}).first;
 		}
 
-		// 既定MaterialはRenderer設定を保ち、状態を所有するMaterialだけを適用する
+		// マテリアル更新を再評価する前に、抽出時の描画状態へ戻す
 		const RenderPhase previousPhase = item.renderPhase;
 		const BlendMode previousBlendMode = item.blendMode;
-		const MaterialRenderState& state = found->second;
+		const int32_t previousQueue = item.materialQueue;
+		if (item.materialStateRevision == 0) {
+			item.extractedMaterialState = { item.renderSettings, item.renderPhase, item.surfaceMode,
+				item.blendMode, item.castShadows, item.receiveShadows };
+		}
+		const auto& extracted = item.extractedMaterialState;
+		item.renderSettings = extracted.raster;
+		item.renderPhase = extracted.phase;
+		item.surfaceMode = extracted.surface;
+		item.blendMode = extracted.blend;
+		item.castShadows = extracted.castShadows;
+		item.receiveShadows = extracted.receiveShadows;
+		item.materialQueue = ResolveMaterialRenderQueue(MaterialRenderState{.surfaceMode = extracted.surface});
+		item.materialStateRevision = generation;
+		item.materialPreviewStateRevision = previewRevision;
+		const MaterialRenderState& state = found->second.state;
 		if (state.overridesRenderer) {
 			item.surfaceMode = state.surfaceMode;
 			item.blendMode = state.blendMode;
 			if (state.allowSurfaceOverride && state.surfaceOverride) item.renderSettings = state.raster;
-			item.castShadows = state.castShadows;
-			item.receiveShadows = state.receiveShadows;
+			item.castShadows &= state.castShadows;
+			item.receiveShadows &= state.receiveShadows;
+			item.materialQueue = ResolveMaterialRenderQueue(state);
 		}
 		item.renderPhase = ResolveMaterialRenderPhase(
 			item.surfaceMode, item.renderPhase);
 		item.blendMode = ResolveMaterialBlendMode(
 			item.surfaceMode, item.blendMode);
-		sortChanged |= previousPhase != item.renderPhase || previousBlendMode != item.blendMode;
+		sortChanged |= previousPhase != item.renderPhase || previousBlendMode != item.blendMode || previousQueue != item.materialQueue;
 	}
 	return sortChanged;
 }

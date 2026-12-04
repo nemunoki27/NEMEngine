@@ -47,18 +47,18 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 
 	ManagedScriptExceptionStore& store = ManagedScriptExceptionStore::GetInstance();
 
-	ImGui::TextWrapped("スクリプトの例外を表示します。例外時の一時停止が有効なら実行状態を保持します");
-	ImGui::TextDisabled("スクリプト型の識別には固定GUIDを使用します");
+	ImGui::TextWrapped("Shows script exceptions. Enable Pause on Script Error to preserve the runtime state.");
+	ImGui::TextDisabled("Script types are identified by stable GUIDs.");
 
 	// 表示を絞り込み、履歴を削除する
 	ImGui::SetNextItemWidth(200.0f);
-	ImGui::InputTextWithHint("##excFilter", "型名・メッセージで検索", textFilter_, sizeof(textFilter_));
+	ImGui::InputTextWithHint("##excFilter", "Search by type or message...", textFilter_, sizeof(textFilter_));
 	ImGui::SameLine();
-	if (ImGui::Button("消去")) {
+	if (ImGui::Button("Clear")) {
 		store.Clear();
 	}
 	ImGui::SameLine();
-	ImGui::TextDisabled("件数: %llu（保持上限 %llu）", static_cast<unsigned long long>(store.Count()),
+	ImGui::TextDisabled("Count: %llu (limit: %llu)", static_cast<unsigned long long>(store.Count()),
 		static_cast<unsigned long long>(ManagedScriptExceptionStore::kMaxEntries));
 	ImGui::Separator();
 
@@ -70,11 +70,11 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable;
 	if (ImGui::BeginTable("##excTable", 5, tableFlags)) {
 
-		ImGui::TableSetupColumn("時刻", ImGuiTableColumnFlags_WidthFixed, 70.0f);
-		ImGui::TableSetupColumn("呼び出し", ImGuiTableColumnFlags_WidthFixed, 90.0f);
-		ImGui::TableSetupColumn("型", ImGuiTableColumnFlags_WidthFixed, 140.0f);
-		ImGui::TableSetupColumn("オブジェクト", ImGuiTableColumnFlags_WidthFixed, 120.0f);
-		ImGui::TableSetupColumn("例外", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Time", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+		ImGui::TableSetupColumn("Invocation", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 140.0f);
+		ImGui::TableSetupColumn("Object", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+		ImGui::TableSetupColumn("Exception", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableHeadersRow();
 
 		for (const ManagedScriptException& exc : store.Entries()) {
@@ -98,7 +98,7 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 			ImGui::TableSetColumnIndex(2);
 			ImGui::TextUnformatted(shortType.c_str());
 			if (ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("%s\nスクリプト型ID: %s\nスロット: %llu", exc.typeName.c_str(),
+				ImGui::SetTooltip("%s\nScript Type ID: %s\nSlot: %llu", exc.typeName.c_str(),
 					exc.scriptTypeID.empty() ? "(unresolved)" : exc.scriptTypeID.c_str(),
 					static_cast<unsigned long long>(exc.scriptSlotID));
 			}
@@ -108,7 +108,7 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 			const Entity owner = world ? exc.ResolveOwner(*world) : Entity::Null();
 			const bool ownerAlive = owner.IsValid();
 			const std::string entityLabel =
-				exc.entityIndex == UINT32_MAX ? "所有オブジェクトなし"
+				exc.entityIndex == UINT32_MAX ? "No owner object"
 				: exc.entityName.empty() ? ("#" + std::to_string(exc.entityIndex) + ":" + std::to_string(exc.entityGeneration))
 										 : exc.entityName;
 			ImGui::BeginDisabled(!ownerAlive || !editorState);
@@ -120,7 +120,7 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 			ImGui::EndDisabled();
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("%s",
-					ownerAlive ? "クリックで該当オブジェクト を選択" : "所有オブジェクトがないか、報告元Worldは現在のWorldと異なります");
+					ownerAlive ? "Click to select the object." : "The owner is missing or belongs to a different world.");
 			}
 
 			ImGui::TableSetColumnIndex(4);
@@ -129,7 +129,7 @@ void Engine::ScriptExceptionListTool::DrawWindow(const EditorToolContext& contex
 			if (ImGui::TreeNodeEx("##exc", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", header.c_str())) {
 
 				if (exc.frames.empty()) {
-					ImGui::TextDisabled("呼び出し履歴がありません");
+					ImGui::TextDisabled("No call history");
 				}
 				for (size_t f = 0; f < exc.frames.size(); ++f) {
 

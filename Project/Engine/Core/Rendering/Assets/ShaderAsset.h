@@ -7,9 +7,12 @@
 #include <Engine/Core/Assets/AssetTypes.h>
 
 // c++
+#include <memory>
 #include <span>
 
 namespace Engine {
+
+	struct MaterialAsset;
 
 	//============================================================================
 	//	ShaderAsset structures
@@ -50,6 +53,8 @@ namespace Engine {
 		AssetID guid{};
 		// シェーダーの名前
 		std::string name;
+		// このShaderを使用するマテリアルの既定値と描画パス
+		std::shared_ptr<const MaterialAsset> materialDefinition;
 
 		// 使用されるシェーダーリスト
 		std::vector<ShaderStageEntry> stages;

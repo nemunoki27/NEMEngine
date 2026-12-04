@@ -188,19 +188,6 @@ void Engine::EditorManager::HandleGlobalShortcuts(const EditorContext& context) 
 			editorState_.enableSnapEditEntity = !editorState_.enableSnapEditEntity;
 			return;
 		}
-		// エンティティ選択単位の切り替え
-		if (ImGui::IsKeyPressed(ImGuiKey_E)) {
-			// エンティティ選択中ならサブメッシュ選択中に切り替える
-			if (editorState_.selectKind == EditorSelectionKind::Entity) {
-
-				editorState_.selectKind = EditorSelectionKind::MeshSubMesh;
-				return;
-			} else if (editorState_.selectKind == EditorSelectionKind::MeshSubMesh) {
-
-				editorState_.selectKind = EditorSelectionKind::Entity;
-				return;
-			}
-		}
 	}
 }
 

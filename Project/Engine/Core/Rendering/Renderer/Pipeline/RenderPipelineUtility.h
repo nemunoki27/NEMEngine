@@ -25,8 +25,8 @@ namespace Engine {
 	// レイトレーシングシーンに含まれる全スキンメッシュをビュー可視性に依存せず更新する
 	void PreDispatchSceneMeshSkinning(GraphicsCore& graphicsCore,
 		const SceneExecutionContext& context, const RenderSceneBatch& renderBatch,
-		RenderBackendRegistry& backendRegistry, RenderAssetLibrary& assetLibrary,
-		PipelineStateCache& pipelineCache, MaterialResolver& materialResolver);
+		RenderBackendRegistry& backendRegistry, const MeshRenderBackend& meshBackend, RenderAssetLibrary& assetLibrary,
+		PipelineStateCache& pipelineCache, MaterialResolver& materialResolver, RenderPassPhaseBuckets& scratch);
 
 	// ビューに対して可視なメッシュアセットIDを収集する
 	void CollectVisibleMeshAssetsForView(const RenderSceneBatch& renderBatch,

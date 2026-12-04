@@ -126,6 +126,7 @@ namespace Engine::ScriptFieldInspector {
 		if (!Engine::MyGUI::BeginPropertyRow(label)) {
 			return result;
 		}
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 		if (ImGui::BeginCombo("##Value", preview.c_str())) {
 			for (size_t i = 0; i < field.enumNames.size(); ++i) {
 				const bool selected = (static_cast<int>(i) == currentIndex);
@@ -235,7 +236,7 @@ namespace Engine::ScriptFieldInspector {
 		case Kind::Object: return DrawObject(label, value, field, ctx);
 		case Kind::ManagedReference: return DrawManagedReference(label, value, field, ctx);
 		default:
-			MyGUI::Text(label, "未対応の型");
+			MyGUI::Text(label, "Unsupported Type");
 			return {};
 		}
 	}

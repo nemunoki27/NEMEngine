@@ -98,7 +98,7 @@ Engine::InspectorCommonFields Engine::BindInspectorCommonFields(SkyboxRendererCo
 
 Engine::InspectorCommonFields Engine::BindInspectorCommonFields(DecalProjectorComponent& value) {
 
-	return { .enabled = &value.enabled, .displayLayer = &value.renderingLayerMask, .receiverLayer = &value.receiverRenderingLayerMask };
+	return { .enabled = &value.enabled, .displayLayer = &value.renderingLayerMask };
 }
 
 Engine::InspectorCommonFields Engine::BindInspectorCommonFields(LineRendererComponent& value) {

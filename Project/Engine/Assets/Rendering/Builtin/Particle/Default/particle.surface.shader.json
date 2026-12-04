@@ -1,0 +1,25 @@
+{
+  "name": "NEM/Particle/3D",
+  "materialDefinition": {
+    "domain": "Surface",
+    "usage": "Particle",
+    "name": "NEM/Particle/3D",
+    "parameters": {},
+    "passes": [
+      {
+        "passKind": "Transparent",
+        "pipeline": "4e454d4153534554eff0000000000005",
+        "preferredVariant": "GraphicsVertex"
+      }
+    ],
+    "renderState": {
+      "overridesRenderer": true,
+      "surfaceMode": "Transparent",
+      "phase": "Transparent",
+      "blendMode": "Normal",
+      "depthWriteMode": "Auto",
+      "allowSurfaceOverride": false,
+      "surfaceOverride": false
+    }
+  }
+}

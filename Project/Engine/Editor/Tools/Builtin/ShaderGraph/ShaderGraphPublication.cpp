@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Database/AssetDocumentPublication.h>
 #include <Engine/Core/Assets/Database/AssetDocumentRecovery.h>
@@ -45,7 +46,7 @@ namespace {
 			ShaderGraphStage graphStage = ShaderGraphStage::Fragment;
 			if (stage.stage == ShaderStage::VS || stage.stage == ShaderStage::MS) graphStage = ShaderGraphStage::Vertex;
 			if (stage.stage == ShaderStage::CS) graphStage = ShaderGraphStage::Compute;
-			status = "プレビューのシェーダーをコンパイルできませんでした: " + stage.profile;
+			status = "Could not compile the preview shader: " + stage.profile;
 			diagnostics.push_back({.stage = graphStage, .node = graphStage == ShaderGraphStage::Vertex ? graph.vertexOutputNode : graph.outputNode,
 				.message = compiled.diagnostics.empty() ? status : compiled.diagnostics});
 			return false;
@@ -62,11 +63,11 @@ namespace {
 			return false;
 		}
 		if (expectedID && change.metadata.guid != expectedID) {
-			status = "保存先のグラフと選択中のGUIDが一致しません";
+			status = "The destination graph GUID does not match the selection.";
 			return false;
 		}
 		if (!expectedID && change.fileRevision != "missing") {
-			status = "同名のグラフが存在します";
+			status = "A graph with this name already exists.";
 			return false;
 		}
 		return true;
@@ -143,7 +144,7 @@ Engine::AssetID Engine::ShaderGraphPublication::SaveGraph(AssetDatabase& databas
 				return {};
 			// Prepare後の内容を読み取り外部で保存された共有値も取り込む
 			if (!JsonFile::TryLoad(materialPath, document) || !FromJson(document, previous) || previous.shaderGraph != expectedID) {
-				status = "旧マテリアルの公開値を移行できませんでした";
+				status = "Could not migrate the previous material's exposed values.";
 				return {};
 			}
 			migration.document = std::move(document);
@@ -166,7 +167,7 @@ bool Engine::ShaderGraphPublication::CompileAndPublish(const EditorToolContext& 
 
 	ShaderGraphArtifact artifact{};
 	if (!ShaderGraphArtifactCache::Compile(graph, assetID, artifact, &database, &diagnostics)) {
-		status = diagnostics.empty() ? "派生シェーダーを生成できませんでした" : diagnostics.front().message;
+		status = diagnostics.empty() ? "Could not generate the derived shader." : FormatEditorDiagnostic(diagnostics.front().message);
 		return false;
 	}
 
@@ -185,7 +186,7 @@ bool Engine::ShaderGraphPublication::CompileAndPublish(const EditorToolContext& 
 		nlohmann::json document;
 		MaterialAsset previous;
 		if (!JsonFile::TryLoad(materialPath, document) || !FromJson(document, previous)) {
-			status = "既存のマテリアルを読み込めませんでした";
+			status = "Could not load the existing material.";
 			return false;
 		}
 		if (previous.shaderGraph == assetID) {
@@ -241,7 +242,7 @@ bool Engine::ShaderGraphPublication::CompileAndPublishPreview(const EditorToolCo
 	ShaderGraphArtifact artifact{};
 	if (!ShaderGraphArtifactCache::Compile(graph, previewGraphID, artifact, &database, &diagnostics)) {
 
-		status = diagnostics.empty() ? "プレビューを生成できませんでした" : diagnostics.front().message;
+		status = diagnostics.empty() ? "Could not generate the preview." : FormatEditorDiagnostic(diagnostics.front().message);
 		return false;
 	}
 
@@ -255,6 +256,6 @@ bool Engine::ShaderGraphPublication::CompileAndPublishPreview(const EditorToolCo
 	materialID = ShaderGraphArtifactCache::MakeDerivedID(assetID, 0x505245564945574dull);
 	material.guid = materialID;
 	PublishShaderGraphArtifact(context, graph, std::move(artifact), std::move(material));
-	status = "プレビューを更新しました";
+	status = "Updated the preview.";
 	return true;
 }

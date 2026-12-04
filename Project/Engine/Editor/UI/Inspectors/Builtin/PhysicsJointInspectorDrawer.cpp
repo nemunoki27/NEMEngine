@@ -18,7 +18,7 @@ namespace {
 	// Jointの接続先を編集
 	Engine::ValueEditResult DrawConnectedBody(Engine::ECSWorld& world, Engine::UUID& localFileID) {
 
-		return Engine::SceneEntityReferenceFields::DrawLocal("接続先", world, localFileID);
+		return Engine::SceneEntityReferenceFields::DrawLocal("Connected Object", world, localFileID);
 	}
 
 }
@@ -33,16 +33,16 @@ void Engine::FixedJointInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 	PushEditResult(DrawConnectedBody(world, draft.connectedBodyLocalFileID), anyItemActive);
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragVector3("支点", draft.anchor, { .dragSpeed = 0.01f });
+		return MyGUI::DragVector3("Anchor", draft.anchor, { .dragSpeed = 0.01f });
 		});
 	DrawField(anyItemActive, [&]() {
 		return InspectorDrawerCommon::DrawCheckboxField(
-			"接続先支点を自動設定", draft.autoConfigureConnectedAnchor);
+			"Auto-Configure Connected Anchor", draft.autoConfigureConnectedAnchor);
 		});
 	if (!draft.autoConfigureConnectedAnchor) {
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::DragVector3(
-				"接続先支点", draft.connectedAnchor, { .dragSpeed = 0.01f });
+				"Connected Anchor", draft.connectedAnchor, { .dragSpeed = 0.01f });
 			});
 	}
 }
@@ -57,30 +57,30 @@ void Engine::HingeJointInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 	PushEditResult(DrawConnectedBody(world, draft.connectedBodyLocalFileID), anyItemActive);
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragVector3("支点", draft.anchor, { .dragSpeed = 0.01f });
+		return MyGUI::DragVector3("Anchor", draft.anchor, { .dragSpeed = 0.01f });
 		});
 	DrawField(anyItemActive, [&]() {
 		return InspectorDrawerCommon::DrawCheckboxField(
-			"接続先支点を自動設定", draft.autoConfigureConnectedAnchor);
+			"Auto-Configure Connected Anchor", draft.autoConfigureConnectedAnchor);
 		});
 	if (!draft.autoConfigureConnectedAnchor) {
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::DragVector3(
-				"接続先支点", draft.connectedAnchor, { .dragSpeed = 0.01f });
+				"Connected Anchor", draft.connectedAnchor, { .dragSpeed = 0.01f });
 			});
 	}
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragVector3("回転軸", draft.axis, { .dragSpeed = 0.01f });
+		return MyGUI::DragVector3("Rotation Axis", draft.axis, { .dragSpeed = 0.01f });
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawCheckboxField("角度制限", draft.useLimits);
+		return InspectorDrawerCommon::DrawCheckboxField("Angular Limits", draft.useLimits);
 		});
 	if (draft.useLimits) {
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("最小角度", draft.minAngle, { .dragSpeed = 0.1f });
+			return MyGUI::DragFloat("Min Angle", draft.minAngle, { .dragSpeed = 0.1f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("最大角度", draft.maxAngle, { .dragSpeed = 0.1f });
+			return MyGUI::DragFloat("Max Angle", draft.maxAngle, { .dragSpeed = 0.1f });
 			});
 	}
 }

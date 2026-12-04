@@ -20,14 +20,14 @@ void Engine::SplineInspectorDrawer::DrawFields(const EditorPanelContext& context
 	DrawField(active, [&]() {
 		static const std::array<std::string, 2> names{"2D", "3D"};
 		std::string dimension = data_.is2D ? "2D" : "3D";
-		const auto result = MyGUI::StringCombo("次元", dimension, names);
+		const auto result = MyGUI::StringCombo("Dimension", dimension, names);
 		if (result.valueChanged) {
 			data_.is2D = dimension == "2D";
 			if (data_.is2D) for (auto& point : data_.points) point.position.z = point.tangentIn.z = point.tangentOut.z = 0;
 		}
 		return result;
 	});
-	DrawField(active, [&]() { return InspectorDrawerCommon::DrawCheckboxField("デバッグ描画", data_.drawDebug); });
+	DrawField(active, [&]() { return InspectorDrawerCommon::DrawCheckboxField("Debug Draw", data_.drawDebug); });
 	const auto drawVector = [&](const char* label, Vector3& value) {
 		if (!data_.is2D) return MyGUI::DragVector3(label, value);
 		Vector2 xy(value.x, value.y);
@@ -35,8 +35,8 @@ void Engine::SplineInspectorDrawer::DrawFields(const EditorPanelContext& context
 		if (result.valueChanged) value = Vector3(xy.x, xy.y, 0);
 		return result;
 	};
-	DrawField(active, [&]() { return InspectorDrawerCommon::DrawCheckboxField("閉じた曲線", data_.closed); });
-	placementOpen_ = MyGUI::CollapsingHeader("制御点のロジック配置");
+	DrawField(active, [&]() { return InspectorDrawerCommon::DrawCheckboxField("Closed Curve", data_.closed); });
+	placementOpen_ = MyGUI::CollapsingHeader("Control Point Placement");
 	if (placementOpen_) {
 		ImGui::Indent();
 		bool changed = placement_.is2D != data_.is2D;
@@ -45,9 +45,9 @@ void Engine::SplineInspectorDrawer::DrawFields(const EditorPanelContext& context
 		changed |= LogicPlacementFields::DrawShape(placement_, true);
 		if (changed || !placementPreview_)
 			placementPreview_ = std::make_shared<LogicPlacementResult>(BuildLogicPlacement(placement_, 4096));
-		if (!placementPreview_->diagnostic.empty()) MyGUI::Text("配置", placementPreview_->diagnostic);
+		if (!placementPreview_->diagnostic.empty()) MyGUI::Text("Place", placementPreview_->diagnostic);
 		ImGui::BeginDisabled(!placementPreview_->IsValid());
-		if (ImGui::Button("制御点を生成", ImVec2(ImGui::GetContentRegionAvail().x, 0)) &&
+		if (ImGui::Button("Generate Control Points", ImVec2(ImGui::GetContentRegionAvail().x, 0)) &&
 			ApplyLogicPlacementSpline(placement_, *placementPreview_, data_)) {
 			PushEditResult(ValueEditResult{true, false, true}, active);
 		}
@@ -58,10 +58,10 @@ void Engine::SplineInspectorDrawer::DrawFields(const EditorPanelContext& context
 	}
 	for (size_t i = 0; i < data_.points.size(); ++i) {
 		ImGui::PushID(static_cast<int32_t>(i));
-		if (ImGui::TreeNode("Point", "制御点 %zu", i)) {
+		if (ImGui::TreeNode("Point", "Control Point %zu", i)) {
 			auto& point = data_.points[i];
-			DrawField(active, [&]() { return drawVector("位置", point.position); });
-			if (ImGui::Button("削除")) {
+			DrawField(active, [&]() { return drawVector("Position", point.position); });
+			if (ImGui::Button("Delete")) {
 				data_.points.erase(data_.points.begin() + i);
 				PushEditResult(ValueEditResult{true, false, true}, active);
 				ImGui::TreePop();
@@ -72,7 +72,7 @@ void Engine::SplineInspectorDrawer::DrawFields(const EditorPanelContext& context
 		}
 		ImGui::PopID();
 	}
-	if (data_.points.size() < 4096 && ImGui::Button("制御点を追加")) {
+	if (data_.points.size() < 4096 && ImGui::Button("Add Control Point")) {
 		SplineControlPoint point;
 		if (!data_.points.empty()) point.position = data_.points.back().position + Vector3(1, 0, 0);
 		data_.points.push_back(point);

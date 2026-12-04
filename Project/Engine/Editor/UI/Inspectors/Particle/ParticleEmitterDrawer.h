@@ -5,9 +5,6 @@
 //============================================================================
 #include "ParticleSettingsEditSession.h"
 
-// c++
-#include <functional>
-
 namespace Engine {
 
 	//============================================================================
@@ -21,9 +18,10 @@ namespace Engine {
 		//========================================================================
 
 		ParticleEmitterDrawer(ParticleSettingsEditSession& session, std::string& status);
+		// 粒子の基本マテリアルを編集する
+		bool DrawMaterialFields(const EditorPanelContext& context, ParticleSystemSettings& group);
 		// 編集結果を呼出元のsessionへ返す
-		bool Draw(const EditorPanelContext& context, ParticleSystemSettings& group, ParticleSimulationTarget simulationTarget,
-			const std::function<void()>& drawRenderSettings);
+		bool Draw(const EditorPanelContext& context, ParticleSystemSettings& group, ParticleSimulationTarget simulationTarget);
 	private:
 		//========================================================================
 		//	private Methods
@@ -37,6 +35,5 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// Trail用MaterialのTexture入力を表示する
-		bool DrawTrailMaterialSection(const EditorPanelContext& context, ParticleSystemSettings& group);
 	};
 }

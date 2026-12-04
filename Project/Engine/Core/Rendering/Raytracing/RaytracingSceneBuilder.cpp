@@ -84,6 +84,7 @@ void Engine::RaytracingSceneBuilder::Finalize() {
 	state.cachedSceneInstanceID = {};
 	state.cachedRenderRevision = 0;
 	state.cachedMeshMaterialRevision = 0;
+	state.cachedMaterialPreviewRevision = 0;
 	state.cachedTransformRevision = 0;
 	state.cachedMeshResourceRevision = 0;
 	state.cachedGeometryContentHash = 0;
@@ -126,12 +127,13 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 	// Texture差し替え後は静的Sceneも新しい番号で再構築する
 	uint64_t textureRevision = graphicsCore.GetTextureUploadService().GetContentRevision() +
 		RuntimeTextureResolver::GetBindingRevision();
-	Algorithm::HashCombine(textureRevision, MaterialRenderPolicy::GetDefaultMaterialHash());
 	if (state.textureRevision != textureRevision) {
 		state.textureRevision = textureRevision;
-		state.materialResolver.Clear();
-		state.cachedStaticScene = false;
-		state.builtThisFrame = false;
+		if (!state.renderTextureInputs.empty() || !state.materialResolver.AreTextureBindingsCurrent(graphicsCore, assetDatabase)) {
+			state.materialResolver.Clear();
+			state.cachedStaticScene = false;
+			state.builtThisFrame = false;
+		}
 	}
 
 	// 静的SceneでもCamera出力を読み取り状態へ戻す
@@ -147,6 +149,8 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		state.cachedStaticScene = false;
 		state.builtThisFrame = false;
 	}
+	const bool materialPreviewChanged = state.cachedMaterialPreviewRevision != assetLibrary.GetMaterialPreviewRevision();
+	if (materialPreviewChanged) state.builtThisFrame = false;
 	// 同じ描画条件だけ構築済み結果を共有する
 	if (state.builtThisFrame && state.builtWorld == context.world && state.builtWorldLifetime && state.builtWorldLifetime->IsAlive() &&
 		state.builtSceneInstanceID == context.sceneInstance->instanceID && state.builtRenderRevision == renderBatch.GetSourceRevision() &&
@@ -217,7 +221,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		}
 	}
 
-	if (matchesStaticScene && state.cachedMeshMaterialRevision != context.world->GetMeshMaterialRevision()) {
+	if (matchesStaticScene && (materialPreviewChanged || state.cachedMeshMaterialRevision != context.world->GetMeshMaterialRevision())) {
 		matchesStaticScene = RefreshMeshMaterials(graphicsCore, assetDatabase, assetLibrary, state,
 			context.world->GetMeshMaterialRevision());
 	}
@@ -431,6 +435,7 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 	state.cachedSceneInstanceID = context.sceneInstance->instanceID;
 	state.cachedRenderRevision = renderBatch.GetSourceRenderRevision();
 	state.cachedMeshMaterialRevision = context.world ? context.world->GetMeshMaterialRevision() : 0;
+	state.cachedMaterialPreviewRevision = assetLibrary.GetMaterialPreviewRevision();
 	state.cachedTransformRevision = renderBatch.GetSourceTransformRevision();
 	state.cachedMeshResourceRevision = meshResourceRevision;
 	state.cachedBLASGeometryCount = blasGeometryCount;

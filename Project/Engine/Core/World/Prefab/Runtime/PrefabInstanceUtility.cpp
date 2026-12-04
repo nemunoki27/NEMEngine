@@ -29,8 +29,8 @@ namespace Engine::PrefabInstanceUtility {
 		if (!sceneObject.contains("tag")) {
 			sceneObject["tag"] = "Untagged";
 		}
-		if (!sceneObject.contains("visibilityLayerMask")) {
-			sceneObject["visibilityLayerMask"] = 0xFFFFFFFFu;
+		if (!sceneObject.contains("layer")) {
+			sceneObject["layer"] = 0;
 		}
 	}
 

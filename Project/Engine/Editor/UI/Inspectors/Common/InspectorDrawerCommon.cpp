@@ -1,4 +1,5 @@
 #include "InspectorDrawerCommon.h"
+#include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
 
 //============================================================================
 //	include
@@ -38,7 +39,7 @@ void Engine::InspectorDrawerCommon::DrawComponentSourceMenu(const std::string& s
 		return;
 	}
 	const auto source = EditorSourceNavigation::ResolveComponentEditorFile(sourceFile);
-	if (ImGui::MenuItem("コンポーネント編集.cppを開く", nullptr, false, !source.empty())) {
+	if (ImGui::MenuItem("Open Component Editor Source", nullptr, false, !source.empty())) {
 		EditorSourceNavigation::OpenComponentEditor(sourceFile);
 	}
 }
@@ -46,7 +47,7 @@ void Engine::InspectorDrawerCommon::DrawComponentSourceMenu(const std::string& s
 void Engine::InspectorDrawerCommon::DrawComponentManualMenu(std::string_view component) {
 
 	ImGui::Separator();
-	if (ImGui::MenuItem("マニュアルを開く")) EditorManualNavigation::OpenComponent(component);
+	if (ImGui::MenuItem("Open Manual")) EditorManualNavigation::OpenComponent(component);
 }
 
 Engine::AssetID Engine::InspectorDrawerCommon::ResolveDefaultMaterial(
@@ -89,7 +90,7 @@ Engine::ValueEditResult Engine::InspectorDrawerCommon::DrawBehaviorTypeField(
 	// 登録されたBehaviorがなければ選択欄を出さない
 	const auto& registry = BehaviorTypeRegistry::GetInstance();
 	if (registry.GetBehaviorTypeCount() == 0) {
-		Engine::MyGUI::Text("登録済みビヘイビアなし");
+		Engine::MyGUI::Text("No registered behaviours");
 		MyGUI::EndPropertyRow();
 		return result;
 	}
@@ -106,10 +107,11 @@ Engine::ValueEditResult Engine::InspectorDrawerCommon::DrawBehaviorTypeField(
 	// 開いている選択欄の検索文字を保持する
 	static TextSearchFilter typeFilter;
 
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 	if (ImGui::BeginCombo("##Value", preview.c_str())) {
 
 		// 型一覧の先頭に検索欄を出す
-		typeFilter.DrawInput("##BehaviorTypeSearch", searchIcon, "検索...");
+		typeFilter.DrawInput("##BehaviorTypeSearch", searchIcon, "Search...");
 		ImGui::Separator();
 
 		for (uint32_t i = 0; i < registry.GetBehaviorTypeCount(); ++i) {
@@ -258,4 +260,28 @@ void Engine::InspectorDrawerCommon::DrawEntityDebugObject([[maybe_unused]] ECSWo
 			rotation, spotLight.color, 1.0f);
 	}
 #endif
+}
+
+Engine::ValueEditResult Engine::InspectorDrawerCommon::DrawSortingLayerField(int32_t& layer) {
+
+	ValueEditResult result{};
+	if (!MyGUI::BeginPropertyRow(GetInspectorLabel(InspectorFieldID::SortLayer))) return result;
+
+	const auto layers = SortingLayers::GetEntries();
+	const char* name = "Default";
+	for (const auto& entry : layers) {
+		if (entry.id == layer) name = entry.name.c_str();
+	}
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+	if (ImGui::BeginCombo("##Value", name)) {
+		for (const auto& entry : layers) {
+			if (ImGui::Selectable(entry.name.c_str(), layer == entry.id) && layer != entry.id) {
+				layer = entry.id;
+				result.valueChanged = result.editFinished = true;
+			}
+		}
+		ImGui::EndCombo();
+	}
+	MyGUI::EndPropertyRow();
+	return result;
 }

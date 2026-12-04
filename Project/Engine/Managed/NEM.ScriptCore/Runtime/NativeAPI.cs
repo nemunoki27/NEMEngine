@@ -388,6 +388,7 @@ internal static unsafe class NativeAPI {
     internal static delegate* unmanaged[Cdecl]<NativeRenderPassHandle*, int, byte*, ulong, int> CameraRenderPassAction;
     internal static delegate* unmanaged[Cdecl]<NativeEntity, int, byte*, int, int> CopyComponentSettings;
     internal static delegate* unmanaged[Cdecl]<NativeEntity, int, byte*, int, int> ApplyComponentSettings;
+    internal static delegate* unmanaged[Cdecl]<byte*, AssetGUID*, int> FindMaterialShader;
     internal static delegate* unmanaged[Cdecl]<AssetGUID, ulong, NativeMaterialParameterValue*, int> GetAssetRuntimeParameter;
     internal static delegate* unmanaged[Cdecl]<NativeEntity, int, double, int> TimelineCommand;
     internal static delegate* unmanaged[Cdecl]<NativeEntity, NativeTimelineState*, int> GetTimelineState;
@@ -599,6 +600,7 @@ internal static unsafe class NativeAPI {
         ChangeRuntimeSettings = callbacks->changeRuntimeSettings;
         CopyComponentSettings = callbacks->copyComponentSettings;
         ApplyComponentSettings = callbacks->applyComponentSettings;
+        FindMaterialShader = callbacks->findMaterialShader;
         GetAssetRuntimeParameter = callbacks->getAssetRuntimeParameter;
         TimelineCommand = callbacks->timelineCommand;
         GetTimelineState = callbacks->getTimelineState;

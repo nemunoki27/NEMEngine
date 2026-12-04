@@ -31,7 +31,7 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 	//============================================================================
 	//	編集操作
 	//============================================================================
-	if (ImGui::BeginMenu("編集補助")) {
+	if (ImGui::BeginMenu("Edit")) {
 
 		ImGui::SetWindowFontScale(0.8f);
 
@@ -54,28 +54,28 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 		ImGui::Separator();
 
 		// 選択しているエンティティを複製する
-		if (ImGui::MenuItem("複製", "Ctrl+D", false, canMutateSelection)) {
+		if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, canMutateSelection)) {
 			context.host->DuplicateSelection();
 		}
 		// 選択しているエンティティをクリップボードにコピーする
-		if (ImGui::MenuItem("コピー", "Ctrl+C", false, canMutateSelection)) {
+		if (ImGui::MenuItem("Copy", "Ctrl+C", false, canMutateSelection)) {
 			context.host->CopySelectionToClipboard();
 		}
 		// クリップボードの内容をシーンに貼り付ける
-		if (ImGui::MenuItem("コピー済みをペースト", "Ctrl+V", false, canPaste)) {
+		if (ImGui::MenuItem("Paste", "Ctrl+V", false, canPaste)) {
 			context.host->PasteClipboard();
 		}
 
 		ImGui::Separator();
 
 		// 選択しているエンティティを削除する
-		if (ImGui::MenuItem("削除", "Del", false, canMutateSelection)) {
+		if (ImGui::MenuItem("Delete", "Del", false, canMutateSelection)) {
 			context.host->DeleteSelection();
 		}
 		ImGui::Separator();
 
 		// 複数選択
-		ImGui::MenuItem("複数選択", "Shift+左クリック", false, false);
+		ImGui::MenuItem("Multi-Select", "Shift+Left Click", false, false);
 
 		ImGui::SetWindowFontScale(1.0f);
 
@@ -87,24 +87,24 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 	//============================================================================
 	//	エディタウィンドウ表示設定
 	//============================================================================
-	if (ImGui::BeginMenu("ウィンドウ")) {
+	if (ImGui::BeginMenu("Window")) {
 
 		ImGui::SetWindowFontScale(0.8f);
 
-		ImGui::MenuItem("パネルを全て非表示", "Tab+Esc", &context.layoutState->hidePanels);
-		ImGui::MenuItem("Play開始時にSceneを保存", nullptr, &context.layoutState->autoSaveScenesOnPlay);
-		ImGui::MenuItem("Script Errorで一時停止", nullptr, &context.layoutState->pauseOnScriptError);
-		if (context.editorContext && context.editorContext->scriptBuildService && ImGui::BeginMenu("Play中のC#再読み込み")) {
+		ImGui::MenuItem("Hide All Panels", "Tab+Esc", &context.layoutState->hidePanels);
+		ImGui::MenuItem("Save Scenes on Play", nullptr, &context.layoutState->autoSaveScenesOnPlay);
+		ImGui::MenuItem("Pause on Script Error", nullptr, &context.layoutState->pauseOnScriptError);
+		if (context.editorContext && context.editorContext->scriptBuildService && ImGui::BeginMenu("C# Reload During Play")) {
 
 			auto* service = context.editorContext->scriptBuildService;
 			const ManagedPlayReloadMode mode = service->GetPlayReloadMode();
-			if (ImGui::MenuItem("再コンパイルして継続", nullptr, mode == ManagedPlayReloadMode::RecompileAndContinue)) {
+			if (ImGui::MenuItem("Recompile and Continue", nullptr, mode == ManagedPlayReloadMode::RecompileAndContinue)) {
 				service->SetPlayReloadMode(ManagedPlayReloadMode::RecompileAndContinue);
 			}
-			if (ImGui::MenuItem("Stop後に再コンパイル", nullptr, mode == ManagedPlayReloadMode::RecompileAfterStop)) {
+			if (ImGui::MenuItem("Recompile After Stop", nullptr, mode == ManagedPlayReloadMode::RecompileAfterStop)) {
 				service->SetPlayReloadMode(ManagedPlayReloadMode::RecompileAfterStop);
 			}
-			if (ImGui::MenuItem("自動Stopして再コンパイル", nullptr, mode == ManagedPlayReloadMode::StopAndRecompile)) {
+			if (ImGui::MenuItem("Stop and Recompile", nullptr, mode == ManagedPlayReloadMode::StopAndRecompile)) {
 				service->SetPlayReloadMode(ManagedPlayReloadMode::StopAndRecompile);
 			}
 			ImGui::EndMenu();
@@ -139,7 +139,7 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 
 	// 使用中のSDK情報を表示
 	const std::string version = RuntimePaths::IsInstalledEngine() ? RuntimePaths::GetEngineVersion() : EditorBuildInfo::kVersion;
-	ImGui::TextDisabled("エンジン: %s / %s", version.c_str(), EditorBuildInfo::kConfiguration);
+	ImGui::TextDisabled("Engine: %s / %s", version.c_str(), EditorBuildInfo::kConfiguration);
 	developerLauncher_.DrawButton();
 
 	ImGui::SetWindowFontScale(1.0f);

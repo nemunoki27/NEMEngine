@@ -14,6 +14,8 @@
 #include <Engine/Core/Rendering/Renderer/Lighting/AtmosphereEnvironment.h>
 #include <Engine/Core/World/Components/Lighting/ExponentialHeightFogComponent.h>
 #include <Engine/Core/World/Components/Lighting/DirectionalLightComponent.h>
+#include <Engine/Core/World/Scene/Runtime/SceneInstanceManager.h>
+#include <Engine/Core/World/Scene/Utility/SceneObjectUtility.h>
 
 // c++
 #include <algorithm>
@@ -70,22 +72,22 @@ void Engine::HeightFogPass::Execute(GraphicsCore& graphics,
 	[[maybe_unused]] const RenderPassPhaseBuckets& buckets, SceneExecutionContext& context) {
 
 	HeightFogConstants data{};
-	AtmosphereViewData atmosphere{};
+	const auto& atmosphere = context.atmosphere;
+	const UUID sceneInstance = context.sceneInstance ? context.sceneInstance->instanceID : UUID{};
+	const uint32_t mask = context.view ? context.view->GetCullingMask(RenderCameraDomain::Perspective) : 0u;
 	const auto* camera = context.view ? context.view->FindCamera(RenderCameraDomain::Perspective) : nullptr;
 	const ExponentialHeightFogComponent* fog = nullptr;
 	float height = 0.0f;
 	if (camera && camera->valid && context.world) {
-		const uint32_t mask = context.view->GetCullingMask(RenderCameraDomain::Perspective);
 		data.inverseViewProjection = camera->matrices.inverseProjectionMatrix * camera->matrices.inverseViewMatrix;
 		data.cameraPosition = Vector4(camera->cameraPos.x, camera->cameraPos.y, camera->cameraPos.z, 0.0f);
-		atmosphere = graphics.GetAtmosphereEnvironment().PrepareView(graphics, *context.world, mask,
-			context.view->GetHistoryKey(), camera->cameraPos, data.inverseViewProjection);
 		data.aerialIndex = atmosphere.aerialIndex;
 		data.aerialMaxDistance = atmosphere.maxDistance;
 		data.aerialStrength = atmosphere.strength;
 		context.world->ForEach<ExponentialHeightFogComponent>([&](const Entity& entity, const auto& component) {
-			if (fog || !RenderItemExtract::IsVisible(*context.world, entity, component.enabled) ||
-				(RenderItemExtract::GetVisibilityLayerMask(*context.world, entity, component.renderingLayerMask) & mask) == 0) return;
+			if (fog || !SceneObjectUtility::IsInScene(*context.world, entity, sceneInstance) ||
+				!RenderItemExtract::IsVisible(*context.world, entity, component.enabled) ||
+				(RenderItemExtract::GetVisibilityLayerMask(*context.world, entity) & mask) == 0) return;
 			fog = &component;
 			height = RenderItemExtract::GetWorldMatrix(*context.world, entity).GetTranslationValue().y;
 		});
@@ -111,15 +113,16 @@ void Engine::HeightFogPass::Execute(GraphicsCore& graphics,
 			data.sunDirection = Vector4(direction.x, direction.y, direction.z, 0.0f);
 			foundSun = atmosphere.sunAvailable || moon;
 		}
-		context.world->ForEach<DirectionalLightComponent>([&](const Entity& entity, const auto& light) {
-			if (foundSun || atmosphere.aerialIndex != UINT32_MAX || !LightExtract::IsVisible(*context.world, entity, light.enabled)) return;
-			const Vector3 direction = LightExtract::GetDirectionalWorldDirection(*context.world, entity, light.direction);
-			data.sunDirection = Vector4(direction.x, direction.y, direction.z, 0.0f);
-			foundSun = true;
-		});
+		if (!foundSun && atmosphere.aerialIndex == UINT32_MAX && context.viewLights) {
+			for (const auto* light : context.viewLights->directionalLights) {
+				if ((RenderItemExtract::GetVisibilityLayerMask(*context.world, light->common.entity) & mask) == 0) continue;
+				data.sunDirection = Vector4(light->direction.x, light->direction.y, light->direction.z, 0.0f);
+				foundSun = true;
+				break;
+			}
+		}
 		if (!foundSun) data.heightParameters.w = 0.0f;
-		const auto sky = SceneSkyboxResolver::Resolve(graphics, context.assetDatabase, context.world,
-			context.view->GetCullingMask(RenderCameraDomain::Perspective));
+		const auto sky = context.skybox.value_or(SceneSkyboxInfo{});
 		data.irradianceIndex = sky.irradianceIndex;
 		data.skyContribution = Vector4(sky.color.r, sky.color.g, sky.color.b,
 			std::max(fog->skyContribution, 0.0f) * sky.iblIntensity);

@@ -50,9 +50,9 @@ void Engine::AnimationClipTool::RequestClipSwitch(const EditorToolContext& conte
 void Engine::AnimationClipTool::DrawPendingEdits(const EditorToolContext& context) {
 
 	if (!pendingClose_ && !pendingClip_ && !pendingCreate_ && !pendingImport_) return;
-	ImGui::OpenPopup("アニメーションクリップの未保存編集");
-	if (!MyGUI::BeginPopupModal("アニメーションクリップの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-	ImGui::TextWrapped("%s", "変更を保存しますか？");
+	ImGui::OpenPopup("Unsaved Animation Clip###アニメーションクリップの未保存編集");
+	if (!MyGUI::BeginPopupModal("Unsaved Animation Clip###アニメーションクリップの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+	ImGui::TextWrapped("%s", "Save changes?");
 	const auto finish = [&]() {
 
 		session_.EndPreviewAndRestore();
@@ -74,20 +74,20 @@ void Engine::AnimationClipTool::DrawPendingEdits(const EditorToolContext& contex
 		resolvingClose_ = false;
 		ImGui::CloseCurrentPopup();
 	};
-	if (ImGui::Button("保存")) {
+	if (ImGui::Button("Save")) {
 
 		session_.SaveClipToSelectedAsset(context);
 		if (!session_.GetClipDirty() && session_.GetClipErrorText().empty()) finish();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("破棄")) {
+	if (ImGui::Button("Discard")) {
 
 		// 作成と取り込みの失敗時は編集中の値へ戻れるようにする
 		if (!pendingCreate_ && !pendingImport_) session_.RevertClipFromSelectedAsset(context);
 		finish();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル")) {
+	if (ImGui::Button("Cancel")) {
 
 		pendingClip_.reset();
 		pendingCreate_.reset();

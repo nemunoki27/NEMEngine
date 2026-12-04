@@ -287,6 +287,7 @@ SceneExecutionContext RenderPipelineRunner::BuildViewExecutionContext(GraphicsCo
 	context.world = request.world;
 	context.systemContext = request.systemContext;
 	context.assetDatabase = request.assetDatabase;
+	context.assetLibrary = &renderAssetLibrary_;
 	const ResolvedRenderView& extensionView = kind == RenderViewKind::Scene && gameViewState_.view.valid ?
 		gameViewState_.view : view;
 	const ResolvedCameraView* extensionCamera = extensionView.FindOutputCamera();
@@ -321,6 +322,9 @@ SceneExecutionContext RenderPipelineRunner::BuildViewExecutionContext(GraphicsCo
 		&cameraState.renderPassesRuntime : nullptr;
 	context.renderPassesGeneration = cameraState.renderPassesGeneration;
 	context.drawSceneViewDefaultGrid = request.drawSceneViewDefaultGrid;
+	context.drawSceneViewSelectionOutline = request.drawSceneViewSelectionOutline;
+	const auto* viewRequest = request.FindView(kind);
+	context.wireframe = !view.targetTexture && viewRequest && viewRequest->wireframe;
 	context.drawSceneView2DCameraBounds = request.drawSceneView2DCameraBounds;
 	context.allowSceneComponentOverlay = (kind == RenderViewKind::Scene);
 	// 種類に応じたターゲットレジストリを選択
@@ -396,9 +400,9 @@ SceneExecutionContext RenderPipelineRunner::BuildViewExecutionContext(GraphicsCo
 	context.viewLights = &cameraState.lightSet;
 	cameraState.lightBuffers.RegisterTo(context.bufferRegistry);
 	// 反射定数を転送してから、この描画のGPUアドレスを登録する
-	const SceneSkyboxInfo skyboxInfo = SceneSkyboxResolver::Resolve(
-		graphicsCore, request.assetDatabase, request.world, view.GetCullingMask(RenderCameraDomain::Perspective));
-	cameraState.raytracingBuffers.Upload(*context.view, skyboxInfo, platform.GetFeatureController().GetPreferences());
+	context.skybox = SceneSkyboxResolver::Resolve(graphicsCore, request.assetDatabase, &renderAssetLibrary_, request.world,
+		view.GetCullingMask(RenderCameraDomain::Perspective), true, sceneInstance ? sceneInstance->instanceID : UUID{});
+	cameraState.raytracingBuffers.Upload(*context.view, *context.skybox, platform.GetFeatureController().GetPreferences());
 	context.raytracingViewConstants = &cameraState.raytracingBuffers.GetData();
 	cameraState.raytracingBuffers.RegisterTo(context.bufferRegistry);
 	return context;
@@ -425,6 +429,7 @@ void Engine::RenderPipelineRunner::RegisterSceneMaterialInputs(SceneExecutionCon
 			  RenderTargetNames::kSceneMaterialMain, RenderTargetNames::kSceneEmissiveMain, RenderTargetNames::kSceneFlagsMain,
 			  RenderTargetNames::kSceneMotionMain },
 			std::string(RenderTargetNames::kSceneDepth));
+		registry->Register(RenderTargetNames::kSceneColorMain, resources.GetSceneMain(), {}, std::nullopt);
 	}
 	if (resources.GetSceneFinal()) {
 		registry->Register("SceneFinal", resources.GetSceneFinal(), { RenderTargetNames::kSceneColorFinal }, std::nullopt);

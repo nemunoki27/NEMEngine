@@ -52,18 +52,18 @@ void Engine::CollisionManagerTool::DrawWindow([[maybe_unused]] const EditorToolC
 
 	// 全シーン共通のCollision設定ファイルを表示する
 	const std::string settingsPath = settings.GetSettingsPath().generic_string();
-	ImGui::TextDisabled("衝突設定ファイル: %s%s", settingsPath.c_str(), dirty_ ? " *" : "");
+	ImGui::TextDisabled("Collision Settings File: %s%s", settingsPath.c_str(), dirty_ ? " *" : "");
 
 	// Save/Reloadボタン
 	const float buttonWidth = MyGUI::CalcEqualItemWidth(2);
-	if (ImGui::Button("保存", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
 		// 保存失敗時は未保存表示を維持する
 		if (settings.Save()) {
 			dirty_ = false;
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("再読み込み", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
 		// 読込失敗時は編集中の設定を残す
 		if (settings.Load()) {
 			dirty_ = false;
@@ -74,12 +74,12 @@ void Engine::CollisionManagerTool::DrawWindow([[maybe_unused]] const EditorToolC
 
 	// デバッグ用のCollision描画設定
 	bool drawWorld = settings.GetDrawCollisionWorld();
-	if (ImGui::Checkbox("衝突判定形状を全て描画", &drawWorld)) {
+	if (ImGui::Checkbox("Show All Collision Shapes", &drawWorld)) {
 		settings.SetDrawCollisionWorld(drawWorld);
 		dirty_ = true;
 	}
 	bool queriesHitTriggers = settings.GetQueriesHitTriggers();
-	if (ImGui::Checkbox("物理クエリでトリガーを検出", &queriesHitTriggers)) {
+	if (ImGui::Checkbox("Detect Triggers in Physics Queries", &queriesHitTriggers)) {
 		settings.SetQueriesHitTriggers(queriesHitTriggers);
 		dirty_ = true;
 	}
@@ -103,7 +103,7 @@ bool Engine::CollisionManagerTool::DrawTypes(const EditorToolContext& context) {
 	CollisionSettings& settings = CollisionSettings::GetInstance();
 	bool changed = false;
 
-	if (!MyGUI::CollapsingHeader("衝突タイプ一覧")) {
+	if (!MyGUI::CollapsingHeader("Collision Types")) {
 		return changed;
 	}
 
@@ -114,13 +114,13 @@ bool Engine::CollisionManagerTool::DrawTypes(const EditorToolContext& context) {
 
 		ImGui::PushID(static_cast<int32_t>(i));
 		std::string name = types[i].name;
-		if (MyGUI::InputText("名前", name).editFinished) {
+		if (MyGUI::InputText("Name", name).editFinished) {
 			settings.SetTypeName(i, name);
 			changed = true;
 		}
 
 		bool enabled = types[i].enabled;
-		if (ImGui::Checkbox("有効", &enabled)) {
+		if (ImGui::Checkbox("Enabled", &enabled)) {
 			settings.SetTypeEnabled(i, enabled);
 			changed = true;
 		}
@@ -128,7 +128,7 @@ bool Engine::CollisionManagerTool::DrawTypes(const EditorToolContext& context) {
 		ImGui::PopID();
 	}
 
-	if (ImGui::Button("衝突タイプを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+	if (ImGui::Button("Add Collision Type", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 		settings.AddType("CollisionType" + std::to_string(settings.GetTypeCount()));
 		changed = true;
 	}
@@ -143,7 +143,7 @@ bool Engine::CollisionManagerTool::DrawTypes(const EditorToolContext& context) {
 
 		// 削除ボタンの幅だけ余白を残してコンボを置く
 		const float deleteButtonWidth = 60.0f;
-		if (MyGUI::BeginPropertyRow("選択中のタイプを削除")) {
+		if (MyGUI::BeginPropertyRow("Remove Selected Type")) {
 
 			const float comboWidth = ImGui::GetContentRegionAvail().x - (deleteButtonWidth + ImGui::GetStyle().ItemSpacing.x);
 			ImGui::SetNextItemWidth(comboWidth <= 1.0f ? 1.0f : comboWidth);
@@ -163,7 +163,7 @@ bool Engine::CollisionManagerTool::DrawTypes(const EditorToolContext& context) {
 			}
 
 			ImGui::SameLine();
-			if (ImGui::Button("削除", ImVec2(deleteButtonWidth, 0.0f))) {
+			if (ImGui::Button("Delete", ImVec2(deleteButtonWidth, 0.0f))) {
 				const uint32_t removeIndex = static_cast<uint32_t>(removeTypeIndex_);
 				if (ProjectSettingsOperations::RemoveCollisionType(context, removeIndex)) {
 					settings.RemoveType(removeIndex);
@@ -184,11 +184,11 @@ bool Engine::CollisionManagerTool::DrawMatrix() {
 	const uint32_t count = static_cast<uint32_t>(types.size());
 	bool changed = false;
 
-	if (!MyGUI::CollapsingHeader("衝突レイヤーマトリックス")) {
+	if (!MyGUI::CollapsingHeader("Collision Layer Matrix")) {
 		return changed;
 	}
 	if (count == 0) {
-		ImGui::TextDisabled("衝突タイプが設定されていません");
+		ImGui::TextDisabled("No collision types configured");
 		return changed;
 	}
 
@@ -198,7 +198,7 @@ bool Engine::CollisionManagerTool::DrawMatrix() {
 		return changed;
 	}
 
-	ImGui::TableSetupColumn("タイプ");
+	ImGui::TableSetupColumn("Type");
 	for (uint32_t i = 0; i < count; ++i) {
 		ImGui::TableSetupColumn(types[i].name.c_str());
 	}

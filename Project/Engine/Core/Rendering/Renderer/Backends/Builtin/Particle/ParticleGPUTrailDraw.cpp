@@ -34,11 +34,11 @@ void ParticleRenderBackend::DrawGPUTrails(const RenderDrawContext& context, cons
 		const auto shaderID = ShaderGraphArtifactCache::MakeParticleGPUShaderID(material.material->shaderGraph);
 		pipeline = context.pipelineCache->GetORCreateComposed(platform, *context.assetLibrary, material.pass->pipeline,
 			pipelineID, shaderID, PipelineVariantKind::GraphicsVertex, context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures,
-			nullptr, false, context.renderSettings);
+			nullptr, false, context.renderSettings, context.wireframe, context.selectionCapture);
 	} else {
 		pipeline = context.pipelineCache->GetORCreate(platform, *context.assetLibrary, pipelineID,
 			PipelineVariantKind::GraphicsVertex, context.GetRTVFormats(), context.dsvFormat, context.runtimeFeatures,
-			nullptr, false, nullptr, {}, false, context.renderSettings);
+			nullptr, false, nullptr, {}, false, context.renderSettings, context.wireframe, context.selectionCapture);
 	}
 	if (!pipeline) return;
 	const auto viewAllocation = constantBufferAllocator_.AllocateAndUpload(platform.GetResourceRetirement(), platform.GetDevice(), constants);
@@ -59,6 +59,9 @@ void ParticleRenderBackend::DrawGPUTrails(const RenderDrawContext& context, cons
 	srv("gGPUTrailSegments", data.trailSegments);
 	MaterialParameterSet overrides;
 	ParticleDrawPreparation::BuildPhaseMaterialInstance(trail.materialSettings, overrides);
+	if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item.world), item.entity)) {
+		if (!runtime->materialPropertyBlock.empty()) overrides.MergeFrom(runtime->materialPropertyBlock);
+	}
 	BindMaterial(context, *pipeline, *material.material, overrides.empty() ? nullptr : &overrides, commands);
 	BindGPUSurface(context, item, emitter.renderSettings, *pipeline, false,
 		ParticleDrawPreparation::ResolveNormalTexture(emitter.renderSettings, trail.materialSettings, *material.material), commands);

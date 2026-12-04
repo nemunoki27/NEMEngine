@@ -136,7 +136,7 @@ namespace Engine::CurveEditorUtility {
 		const float previousFontScale = ImGui::GetCurrentWindow()->FontWindowScale;
 		ImGui::SetWindowFontScale(kCurveEditorFontScale);
 
-		if (DrawToolbarButton("全体表示")) {
+		if (DrawToolbarButton("Frame All")) {
 			state.frameSelectionRequest = true;
 			result.valueChanged = true;
 		}
@@ -145,7 +145,7 @@ namespace Engine::CurveEditorUtility {
 		// 時間のスナップ間隔を固定する
 		state.snapEnabled = true;
 		state.snapInterval = 0.001f;
-		DrawToolbarDragFloat("時間", state.currentTime, 0.01f, 0.0f, 10000.0f, "%.3f");
+		DrawToolbarDragFloat("Time", state.currentTime, 0.01f, 0.0f, 10000.0f, "%.3f");
 		DrawToolbarChannelVisibility(channels, state);
 
 		ImGui::SetWindowFontScale(previousFontScale);

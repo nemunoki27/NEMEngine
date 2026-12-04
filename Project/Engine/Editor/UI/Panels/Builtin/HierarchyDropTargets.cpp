@@ -18,6 +18,7 @@
 #include <Engine/Editor/Utility/PrefabInstanceEditUtility.h>
 #include <Engine/Editor/Commands/Entity/CreateDroppedEntityCommand.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Core/Assets/Database/AssetDatabase.h>
 
 // c++
 #include <algorithm>
@@ -25,6 +26,20 @@
 #include <vector>
 
 using namespace Engine::HierarchyEntityOperations;
+
+void Engine::HierarchyDropTargets::AcceptProjectAssetDrop(
+	const EditorPanelContext& context, ECSWorld& world, const Entity& parent) {
+
+	const auto* asset = IEditorPanel::GetProjectAssetDragPayload();
+	if (!asset || !AssetEntityFactory::CanSpawn(*asset) || !context.CanEditScene() || !context.host ||
+		!context.editorContext || !context.editorContext->assetDatabase ||
+		!context.editorContext->assetDatabase->Find(asset->assetID)) return;
+	if (parent.IsValid() && (!world.IsAlive(parent) || !world.HasComponent<SceneObjectComponent>(parent))) return;
+	if (!context.graphicsCore && asset->assetType != AssetType::Prefab) return;
+
+	const auto* accepted = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
+	if (accepted && accepted->IsDelivery()) DropProjectAssetToHierarchy(context, world, *asset, parent);
+}
 
 void Engine::HierarchyDropTargets::DropProjectAssetToHierarchy(const Engine::EditorPanelContext& context,
 	Engine::ECSWorld& world, const Engine::EditorAssetDragDropPayload& payload, const Engine::Entity& parent) {
@@ -126,7 +141,7 @@ void Engine::HierarchyDropTargets::DrawRootDropTarget(const EditorPanelContext& 
 
 	ImGui::Spacing();
 	ImGui::Separator();
-	ImGui::TextDisabled("オブジェクトをルートに戻す");
+	ImGui::TextDisabled("Move Object to Root");
 	ImGui::InvisibleButton("HierarchyRootDropTarget", ImVec2(ImGui::GetContentRegionAvail().x, 24.0f));
 
 	// 編集可能なPanelだけでドロップを受け付ける
@@ -147,16 +162,7 @@ void Engine::HierarchyDropTargets::DrawRootDropTarget(const EditorPanelContext& 
 				}
 			}
 		}
-		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
-			if (payload->IsDelivery() && context.CanEditScene() && payload->DataSize == sizeof(EditorAssetDragDropPayload)) {
-
-				// 何にも重なっていない空き領域へのドロップはルートエンティティとして原点に作成する
-				const auto* assetPayload = static_cast<const EditorAssetDragDropPayload*>(payload->Data);
-				if (assetPayload) {
-					DropProjectAssetToHierarchy(context, world, *assetPayload, Entity::Null());
-				}
-			}
-		}
+		AcceptProjectAssetDrop(context, world, Entity::Null());
 		ImGui::EndDragDropTarget();
 	}
 }

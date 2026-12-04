@@ -15,28 +15,28 @@ bool ParticlePendulumMovementModuleDrawer::Draw(IParticleModule& module) {
 
 	bool changed = false;
 	changed |= ParticleFloatAnimationDrawer::Draw(
-		"振り子の長さ", "Length", "開始長さ", "終了長さ", settings.length, lengthState_, 0.0f, 10000.0f);
+		"Pendulum Length", "Length", "Start Length", "End Length", settings.length, lengthState_, 0.0f, 10000.0f);
 	changed |= ParticleFloatAnimationDrawer::Draw(
-		"最大振れ角", "MaxAngle", "開始角度", "終了角度", settings.maxAngle, maxAngleState_, 0.0f, 180.0f);
+		"Max Swing Angle", "MaxAngle", "Start Angle", "End Angle", settings.maxAngle, maxAngleState_, 0.0f, 180.0f);
 	changed |= ParticleFloatAnimationDrawer::Draw(
-		"振動回数", "Cycles", "開始回数", "終了回数", settings.cycles, cyclesState_, 0.0f, 1000.0f);
+		"Oscillation Count", "Cycles", "Start Count", "End Count", settings.cycles, cyclesState_, 0.0f, 1000.0f);
 
-	if (MyGUI::CollapsingHeader("軌道", false)) {
+	if (MyGUI::CollapsingHeader("Path", false)) {
 
 		ImGui::Indent();
 		changed |= MyGUI::DragFloat(
-			"振り子平面角度", settings.planeAngle,
+			"Pendulum Plane Angle", settings.planeAngle,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
 		changed |= MyGUI::DragFloat(
-			"開始位相", settings.startPhase,
+			"Start Phase", settings.startPhase,
 			ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
 		changed |= MyGUI::DragFloat(
-			"粒子ごとの位相差", settings.particlePhaseOffset,
+			"Phase Offset per Particle", settings.particlePhaseOffset,
 			ParticleGUI::MakeDragSetting(-360.0f, 360.0f)).valueChanged;
 		changed |= MyGUI::DragFloat(
-			"円弧の強さ", settings.arcStrength,
+			"Arc Strength", settings.arcStrength,
 			ParticleGUI::MakeDragSetting(-1.0f, 1.0f)).valueChanged;
-		changed |= MyGUI::Checkbox("逆方向", settings.reverse);
+		changed |= MyGUI::Checkbox("Reverse Direction", settings.reverse);
 		ImGui::Unindent();
 	}
 	if (changed) {

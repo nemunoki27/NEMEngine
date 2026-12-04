@@ -55,7 +55,7 @@ namespace Engine {
 		enum class TimeDisplay { Frames, Seconds, Timecode };
 
 		ToolDescriptor descriptor_{
-			.id = "engine.timeline", .name = "タイムライン", .category = "アニメーション",
+			.id = "engine.timeline", .name = "Timeline", .category = "Animation",
 			.owner = ToolOwner::Engine, .flags = ToolFlags::AllowPlayMode, .order = 3
 		};
 		TimelineEditorSession session_;

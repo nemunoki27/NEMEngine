@@ -163,15 +163,11 @@ void Engine::ProjectPanel::DrawDirectoryContents(
 
 	ImGui::EndTable();
 
-	ImGui::Spacing();
-	ImGui::Button("ドラッグアンドドロップしてプレファブ化", ImVec2(ImGui::GetContentRegionAvail().x, 24.0f));
-	DrawPrefabCreateDropTarget(context, database, node.virtualPath);
-	DrawProjectItemMoveDropTarget(database, node.virtualPath);
 	DrawDirectoryContextMenu(context, database, node);
 }
 
 void Engine::ProjectPanel::DrawFolderGridItem(
-	const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node, float iconSize) {
+	[[maybe_unused]] const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node, float iconSize) {
 
 	// フォルダへ移動する、検索中なら検索を解除して通常のフォルダ表示へ戻す
 	auto navigate = [&]() {
@@ -207,7 +203,7 @@ void Engine::ProjectPanel::DrawFolderGridItem(
 		ImGui::EndTooltip();
 	}
 	DrawProjectItemMoveDropTarget(database, node.virtualPath);
-	DrawPrefabCreateDropTarget(context, database, node.virtualPath);
+	DrawPrefabCreateDropTarget(node.virtualPath);
 	DrawFolderContextMenu(context, database, node);
 	ImGui::PopID();
 }
@@ -298,6 +294,8 @@ void Engine::ProjectPanel::DrawAssetGridItem(
 		}
 		clicked = DrawProjectIconButton(label.c_str(), textureID, iconSize, uv0, uv1);
 	}
+	const ImVec2 iconMin = ImGui::GetItemRectMin();
+	const ImVec2 iconMax = ImGui::GetItemRectMax();
 	if (clicked) {
 
 		// 単クリックでProjectの選択を変える
@@ -318,6 +316,13 @@ void Engine::ProjectPanel::DrawAssetGridItem(
 	DrawAssetDragDropSource(asset, ImGuiDragDropFlags_SourceAllowNullID);
 
 	ImGui::EndGroup();
+	if (selectedAsset_ == asset.assetID) {
+		ImGui::GetWindowDrawList()->AddRect(iconMin, iconMax, ImGui::GetColorU32(ImGuiCol_HeaderActive));
+	}
+	if (scrollToAsset_ == asset.assetID) {
+		ImGui::SetScrollHereY();
+		scrollToAsset_ = {};
+	}
 	// アイコンと名前をまとめてHover判定する
 	if (ImGui::BeginItemTooltip()) {
 		const AssetActionDescriptor* action = assetActionRegistry_.Find(asset.type);
@@ -327,6 +332,7 @@ void Engine::ProjectPanel::DrawAssetGridItem(
 		ImGui::Text("ID:   %s", Engine::ToString(asset.assetID).c_str());
 		ImGui::EndTooltip();
 	}
+	DrawPrefabCreateDropTarget(selectedDirectory_);
 	DrawAssetContextMenu(context, database, asset);
 	ImGui::PopID();
 }
@@ -359,7 +365,7 @@ void Engine::ProjectPanel::DrawSearchResults(const EditorPanelContext& context, 
 
 	if (folders.empty() && assets.empty()) {
 
-		ImGui::TextDisabled("一致するファイルがありません");
+		ImGui::TextDisabled("No matching files");
 		return;
 	}
 

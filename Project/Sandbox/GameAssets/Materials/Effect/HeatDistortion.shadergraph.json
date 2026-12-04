@@ -1,84 +1,282 @@
 {
     "defaultPrecision": "Float",
     "domain": "Surface",
-    "groups": [],
+    "groups": [
+        {
+            "id": "a77c561a8368504c",
+            "name": "Animated Noise",
+            "position": {
+                "x": -720.0,
+                "y": -370.0
+            },
+            "size": {
+                "x": 770.0,
+                "y": 399.0
+            }
+        },
+        {
+            "id": "7c816f7692228e38",
+            "name": "Soft Edge",
+            "position": {
+                "x": -722.0,
+                "y": 469.0
+            },
+            "size": {
+                "x": 771.5,
+                "y": 208.0
+            }
+        },
+        {
+            "id": "1b5ad00087b00dfa",
+            "name": "Screen Refraction",
+            "position": {
+                "x": 868.0,
+                "y": -236.0
+            },
+            "size": {
+                "x": 717.5,
+                "y": 328.5
+            }
+        }
+    ],
     "keywords": [],
     "links": [
         {
-            "id": "5d7563e6e59015d3",
-            "inputNode": "1e8dff0932204a05",
-            "inputSlot": 1,
-            "outputNode": "4ebc3902e3c3047f",
+            "id": "9d6bed38fa256c1d",
+            "inputNode": "dc447a541797f38a",
+            "inputSlot": 0,
+            "outputNode": "bbd13b918a7c6f06",
             "outputSlot": 0
         },
         {
-            "id": "32bc46fc665062d3",
-            "inputNode": "1e8dff0932204a05",
+            "id": "89144b0e2aefc6e3",
+            "inputNode": "5a699982de945fdf",
+            "inputSlot": 0,
+            "outputNode": "dc447a541797f38a",
+            "outputSlot": 0
+        },
+        {
+            "id": "ba48b407bd27317d",
+            "inputNode": "5a699982de945fdf",
+            "inputSlot": 1,
+            "outputNode": "dc447a541797f38a",
+            "outputSlot": 1
+        },
+        {
+            "id": "f4d6648ec43b0555",
+            "inputNode": "08d5ec76ae2e2495",
+            "inputSlot": 0,
+            "outputNode": "f59beba303052ee1",
+            "outputSlot": 0
+        },
+        {
+            "id": "38a2efb0b35c3e96",
+            "inputNode": "08d5ec76ae2e2495",
+            "inputSlot": 1,
+            "outputNode": "71b24fafaa089b76",
+            "outputSlot": 0
+        },
+        {
+            "id": "96d741fead479fea",
+            "inputNode": "164112c93f7dfb4b",
+            "inputSlot": 0,
+            "outputNode": "08d5ec76ae2e2495",
+            "outputSlot": 0
+        },
+        {
+            "id": "a82543569a7a000a",
+            "inputNode": "164112c93f7dfb4b",
+            "inputSlot": 1,
+            "outputNode": "ffffd094016a3947",
+            "outputSlot": 0
+        },
+        {
+            "id": "3f37b3231eb18d5f",
+            "inputNode": "aa738705b9954a7f",
+            "inputSlot": 0,
+            "outputNode": "5a699982de945fdf",
+            "outputSlot": 2
+        },
+        {
+            "id": "07905a68b98b1c24",
+            "inputNode": "aa738705b9954a7f",
+            "inputSlot": 1,
+            "outputNode": "16e9462db78eb53f",
+            "outputSlot": 0
+        },
+        {
+            "id": "22f2e694468be106",
+            "inputNode": "aa738705b9954a7f",
             "inputSlot": 2,
-            "outputNode": "d366d43636445675",
+            "outputNode": "164112c93f7dfb4b",
             "outputSlot": 0
         },
         {
-            "id": "e37a4ed4da3e4ed7",
-            "inputNode": "0d199d243ff06de6",
+            "id": "1c0723dc3812132a",
+            "inputNode": "dfe16f5d50658c22",
             "inputSlot": 0,
-            "outputNode": "c8da930bca964a8d",
+            "outputNode": "aa738705b9954a7f",
             "outputSlot": 0
         },
         {
-            "id": "0c7b6dccb083bc8a",
-            "inputNode": "8e7c4da3ec57f4f7",
+            "id": "b4cd79bf3545439f",
+            "inputNode": "8cdb573c11b7003a",
             "inputSlot": 0,
-            "outputNode": "0d199d243ff06de6",
+            "outputNode": "aa738705b9954a7f",
             "outputSlot": 0
         },
         {
-            "id": "85cedb3f61355a55",
-            "inputNode": "0d199d243ff06de6",
+            "id": "467ddf62f80d44ce",
+            "inputNode": "8cdb573c11b7003a",
+            "inputSlot": 1,
+            "outputNode": "607049485a23e1d8",
+            "outputSlot": 0
+        },
+        {
+            "id": "b57c9ff8577025fe",
+            "inputNode": "27be27832879060e",
+            "inputSlot": 0,
+            "outputNode": "8cdb573c11b7003a",
+            "outputSlot": 0
+        },
+        {
+            "id": "aa542fe89cc04700",
+            "inputNode": "dfe16f5d50658c22",
+            "inputSlot": 1,
+            "outputNode": "cefe0ec3a723d6ab",
+            "outputSlot": 0
+        },
+        {
+            "id": "aa806d86bce80eac",
+            "inputNode": "27be27832879060e",
+            "inputSlot": 1,
+            "outputNode": "cefe0ec3a723d6ab",
+            "outputSlot": 0
+        },
+        {
+            "id": "0d99c4ce4eb0b8b2",
+            "inputNode": "5950897bf271d0b5",
+            "inputSlot": 0,
+            "outputNode": "dfe16f5d50658c22",
+            "outputSlot": 0
+        },
+        {
+            "id": "38f2f97732bb5c45",
+            "inputNode": "5950897bf271d0b5",
+            "inputSlot": 1,
+            "outputNode": "27be27832879060e",
+            "outputSlot": 0
+        },
+        {
+            "id": "ff974d02ab35bab9",
+            "inputNode": "8f865e9a73e28cc0",
+            "inputSlot": 0,
+            "outputNode": "5a699982de945fdf",
+            "outputSlot": 2
+        },
+        {
+            "id": "afb2d6682362a648",
+            "inputNode": "8f865e9a73e28cc0",
+            "inputSlot": 1,
+            "outputNode": "f8b345d361555f4f",
+            "outputSlot": 0
+        },
+        {
+            "id": "f0b846dd512422ce",
+            "inputNode": "e8aa01eede9c3961",
+            "inputSlot": 0,
+            "outputNode": "ed8a284f5a1cae8f",
+            "outputSlot": 0
+        },
+        {
+            "id": "ea482ca9dfbf594f",
+            "inputNode": "e8aa01eede9c3961",
+            "inputSlot": 1,
+            "outputNode": "6dac9c4cd8a25e51",
+            "outputSlot": 0
+        },
+        {
+            "id": "c11bc33516f17e68",
+            "inputNode": "e8aa01eede9c3961",
             "inputSlot": 2,
-            "outputNode": "75f305d3ef60e314",
+            "outputNode": "8f865e9a73e28cc0",
             "outputSlot": 0
         },
         {
-            "id": "b052edafc5829911",
-            "inputNode": "4d6a9f288bfef374",
+            "id": "794728f9917044dc",
+            "inputNode": "942173966b06212d",
             "inputSlot": 0,
-            "outputNode": "d26ebd93068bbdea",
+            "outputNode": "e8aa01eede9c3961",
             "outputSlot": 0
         },
         {
-            "id": "6014a51dc7c24514",
-            "inputNode": "4d6a9f288bfef374",
-            "inputSlot": 1,
-            "outputNode": "1aef2e569a8070e3",
-            "outputSlot": 0
-        },
-        {
-            "id": "562be10be8ab8307",
-            "inputNode": "0d199d243ff06de6",
-            "inputSlot": 1,
-            "outputNode": "4d6a9f288bfef374",
-            "outputSlot": 0
-        },
-        {
-            "id": "b9d5391657c9d782",
-            "inputNode": "c8da930bca964a8d",
+            "id": "3b18daf3fb4013f1",
+            "inputNode": "aeee2c8c0b81986c",
             "inputSlot": 0,
-            "outputNode": "d26ebd93068bbdea",
+            "outputNode": "5950897bf271d0b5",
+            "outputSlot": 2
+        },
+        {
+            "id": "ef84b1957d2279e1",
+            "inputNode": "aeee2c8c0b81986c",
+            "inputSlot": 1,
+            "outputNode": "c885e98aef56e37b",
             "outputSlot": 0
         },
         {
-            "id": "3db936242ff52115",
+            "id": "ae49a61b51e0aa9f",
+            "inputNode": "35f1f15c90c41fb0",
+            "inputSlot": 0,
+            "outputNode": "aeee2c8c0b81986c",
+            "outputSlot": 0
+        },
+        {
+            "id": "b3ab97727e8e5f0b",
+            "inputNode": "35f1f15c90c41fb0",
+            "inputSlot": 1,
+            "outputNode": "205ba479e391f9fa",
+            "outputSlot": 0
+        },
+        {
+            "id": "198f44fdc655776e",
+            "inputNode": "4d923a6273eeaede",
+            "inputSlot": 0,
+            "outputNode": "738b02531bbb66ea",
+            "outputSlot": 0
+        },
+        {
+            "id": "c876796a5ac91bac",
+            "inputNode": "4d923a6273eeaede",
+            "inputSlot": 1,
+            "outputNode": "35f1f15c90c41fb0",
+            "outputSlot": 0
+        },
+        {
+            "id": "2553079061ec6852",
+            "inputNode": "e2287ce360a7f91a",
+            "inputSlot": 0,
+            "outputNode": "4d923a6273eeaede",
+            "outputSlot": 0
+        },
+        {
+            "id": "3b08f92208d06924",
+            "inputNode": "f82c00cdfd445822",
+            "inputSlot": 0,
+            "outputNode": "e2287ce360a7f91a",
+            "outputSlot": 0
+        },
+        {
+            "id": "1dbb0dcf948930e7",
             "inputNode": "1e8dff0932204a05",
             "inputSlot": 0,
-            "outputNode": "8e7c4da3ec57f4f7",
+            "outputNode": "f82c00cdfd445822",
             "outputSlot": 0
         },
         {
-            "id": "02413a52eec19946",
-            "inputNode": "1aef2e569a8070e3",
+            "id": "083fe23cceea0ad8",
+            "inputNode": "1e8dff0932204a05",
             "inputSlot": 1,
-            "outputNode": "3182b41266c0e3a3",
+            "outputNode": "942173966b06212d",
             "outputSlot": 0
         }
     ],
@@ -91,99 +289,15 @@
             "functionFileAsset": "",
             "functionName": "",
             "groupID": "",
-            "id": "1e8dff0932204a05",
+            "id": "bbd13b918a7c6f06",
             "inputPorts": [],
             "keywordID": "",
-            "kind": "UnlitOutput",
+            "kind": "UV",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": 520.0,
-                "y": 120.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": true,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 0.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "40b394870efe84ce",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Constant",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": 227.0,
-                "y": 362.0
+                "x": -1320.0,
+                "y": 36.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -259,15 +373,1539 @@
             "functionFileAsset": "",
             "functionName": "",
             "groupID": "",
-            "id": "d5e1e019f06c479a",
+            "id": "dc447a541797f38a",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Split",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -1120.0,
+                "y": 32.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "",
+            "id": "5a699982de945fdf",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Combine",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -930.0,
+                "y": 32.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "f59beba303052ee1",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Time",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -680.0,
+                "y": -318.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "71b24fafaa089b76",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Parameter",
+            "outputPorts": [],
+            "parameterID": "fc304d58bfd9238c",
+            "position": {
+                "x": -680.0,
+                "y": -155.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "08d5ec76ae2e2495",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Multiply",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -473.0,
+                "y": -293.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "ffffd094016a3947",
             "inputPorts": [],
             "keywordID": "",
             "kind": "Constant",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": 227.0,
-                "y": 468.0
+                "x": -473.0,
+                "y": -129.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": [
+                -0.14000000059604645,
+                1.0
+            ],
+            "valueType": "Float2"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "164112c93f7dfb4b",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Multiply",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -278.0,
+                "y": -285.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "16e9462db78eb53f",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Constant",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -278.0,
+                "y": -112.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": [
+                1.5,
+                0.800000011920929
+            ],
+            "valueType": "Float2"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "aa738705b9954a7f",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "TilingAndOffset",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -79.0,
+                "y": -74.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "607049485a23e1d8",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Constant",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -79.0,
+                "y": 145.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": [
+                0.7099999785423279,
+                0.4300000071525574
+            ],
+            "valueType": "Float2"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "8cdb573c11b7003a",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Add",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 140.0,
+                "y": 109.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "cefe0ec3a723d6ab",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Parameter",
+            "outputPorts": [],
+            "parameterID": "5e7e9c34697f1e85",
+            "position": {
+                "x": 140.0,
+                "y": 251.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "dfe16f5d50658c22",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "GradientNoise",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 355.0,
+                "y": -109.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": true,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "27be27832879060e",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "GradientNoise",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 355.0,
+                "y": 103.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": true,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "a77c561a8368504c",
+            "id": "5950897bf271d0b5",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Combine",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 579.0,
+                "y": -63.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "7c816f7692228e38",
+            "id": "f8b345d361555f4f",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Constant",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -680.0,
+                "y": 642.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": [
+                0.5,
+                0.5
+            ],
+            "valueType": "Float2"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "7c816f7692228e38",
+            "id": "8f865e9a73e28cc0",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Distance",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -460.0,
+                "y": 548.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "7c816f7692228e38",
+            "id": "ed8a284f5a1cae8f",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Constant",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -219.0,
+                "y": 525.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.10000000149011612,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "7c816f7692228e38",
+            "id": "6dac9c4cd8a25e51",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Constant",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": -219.0,
+                "y": 655.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -342,273 +1980,16 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "872787f9ef5deadf",
+            "groupID": "7c816f7692228e38",
+            "id": "e8aa01eede9c3961",
             "inputPorts": [],
             "keywordID": "",
-            "kind": "Constant",
+            "kind": "Smoothstep",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": 227.0,
-                "y": 558.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": false,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 1.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "e133be2cc45984bf",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Constant",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": 227.0,
-                "y": 648.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": false,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": {
-                "a": 1.0,
-                "b": 0.0,
-                "g": 0.0,
-                "r": 0.0
-            },
-            "valueType": "Color"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "4ebc3902e3c3047f",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Constant",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": 227.0,
-                "y": 768.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": false,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 1.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "d366d43636445675",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Constant",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": 227.0,
-                "y": 858.0
+                "x": 6.0,
+                "y": 557.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -683,19 +2064,19 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "d26ebd93068bbdea",
+            "groupID": "7c816f7692228e38",
+            "id": "942173966b06212d",
             "inputPorts": [],
             "keywordID": "",
-            "kind": "ScenePosition",
+            "kind": "OneMinus",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": -565.0,
-                "y": 17.0
+                "x": 245.0,
+                "y": 557.0
             },
             "precision": "Inherit",
-            "previewExpanded": true,
+            "previewExpanded": false,
             "previewMode": "Inherit",
             "previewOutputSlot": 0,
             "settings": {
@@ -767,19 +2148,106 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "8e7c4da3ec57f4f7",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "c885e98aef56e37b",
             "inputPorts": [],
             "keywordID": "",
-            "kind": "SceneColor",
+            "kind": "Constant",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": 223.0,
-                "y": 119.0
+                "x": 869.0,
+                "y": -31.0
             },
             "precision": "Inherit",
-            "previewExpanded": true,
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": [
+                0.5,
+                0.5
+            ],
+            "valueType": "Float2"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "aeee2c8c0b81986c",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Subtract",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 906.0,
+                "y": -166.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
             "previewMode": "Inherit",
             "previewOutputSlot": 0,
             "settings": {
@@ -851,100 +2319,16 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "0d199d243ff06de6",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Lerp",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": 55.0,
-                "y": 119.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": true,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 0.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "75f305d3ef60e314",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "205ba479e391f9fa",
             "inputPorts": [],
             "keywordID": "",
             "kind": "Parameter",
             "outputPorts": [],
             "parameterID": "e5b69098a016423f",
             "position": {
-                "x": -181.0,
-                "y": 292.0
+                "x": 908.0,
+                "y": 193.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -1019,184 +2403,184 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "4d6a9f288bfef374",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "35f1f15c90c41fb0",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "Multiply",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 1118.0,
+                "y": -132.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "738b02531bbb66ea",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "ScreenPosition",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 1118.0,
+                "y": 53.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "4d923a6273eeaede",
             "inputPorts": [],
             "keywordID": "",
             "kind": "Add",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": -181.0,
-                "y": 135.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": true,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 0.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "1aef2e569a8070e3",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "SimpleNoise",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": -389.0,
-                "y": 189.0
-            },
-            "precision": "Inherit",
-            "previewExpanded": true,
-            "previewMode": "Inherit",
-            "previewOutputSlot": 0,
-            "settings": {
-                "blend": "Overlay",
-                "channelMask": 15,
-                "colorFrom": "RGB",
-                "colorTo": "HSV",
-                "comparison": "Equal",
-                "degrees": false,
-                "dielectricMaterial": "Common",
-                "gradientAlphas": [],
-                "gradientColors": [],
-                "gradientMode": "Blend",
-                "legacyNoiseHash": false,
-                "mathBase": "BaseE",
-                "matrixAxis": "Row",
-                "matrixRows": [
-                    {
-                        "w": 0.0,
-                        "x": 1.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 1.0,
-                        "z": 0.0
-                    },
-                    {
-                        "w": 0.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.0
-                    },
-                    {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                ],
-                "metalMaterial": "Iron",
-                "normalBlend": "Default",
-                "normalMap": false,
-                "normalSpace": "Tangent",
-                "normalize": true,
-                "sceneDepth": "Linear01",
-                "screenPosition": "Default",
-                "spaceFrom": "World",
-                "spaceTo": "Object",
-                "swizzle": [
-                    0,
-                    1,
-                    2,
-                    3
-                ],
-                "transformType": "Position",
-                "transformationMatrix": "ObjectToWorld"
-            },
-            "stage": "Any",
-            "subGraph": "",
-            "value": 0.0,
-            "valueType": "Float"
-        },
-        {
-            "customFunctionSource": "Inline",
-            "functionBody": "",
-            "functionFile": "",
-            "functionFileAsset": "",
-            "functionName": "",
-            "groupID": "",
-            "id": "c8da930bca964a8d",
-            "inputPorts": [],
-            "keywordID": "",
-            "kind": "Redirect",
-            "outputPorts": [],
-            "parameterID": "",
-            "position": {
-                "x": -136.0,
-                "y": 49.0
+                "x": 1343.0,
+                "y": -77.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -1271,16 +2655,16 @@
             "functionFile": "",
             "functionFileAsset": "",
             "functionName": "",
-            "groupID": "",
-            "id": "3182b41266c0e3a3",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "e2287ce360a7f91a",
             "inputPorts": [],
             "keywordID": "",
-            "kind": "Constant",
+            "kind": "Saturate",
             "outputPorts": [],
             "parameterID": "",
             "position": {
-                "x": -581.0,
-                "y": 178.0
+                "x": 1553.0,
+                "y": -77.0
             },
             "precision": "Inherit",
             "previewExpanded": false,
@@ -1346,19 +2730,209 @@
             },
             "stage": "Any",
             "subGraph": "",
-            "value": 30.290000915527344,
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "f82c00cdfd445822",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "SceneColor",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 1758.0,
+                "y": -77.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
+            "valueType": "Float"
+        },
+        {
+            "customFunctionSource": "Inline",
+            "functionBody": "",
+            "functionFile": "",
+            "functionFileAsset": "",
+            "functionName": "",
+            "groupID": "1b5ad00087b00dfa",
+            "id": "1e8dff0932204a05",
+            "inputPorts": [],
+            "keywordID": "",
+            "kind": "UnlitOutput",
+            "outputPorts": [],
+            "parameterID": "",
+            "position": {
+                "x": 1998.0,
+                "y": -67.0
+            },
+            "precision": "Inherit",
+            "previewExpanded": false,
+            "previewMode": "Inherit",
+            "previewOutputSlot": 0,
+            "settings": {
+                "blend": "Overlay",
+                "channelMask": 15,
+                "colorFrom": "RGB",
+                "colorTo": "HSV",
+                "comparison": "Equal",
+                "degrees": false,
+                "dielectricMaterial": "Common",
+                "gradientAlphas": [],
+                "gradientColors": [],
+                "gradientMode": "Blend",
+                "legacyNoiseHash": false,
+                "mathBase": "BaseE",
+                "matrixAxis": "Row",
+                "matrixRows": [
+                    {
+                        "w": 0.0,
+                        "x": 1.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.0
+                    },
+                    {
+                        "w": 1.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                ],
+                "metalMaterial": "Iron",
+                "normalBlend": "Default",
+                "normalMap": false,
+                "normalSpace": "Tangent",
+                "normalize": true,
+                "sceneDepth": "Linear01",
+                "screenPosition": "Default",
+                "spaceFrom": "World",
+                "spaceTo": "Object",
+                "swizzle": [
+                    0,
+                    1,
+                    2,
+                    3
+                ],
+                "transformType": "Position",
+                "transformationMatrix": "ObjectToWorld"
+            },
+            "stage": "Any",
+            "subGraph": "",
+            "value": 0.0,
             "valueType": "Float"
         }
     ],
     "outputNode": "1e8dff0932204a05",
     "parameters": [
         {
-            "defaultValue": 0.25999999046325684,
+            "defaultValue": 0.03500000014901161,
             "exposed": true,
             "id": "e5b69098a016423f",
-            "name": "HeatDistortion",
+            "name": "Distortion Strength",
             "precision": "Inherit",
             "referenceName": "HeatDistortion",
+            "scope": "PerMaterial",
+            "semantic": "None",
+            "type": "Float"
+        },
+        {
+            "defaultValue": 0.2800000011920929,
+            "exposed": true,
+            "id": "fc304d58bfd9238c",
+            "name": "Rise Speed",
+            "precision": "Inherit",
+            "referenceName": "RiseSpeed",
+            "scope": "PerMaterial",
+            "semantic": "None",
+            "type": "Float"
+        },
+        {
+            "defaultValue": 9.0,
+            "exposed": true,
+            "id": "5e7e9c34697f1e85",
+            "name": "Noise Scale",
+            "precision": "Inherit",
+            "referenceName": "NoiseScale",
             "scope": "PerMaterial",
             "semantic": "None",
             "type": "Float"
@@ -1367,8 +2941,8 @@
     "renderState": {
         "allowMaterialOverride": false,
         "alphaClipping": false,
-        "blendMode": "Add",
-        "castShadows": true,
+        "blendMode": "Normal",
+        "castShadows": false,
         "cullMode": "D3D12_CULL_MODE_NONE",
         "depthClipEnable": true,
         "depthFunc": "D3D12_COMPARISON_FUNC_LESS_EQUAL",
@@ -1376,7 +2950,7 @@
         "depthWriteMode": "Auto",
         "fillMode": "D3D12_FILL_MODE_SOLID",
         "frontCounterClockwise": false,
-        "receiveShadows": true,
+        "receiveShadows": false,
         "stencilEnable": false
     },
     "schemaVersion": 9,

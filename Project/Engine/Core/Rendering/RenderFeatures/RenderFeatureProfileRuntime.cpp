@@ -276,6 +276,18 @@ Engine::RenderFeatureExecutionPlan Engine::RenderFeatureProfileRuntime::BuildPla
 		node.selectionBegin = index == 0 || plan.nodes[index - 1].selectionGroup != node.selectionGroup;
 		node.selectionEnd = index + 1 == plan.nodes.size() || plan.nodes[index + 1].selectionGroup != node.selectionGroup;
 	}
+	// 末尾が実行時無効でも、分離レイヤーを合成した出力を使う
+	if (const auto output = nodeIndices.find(plan.sceneColorOutput.pass.value); output != nodeIndices.end()) {
+		const auto* selection = plan.nodes[output->second].selectionGroup;
+		if (selection && selection->selection.mode == RenderFeatureSelectionMode::IsolatedLayer) {
+			for (size_t index = output->second; index < plan.nodes.size() && plan.nodes[index].selectionGroup == selection; ++index) {
+				const auto& node = plan.nodes[index];
+				if (!node.selectionEnd) continue;
+				plan.sceneColorOutput = {node.pass->id, node.pass->outputs.empty() ? "Color" : node.pass->outputs.front().name};
+				break;
+			}
+		}
+	}
 	return plan;
 }
 
@@ -301,6 +313,9 @@ bool Engine::RenderFeatureProfileRuntime::IsItemIsolated(const RenderItem& item,
 bool Engine::RenderFeatureProfileRuntime::IsSelectionEnabled(
 	const RenderFeatureHierarchyItem& item, RenderViewKind viewKind) const {
 
+	const auto shouldApply = [&](const RenderFeaturePassSettings& pass) {
+		return IsPassConfiguredActive(pass, viewKind) && RenderFeatureRuntimeOverrides::GetInstance().IsEnabled(pass.id, pass.enabled);
+	};
 	if (item.type == RenderFeatureHierarchyItemType::Group) {
 		if (!IsGroupEnabled(item)) {
 			return false;
@@ -308,12 +323,12 @@ bool Engine::RenderFeatureProfileRuntime::IsSelectionEnabled(
 		// 実行するPassがないViewでは通常描画を残す
 		return std::ranges::any_of(profile_->passes, [&](const auto& pass) {
 			const auto group = selectionGroupsByPass_.find(pass.id.value);
-			return group != selectionGroupsByPass_.end() && group->second == &item && IsPassConfiguredActive(pass, viewKind);
+			return group != selectionGroupsByPass_.end() && group->second == &item && shouldApply(pass);
 		});
 	}
 	const auto pass = std::find_if(profile_->passes.begin(), profile_->passes.end(),
 		[&item](const RenderFeaturePassSettings& value) { return value.id == item.id; });
-	return pass != profile_->passes.end() && IsPassConfiguredActive(*pass, viewKind);
+	return pass != profile_->passes.end() && shouldApply(*pass);
 }
 
 bool Engine::RenderFeatureProfileRuntime::IsPassConfiguredActive(

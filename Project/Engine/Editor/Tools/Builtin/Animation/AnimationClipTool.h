@@ -53,8 +53,8 @@ namespace Engine {
 		// Tool一覧へ登録する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.animation_clip",
-			.name = "アニメーションクリップ作成",
-			.category = "アニメーション",
+			.name = "Animation Clip Editor",
+			.category = "Animation",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::EditOnly,
 			.order = 2,

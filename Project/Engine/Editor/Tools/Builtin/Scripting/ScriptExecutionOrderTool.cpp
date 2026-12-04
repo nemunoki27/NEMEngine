@@ -36,24 +36,24 @@ void Engine::ScriptExecutionOrderTool::DrawWindow(const EditorToolContext& conte
 	BehaviorTypeRegistry& registry = BehaviorTypeRegistry::GetInstance();
 	ImGui::BeginDisabled(context.IsPlaying());
 	const float buttonWidth = MyGUI::CalcEqualItemWidth(2);
-	if (ImGui::Button("保存", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
 		if (ScriptExecutionOrderSettings::Save()) {
 			dirty_ = false;
 		}
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("再読み込み", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
 		ScriptExecutionOrderSettings::Reload();
 		registry.RefreshManagedExecutionOrders();
 		dirty_ = false;
 	}
 	if (dirty_) {
-		ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "未保存の変更があります");
+		ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "Unsaved changes");
 	}
 	ImGui::EndDisabled();
 
 	if (context.IsPlaying()) {
-		ImGui::TextDisabled("実行順はシーン停止中に編集できます");
+		ImGui::TextDisabled("Stop playback to edit execution order.");
 	}
 	ImGui::SetNextItemWidth(280.0f);
 	searchFilter_.DrawInput("##ScriptExecutionOrderSearch");
@@ -85,7 +85,7 @@ void Engine::ScriptExecutionOrderTool::DrawWindow(const EditorToolContext& conte
 		});
 
 	if (scripts.empty()) {
-		ImGui::TextDisabled("登録済みのC#スクリプトはありません");
+		ImGui::TextDisabled("No registered C# scripts");
 		ImGui::End();
 		return;
 	}
@@ -95,10 +95,10 @@ void Engine::ScriptExecutionOrderTool::DrawWindow(const EditorToolContext& conte
 		ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
 	if (ImGui::BeginTable("##ScriptExecutionOrderTable", 4, tableFlags)) {
 
-		ImGui::TableSetupColumn("スクリプト", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("既定値", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-		ImGui::TableSetupColumn("実行順", ImGuiTableColumnFlags_WidthFixed, 120.0f);
-		ImGui::TableSetupColumn("操作", ImGuiTableColumnFlags_WidthFixed, 100.0f);
+		ImGui::TableSetupColumn("Scripts", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Default", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+		ImGui::TableSetupColumn("Execution Order", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 100.0f);
 		ImGui::TableHeadersRow();
 
 		for (const BehaviorTypeInfo* info : scripts) {
@@ -132,7 +132,7 @@ void Engine::ScriptExecutionOrderTool::DrawWindow(const EditorToolContext& conte
 			const bool hasOverride =
 				ScriptExecutionOrderSettings::HasOverride(info->scriptTypeID);
 			ImGui::BeginDisabled(context.IsPlaying() || !hasOverride);
-			if (ImGui::SmallButton("既定値に戻す")) {
+			if (ImGui::SmallButton("Reset to Default")) {
 				if (ScriptExecutionOrderSettings::RemoveOverride(info->scriptTypeID)) {
 					registry.RefreshManagedExecutionOrders();
 					dirty_ = true;

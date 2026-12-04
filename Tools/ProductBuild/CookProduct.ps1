@@ -3,7 +3,7 @@
 
     $cookedShaderRoot = Join-Path $stageDirectory "Cooked\Shaders"
     New-Item -ItemType Directory -Path $cookedShaderRoot -Force | Out-Null
-    Write-BuildProgress 72 "シェーダーの入力ファイルを検証しています"
+    Write-BuildProgress 72 "Validating shader inputs..."
     $cookManifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $cookManifest.gameRoot = [IO.Path]::GetFullPath($stageDirectory)
     foreach ($entry in $cookManifest.files) {
@@ -31,7 +31,7 @@
         $env:NEMENGINE_PORTABLE = '1'
         $env:NEMENGINE_ROOT = $stageDirectory
         $env:NEMENGINE_TOOLCHAIN_ROOT = ''
-        Write-BuildProgress 76 "製品用シェーダーをコンパイルしています"
+        Write-BuildProgress 76 "Compiling shaders for the build..."
         $cookError = ""
         & $buildToolExecutable --cook-shaders $snapshotPath $cookedShaderRoot | ForEach-Object {
             if (([string]$_).StartsWith("[シェーダーCook] ")) { $cookError = $_ }
@@ -39,9 +39,9 @@
         }
         if ($LASTEXITCODE -ne 0) {
             if ($cookError) { throw $cookError }
-            throw "シェーダーのCookに失敗しました（終了コード $LASTEXITCODE）"
+            throw "Shader cook failed (exit code $LASTEXITCODE)."
         }
-        Write-BuildProgress 90 "シェーダーの入力と出力を確認しています"
+        Write-BuildProgress 90 "Checking shader inputs and outputs..."
         # 処理中に入力が変わった結果は公開しない
         foreach ($entry in $cookManifest.files) {
             Assert-FileHash ([string]$entry.source) ([long]$entry.size) ([string]$entry.sha256)
@@ -53,7 +53,7 @@
         Remove-Item -LiteralPath $snapshotPath -Force
     }
 
-    Write-BuildProgress 93 "製品に含めるマテリアルとファイルを整理しています"
+    Write-BuildProgress 93 "Preparing materials and files for the game build..."
     # Cookの作業データは製品へ含めない
     foreach ($directory in @('Library', 'Saved', 'UserSettings')) {
         $path = Get-ChildPath -Root $stageDirectory -Relative $directory

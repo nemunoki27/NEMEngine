@@ -200,7 +200,7 @@ void Engine::ProjectAssetPreview::Prepare(const EditorPanelContext& context, Ass
 			entry.retryFrame = frame_ + 12;
 			const auto* material = context.renderPipeline->GetRenderAssetLibrary().LoadMaterial(asset);
 			if (!material) {
-				entry.fallback = "読込失敗";
+				entry.fallback = "Load Failed";
 				continue;
 			}
 			// 専用バッファを前提にしたエンジンの画面処理は単独で実行しない

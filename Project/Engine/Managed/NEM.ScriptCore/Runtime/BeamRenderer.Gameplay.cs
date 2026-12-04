@@ -28,13 +28,10 @@ public sealed class BeamAppearance : SettingsObject {
 
 public sealed unsafe partial class BeamRenderer {
 
-	private RendererMaterialAccess materialAccess => new(native, RendererMaterialTarget.Beam, 1);
-	public Material? sharedMaterial { get => materialAccess.Read(0, false); set => materialAccess.Write(0, value); }
-	public Material? material { get => materialAccess.Read(0, true); set => materialAccess.Write(0, value); }
-	public Material?[] sharedMaterials { get => materialAccess.ReadAll(false); set => materialAccess.WriteAll(value); }
-	public Material?[] materials { get => materialAccess.ReadAll(true); set => materialAccess.WriteAll(value); }
-	public void SetPropertyBlock(MaterialPropertyBlock? block, int materialIndex = -1) => materialAccess.WriteBlock(block, materialIndex);
-	public void GetPropertyBlock(MaterialPropertyBlock block, int materialIndex = -1) => materialAccess.ReadBlock(block, materialIndex);
+	public override int sortingLayerID { get => Layer; set => Layer = value; }
+	public override int sortingOrder { get => Order; set => Order = value; }
+
+	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Beam);
 
 
 	public BeamMode Mode {
@@ -147,19 +144,19 @@ public sealed unsafe partial class BeamRenderer {
 		set => Write("order", value);
 	}
 
-	public BlendMode BlendMode {
+	internal BlendMode BlendMode {
 		get => Enum.Parse<BlendMode>(Read<string>("blendMode"));
 		set => Write("blendMode", value.ToString());
 	}
 
-	public RenderPhase Queue {
+	internal RenderPhase Queue {
 		get => Enum.Parse<RenderPhase>(Read<string>("queue"));
 		set => Write("queue", value.ToString());
 	}
 
-	public MaterialInstance MaterialInstance => new(gameObject, RendererMaterialTarget.Beam);
+	internal MaterialInstance MaterialInstance => new(gameObject, RendererMaterialTarget.Beam);
 
-	public Material? Material {
+	internal Material? Material {
 		get {
 			var id = AssetGUID.Parse(Read<string>("material"));
 			return id.isValid ? new Material(id) : null;
@@ -172,8 +169,8 @@ public sealed unsafe partial class BeamRenderer {
 		set => ComponentTimeSource.Apply(native, componentTypeID, value);
 	}
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 
 	public BeamAppearance GetAppearance() => new(ComponentSettingsTransfer.Read(native, componentTypeID));
 	public void SetAppearance(BeamAppearance appearance) => BeamAppearance.Apply(native, componentTypeID, appearance);

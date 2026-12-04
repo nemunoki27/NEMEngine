@@ -28,29 +28,29 @@ void Engine::OrthographicCameraInspectorDrawer::DrawFields(const EditorPanelCont
 	[[maybe_unused]] ECSWorld& world, [[maybe_unused]] const Entity& entity, bool& anyItemActive) {
 
 	auto& draft = GetDraft();
-	DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawCheckboxField("メインカメラ", draft.common.isMain); });
-	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("優先度", draft.common.priority); });
+	DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawCheckboxField("Main Camera", draft.common.isMain); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("Priority", draft.common.priority); });
 
 	FloatEditSetting clipSetting{};
 	clipSetting.dragSpeed = 0.01f;
 	clipSetting.minValue = 0.0f;
 	clipSetting.maxValue = 100000.0f;
-	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("近クリップ", draft.nearClip, clipSetting); });
-	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("遠クリップ", draft.farClip, clipSetting); });
-	MyGUI::TextMatrix4x4("ビュープロジェクト行列", draft.common.viewProjectionMatrix);
+	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Near Clip", draft.nearClip, clipSetting); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Far Clip", draft.farClip, clipSetting); });
+	MyGUI::TextMatrix4x4("View-Projection Matrix", draft.common.viewProjectionMatrix);
 
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("ポストプロセス設定", false)) {
+	if (MyGUI::CollapsingHeader("Post-Processing Settings", false)) {
 
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 			setting.graphicsCore = context.graphicsCore;
-			return MyGUI::AssetReferenceField("出力テクスチャ", draft.common.targetTexture,
+			return MyGUI::AssetReferenceField("Output Texture", draft.common.targetTexture,
 				context.editorContext ? context.editorContext->assetDatabase : nullptr,
 				{ AssetType::RenderTexture }, setting);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("ポストプロセス有効", draft.common.postProcessEnabled);
+			return InspectorDrawerCommon::DrawCheckboxField("Enable Post-Processing", draft.common.postProcessEnabled);
 			});
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::AssetReferenceField("Render Passes", draft.common.renderPasses,
@@ -62,22 +62,22 @@ void Engine::OrthographicCameraInspectorDrawer::DrawFields(const EditorPanelCont
 			});
 	}
 
-	if (MyGUI::CollapsingHeader("画面分割設定", false)) {
+	if (MyGUI::CollapsingHeader("Split-Screen Settings", false)) {
 
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポートX座標", draft.common.viewportX,
+			return MyGUI::DragFloat("Viewport X", draft.common.viewportX,
 				{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 0.99f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポートY座標", draft.common.viewportY,
+			return MyGUI::DragFloat("Viewport Y", draft.common.viewportY,
 				{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 0.99f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポート幅", draft.common.viewportWidth,
+			return MyGUI::DragFloat("Viewport Width", draft.common.viewportWidth,
 				{ .dragSpeed = 0.01f,.minValue = 0.01f,.maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポート高さ", draft.common.viewportHeight,
+			return MyGUI::DragFloat("Viewport Height", draft.common.viewportHeight,
 				{ .dragSpeed = 0.01f,.minValue = 0.01f,.maxValue = 1.0f });
 			});
 	}
@@ -97,44 +97,44 @@ void Engine::PerspectiveCameraInspectorDrawer::DrawFields(const EditorPanelConte
 	[[maybe_unused]] ECSWorld& world, [[maybe_unused]] const Entity& entity, bool& anyItemActive) {
 
 	auto& draft = GetDraft();
-	MyGUI::TextFloat("アスペクト比", draft.common.aspectRatio, 3);
-	DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawCheckboxField("メインカメラ", draft.common.isMain); });
-	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("優先度", draft.common.priority); });
+	MyGUI::TextFloat("Aspect Ratio", draft.common.aspectRatio, 3);
+	DrawField(anyItemActive, [&]() { return InspectorDrawerCommon::DrawCheckboxField("Main Camera", draft.common.isMain); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("Priority", draft.common.priority); });
 
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawEnumComboField("投影方式", draft.projectionMode);
+		return InspectorDrawerCommon::DrawEnumComboField("Projection Mode", draft.projectionMode);
 		});
 
 	FloatEditSetting setting{};
 	setting.dragSpeed = 0.01f;
 	setting.minValue = 0.001f;
 	setting.maxValue = 100000.0f;
-	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("近クリップ", draft.nearClip, setting); });
-	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("遠クリップ", draft.farClip, setting); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Near Clip", draft.nearClip, setting); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Far Clip", draft.farClip, setting); });
 	if (draft.projectionMode == CameraProjectionMode::Perspective) {
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("視野角", draft.fovY, setting); });
+		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Field of View", draft.fovY, setting); });
 	} else {
-		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("平行投影サイズ", draft.orthographicSize, setting); });
+		DrawField(anyItemActive, [&]() { return MyGUI::DragFloat("Orthographic Size", draft.orthographicSize, setting); });
 	}
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("錐台スケール", draft.common.editorFrustumScale,
+		return MyGUI::DragFloat("Frustum Scale", draft.common.editorFrustumScale,
 			{ .dragSpeed = 0.001f,.minValue = 0.0f,.maxValue = 10.0f });
 		});
 
-	MyGUI::TextMatrix4x4("ビュープロジェクト行列", draft.common.viewProjectionMatrix);
+	MyGUI::TextMatrix4x4("View-Projection Matrix", draft.common.viewProjectionMatrix);
 
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("ポストプロセス設定", false)) {
+	if (MyGUI::CollapsingHeader("Post-Processing Settings", false)) {
 
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 			setting.graphicsCore = context.graphicsCore;
-			return MyGUI::AssetReferenceField("出力テクスチャ", draft.common.targetTexture,
+			return MyGUI::AssetReferenceField("Output Texture", draft.common.targetTexture,
 				context.editorContext ? context.editorContext->assetDatabase : nullptr,
 				{ AssetType::RenderTexture }, setting);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("ポストプロセス有効", draft.common.postProcessEnabled);
+			return InspectorDrawerCommon::DrawCheckboxField("Enable Post-Processing", draft.common.postProcessEnabled);
 			});
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::AssetReferenceField("Render Passes", draft.common.renderPasses,
@@ -146,22 +146,22 @@ void Engine::PerspectiveCameraInspectorDrawer::DrawFields(const EditorPanelConte
 			});
 	}
 
-	if (MyGUI::CollapsingHeader("画面分割設定", false)) {
+	if (MyGUI::CollapsingHeader("Split-Screen Settings", false)) {
 
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポートX座標", draft.common.viewportX,
+			return MyGUI::DragFloat("Viewport X", draft.common.viewportX,
 				{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 0.99f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポートY座標", draft.common.viewportY,
+			return MyGUI::DragFloat("Viewport Y", draft.common.viewportY,
 				{ .dragSpeed = 0.01f,.minValue = 0.0f,.maxValue = 0.99f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポート幅", draft.common.viewportWidth,
+			return MyGUI::DragFloat("Viewport Width", draft.common.viewportWidth,
 				{ .dragSpeed = 0.01f,.minValue = 0.01f,.maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::DragFloat("ビューポート高さ", draft.common.viewportHeight,
+			return MyGUI::DragFloat("Viewport Height", draft.common.viewportHeight,
 				{ .dragSpeed = 0.01f,.minValue = 0.01f,.maxValue = 1.0f });
 			});
 	}

@@ -30,6 +30,7 @@ namespace Engine {
 		Compute,
 		RayTracing,
 		Decal,
+		Skybox,
 	};
 	// マテリアルを使用する描画機能
 	enum class MaterialUsage : uint8_t {
@@ -87,6 +88,7 @@ namespace Engine {
 	struct MaterialRenderState {
 
 		bool overridesRenderer = false;
+		int32_t renderQueue = -1;
 		MaterialSurfaceMode surfaceMode = MaterialSurfaceMode::Opaque;
 		RenderPhase phase = RenderPhase::Opaque;
 		BlendMode blendMode = BlendMode::Normal;
@@ -97,6 +99,8 @@ namespace Engine {
 		bool allowSurfaceOverride = false;
 		bool surfaceOverride = false;
 		RendererRenderSettings raster{};
+
+		bool operator==(const MaterialRenderState&) const = default;
 	};
 
 	// マテリアルアセットの情報
@@ -110,6 +114,8 @@ namespace Engine {
 		MaterialDomain domain = MaterialDomain::Surface;
 		// マテリアルを使用する描画機能
 		MaterialUsage usage = MaterialUsage::Generic;
+		// マテリアルを定義するShader
+		AssetID shader{};
 		// 見た目を生成するShader Graph
 		AssetID shaderGraph{};
 		// 親のShaderを継承するVariantの参照先
@@ -130,6 +136,8 @@ namespace Engine {
 	// json変換
 	bool FromJson(const nlohmann::json& data, MaterialAsset& outAsset);
 	nlohmann::json ToJson(const MaterialAsset& asset);
+	// Shaderの既定キューを含む描画順を解決する
+	int32_t ResolveMaterialRenderQueue(const MaterialRenderState& state);
 	// 親の描画設定へVariantの値を重ねる
 	MaterialAsset ComposeMaterialVariant(const MaterialAsset& parent, const MaterialAsset& variant);
 

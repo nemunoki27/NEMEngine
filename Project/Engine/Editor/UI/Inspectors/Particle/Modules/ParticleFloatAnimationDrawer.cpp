@@ -18,7 +18,7 @@ bool Engine::ParticleFloatAnimationDrawer::Draw(
 	changed |= MyGUI::DragFloat(
 		endLabel, settings.end, ParticleGUI::MakeDragSetting(minValue, maxValue)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.easingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useCurve);
 	if (settings.useCurve) {
 
 		CurveEditSetting setting{};
@@ -27,10 +27,10 @@ bool Engine::ParticleFloatAnimationDrawer::Draw(
 		changed |= MyGUI::CurveEditor(
 			"Curve", settings.curve, state.curveState, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
-			static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+			static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 			changed |= DrawCurveGenerator(
 				state.generatorState, GetCurveChannels(settings.curve), targets);
 			ImGui::Unindent();

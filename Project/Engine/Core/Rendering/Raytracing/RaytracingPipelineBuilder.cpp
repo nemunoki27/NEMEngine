@@ -5,6 +5,7 @@
 //============================================================================
 #include "RaytracingShaderLibrary.h"
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
+#include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
 #include <Engine/Core/Foundation/Time/StartupProfiler.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Rendering/Pipelines/ShaderSourcePathResolver.h>
@@ -172,11 +173,18 @@ bool Engine::RaytracingPipelineBuilder::BuildStateObject(RaytracingPipelineState
 		}
 	}
 
-	std::vector<std::wstring> originalNames;
-	originalNames.reserve(libraryExports.size());
-	std::vector<CompiledShader> compiledShaders{};
-	compiledShaders.reserve(libraryExports.size());
-	for (const std::string& exportName : libraryExports) {
+	struct Library {
+		std::string file;
+		std::string profile;
+		std::vector<size_t> exports;
+		CompiledShader compiled;
+	};
+	std::vector<Library> libraries;
+	std::vector<const ShaderStageEntry*> stages;
+	stages.reserve(libraryExports.size());
+	const bool compileLibraries = compiler && !ShaderCook::IsCookedProduct();
+	for (size_t index = 0; index < libraryExports.size(); ++index) {
+		const std::string& exportName = libraryExports[index];
 		const ShaderStageEntry* stage =
 			FindShaderExport(shaderAsset, ShaderStage::Lib, exportName);
 		if (!stage) {
@@ -184,22 +192,40 @@ bool Engine::RaytracingPipelineBuilder::BuildStateObject(RaytracingPipelineState
 				"[レイトレーシングパイプライン] Exportが見つかりません: {}", exportName);
 			return false;
 		}
-		originalNames.emplace_back(stage->exportAlias.empty() ? std::wstring{} : Algorithm::ConvertString(stage->entry));
-		auto compiled = StartupProfiler::Measure(StartupProfiler::Stage::DXRLibrary, [&] {
-			return RaytracingShaderLibrary::Load(compiler, *stage);
-		});
-		if (!compiled.IsValid()) {
-			Logger::Output(LogType::Engine, spdlog::level::err,
-				"[レイトレーシングパイプライン] ライブラリのコンパイルに失敗しました: {}", exportName);
-			return false;
+		stages.push_back(stage);
+		const std::string profile = stage->profile.empty() ? "lib_6_6" : stage->profile;
+		if (compileLibraries) {
+			auto found = std::find_if(libraries.begin(), libraries.end(), [&](const Library& library) {
+				return library.file == stage->file && library.profile == profile;
+			});
+			if (found != libraries.end()) {
+				found->exports.push_back(index);
+				continue;
+			}
 		}
-		compiledShaders.emplace_back(std::move(compiled));
+		libraries.push_back({stage->file, profile, {index}, {}});
 	}
 	std::vector<const CompiledShader*> compiledPointers{};
-	compiledPointers.reserve(compiledShaders.size());
-	for (const CompiledShader& compiled : compiledShaders) {
-		compiledPointers.emplace_back(&compiled);
-		MergeShaderReflection(state.reflection_, compiled.reflection);
+	compiledPointers.reserve(libraries.size());
+	for (Library& library : libraries) {
+		library.compiled = StartupProfiler::Measure(StartupProfiler::Stage::DXRLibrary, [&] {
+			if (library.exports.size() == 1) return RaytracingShaderLibrary::Load(compiler, *stages[library.exports.front()]);
+			std::vector<std::string> entries;
+			for (size_t index : library.exports) AddUniqueExport(entries, stages[index]->entry);
+			std::sort(entries.begin(), entries.end());
+			std::wstring exports;
+			for (const std::string& entry : entries) {
+				if (!exports.empty()) exports += L';';
+				exports += Algorithm::ConvertString(entry);
+			}
+			const auto path = ShaderSourcePath::Resolve(library.file);
+			const auto profile = Algorithm::ConvertString(library.profile);
+			return path.empty() ? CompiledShader{} : compiler->CompileShader(path.wstring(), profile.c_str(),
+				exports.c_str(), ShaderStage::Lib, exports.c_str());
+		});
+		if (!library.compiled.IsValid()) return false;
+		compiledPointers.emplace_back(&library.compiled);
+		MergeShaderReflection(state.reflection_, library.compiled.reflection);
 	}
 	ApplyShaderParameterMetadata(state.reflection_, shaderAsset);
 	const std::vector<D3D12_STATIC_SAMPLER_DESC> staticSamplers =
@@ -210,26 +236,32 @@ bool Engine::RaytracingPipelineBuilder::BuildStateObject(RaytracingPipelineState
 	}
 
 	std::vector<std::wstring> libraryExportNames{};
+	std::vector<std::wstring> originalNames{};
 	libraryExportNames.reserve(libraryExports.size());
-	for (const std::string& name : libraryExports) {
-		libraryExportNames.emplace_back(Algorithm::ConvertString(name));
+	originalNames.reserve(libraryExports.size());
+	for (size_t index = 0; index < libraryExports.size(); ++index) {
+		libraryExportNames.emplace_back(Algorithm::ConvertString(libraryExports[index]));
+		originalNames.emplace_back(Algorithm::ConvertString(stages[index]->entry));
 	}
 	std::vector<D3D12_EXPORT_DESC> exportDescs{};
 	std::vector<D3D12_DXIL_LIBRARY_DESC> libraryDescs{};
 	std::vector<D3D12_HIT_GROUP_DESC> hitGroupDescs{};
 	std::vector<D3D12_STATE_SUBOBJECT> subobjects{};
-	exportDescs.reserve(compiledShaders.size());
-	libraryDescs.reserve(compiledShaders.size());
+	exportDescs.reserve(libraryExports.size());
+	libraryDescs.reserve(libraries.size());
 	hitGroupDescs.reserve(variant.hitGroups.size());
-	subobjects.reserve(compiledShaders.size() + variant.hitGroups.size() + 4);
+	subobjects.reserve(libraries.size() + variant.hitGroups.size() + 4);
 
-	for (size_t index = 0; index < compiledShaders.size(); ++index) {
-		exportDescs.push_back({
-			libraryExportNames[index].c_str(), originalNames[index].empty() ? nullptr : originalNames[index].c_str(), D3D12_EXPORT_FLAG_NONE });
+	for (const Library& library : libraries) {
+		const size_t first = exportDescs.size();
+		for (size_t index : library.exports) {
+			exportDescs.push_back({libraryExportNames[index].c_str(),
+				libraryExportNames[index] == originalNames[index] ? nullptr : originalNames[index].c_str(), D3D12_EXPORT_FLAG_NONE});
+		}
 		D3D12_DXIL_LIBRARY_DESC libraryDesc{};
-		libraryDesc.DXILLibrary = ToByteCode(compiledShaders[index]);
-		libraryDesc.NumExports = 1;
-		libraryDesc.pExports = &exportDescs.back();
+		libraryDesc.DXILLibrary = ToByteCode(library.compiled);
+		libraryDesc.NumExports = static_cast<UINT>(library.exports.size());
+		libraryDesc.pExports = exportDescs.data() + first;
 		libraryDescs.emplace_back(libraryDesc);
 		D3D12_STATE_SUBOBJECT subobject{};
 		subobject.Type = D3D12_STATE_SUBOBJECT_TYPE_DXIL_LIBRARY;

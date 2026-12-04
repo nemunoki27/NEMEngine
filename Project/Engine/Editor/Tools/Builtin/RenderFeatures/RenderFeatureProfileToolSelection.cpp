@@ -22,27 +22,43 @@ namespace {
 
 		bool changed = false;
 		const Engine::RenderFeatureSelectionMode previousMode = selection.mode;
-		changed |= Engine::MyGUI::EnumCombo("適用方式", selection.mode).valueChanged;
+		using Mode = Engine::RenderFeatureSelectionMode;
+		using Anchor = Engine::RenderFeatureAnchor;
+		const bool beforeLighting = selection.anchor == Anchor::BeforeLighting;
+		std::array<Engine::ImGuiUtility::EnumOptionState, Engine::EnumAdapter<Mode>::GetEnumCount()> modes{};
+		if (beforeLighting) {
+			modes[Engine::EnumAdapter<Mode>::GetIndex(Mode::MaskedSceneColor)] = {false, "Lighting has not run"};
+			modes[Engine::EnumAdapter<Mode>::GetIndex(Mode::IsolatedLayer)] = {false, "Lighting has not run"};
+		}
+		changed |= Engine::MyGUI::EnumCombo("Application Mode", selection.mode, {},
+			beforeLighting ? std::span<const Engine::ImGuiUtility::EnumOptionState>(modes) :
+			std::span<const Engine::ImGuiUtility::EnumOptionState>{}).valueChanged;
 		if (selection.mode == Engine::RenderFeatureSelectionMode::Organization) {
 
 			return changed;
 		}
-		if (previousMode == Engine::RenderFeatureSelectionMode::Organization) {
-
-			selection.renderingLayerMask = 1u;
-			selection.phaseMask = Engine::MakeRenderFeaturePhaseMask(Engine::RenderPhase::Transparent);
-			selection.rendererMask = Engine::RenderFeatureRendererMask::All;
-		}
 		if (drawAnchor) {
-			changed |= Engine::MyGUI::EnumCombo("実行位置", selection.anchor).valueChanged;
+			std::array<Engine::ImGuiUtility::EnumOptionState, Engine::EnumAdapter<Anchor>::GetEnumCount()> anchors{};
+			anchors[Engine::EnumAdapter<Anchor>::GetIndex(Anchor::BeforeLighting)] = {false, "Lighting has not run"};
+			changed |= Engine::MyGUI::EnumCombo("Injection Point", selection.anchor, {}, anchors).valueChanged;
+		}
+		const uint32_t availablePhases = Engine::GetRenderFeatureSelectionPhaseMask(selection.mode, selection.anchor);
+		const uint32_t transparent = Engine::MakeRenderFeaturePhaseMask(Engine::RenderPhase::Transparent);
+		if (previousMode == Engine::RenderFeatureSelectionMode::Organization) {
+			selection.phaseMask = (transparent | Engine::MakeRenderFeaturePhaseMask(Engine::RenderPhase::Opaque)) & availablePhases;
+		}
+		if (selection.mode == Engine::RenderFeatureSelectionMode::IsolatedLayer && previousMode != selection.mode) {
+			selection.phaseMask &= availablePhases;
+			if (!selection.phaseMask) selection.phaseMask = transparent;
 		}
 		changed |= Engine::InspectorDrawerCommon::DrawLayerMaskField(
-			*context.panelContext, "描画レイヤー", selection.renderingLayerMask)
+			*context.panelContext, "Rendering Layers", selection.renderingLayerMask)
 					   .valueChanged;
 
 		const auto drawPhase = [&](const char* label, Engine::RenderPhase phase) {
 			const uint32_t bit = Engine::MakeRenderFeaturePhaseMask(phase);
 			bool enabled = (selection.phaseMask & bit) != 0u;
+			ImGui::BeginDisabled(!enabled && (availablePhases & bit) == 0u);
 			if (Engine::MyGUI::Checkbox(label, enabled)) {
 				if (enabled) {
 					selection.phaseMask |= bit;
@@ -51,12 +67,14 @@ namespace {
 				}
 				changed = true;
 			}
+			ImGui::EndDisabled();
 		};
-		ImGui::BeginDisabled(selection.mode == Engine::RenderFeatureSelectionMode::IsolatedLayer);
-		drawPhase("不透明", Engine::RenderPhase::Opaque);
-		ImGui::EndDisabled();
-		drawPhase("半透明", Engine::RenderPhase::Transparent);
-		drawPhase("ポストプロセスUI", Engine::RenderPhase::PostProcessUI);
+		drawPhase("Opaque", Engine::RenderPhase::Opaque);
+		drawPhase("Transparent", Engine::RenderPhase::Transparent);
+		drawPhase("Post-Processing UI", Engine::RenderPhase::PostProcessUI);
+		if ((selection.phaseMask & ~availablePhases) != 0u) {
+			ImGui::TextWrapped("Selected phases are unavailable at this injection point.");
+		}
 
 		const auto drawRenderer = [&](const char* label, uint32_t bit) {
 			bool enabled = (selection.rendererMask & bit) != 0u;
@@ -78,10 +96,9 @@ namespace {
 
 		if (selection.mode == Engine::RenderFeatureSelectionMode::IsolatedLayer) {
 
-			selection.phaseMask &= ~Engine::MakeRenderFeaturePhaseMask(Engine::RenderPhase::Opaque);
-			changed |= Engine::MyGUI::DragInt("合成レイヤー", selection.sortingLayer).valueChanged;
-			changed |= Engine::MyGUI::DragInt("合成順", selection.sortingOrder).valueChanged;
-			changed |= Engine::MyGUI::EnumCombo("合成方式", selection.compositeMode).valueChanged;
+			changed |= Engine::MyGUI::DragInt("Composite Layer", selection.sortingLayer).valueChanged;
+			changed |= Engine::MyGUI::DragInt("Composite Order", selection.sortingOrder).valueChanged;
+			changed |= Engine::MyGUI::EnumCombo("Composite Mode", selection.compositeMode).valueChanged;
 		}
 		return changed;
 	}
@@ -100,7 +117,7 @@ bool Engine::RenderFeatureProfileTool::DrawSelectedPassControls(RenderFeaturePro
 	}
 	const float buttonWidth = ImGui::GetContentRegionAvail().x * 0.5f - 2.0f;
 	ImGui::BeginDisabled(location.index == 0);
-	if (ImGui::Button("上へ", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Move Up", ImVec2(buttonWidth, 0.0f))) {
 		std::swap((*location.siblings)[location.index], (*location.siblings)[location.index - 1]);
 		SynchronizeRenderFeaturePassOrder(profile);
 		editSession_.SetDirty();
@@ -108,13 +125,13 @@ bool Engine::RenderFeatureProfileTool::DrawSelectedPassControls(RenderFeaturePro
 	ImGui::EndDisabled();
 	ImGui::SameLine();
 	ImGui::BeginDisabled(location.index + 1 >= location.siblings->size());
-	if (ImGui::Button("下へ", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Move Down", ImVec2(buttonWidth, 0.0f))) {
 		std::swap((*location.siblings)[location.index], (*location.siblings)[location.index + 1]);
 		SynchronizeRenderFeaturePassOrder(profile);
 		editSession_.SetDirty();
 	}
 	ImGui::EndDisabled();
-	if (ImGui::Button("パスを削除", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+	if (ImGui::Button("Remove Pass", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 
 		DeleteItem(profile, HierarchyItemType::Pass, selectedPass_);
 		ClearSelection();
@@ -135,8 +152,8 @@ void Engine::RenderFeatureProfileTool::DrawSelectedGroupDetail(
 	}
 	HierarchyItem& group = (*location.siblings)[location.index];
 	bool changed = false;
-	changed |= MyGUI::InputText("名前", group.name).valueChanged;
-	changed |= MyGUI::Checkbox("有効", group.enabled);
+	changed |= MyGUI::InputText("Name", group.name).valueChanged;
+	changed |= MyGUI::Checkbox("Enabled", group.enabled);
 	RenderFeatureSelectionSettings& selection = group.selection;
 	const RenderFeatureAnchor previousAnchor = selection.anchor;
 	changed |= DrawApplicationSettings(context, selection, true);

@@ -146,6 +146,19 @@ namespace Engine {
 		AfterToneMap,
 	};
 
+	// 選択適用で使える描画フェーズを返す
+	constexpr uint32_t GetRenderFeatureSelectionPhaseMask(RenderFeatureSelectionMode mode, RenderFeatureAnchor anchor) {
+
+		if (anchor == RenderFeatureAnchor::BeforeLighting) return 0u;
+		if (mode == RenderFeatureSelectionMode::IsolatedLayer) {
+			return kRenderFeatureSelectablePhaseMask & ~MakeRenderFeaturePhaseMask(RenderPhase::Opaque);
+		}
+		uint32_t phases = MakeRenderFeaturePhaseMask(RenderPhase::Opaque);
+		if (RenderFeatureAnchor::AfterTransparent <= anchor) phases |= MakeRenderFeaturePhaseMask(RenderPhase::Transparent);
+		if (RenderFeatureAnchor::AfterPostProcessUI <= anchor) phases |= MakeRenderFeaturePhaseMask(RenderPhase::PostProcessUI);
+		return phases;
+	}
+
 	// Feature出力テクスチャの形式
 	enum class RenderFeatureTextureFormat : uint8_t {
 

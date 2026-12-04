@@ -48,7 +48,7 @@ void TimelineTool::DrawTrackRow(const EditorToolContext& context, TimelineTrack&
 	ImGui::SetCursorScreenPos(ImVec2(origin.x + 5 + indent, origin.y + 8));
 	if (track.kind == TimelineTrackKind::Group) {
 		if (EditorIconButton::Draw("Expand", collapsedGroups_.contains(track.id) ? "\xef\x81\x94" : "\xef\x81\xb8",
-			"グループを展開・折りたたみ", false, 18.0f)) {
+			"Expand or Collapse Group", false, 18.0f)) {
 			if (collapsedGroups_.contains(track.id)) collapsedGroups_.erase(track.id);
 			else collapsedGroups_.insert(track.id);
 		}
@@ -83,7 +83,7 @@ void TimelineTool::DrawTrackRow(const EditorToolContext& context, TimelineTrack&
 	draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(textX + 1, origin.y + 1),
 		track.muted ? GetColor(Color::MutedText) : GetColor(Color::Text), track.name.c_str(), nullptr, 0, &clip);
 	if (track.kind == TimelineTrackKind::Group) {
-		const char* label = track.fallback ? "それ以外の分岐" : track.conditions.empty() ? "グループ" : "条件付きグループ";
+		const char* label = track.fallback ? "Fallback Branch" : track.conditions.empty() ? "Group" : "Conditional Group";
 		draw->AddText(ImVec2(textX, origin.y + 19), GetColor(Color::MutedText), label);
 	} else DrawTrackBinding(context, track, ImVec2(textX, origin.y + 18), textWidth);
 	ImGui::SetCursorScreenPos(ImVec2(timeX - controls - 2, origin.y + (rowHeight - button) * 0.5f));
@@ -91,40 +91,40 @@ void TimelineTool::DrawTrackRow(const EditorToolContext& context, TimelineTrack&
 	if (property) {
 		ImGui::BeginDisabled(track.locked || context.IsPlaying());
 		if (IsTrackRecording(track.id)) ImGui::PushStyleColor(ImGuiCol_Text, Engine::EditorPalette::Get("Panels.Timeline.record"));
-		const bool recording = EditorIconButton::Draw("Record", "\xef\x84\x91", "現在位置へキーを記録", IsTrackRecording(track.id), button);
+		const bool recording = EditorIconButton::Draw("Record", "\xef\x84\x91", "Record Key at Playhead", IsTrackRecording(track.id), button);
 		if (IsTrackRecording(track.id)) ImGui::PopStyleColor();
 		if (recording) ToggleTrackRecording(context, track.id);
 		ImGui::EndDisabled();
 		ImGui::SameLine();
-		if (EditorIconButton::Draw("Curves", "\xef\x88\x81", "キーとカーブを表示", expandedCurves_.contains(track.id), button)) {
+		if (EditorIconButton::Draw("Curves", "\xef\x88\x81", "Show Keys and Curves", expandedCurves_.contains(track.id), button)) {
 			if (expandedCurves_.contains(track.id)) expandedCurves_.erase(track.id);
 			else expandedCurves_.insert(track.id);
 		}
 		ImGui::SameLine();
 	}
-	if (EditorIconButton::Draw("Mute", track.muted ? "\xef\x84\xb1" : "\xef\x80\xa8", "ミュート", track.muted, button)) {
+	if (EditorIconButton::Draw("Mute", track.muted ? "\xef\x84\xb1" : "\xef\x80\xa8", "Mute", track.muted, button)) {
 		track.muted = !track.muted; session_.MarkChanged();
 	}
 	ImGui::SameLine();
-	if (EditorIconButton::Draw("Lock", track.locked ? "\xef\x80\xa3" : "\xef\x82\x9c", "編集をロック", track.locked, button)) {
+	if (EditorIconButton::Draw("Lock", track.locked ? "\xef\x80\xa3" : "\xef\x82\x9c", "Lock Editing", track.locked, button)) {
 		track.locked = !track.locked; session_.MarkChanged();
 	}
 	ImGui::SameLine();
-	if (EditorIconButton::Draw("More", "\xef\x85\x82", "トラックのメニュー", false, button)) ImGui::OpenPopup("TrackMenu");
+	if (EditorIconButton::Draw("More", "\xef\x85\x82", "Track Menu", false, button)) ImGui::OpenPopup("TrackMenu");
 	ImGui::PopStyleVar();
 	bool remove = false, duplicate = false, add = false;
 	if (ImGui::BeginPopup("TrackMenu")) {
-		if (ImGui::MenuItem("Inspectorで編集")) SelectInspection(context, track.id);
+		if (ImGui::MenuItem("Edit in Inspector")) SelectInspection(context, track.id);
 		ImGui::Separator();
 		ImGui::BeginDisabled(track.locked);
 		if (track.kind != TimelineTrackKind::Group) {
 			const bool canAdd = editMode_ != TimelineEditMode::Replace || TimelineEditOperations::CanSplit(track.kind, TimelineClip{});
-			if (ImGui::MenuItem("クリップを追加", nullptr, false, canAdd)) add = true;
+			if (ImGui::MenuItem("Add Clip", nullptr, false, canAdd)) add = true;
 			if (!canAdd && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-				ImGui::SetTooltip("この種類の新規クリップはMixかRippleで追加してください");
+				ImGui::SetTooltip("Use Mix or Ripple to add this clip type.");
 		}
-		if (ImGui::MenuItem("トラックを複製")) duplicate = true;
-		if (ImGui::MenuItem("トラックを削除")) remove = true;
+		if (ImGui::MenuItem("Duplicate Track")) duplicate = true;
+		if (ImGui::MenuItem("Delete Track")) remove = true;
 		ImGui::EndDisabled();
 		ImGui::EndPopup();
 	}

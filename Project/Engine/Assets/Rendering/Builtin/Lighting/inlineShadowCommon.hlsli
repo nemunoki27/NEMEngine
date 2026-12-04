@@ -101,7 +101,9 @@ float TraceDirectionalShadow(float3 worldPos, float3 worldNormal,
 
 	float3 origin = worldPos + worldNormal * shadowNormalBias;
 	float3 centerDirection = normalize(-lightDirection);
-	if (angularRadius <= 0.0001f) {
+	uint sampleCount = clamp(softShadowSampleCount,
+		1u, kMaximumSoftShadowSampleCount);
+	if (angularRadius <= 0.0001f || sampleCount == 1u) {
 		return TraceShadowRay(origin, centerDirection, shadowMaxDistance, filterIndex) ?
 			1.0f : 0.0f;
 	}
@@ -116,12 +118,6 @@ float TraceDirectionalShadow(float3 worldPos, float3 worldNormal,
 	sincos(rotation, sinRotation, cosRotation);
 
 	float coneRadius = tan(radians(min(angularRadius, 5.0f)));
-	uint sampleCount = clamp(softShadowSampleCount,
-		1u, kMaximumSoftShadowSampleCount);
-	if (sampleCount == 1u) {
-		return TraceShadowRay(origin, centerDirection,
-			shadowMaxDistance, filterIndex) ? 1.0f : 0.0f;
-	}
 	float occlusion = 0.0f;
 	[loop]
 	for (uint sampleIndex = 0u;
@@ -150,7 +146,9 @@ float TraceLocalSoftShadow(float3 worldPos, float3 worldNormal,
 
 	float3 origin = worldPos + worldNormal * shadowNormalBias;
 	float3 centerDirection = toLight / distToLight;
-	if (sourceRadius <= 0.0001f) {
+	uint sampleCount = clamp(softShadowSampleCount,
+		1u, kMaximumSoftShadowSampleCount);
+	if (sourceRadius <= 0.0001f || sampleCount == 1u) {
 		return TraceShadowRay(origin, centerDirection, distToLight, filterIndex) ?
 			1.0f : 0.0f;
 	}
@@ -164,12 +162,6 @@ float TraceLocalSoftShadow(float3 worldPos, float3 worldNormal,
 	float cosRotation;
 	sincos(rotation, sinRotation, cosRotation);
 
-	uint sampleCount = clamp(softShadowSampleCount,
-		1u, kMaximumSoftShadowSampleCount);
-	if (sampleCount == 1u) {
-		return TraceShadowRay(origin, centerDirection,
-			distToLight, filterIndex) ? 1.0f : 0.0f;
-	}
 	float occlusion = 0.0f;
 	[loop]
 	for (uint sampleIndex = 0u;

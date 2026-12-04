@@ -1,0 +1,53 @@
+{
+  "name": "NEM/3D/Primitive Lit",
+  "materialDefinition": {
+    "domain": "Surface",
+    "usage": "Mesh",
+    "name": "NEM/3D/Primitive Lit",
+    "parameters": {
+      "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+      },
+      "emissiveColor": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "emissiveIntensity": 0.0,
+      "displacementMidpoint": 0.5,
+      "displacementScale": 0.0
+    },
+    "passes": [
+      {
+        "passKind": "EditorPicking",
+        "pipeline": "4e454d415353455470a1b2c3d4e5f619",
+        "preferredVariant": "GraphicsVertex"
+      },
+      {
+        "passKind": "Draw",
+        "pipeline": "4e454d415353455470a1b2c3d4e5f605",
+        "preferredVariant": "GraphicsMesh"
+      },
+      {
+        "passKind": "Transparent",
+        "pipeline": "4e454d415353455470a1b2c3d4e5f609",
+        "preferredVariant": "GraphicsMesh"
+      }
+    ],
+    "renderState": {
+      "overridesRenderer": true,
+      "surfaceMode": "Opaque",
+      "phase": "Opaque",
+      "blendMode": "Normal",
+      "depthWriteMode": "Auto",
+      "allowSurfaceOverride": true,
+      "surfaceOverride": false
+    }
+  }
+}

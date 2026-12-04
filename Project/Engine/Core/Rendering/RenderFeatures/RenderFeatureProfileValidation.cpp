@@ -79,6 +79,11 @@ bool Engine::RenderFeatureProfileValidation::Validate(const RenderFeatureProfile
 						diagnostic = "OpaqueはMaskedSceneColor方式でのみ選択できます";
 						return false;
 					}
+					if ((selection.phaseMask & kRenderFeatureSelectablePhaseMask &
+						~GetRenderFeatureSelectionPhaseMask(selection.mode, selection.anchor)) != 0u) {
+						diagnostic = "Selected phases must already be drawn at the injection point.";
+						return false;
+					}
 					std::vector<UUID> selectedPasses{};
 					if (group) {
 						CollectGroupPasses(item, selectedPasses);

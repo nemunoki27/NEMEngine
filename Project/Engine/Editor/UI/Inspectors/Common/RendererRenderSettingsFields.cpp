@@ -22,10 +22,10 @@ namespace {
 
 		using namespace Engine;
 		using InspectorDrawerCommon::DrawFieldEdit;
-		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("ステンシル比較", face.comparison); });
-		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("ステンシル失敗時", face.fail); });
-		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("深度失敗時", face.depthFail); });
-		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("成功時", face.pass); });
+		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Stencil Comparison", face.comparison); });
+		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Stencil Fail", face.fail); });
+		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Depth Fail", face.depthFail); });
+		DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Pass", face.pass); });
 	}
 }
 
@@ -37,34 +37,34 @@ Engine::ValueEditResult Engine::DrawRendererRenderSettingsFields(RendererRenderS
 	ValueEditResult result;
 	using InspectorDrawerCommon::DrawFieldEdit;
 	ImGui::PushID("RendererRenderSettings");
-	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("マテリアルから継承", settings.inheritMaterial); });
+	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Inherit from Material", settings.inheritMaterial); });
 	if (enableZPrepass) {
-		DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Zプリパス", *enableZPrepass); });
+		DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Z Prepass", *enableZPrepass); });
 	}
-	if (settings.inheritMaterial) MyGUI::Text("個別設定の保存値");
+	if (settings.inheritMaterial) MyGUI::Text("Saved Overrides");
 	ImGui::BeginDisabled(settings.inheritMaterial);
-	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("描画モード", settings.fillMode); });
+	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Render Mode", settings.fillMode); });
 	ImGui::BeginDisabled(!settings.depthTest);
-	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("深度書き込み", settings.depthWrite); });
+	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Depth Write", settings.depthWrite); });
 	ImGui::EndDisabled();
 	ImGui::BeginDisabled(!settings.depthTest);
-	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("深度比較", settings.depthComparison); });
+	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Depth Comparison", settings.depthComparison); });
 	ImGui::EndDisabled();
-	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("カリング", settings.cullMode); });
-	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("深度テスト", settings.depthTest); });
-	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("ステンシル設定", settings.stencilEnabled); });
-	if (settings.stencilEnabled && ImGui::CollapsingHeader("ステンシル詳細")) {
+	DrawFieldEdit(result, [&] { return MyGUI::EnumCombo("Culling", settings.cullMode); });
+	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Depth Test", settings.depthTest); });
+	DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Stencil Settings", settings.stencilEnabled); });
+	if (settings.stencilEnabled && ImGui::CollapsingHeader("Advanced Stencil Settings")) {
 		ImGui::Indent();
-		DrawFieldEdit(result, [&] { return DrawByteField("参照値", settings.stencilReference); });
-		DrawFieldEdit(result, [&] { return DrawByteField("読み取りマスク", settings.stencilReadMask); });
-		DrawFieldEdit(result, [&] { return DrawByteField("書き込みマスク", settings.stencilWriteMask); });
-		DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("表裏を個別設定", settings.separateBackFace); });
-		if (settings.separateBackFace) ImGui::SeparatorText("表面");
+		DrawFieldEdit(result, [&] { return DrawByteField("Reference Value", settings.stencilReference); });
+		DrawFieldEdit(result, [&] { return DrawByteField("Read Mask", settings.stencilReadMask); });
+		DrawFieldEdit(result, [&] { return DrawByteField("Write Mask", settings.stencilWriteMask); });
+		DrawFieldEdit(result, [&] { return MyGUI::CheckboxField("Separate Front and Back Faces", settings.separateBackFace); });
+		if (settings.separateBackFace) ImGui::SeparatorText("Front Face");
 		ImGui::PushID("FrontFace");
 		DrawStencilFace(result, settings.frontFace);
 		ImGui::PopID();
 		if (settings.separateBackFace) {
-			ImGui::SeparatorText("裏面");
+			ImGui::SeparatorText("Back Face");
 			ImGui::PushID("BackFace");
 			DrawStencilFace(result, settings.backFace);
 			ImGui::PopID();

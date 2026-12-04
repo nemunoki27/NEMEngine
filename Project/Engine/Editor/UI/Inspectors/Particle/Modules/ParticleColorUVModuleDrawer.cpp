@@ -34,25 +34,25 @@ bool ParticleColorUVModuleDrawer::Draw(IParticleModule& module) {
 
 bool ParticleColorUVModuleDrawer::DrawOffsetSettings(ParticleColorUVModule::Settings& settings) {
 
-	if (!MyGUI::CollapsingHeader("座標", false)) {
+	if (!MyGUI::CollapsingHeader("Coordinates", false)) {
 		return false;
 	}
 
-	ImGui::PushID("移動量");
+	ImGui::PushID("Offset");
 	ImGui::Indent();
 	bool changed = false;
-	changed |= MyGUI::EnumCombo("更新方法", settings.updateType).valueChanged;
+	changed |= MyGUI::EnumCombo("Update Mode", settings.updateType).valueChanged;
 	if (settings.updateType == ParticleUVUpdateType::Scroll) {
 
-		changed |= MyGUI::DragVector2("スクロール速度", settings.scrollSpeed, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
+		changed |= MyGUI::DragVector2("Scroll Speed", settings.scrollSpeed, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
 		ImGui::Unindent();
 		ImGui::PopID();
 		return changed;
 	}
-	changed |= MyGUI::DragVector2("開始座標", settings.startOffset, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
-	changed |= MyGUI::DragVector2("終了座標", settings.endOffset, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector2("Start Position", settings.startOffset, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector2("End Position", settings.endOffset, ParticleGUI::MakeDragSetting(-100.0f, 100.0f)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.offsetEasingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useOffsetCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useOffsetCurve);
 	if (settings.useOffsetCurve) {
 
 		CurveEditSetting setting{};
@@ -61,7 +61,7 @@ bool ParticleColorUVModuleDrawer::DrawOffsetSettings(ParticleColorUVModule::Sett
 		auto channels = std::span(settings.offsetCurve.channels.data(), kVector2ChannelCount);
 		changed |= MyGUI::CurveEditor("OffsetCurve", channels, offsetCurveState_, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			static const CurveBakeTarget targets[] = {
@@ -78,17 +78,17 @@ bool ParticleColorUVModuleDrawer::DrawOffsetSettings(ParticleColorUVModule::Sett
 
 bool ParticleColorUVModuleDrawer::DrawScaleSettings(ParticleColorUVModule::Settings& settings) {
 
-	if (!MyGUI::CollapsingHeader("スケール", false)) {
+	if (!MyGUI::CollapsingHeader("Scale", false)) {
 		return false;
 	}
 
-	ImGui::PushID("スケール");
+	ImGui::PushID("Scale");
 	ImGui::Indent();
 	bool changed = false;
-	changed |= MyGUI::DragVector2("開始スケール", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
-	changed |= MyGUI::DragVector2("終了スケール", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector2("Start Scale", settings.startScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector2("End Scale", settings.endScale, ParticleGUI::MakeDragSetting(0.0f, 100.0f)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.scaleEasingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useScaleCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useScaleCurve);
 	if (settings.useScaleCurve) {
 
 		CurveEditSetting setting{};
@@ -97,7 +97,7 @@ bool ParticleColorUVModuleDrawer::DrawScaleSettings(ParticleColorUVModule::Setti
 		auto channels = std::span(settings.scaleCurve.channels.data(), kVector2ChannelCount);
 		changed |= MyGUI::CurveEditor("ScaleCurve", channels, scaleCurveState_, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			static const CurveBakeTarget targets[] = {
@@ -114,18 +114,18 @@ bool ParticleColorUVModuleDrawer::DrawScaleSettings(ParticleColorUVModule::Setti
 
 bool ParticleColorUVModuleDrawer::DrawRotationSettings(ParticleColorUVModule::Settings& settings) {
 
-	if (!MyGUI::CollapsingHeader("回転", false)) {
+	if (!MyGUI::CollapsingHeader("Rotation", false)) {
 		return false;
 	}
 
-	ImGui::PushID("回転");
+	ImGui::PushID("Rotation");
 	ImGui::Indent();
 	bool changed = false;
-	changed |= MyGUI::DragVector2("UVピボット", settings.pivot, ParticleGUI::MakeDragSetting(-1.0f, 1.0f)).valueChanged;
-	changed |= MyGUI::DragFloat("開始回転", settings.startRotation, ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
-	changed |= MyGUI::DragFloat("終了回転", settings.endRotation, ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
+	changed |= MyGUI::DragVector2("UV Pivot", settings.pivot, ParticleGUI::MakeDragSetting(-1.0f, 1.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("Start Rotation", settings.startRotation, ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("End Rotation", settings.endRotation, ParticleGUI::MakeDragSetting(-3600.0f, 3600.0f)).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.rotationEasingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useRotationCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useRotationCurve);
 	if (settings.useRotationCurve) {
 
 		CurveEditSetting setting{};
@@ -133,10 +133,10 @@ bool ParticleColorUVModuleDrawer::DrawRotationSettings(ParticleColorUVModule::Se
 		setting.fixedTimeRange = true;
 		changed |= MyGUI::CurveEditor("RotationCurve", settings.rotationCurve, rotationCurveState_, setting).valueChanged;
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
-			static const CurveBakeTarget targets[] = { { "値", { 0u } } };
+			static const CurveBakeTarget targets[] = { { "Value", { 0u } } };
 			changed |= DrawCurveGenerator(rotationGeneratorState_, GetCurveChannels(settings.rotationCurve), targets);
 			ImGui::Unindent();
 		}

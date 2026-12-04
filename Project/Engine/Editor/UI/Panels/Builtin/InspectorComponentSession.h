@@ -8,8 +8,6 @@
 
 namespace Engine {
 
-	class MeshRendererInspectorDrawer;
-
 	//============================================================================
 	//	InspectorComponentSession class
 	//	Componentの編集Drawerと操作メニューを所有する
@@ -31,8 +29,6 @@ namespace Engine {
 		void SyncPreviewOwner(ECSWorld* world, Entity entity);
 		// 対象が持つComponentを表示する
 		void DrawComponents(const EditorPanelContext& context, ECSWorld& world, const Entity& entity);
-		// 選択SubMeshの編集を表示する
-		void DrawSubMesh(const EditorPanelContext& context, ECSWorld& world, const Entity& entity);
 		// Component追加と削除の操作を表示する
 		void DrawComponentToolbar(const EditorPanelContext& context, ECSWorld& world, const Entity& entity);
 		// Inspector領域へのScript配置を受け付ける
@@ -53,8 +49,6 @@ namespace Engine {
 		TextSearchFilter removeComponentSearchFilter_;
 		// 追加Scriptの検索条件
 		TextSearchFilter addScriptSearchFilter_;
-		// Registry所有のMesh編集Drawerを借用
-		MeshRendererInspectorDrawer* meshRendererDrawer_ = nullptr;
 
 		//--------- functions ----------------------------------------------------
 

@@ -32,6 +32,7 @@ namespace {
 
 	constexpr int kWidth = 480;
 	constexpr int kHeight = 300;
+	constexpr float kThumbnailSphereDistance = 3.5f;
 
 	Engine::MaterialUsage ResolvePreviewUsage(const Engine::MaterialAsset& material) {
 
@@ -300,7 +301,12 @@ bool Engine::InspectorMaterialPreview::RenderSample(const EditorPanelContext& co
 	camera.perspectiveFovY = 36.0f;
 	camera.transform3D.rotation = {pitch_, yaw_, 0.0f};
 	const auto rotation = Matrix4x4::MakeRotateMatrix(camera.transform3D.rotation);
-	camera.transform3D.pos = Vector3(rotation.m[2][0], rotation.m[2][1], rotation.m[2][2]) * -distance_;
+	float distance = distance_;
+	if (kind == EntityPreviewKind::MaterialThumbnail && !effect) {
+		const auto* filter = world_->TryGetComponent<MeshFilterComponent>(subject_);
+		if (filter && filter->shape.type == PrimitiveType::Sphere) distance = kThumbnailSphereDistance;
+	}
+	camera.transform3D.pos = Vector3(rotation.m[2][0], rotation.m[2][1], rotation.m[2][2]) * -distance;
 	return context.renderPipeline->RenderEntityPreview(*context.graphicsCore, request);
 }
 
@@ -314,12 +320,12 @@ void Engine::InspectorMaterialPreview::ResetView() {
 
 void Engine::InspectorMaterialPreview::Draw(const EditorPanelContext& context, const MaterialAsset& material) {
 
-	if (MyGUI::CollapsingHeader("プレビュー", true)) DrawImage(context, material, {}, false);
+	if (MyGUI::CollapsingHeader("Preview", true)) DrawImage(context, material, {}, false);
 }
 
 void Engine::InspectorMaterialPreview::Draw(const EditorPanelContext& context, AssetID id, const PaintMaterialAsset& paint) {
 
-	if (!MyGUI::CollapsingHeader("プレビュー", true)) return;
+	if (!MyGUI::CollapsingHeader("Preview", true)) return;
 	MaterialAsset surface;
 	surface.guid = id;
 	DrawImage(context, surface, {}, false, &paint);
@@ -335,17 +341,22 @@ void Engine::InspectorMaterialPreview::DrawImage(const EditorPanelContext& conte
 	if (material.domain == MaterialDomain::RayTracing && !context.graphicsCore->GetDXObject().ShouldUseDispatchRays()) {
 		const auto& support = context.graphicsCore->GetDXObject().GetFeatureController().GetSupport();
 		ImGui::TextWrapped("%s", support.SupportsDispatchRaysPath()
-			? "グラフィック設定の「マテリアル反射パス」を有効にしてください"
-			: "このGPUはDXRに対応していません");
+			? "Enable Material Reflections in Graphics Settings."
+			: "This GPU does not support DXR.");
 		return;
 	}
 	if (!embedded && (effect || material.usage == MaterialUsage::Particle)) {
-		ImGui::TextDisabled("この描画対象はマテリアルプレビューに対応していません");
+		ImGui::TextDisabled("Material preview is unavailable for this render target.");
 		return;
 	}
 
 	auto& database = *context.editorContext->assetDatabase;
 	const bool paintModeChanged = paintSample_.has_value() != (paint != nullptr);
+	const auto previewRevision = context.renderPipeline->GetRenderAssetLibrary().GetMaterialPreviewRevision(material.guid);
+	if (materialPreviewRevision_ != previewRevision) {
+		materialPreviewRevision_ = previewRevision;
+		Invalidate();
+	}
 	if (paint && (!paintSample_ || *paintSample_ != *paint)) {
 		paintSample_ = *paint;
 		Invalidate();
@@ -371,21 +382,21 @@ void Engine::InspectorMaterialPreview::DrawImage(const EditorPanelContext& conte
 
 	const bool flat = IsFlat(material);
 	if (missingFont_) {
-		ImGui::TextDisabled("プレビュー用フォントを読み込めません");
+		ImGui::TextDisabled("Could not load the preview font.");
 		return;
 	}
 	if (!embedded) {
 		if (!flat && material.domain != MaterialDomain::Decal) {
 			ImGui::SetNextItemWidth(70.0f);
-			if (ImGui::Combo("##PreviewShape", &shape_, "球\0立方体\0平面\0")) Rebuild(context, material);
+			if (ImGui::Combo("##PreviewShape", &shape_, "Sphere\0Cube\0Plane\0")) Rebuild(context, material);
 			ImGui::SameLine();
 		}
-		const char* action = playing_ ? "一時停止" : "再生";
+		const char* action = playing_ ? "Pause" : "Play";
 		const ImVec2 buttonSize(ImGui::CalcTextSize(action).x + 2.0f * ImGui::GetStyle().FramePadding.x, ImGui::GetFrameHeight());
 		if (EditorIconButton::Draw("MaterialPlay", playing_ ? EditorIconButton::Playback::Pause : EditorIconButton::Playback::Play,
 			action, playing_, buttonSize)) playing_ = !playing_;
 		ImGui::SameLine();
-		if (ImGui::Button("視点をリセット")) ResetView();
+		if (ImGui::Button("Reset View")) ResetView();
 		const float width = (std::max)(ImGui::GetContentRegionAvail().x, 1.0f);
 		size = {width, width * kHeight / kWidth};
 	}
@@ -419,7 +430,7 @@ void Engine::InspectorMaterialPreview::DrawImage(const EditorPanelContext& conte
 		if (readiness != RaytracingPipelineReadiness::Ready) {
 			auto* draw = ImGui::GetWindowDrawList();
 			if (output && hasImage_) draw->AddImage(output->GetImTextureID(), pos, ImVec2(pos.x + size.x, pos.y + size.y));
-			draw->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), readiness == RaytracingPipelineReadiness::Building ? "更新中…" : "更新失敗");
+			draw->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), readiness == RaytracingPipelineReadiness::Building ? "Updating..." : "Update failed");
 			resources_.EndEditorToolFrame();
 			return;
 		}
@@ -445,7 +456,7 @@ void Engine::InspectorMaterialPreview::DrawImage(const EditorPanelContext& conte
 		if (rendered_) {
 			ImGui::GetWindowDrawList()->AddImage(output->GetImTextureID(), pos, ImVec2(pos.x + size.x, pos.y + size.y));
 		} else {
-			ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), "プレビューを読み込み中…");
+			ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), "Loading preview...");
 		}
 	}
 	resources_.EndEditorToolFrame();

@@ -24,24 +24,41 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		MeshSubMeshShaderData values{};
 		std::vector<uint32_t> words;
 		uint64_t revision = 0;
+		uint64_t previewRevision = 0;
 	};
 	std::vector<Update> updates;
 	auto& result = state.result;
 	for (auto& record : state.cachedMeshMaterials) {
-		auto& world = *record.key.world;
-		const auto entityRevision = world.GetMeshMaterialRevision(record.key.entity);
-		if (record.revision == entityRevision) continue;
-		const auto meshes = GetMeshSubMeshes(std::as_const(world), record.key.entity);
+		const auto& world = *record.key.world;
+		const auto entityRevision = record.primitive ? 0 : world.GetMeshMaterialRevision(record.key.entity);
+		const auto previewRevision = assetLibrary.GetMaterialPreviewRevision(record.material);
+		if (record.revision == entityRevision && record.previewRevision == previewRevision) continue;
 		const auto* material = assetLibrary.LoadMaterial(record.material);
-		if (record.hasFoliageOverrides || record.slot >= meshes.size() || !material) return false;
-		const auto& overrides = meshes[record.slot].materialInstance;
+		if (!material || (record.hasFoliageOverrides && record.revision != entityRevision)) return false;
+		const auto* renderer = world.TryGetComponent<MeshRendererComponent>(record.key.entity);
+		MaterialParameterSet resolvedOverrides;
+		const auto* overrides = &record.cachedOverrides;
+		if (!record.primitive && !record.hasFoliageOverrides && renderer) {
+			const auto slots = GetMeshSubMeshes(world, record.key.entity);
+			if (record.slot < slots.size()) resolvedOverrides = ResolveMeshMaterialParameters(renderer, slots[record.slot]);
+			else if (renderer->HasSharedMaterial()) resolvedOverrides = renderer->propertyBlock;
+			overrides = &resolvedOverrides;
+		}
 		const auto& geometry = result.sceneGeometryScratch_[record.geometry];
 		const auto& previous = result.sceneSubMeshScratch_[geometry.subMeshDataIndex];
 		auto& update = updates.emplace_back();
 		update.record = &record;
 		update.revision = entityRevision;
-		update.values = state.materialResolver.BuildSubMeshData(graphicsCore, assetDatabase, *material, &overrides, previous.uvMatrix);
+		update.previewRevision = previewRevision;
+		update.values = state.materialResolver.BuildSubMeshData(graphicsCore, assetDatabase, *material, overrides, previous.uvMatrix);
 		update.values._materialPad = previous._materialPad;
+		if (record.primitive || record.hasFoliageOverrides || (renderer && renderer->HasSharedMaterial())) {
+			const auto* alpha = overrides->Find(MaterialParameterIDs::AlphaClip);
+			if (!alpha) alpha = material->parameters.Find(MaterialParameterIDs::AlphaClip);
+			const auto* threshold = alpha ? std::get_if<float>(&alpha->value) : nullptr;
+			if (threshold) update.values._materialPad = (previous._materialPad & 0xffff0000u) |
+				static_cast<uint32_t>(std::clamp(*threshold, 0.0f, 1.0f) * 65535.0f);
+		}
 		update.values.renderGroupIndex = previous.renderGroupIndex;
 		update.values.localMatrix = previous.localMatrix;
 		update.values.localNormalMatrix = previous.localNormalMatrix;
@@ -49,12 +66,14 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		update.values.sourcePivot = previous.sourcePivot;
 		update.values.hexTiling = previous.hexTiling;
 		update.values.useRasterHitMaterial = previous.useRasterHitMaterial;
+		update.values.primitiveShape = previous.primitiveShape;
+		update.values.primitiveShapeOffset = previous.primitiveShapeOffset;
 		if (GetEmissiveTriangleCount(update.values, record.indexCount) !=
 			result.sceneGeometryBounds_[record.geometry].emissiveTriangleCount) return false;
 		if (record.wordCount) {
 			const auto* shader = assetLibrary.LoadShader(result.hitMaterials_[record.geometry].shader);
 			if (!shader) return false;
-			state.materialResolver.AppendHitParameters(graphicsCore, assetDatabase, *shader, *material, &overrides, update.words);
+			state.materialResolver.AppendHitParameters(graphicsCore, assetDatabase, *shader, *material, overrides, update.words);
 			if (update.words.size() != record.wordCount) return false;
 		}
 	}
@@ -62,6 +81,7 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 	for (const auto& update : updates) {
 		auto& record = *update.record;
 		record.revision = update.revision;
+		record.previewRevision = update.previewRevision;
 		const uint32_t index = result.sceneGeometryScratch_[record.geometry].subMeshDataIndex;
 		result.sceneSubMeshScratch_[index] = update.values;
 		result.sceneSubMeshes_.MarkDirtyRange(index, 1);
@@ -71,6 +91,7 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		}
 	}
 	state.cachedMeshMaterialRevision = revision;
+	state.cachedMaterialPreviewRevision = assetLibrary.GetMaterialPreviewRevision();
 	if (!updates.empty()) UpdateSceneMaterialGeneration(state);
 	return true;
 }

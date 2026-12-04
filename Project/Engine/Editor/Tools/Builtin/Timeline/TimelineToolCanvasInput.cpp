@@ -58,18 +58,18 @@ void TimelineTool::DrawCanvasInput(const EditorToolContext& context, ImVec2 orig
 	if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !ImGui::IsAnyItemHovered())
 		ImGui::OpenPopup("TimelineCanvasMenu");
 	if (ImGui::BeginPopup("TimelineCanvasMenu")) {
-		if (ImGui::BeginMenu("トラックを追加")) { DrawAddTrackMenu(context); ImGui::EndMenu(); }
+		if (ImGui::BeginMenu("Add Track")) { DrawAddTrackMenu(context); ImGui::EndMenu(); }
 		if (auto* track = FindTrack(selectedTrack_); track && !track->locked && track->kind != TimelineTrackKind::Group) {
 			const bool canAdd = editMode_ != TimelineEditMode::Replace || TimelineEditOperations::CanSplit(track->kind, TimelineClip{});
-			if (ImGui::MenuItem("再生位置へクリップを追加", nullptr, false, canAdd) && AddClip(*track) && !selectedClips_.empty())
+			if (ImGui::MenuItem("Add Clip at Playhead", nullptr, false, canAdd) && AddClip(*track) && !selectedClips_.empty())
 				SelectInspection(context, selectedTrack_, selectedClips_.front().clip);
 			if (!canAdd && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-				ImGui::SetTooltip("この種類の新規クリップはMixかRippleで追加してください");
+				ImGui::SetTooltip("Use Mix or Ripple to add this clip type.");
 		}
-		if (ImGui::MenuItem("貼り付け", "Ctrl+V", false, !clipboard_.empty())) PasteSelection();
+		if (ImGui::MenuItem("Paste", "Ctrl+V", false, !clipboard_.empty())) PasteSelection();
 		ImGui::Separator();
-		if (ImGui::MenuItem("全体を表示", "A")) FrameSelection(true);
-		if (ImGui::MenuItem("選択範囲を表示", "F")) FrameSelection(false);
+		if (ImGui::MenuItem("Frame All", "A")) FrameSelection(true);
+		if (ImGui::MenuItem("Frame Selection", "F")) FrameSelection(false);
 		ImGui::EndPopup();
 	}
 }

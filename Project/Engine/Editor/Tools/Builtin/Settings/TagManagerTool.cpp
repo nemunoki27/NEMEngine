@@ -10,8 +10,11 @@
 #include <Engine/Editor/Settings/ProjectSettingsOperations.h>
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
+#include <Engine/Core/World/ECS/World/ECSWorld.h>
 
 // c++
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -36,29 +39,29 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 		return;
 	}
 
-	ImGui::TextWrapped("ゲームプレイ用タグの一覧");
+	ImGui::TextWrapped("Gameplay Tags");
 	ImGui::Separator();
 
 	// 保存は明示操作で行い、編集済み状態はdirtyで知らせる
 	const float buttonWidth = MyGUI::CalcEqualItemWidth(2);
-	if (ImGui::Button("保存", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
 		context.panelContext->tagSettings->Save();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("再読み込み", ImVec2(buttonWidth, 0.0f))) {
+	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
 		context.panelContext->tagSettings->Reload();
 	}
 	if (context.panelContext->tagSettings->IsDirty()) {
-		ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "未保存の変更があります");
+		ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "Unsaved changes");
 	}
 
 	// 新規タグ追加、入力が有効なときだけ追加できる
 	ImGui::SetNextItemWidth(220.0f);
-	ImGui::InputTextWithHint("##AddTag", "新しいタグ名", addBuffer_, sizeof(addBuffer_));
+	ImGui::InputTextWithHint("##AddTag", "New Tag Name", addBuffer_, sizeof(addBuffer_));
 	ImGui::SameLine();
 	const bool canAdd = context.panelContext->tagSettings->IsValidNewTag(addBuffer_);
 	ImGui::BeginDisabled(!canAdd);
-	if (ImGui::Button("追加")) {
+	if (ImGui::Button("Add")) {
 		if (context.panelContext->tagSettings->AddTag(addBuffer_)) {
 			addBuffer_[0] = '\0';
 		}
@@ -75,8 +78,8 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 		| ImGuiTableFlags_SizingStretchProp;
 	if (ImGui::BeginTable("##TagTable", 2, tableFlags)) {
 
-		ImGui::TableSetupColumn("タグ", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("操作", ImGuiTableColumnFlags_WidthFixed, 180.0f);
+		ImGui::TableSetupColumn("Tags", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 180.0f);
 		ImGui::TableHeadersRow();
 
 		for (int32_t i = 0; i < static_cast<int32_t>(tags.size()); ++i) {
@@ -110,7 +113,7 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 			ImGui::TableSetColumnIndex(1);
 			if (renamingTag_ == tag) {
 
-				if (ImGui::SmallButton("確定")) {
+				if (ImGui::SmallButton("Confirm")) {
 					if (context.panelContext->tagSettings->IsValidNewTag(renameBuffer_) &&
 						ProjectSettingsOperations::RemapTags(context, tag, renameBuffer_)) {
 
@@ -119,19 +122,19 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 					renamingTag_.clear();
 				}
 				ImGui::SameLine();
-				if (ImGui::SmallButton("取消")) {
+				if (ImGui::SmallButton("Cancel")) {
 					renamingTag_.clear();
 				}
 			} else {
 
 				// 予約タグや編集不可状態では操作させない
 				ImGui::BeginDisabled(reserved || !canEditScene);
-				if (ImGui::SmallButton("リネーム")) {
+				if (ImGui::SmallButton("Rename")) {
 					renamingTag_ = tag;
 					std::snprintf(renameBuffer_, sizeof(renameBuffer_), "%s", tag.c_str());
 				}
 				ImGui::SameLine();
-				if (ImGui::SmallButton("削除")) {
+				if (ImGui::SmallButton("Delete")) {
 					// 使用中のエンティティはUntaggedへ戻す
 					if (ProjectSettingsOperations::RemapTags(context, tag, "Untagged")) {
 						context.panelContext->tagSettings->RemoveTag(tag);
@@ -146,34 +149,34 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 	}
 
 	if (!canEditScene) {
-		ImGui::TextDisabled("削除リネームはシーン編集中のみ行えます。");
+		ImGui::TextDisabled("Stop playback before renaming or deleting.");
 	}
 
 	ImGui::Separator();
-	if (ImGui::CollapsingHeader("描画レイヤー")) {
+	if (ImGui::CollapsingHeader("Rendering Layers")) {
 		const float layerButtonWidth = MyGUI::CalcEqualItemWidth(2);
-		if (ImGui::Button("保存##RenderingLayer", ImVec2(layerButtonWidth, 0.0f))) {
+		if (ImGui::Button("Save##RenderingLayer", ImVec2(layerButtonWidth, 0.0f))) {
 			context.panelContext->renderingLayerSettings->Save();
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("再読み込み##RenderingLayer", ImVec2(layerButtonWidth, 0.0f))) {
+		if (ImGui::Button("Reload##RenderingLayer", ImVec2(layerButtonWidth, 0.0f))) {
 			context.panelContext->renderingLayerSettings->Reload();
 		}
 		if (context.panelContext->renderingLayerSettings->IsDirty()) {
 			ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"),
-				"未保存の変更があります");
+				"Unsaved changes");
 		}
 
 		ImGui::SetNextItemWidth(220.0f);
 		ImGui::InputTextWithHint("##AddRenderingLayer",
-			"新しいLayer名", addRenderingLayerBuffer_,
+			"New Rendering Layer Name", addRenderingLayerBuffer_,
 			sizeof(addRenderingLayerBuffer_));
 		ImGui::SameLine();
 		const bool canAddLayer =
 			context.panelContext->renderingLayerSettings->IsValidNewLayer(
 				addRenderingLayerBuffer_);
 		ImGui::BeginDisabled(!canAddLayer);
-		if (ImGui::Button("追加##RenderingLayer")) {
+		if (ImGui::Button("Add##RenderingLayer")) {
 			if (context.panelContext->renderingLayerSettings->AddLayer(
 				addRenderingLayerBuffer_)) {
 
@@ -206,13 +209,77 @@ void Engine::TagManagerTool::DrawWindow(const EditorToolContext& context) {
 			ImGui::EndDisabled();
 			if (index != 0u) {
 				ImGui::SameLine();
-				if (ImGui::Button("削除", ImVec2(deleteButtonWidth, 0.0f)) &&
+				if (ImGui::Button("Delete", ImVec2(deleteButtonWidth, 0.0f)) &&
 					ProjectSettingsOperations::ClearRenderingLayer(context, index)) {
 
 					context.panelContext->renderingLayerSettings->RemoveLayer(index);
 				}
 			}
 			ImGui::PopID();
+		}
+	}
+
+
+	if (ImGui::CollapsingHeader("Sorting Layers")) {
+		const auto current = SortingLayers::GetEntries();
+		std::vector<SortingLayerEntry> layers(current.begin(), current.end());
+		const auto uniqueName = [&](const char* name, int32_t id) {
+			return name[0] != '\0' && std::ranges::none_of(layers, [&](const SortingLayerEntry& layer) {
+				return layer.id != id && layer.name == name;
+			});
+		};
+		bool changed = false;
+		ImGui::BeginDisabled(!canEditScene);
+		ImGui::SetNextItemWidth(220.0f);
+		ImGui::InputTextWithHint("##SortingLayer", "New Layer Name", addSortingLayerBuffer_, sizeof(addSortingLayerBuffer_));
+		ImGui::SameLine();
+		const bool canAddSortingLayer = uniqueName(addSortingLayerBuffer_, -1);
+		ImGui::BeginDisabled(!canAddSortingLayer);
+		if (ImGui::Button("Add##SortingLayer")) {
+			layers.push_back({ SortingLayers::GetNextID(), addSortingLayerBuffer_ });
+			changed = true;
+		}
+		ImGui::EndDisabled();
+		for (size_t index = 0; !changed && index < layers.size(); ++index) {
+			auto& layer = layers[index];
+			ImGui::PushID(layer.id);
+			char name[128]{};
+			std::snprintf(name, sizeof(name), "%s", layer.name.c_str());
+			ImGui::BeginDisabled(layer.id == 0);
+			ImGui::SetNextItemWidth(180.0f);
+			if (ImGui::InputText("##Name", name, sizeof(name), ImGuiInputTextFlags_EnterReturnsTrue) &&
+				uniqueName(name, layer.id)) {
+				layer.name = name;
+				changed = true;
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(index == 0);
+			if (ImGui::SmallButton("Move Up")) {
+				std::swap(layers[index], layers[index - 1]);
+				changed = true;
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(index + 1 == layers.size());
+			if (ImGui::SmallButton("Move Down")) {
+				std::swap(layers[index], layers[index + 1]);
+				changed = true;
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(layer.id == 0);
+			if (ImGui::SmallButton("Delete")) {
+				layers.erase(layers.begin() + index);
+				changed = true;
+			}
+			ImGui::EndDisabled();
+			ImGui::PopID();
+		}
+		ImGui::EndDisabled();
+		if (changed && SortingLayers::Save(layers)) {
+			addSortingLayerBuffer_[0] = '\0';
+			if (auto* world = context.panelContext->GetWorld()) world->MarkRenderDataModified();
 		}
 	}
 

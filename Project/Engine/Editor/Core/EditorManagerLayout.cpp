@@ -7,6 +7,7 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Renderer/Views/ViewportRenderService.h>
 #include <Engine/Editor/UI/Panels/Builtin/BuiltinEditorPanelRegistration.h>
+#include <Engine/Editor/UI/Panels/Builtin/ProjectPanel.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
@@ -21,6 +22,14 @@
 void Engine::EditorManager::RequestDuplicatePanel(const std::string& instanceID) {
 
 	pendingDuplicatePanelID_ = instanceID;
+}
+
+void Engine::EditorManager::RequestRevealProjectAsset(AssetID asset) {
+
+	if (auto* project = dynamic_cast<ProjectPanel*>(FindPanelByInstanceID("project.primary"))) {
+		layoutState_.showProject = true;
+		project->RequestRevealAsset(asset);
+	}
 }
 
 const std::vector<Engine::EditorLayoutMenuEntry>& Engine::EditorManager::GetEditorLayoutEntries() const {

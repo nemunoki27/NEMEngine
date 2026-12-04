@@ -15,14 +15,14 @@ Engine::ValueEditResult Engine::CameraPostProcessEditor::Draw(
 	};
 
 	// 露出と明暗の順応を編集する
-	accumulate(MyGUI::EnumCombo("露出モード", settings.exposure.mode));
+	accumulate(MyGUI::EnumCombo("Exposure Mode", settings.exposure.mode));
 	accumulate(MyGUI::DragFloat("EV100", settings.exposure.manualEV100));
-	accumulate(MyGUI::DragFloat("露出補正", settings.exposure.compensation));
+	accumulate(MyGUI::DragFloat("Exposure Compensation", settings.exposure.compensation));
 	const bool preExposureChanged = MyGUI::Checkbox("Pre-Exposure", settings.exposure.usePreExposure);
 	result.valueChanged |= preExposureChanged;
 	result.editFinished |= preExposureChanged;
-	accumulate(MyGUI::DragFloat("最小EV100", settings.exposure.minEV100));
-	accumulate(MyGUI::DragFloat("最大EV100", settings.exposure.maxEV100));
+	accumulate(MyGUI::DragFloat("Min EV100", settings.exposure.minEV100));
+	accumulate(MyGUI::DragFloat("Max EV100", settings.exposure.maxEV100));
 	const auto drawAdaptationSpeed = [&](const char* label, float& speed, const char* tooltip) {
 
 		ImGui::BeginGroup();
@@ -30,8 +30,8 @@ Engine::ValueEditResult Engine::CameraPostProcessEditor::Draw(
 		ImGui::EndGroup();
 		ImGui::SetItemTooltip("%s", tooltip);
 	};
-	drawAdaptationSpeed("明順応速度", settings.exposure.speedUp, "暗い場所から明るい場所に出たときの順応速度（EV/秒）");
-	drawAdaptationSpeed("暗順応速度", settings.exposure.speedDown, "明るい場所から暗い場所に入ったときの順応速度（EV/秒）");
+	drawAdaptationSpeed("Bright Adaptation Speed", settings.exposure.speedUp, "Adaptation speed from dark to bright areas (EV/s).");
+	drawAdaptationSpeed("Dark Adaptation Speed", settings.exposure.speedDown, "Adaptation speed from bright to dark areas (EV/s).");
 
 	// フィルム特性と色補正を編集する
 	accumulate(MyGUI::DragFloat("Slope", settings.filmic.slope));
@@ -39,13 +39,13 @@ Engine::ValueEditResult Engine::CameraPostProcessEditor::Draw(
 	accumulate(MyGUI::DragFloat("Shoulder", settings.filmic.shoulder));
 	accumulate(MyGUI::DragFloat("Black Clip", settings.filmic.blackClip));
 	accumulate(MyGUI::DragFloat("White Clip", settings.filmic.whiteClip));
-	accumulate(MyGUI::ColorEdit("カラーフィルター", settings.colorGrading.colorFilter));
-	accumulate(MyGUI::DragFloat("色温度", settings.colorGrading.temperature));
+	accumulate(MyGUI::ColorEdit("Color Filter", settings.colorGrading.colorFilter));
+	accumulate(MyGUI::DragFloat("Color Temperature", settings.colorGrading.temperature));
 	accumulate(MyGUI::DragFloat("Tint", settings.colorGrading.tint));
-	accumulate(MyGUI::DragVector3("彩度", settings.colorGrading.saturation));
-	accumulate(MyGUI::DragVector3("コントラスト", settings.colorGrading.contrast));
-	accumulate(MyGUI::DragVector3("ガンマ", settings.colorGrading.gamma));
-	accumulate(MyGUI::DragVector3("ゲイン", settings.colorGrading.gain));
-	accumulate(MyGUI::DragVector3("オフセット", settings.colorGrading.offset));
+	accumulate(MyGUI::DragVector3("Saturation", settings.colorGrading.saturation));
+	accumulate(MyGUI::DragVector3("Contrast", settings.colorGrading.contrast));
+	accumulate(MyGUI::DragVector3("Gamma", settings.colorGrading.gamma));
+	accumulate(MyGUI::DragVector3("Gain", settings.colorGrading.gain));
+	accumulate(MyGUI::DragVector3("Offset", settings.colorGrading.offset));
 	return result;
 }

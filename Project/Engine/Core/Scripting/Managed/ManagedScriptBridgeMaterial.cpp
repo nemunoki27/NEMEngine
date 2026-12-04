@@ -15,7 +15,10 @@
 #include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/LineRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
+#include <Engine/Core/World/Components/Rendering/SkyboxRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
@@ -40,6 +43,8 @@ namespace Engine {
 			auto& library = *context->renderAssetLibrary;
 			library.Init(context->assetDatabase);
 			if (target == ManagedRendererMaterialTarget::Beam) return library.LoadMaterial(id ? id : BuiltinAssets::Materials::DefaultBeam);
+			if (target == ManagedRendererMaterialTarget::Skybox) return library.LoadMaterial(id);
+			if (target == ManagedRendererMaterialTarget::Particle) return library.LoadMaterial(id ? id : BuiltinAssets::Materials::DefaultParticle);
 			if (target == ManagedRendererMaterialTarget::Trail) return library.LoadMaterial(id ? id : BuiltinAssets::Materials::DefaultTrail);
 			DefaultMaterialSlot slot = DefaultMaterialSlot::Mesh;
 			if (target == ManagedRendererMaterialTarget::Decal) slot = DefaultMaterialSlot::Decal;
@@ -59,6 +64,9 @@ namespace Engine {
 			case ManagedRendererMaterialTarget::Mesh:
 				if (auto* renderer = world.TryGetComponentForBinding<MeshRendererComponent>(entity)) {
 					const auto subMeshes = GetMeshSubMeshes(world, entity);
+					if (renderer->HasSharedMaterial() && (slot == 0 || static_cast<size_t>(slot) < subMeshes.size())) {
+						return &renderer->sharedMaterial;
+					}
 					fallback = renderer->material;
 					if (static_cast<size_t>(slot) < subMeshes.size()) return &subMeshes[slot].material;
 					if (slot == 0 && subMeshes.empty()) return &renderer->material;
@@ -78,6 +86,11 @@ namespace Engine {
 					}
 					return &renderer->material;
 				}
+				break;
+			case ManagedRendererMaterialTarget::Skybox:
+				if (auto* skybox = world.TryGetComponentForBinding<SkyboxRendererComponent>(entity)) return &skybox->material;
+				break;
+			case ManagedRendererMaterialTarget::Particle:
 				break;
 			case ManagedRendererMaterialTarget::Decal:
 				if (auto* renderer = world.TryGetComponentForBinding<DecalProjectorComponent>(entity)) return &renderer->material;
@@ -132,8 +145,14 @@ namespace Engine {
 
 			switch (target) {
 			case Engine::ManagedRendererMaterialTarget::Mesh: {
-				const auto* renderer = world.TryGetComponentForBinding<Engine::MeshRendererComponent>(entity);
+				auto* renderer = world.TryGetComponentForBinding<Engine::MeshRendererComponent>(entity);
 				if (!renderer) {
+					break;
+				}
+				if (renderer->HasSharedMaterial()) {
+					if (subMeshIndex <= 0 || static_cast<size_t>(subMeshIndex) < GetMeshSubMeshes(world, entity).size()) {
+						visit(renderer->propertyBlock, renderer->sharedMaterial);
+					}
 					break;
 				}
 				if (const std::span<Engine::SubMeshMaterial> subMeshes =
@@ -175,6 +194,13 @@ namespace Engine {
 					visit(renderer->materialInstance, material);
 				}
 				break;
+			case ManagedRendererMaterialTarget::Skybox:
+				if (auto* skybox = world.TryGetComponentForBinding<SkyboxRendererComponent>(entity)) {
+					visit(skybox->materialInstance, skybox->material);
+				}
+				break;
+			case ManagedRendererMaterialTarget::Particle:
+				break;
 			case Engine::ManagedRendererMaterialTarget::Decal:
 				if (auto* projector = world.TryGetComponentForBinding<DecalProjectorComponent>(entity)) {
 					visit(projector->materialInstance, projector->material);
@@ -199,6 +225,37 @@ namespace Engine {
 
 	}
 
+	namespace {
+
+		template<typename Function>
+		int32_t VisitRendererPropertyBlock(ECSWorld& world, const Entity& entity, ManagedRendererMaterialTarget target,
+			int32_t slot, Function&& function) {
+
+			if (target == ManagedRendererMaterialTarget::Mesh) {
+				auto* renderer = world.TryGetComponentForBinding<MeshRendererComponent>(entity);
+				if (!renderer) return 0;
+				if (slot < 0) {
+					function(renderer->propertyBlock, renderer->HasSharedMaterial() ? renderer->sharedMaterial : renderer->material);
+					return 1;
+				}
+				const auto subMeshes = GetMeshSubMeshes(world, entity);
+				if (subMeshes.size() <= static_cast<size_t>(slot)) return 0;
+				auto& subMesh = subMeshes[slot];
+				function(subMesh.propertyBlock, subMesh.material ? subMesh.material : renderer->material);
+				return 1;
+			}
+			if (0 < slot) return 0;
+			if (target == ManagedRendererMaterialTarget::Particle) {
+				auto* runtime = TryGetParticleSystemRuntime(world, entity);
+				const auto settings = GetParticleSystemSettings(world, entity);
+				if (!runtime || !settings) return 0;
+				function(runtime->materialPropertyBlock, settings->material);
+				return 1;
+			}
+			return VisitRendererMaterialInstances(world, entity, target, slot, std::forward<Function>(function));
+		}
+	}
+
 	int32_t ManagedScriptRuntime::TransferRendererPropertyBlockCallback(ManagedNativeEntity entity, int32_t target,
 		int32_t slot, int32_t operation, char* data, int32_t capacity) {
 
@@ -209,7 +266,7 @@ namespace Engine {
 			const auto rendererTarget = static_cast<ManagedRendererMaterialTarget>(target);
 			if (operation == 0) {
 				nlohmann::json values;
-				const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot < 0 ? 0 : slot,
+				const auto count = VisitRendererPropertyBlock(*world, resolved, rendererTarget, slot,
 					[&](const auto& parameters, AssetID) { values = WriteMaterialInstance(parameters); });
 				if (count == 0) return -1;
 				const std::string encoded = values.dump();
@@ -228,7 +285,7 @@ namespace Engine {
 			}
 			bool changed = false;
 			bool textureChanged = false;
-			const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot,
+			const auto count = VisitRendererPropertyBlock(*world, resolved, rendererTarget, slot,
 				[&](MaterialParameterSet& parameters, AssetID materialID) {
 					MaterialParameterSet resolvedValues;
 					const auto* material = next.empty() ? nullptr : ResolveRendererMaterial(materialID, rendererTarget);
@@ -254,7 +311,7 @@ namespace Engine {
 	int32_t ManagedScriptRuntime::ManageRendererMaterialAssetCallback(ManagedNativeEntity entity, int32_t target, int32_t slot,
 		int32_t operation, ManagedAssetGUID* materialID) {
 
-		if (!materialID) return 0;
+		if (!materialID && operation != 3) return 0;
 		try {
 			auto* world = ResolveWorld(entity);
 			const auto* context = GetCurrentContext();
@@ -264,26 +321,92 @@ namespace Engine {
 			auto& library = *context->renderAssetLibrary;
 			library.Init(context->assetDatabase);
 			const auto rendererTarget = static_cast<ManagedRendererMaterialTarget>(target);
+			if (operation == 3) {
+				if (rendererTarget == ManagedRendererMaterialTarget::Particle) return world->HasComponent<ParticleSystemComponent>(resolved) ? 1 : 0;
+				if (rendererTarget == ManagedRendererMaterialTarget::Mesh) {
+					return world->HasComponent<MeshRendererComponent>(resolved) ?
+						(std::max)(1, static_cast<int32_t>(GetMeshSubMeshes(*world, resolved).size())) : 0;
+				}
+				AssetID unused;
+				return FindRendererMaterialSlot(*world, resolved, rendererTarget, 0, unused) ? 1 : 0;
+			}
+			if (rendererTarget == ManagedRendererMaterialTarget::Particle) {
+				const auto settings = GetParticleSystemSettings(*world, resolved);
+				if (!settings || slot != 0) return 0;
+				const auto replace = [&](AssetID id) {
+					if (id != settings->material) {
+						auto edited = *settings;
+						edited.material = id;
+						SetParticleSystemSettings(*world, resolved, edited);
+					}
+				};
+				if (operation == 1) {
+					const auto next = ToAssetID(*materialID);
+					if (next && !library.LoadMaterial(next)) return 0;
+					replace(next);
+					return 1;
+				}
+				if (operation != 0 && operation != 2) return 0;
+				const auto* source = ResolveRendererMaterial(settings->material, rendererTarget);
+				if (!source) return 0;
+				auto id = source->guid;
+				if (operation == 2 && !library.IsMaterialInstance(id)) {
+					id = library.InstantiateMaterial(*source);
+					replace(id);
+				}
+				*materialID = ToManagedAssetGUID(id);
+				return 1;
+			}
 			AssetID fallback;
 			auto* assigned = FindRendererMaterialSlot(*world, resolved, rendererTarget, slot, fallback);
 			if (!assigned) return 0;
+			const auto* meshRenderer = rendererTarget == ManagedRendererMaterialTarget::Mesh ?
+				world->TryGetComponentForBinding<MeshRendererComponent>(resolved) : nullptr;
+			const bool sharedSlot = meshRenderer && assigned == &meshRenderer->sharedMaterial;
 			if (operation == 1) {
 				const AssetID next = ToAssetID(*materialID);
 				const auto* meta = context->assetDatabase->Find(next);
 				if (next && !library.IsMaterialInstance(next) && (!meta || meta->type != AssetType::Material)) return 0;
+				if (next && (rendererTarget == ManagedRendererMaterialTarget::Skybox || rendererTarget == ManagedRendererMaterialTarget::Decal)) {
+					const auto* material = library.LoadMaterial(next);
+					const auto expected = rendererTarget == ManagedRendererMaterialTarget::Skybox ? MaterialDomain::Skybox : MaterialDomain::Decal;
+					if (!material || material->domain != expected) return 0;
+				}
 				if (*assigned != next) {
 					*assigned = next;
+					if (meshRenderer && !sharedSlot) {
+						const auto subMeshes = GetMeshSubMeshes(*world, resolved);
+						if (static_cast<size_t>(slot) < subMeshes.size()) {
+							auto& subMesh = subMeshes[slot];
+							subMesh.materialInstance.clear();
+							if (!next && !fallback) {
+								const auto& renderer = world->GetComponent<MeshRendererComponent>(resolved);
+								if (const auto* source = library.LoadImportedMeshMaterial(ResolveMeshAsset(*world, resolved, renderer), static_cast<uint32_t>(slot))) {
+									subMesh.materialInstance = source->parameters;
+								}
+							}
+						}
+					}
 					world->MarkRenderDataModified(resolved);
 				}
 				return 1;
 			}
 			if (operation != 0 && operation != 2) return 0;
-			const auto* source = ResolveRendererMaterial(*assigned ? *assigned : fallback, rendererTarget);
+			auto* source = static_cast<const MaterialAsset*>(nullptr);
+			if (!*assigned && !fallback && rendererTarget == ManagedRendererMaterialTarget::Mesh) {
+				const auto& renderer = world->GetComponent<MeshRendererComponent>(resolved);
+				source = library.LoadImportedMeshMaterial(ResolveMeshAsset(*world, resolved, renderer), static_cast<uint32_t>(slot));
+			}
+			if (!source) source = ResolveRendererMaterial(*assigned ? *assigned : fallback, rendererTarget);
 			if (!source) return 0;
 			AssetID result = source->guid;
 			if (operation == 2 && !library.IsMaterialInstance(result)) {
 				result = library.InstantiateMaterial(*source);
 				*assigned = result;
+				if (meshRenderer && !sharedSlot) {
+					const auto subMeshes = GetMeshSubMeshes(*world, resolved);
+					if (static_cast<size_t>(slot) < subMeshes.size()) subMeshes[slot].materialInstance.clear();
+				}
 				world->MarkRenderDataModified(resolved);
 			}
 			*materialID = ToManagedAssetGUID(result);

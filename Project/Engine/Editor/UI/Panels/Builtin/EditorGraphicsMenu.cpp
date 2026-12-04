@@ -34,7 +34,7 @@ namespace {
 			uint32_t fps;
 		};
 		constexpr FrameRateItem kItems[] = {
-			{"30 FPS", 30u}, {"60 FPS", 60u}, {"120 FPS", 120u}, {"無制限", 0u}
+			{"30 FPS", 30u}, {"60 FPS", 60u}, {"120 FPS", 120u}, {"Unlimited", 0u}
 		};
 		bool changed = false;
 		for (const auto& item : kItems) {
@@ -63,7 +63,7 @@ namespace {
 void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 
 	bool measurementVisible = false;
-	if (ImGui::BeginMenu("グラフィックス設定")) {
+	if (ImGui::BeginMenu("Graphics Settings")) {
 
 		ImGui::SetWindowFontScale(0.8f);
 
@@ -76,7 +76,7 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 		const double vramGB = static_cast<double>(adapterInfo.dedicatedVideoMemoryBytes) / (1024.0 * 1024.0 * 1024.0);
 
 		// 使用中のGPUと対応機能を表示
-		if (ImGui::BeginMenu("GPU情報")) {
+		if (ImGui::BeginMenu("GPU Information")) {
 			ImGui::TextWrapped("Adapter: %s", adapterInfo.adapterName.empty() ? "Unknown" : adapterInfo.adapterName.c_str());
 			ImGui::Text("Feature Level : %s", GraphicsFeatureText::ToString(adapterInfo.featureLevel));
 			ImGui::Text("Shader Model  : %s", GraphicsFeatureText::ToString(support.highestShaderModel));
@@ -87,11 +87,11 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 			ImGui::EndMenu();
 		}
 
-		if (ImGui::BeginMenu("計測データ")) {
+		if (ImGui::BeginMenu("Performance Metrics")) {
 			measurementVisible = true;
 			auto& state = *context.editorState;
-			bool changed = MyGUI::Checkbox("View上にFPSを表示", state.showSceneViewFPS);
-			changed |= MyGUI::Checkbox("View上にDeltaTimeを表示", state.showSceneViewDeltaTime);
+			bool changed = MyGUI::Checkbox("Show FPS in Scene View", state.showSceneViewFPS);
+			changed |= MyGUI::Checkbox("Show Delta Time in Scene View", state.showSceneViewDeltaTime);
 			if (changed) {
 				ViewportPanelSettings::Save(state);
 			}
@@ -101,16 +101,16 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 		}
 
 		// エディターと製品の上限を個別に設定して保存する
-		if (ImGui::BeginMenu("FPS上限")) {
+		if (ImGui::BeginMenu("Frame Rate Limit")) {
 			auto& frameRate = FrameRateSettings::GetInstance();
 			uint32_t editorFPS = frameRate.GetEditorTargetFps();
 			uint32_t gameFPS = frameRate.GetTargetFps();
 			bool changed = false;
-			if (DrawFrameRateOptions("エディター", editorFPS)) {
+			if (DrawFrameRateOptions("Editor", editorFPS)) {
 				frameRate.SetEditorTargetFps(editorFPS);
 				changed = true;
 			}
-			if (DrawFrameRateOptions("製品", gameFPS)) {
+			if (DrawFrameRateOptions("Player", gameFPS)) {
 				frameRate.SetTargetFps(gameFPS);
 				changed = true;
 			}
@@ -120,97 +120,97 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 			ImGui::Separator();
 			// 次のフレーム境界で実行用資源を切り替える
 			bool doubleBuffering = context.graphicsCore->IsDoubleBufferingEnabled();
-			if (ImGui::Checkbox("ダブルバッファリング", &doubleBuffering)) {
+			if (ImGui::Checkbox("Double Buffering", &doubleBuffering)) {
 				context.graphicsCore->RequestDoubleBuffering(doubleBuffering);
 			}
 			ImGui::EndMenu();
 		}
 
 		// 希望するMeshの描画経路を設定
-		if (ImGui::BeginMenu("描画パス")) {
+		if (ImGui::BeginMenu("Render Pass")) {
 			bool allowMeshShader = preferences.allowMeshShader;
-			if (ImGui::Checkbox("メッシュシェーダーを使用", &allowMeshShader)) {
+			if (ImGui::Checkbox("Use Mesh Shaders", &allowMeshShader)) {
 				featureController.SetAllowMeshShader(allowMeshShader);
 			}
-			DrawGraphicsTooltip("対応GPUではMesh Shader経路を使用します");
+			DrawGraphicsTooltip("Uses mesh shaders on supported GPUs.");
 
 			if (!support.SupportsMeshShaderPath()) {
-				ImGui::TextDisabled("未対応GPUでは実行時だけ頂点シェーダーへ切り替えます");
+				ImGui::TextDisabled("Falls back to vertex shaders at runtime on unsupported GPUs.");
 			}
-			ImGui::Text("現在のメッシュパス: %s", runtime.useMeshShader ? "メッシュシェーダー" : "頂点シェーダー");
+			ImGui::Text("Active Mesh Path: %s", runtime.useMeshShader ? "Mesh Shader" : "Vertex Shader");
 			ImGui::EndMenu();
 		}
 
 		// 表示出力の形式と輝度を設定
-		if (ImGui::BeginMenu("表示出力")) {
+		if (ImGui::BeginMenu("Display Output")) {
 			Color4 clearColor = EngineContext::GetProjectSceneClearColor();
-			if (MyGUI::ColorEdit("クリアカラー", clearColor, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoAlpha).valueChanged &&
+			if (MyGUI::ColorEdit("Clear Color", clearColor, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoAlpha).valueChanged &&
 				!EngineContext::SetSceneClearColor(clearColor)) {
 				Logger::Output(LogType::Engine, spdlog::level::warn, "クリアカラーをProject設定へ保存できません");
 			}
 			ImGui::Separator();
 			const char* outputModeLabels[] = {"SDR", "HDR10", "scRGB"};
 			int outputMode = static_cast<int>(preferences.displayOutput.mode);
-			if (ImGui::Combo("出力モード", &outputMode, outputModeLabels, 3)) {
+			if (ImGui::Combo("Output Mode", &outputMode, outputModeLabels, 3)) {
 				featureController.SetDisplayOutputMode(static_cast<DisplayOutputMode>(outputMode));
 			}
-			DrawGraphicsTooltip("Editorと製品の表示出力を変更します");
+			DrawGraphicsTooltip("Changes the display output for the Editor and the Player.");
 
 			float paperWhiteNits = preferences.displayOutput.paperWhiteNits;
 			float maxLuminanceNits = preferences.displayOutput.maxLuminanceNits;
 			if (ImGui::DragFloat("Paper White", &paperWhiteNits, 1.0f, 80.0f, 1000.0f, "%.0f nits")) {
 				featureController.SetDisplayLuminance(paperWhiteNits, (std::max)(paperWhiteNits, maxLuminanceNits));
 			}
-			DrawGraphicsTooltip("拡散白として扱う表示輝度です");
-			if (ImGui::DragFloat("最大輝度", &maxLuminanceNits, 1.0f, paperWhiteNits, 10000.0f, "%.0f nits")) {
+			DrawGraphicsTooltip("Display luminance used for diffuse white.");
+			if (ImGui::DragFloat("Peak Luminance", &maxLuminanceNits, 1.0f, paperWhiteNits, 10000.0f, "%.0f nits")) {
 				featureController.SetDisplayLuminance(paperWhiteNits, maxLuminanceNits);
 			}
-			DrawGraphicsTooltip("HDR10メタデータと最終出力変換に使用します");
+			DrawGraphicsTooltip("Used for HDR10 metadata and final output conversion.");
 			const auto& display = context.graphicsCore->GetDisplayOutputState();
-			ImGui::Text("現在の出力: %s", outputModeLabels[static_cast<int>(display.GetSettings().mode)]);
+			ImGui::Text("Active Output: %s", outputModeLabels[static_cast<int>(display.GetSettings().mode)]);
 			if (display.GetFallback() == DisplayOutputFallback::HDRUnavailable) {
-				ImGui::TextDisabled("この画面でHDRを使用できません。WindowsのHDR設定を確認してください");
+				ImGui::TextDisabled("HDR is unavailable on this display. Check Windows HDR settings.");
 			} else if (display.GetFallback() == DisplayOutputFallback::ReconfigurationFailed) {
-				ImGui::TextDisabled("指定の出力へ変更できないため、現在の出力を維持しています");
+				ImGui::TextDisabled("The selected output is unavailable. Keeping the current output.");
 			} else if (display.GetFallback() != DisplayOutputFallback::None) {
-				ImGui::TextDisabled("この画面で指定の出力を使用できないためSDRで表示しています");
+				ImGui::TextDisabled("The selected output is unavailable on this display. Using SDR.");
 			}
 			ImGui::EndMenu();
 		}
 
 		// 描画対象を絞る条件を設定
-		if (ImGui::BeginMenu("カリング")) {
+		if (ImGui::BeginMenu("Culling")) {
 			bool allowFrustumCulling = preferences.allowFrustumCulling;
-			if (ImGui::Checkbox("視錐台カリング", &allowFrustumCulling)) {
+			if (ImGui::Checkbox("Frustum Culling", &allowFrustumCulling)) {
 				featureController.SetAllowFrustumCulling(allowFrustumCulling);
 			}
-			DrawGraphicsTooltip("カメラの視錐台外にあるインスタンスを描画対象から除外します");
+			DrawGraphicsTooltip("Skips instances outside the camera frustum.");
 
 			bool allowOcclusionCulling = preferences.allowOcclusionCulling;
-			if (ImGui::Checkbox("オクルージョンカリング", &allowOcclusionCulling)) {
+			if (ImGui::Checkbox("Occlusion Culling", &allowOcclusionCulling)) {
 				featureController.SetAllowOcclusionCulling(allowOcclusionCulling);
 			}
-			DrawGraphicsTooltip("深度ピラミッドで遮蔽されたインスタンスまたはメッシュレットを除外します");
+			DrawGraphicsTooltip("Uses the depth pyramid to skip occluded instances and meshlets.");
 
 			bool allowContributionCulling = preferences.allowContributionCulling;
-			if (ImGui::Checkbox("寄与度カリング", &allowContributionCulling)) {
+			if (ImGui::Checkbox("Small Object Culling", &allowContributionCulling)) {
 				featureController.SetAllowContributionCulling(allowContributionCulling);
 			}
-			DrawGraphicsTooltip("画面上で極端に小さいメッシュを除外します");
+			DrawGraphicsTooltip("Skips meshes with a very small screen footprint.");
 
 			bool allowNormalConeCulling = preferences.allowNormalConeCulling;
 			ImGui::BeginDisabled(!runtime.useMeshShader);
-			if (ImGui::Checkbox("法線コーンカリング", &allowNormalConeCulling)) {
+			if (ImGui::Checkbox("Normal Cone Culling", &allowNormalConeCulling)) {
 				featureController.SetAllowNormalConeCulling(allowNormalConeCulling);
 			}
-			DrawGraphicsTooltip("Mesh Shader経路で裏向きのメッシュレットを除外します");
+			DrawGraphicsTooltip("Skips back-facing meshlets in the mesh shader path.");
 			ImGui::EndDisabled();
 
 			bool useGameViewCameraForSceneCulling = preferences.useGameViewCameraForSceneCulling;
-			if (ImGui::Checkbox("SceneViewもGameViewカメラでカリング", &useGameViewCameraForSceneCulling)) {
+			if (ImGui::Checkbox("Use Game View Camera for Scene View Culling", &useGameViewCameraForSceneCulling)) {
 				featureController.SetUseGameViewCameraForSceneCulling(useGameViewCameraForSceneCulling);
 			}
-			DrawGraphicsTooltip("無効時はSceneView自身のカメラでカリングします");
+			DrawGraphicsTooltip("When disabled, culling uses the Scene View camera.");
 
 			ImGui::EndMenu();
 		}
@@ -218,50 +218,50 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 		EditorAntialiasingMenu::Draw(context);
 
 		// レイトレーシングの影と反射を設定
-		if (ImGui::BeginMenu("レイトレーシング")) {
+		if (ImGui::BeginMenu("Ray Tracing")) {
 			bool allowInlineRayTracing = preferences.allowInlineRayTracing;
-			if (ImGui::Checkbox("インラインシャドウ", &allowInlineRayTracing)) {
+			if (ImGui::Checkbox("Inline Shadows", &allowInlineRayTracing)) {
 				featureController.SetAllowInlineRayTracing(allowInlineRayTracing);
 			}
-			DrawGraphicsTooltip("RayQueryを使ったシャドウ判定を有効にします");
+			DrawGraphicsTooltip("Enables shadows using ray queries.");
 
-			const char* shadowSampleLabels[] = {"低負荷 (1レイ)", "標準 (2レイ)", "高品質 (4レイ)"};
+			const char* shadowSampleLabels[] = {"Low (1 Ray)", "Medium (2 Rays)", "High (4 Rays)"};
 			int shadowSampleIndex = preferences.softShadowSampleCount <= 1u	  ? 0
 									: preferences.softShadowSampleCount <= 2u ? 1
 																			  : 2;
 			ImGui::BeginDisabled(!allowInlineRayTracing);
-			if (ImGui::Combo("ソフトシャドウ品質", &shadowSampleIndex, shadowSampleLabels, 3)) {
+			if (ImGui::Combo("Soft Shadow Quality", &shadowSampleIndex, shadowSampleLabels, 3)) {
 
 				const uint32_t sampleCounts[] = {1u, 2u, 4u};
 				featureController.SetSoftShadowSampleCount(sampleCounts[shadowSampleIndex]);
 			}
-			DrawGraphicsTooltip("ライトごとの影レイ数です。1レイでも画素ごとに分散して柔らかい境界を維持します");
+			DrawGraphicsTooltip("Shadow rays per light. Per-pixel sampling keeps edges soft at one ray.");
 			ImGui::EndDisabled();
 
 			const bool reSTIRSupported = support.SupportsReSTIRDI();
 			bool enableReSTIRDI = preferences.enableReSTIRDI;
 			ImGui::BeginDisabled(!reSTIRSupported || !allowInlineRayTracing);
-			if (ImGui::Checkbox("ReSTIR DI（ローカルライト）", &enableReSTIRDI)) {
+			if (ImGui::Checkbox("ReSTIR DI (Local Lights)", &enableReSTIRDI)) {
 				auto settings = preferences;
 				settings.enableReSTIRDI = enableReSTIRDI;
 				featureController.SetProjectLighting(settings);
 			}
 			ImGui::EndDisabled();
-			DrawGraphicsTooltip("Point・Spot・Rectライトの候補を画素間・フレーム間で再利用します");
-			if (!reSTIRSupported) ImGui::TextDisabled("DXR Tier 1.1とShader Model 6.6が必要です");
-			else if (!allowInlineRayTracing) ImGui::TextDisabled("インラインシャドウを有効にしてください");
+			DrawGraphicsTooltip("Reuses point, spot, and rect light candidates across pixels and frames.");
+			if (!reSTIRSupported) ImGui::TextDisabled("Requires DXR Tier 1.1 and Shader Model 6.6.");
+			else if (!allowInlineRayTracing) ImGui::TextDisabled("Enable Inline Shadows first.");
 
 			bool allowRaytracingDownsampling = preferences.allowRaytracingDownsampling;
 			ImGui::BeginDisabled(!runtime.useDispatchRays);
-			if (ImGui::Checkbox("ダウンサンプリング", &allowRaytracingDownsampling)) {
+			if (ImGui::Checkbox("Downsampling", &allowRaytracingDownsampling)) {
 
 				featureController.SetAllowRaytracingDownsampling(allowRaytracingDownsampling);
 			}
-			DrawGraphicsTooltip("DispatchRaysと後段フィルターを縮小解像度で実行します");
+			DrawGraphicsTooltip("Runs DispatchRays and its filters at reduced resolution.");
 			ImGui::EndDisabled();
 
 			ImGui::Separator();
-			if (ImGui::BeginMenu("反射")) {
+			if (ImGui::BeginMenu("Reflections")) {
 				auto settings = preferences;
 				const bool supported = GraphicsFeatureSelection::SupportsMaterialReflections(support);
 				ImGui::BeginDisabled(!supported);
@@ -270,17 +270,17 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 				if (edit.editFinished || (edit.valueChanged && !edit.anyItemActive)) featureController.SetProjectLighting(settings);
 				else if (edit.valueChanged) featureController.ApplyRuntimePreferences(settings);
 				ImGui::EndDisabled();
-				if (!supported) ImGui::TextDisabled("使用不可");
+				if (!supported) ImGui::TextDisabled("Unavailable");
 				ImGui::EndMenu();
 			}
-			if (ImGui::BeginMenu("アンビエントオクルージョン")) {
+			if (ImGui::BeginMenu("Ambient Occlusion")) {
 				auto settings = preferences;
 				const auto edit = CameraSurfaceSettingsEditor::DrawAmbientOcclusion(settings, context.graphicsCore);
 				if (edit.editFinished || (edit.valueChanged && !edit.anyItemActive)) featureController.SetProjectLighting(settings);
 				else if (edit.valueChanged) featureController.ApplyRuntimePreferences(settings);
 				ImGui::EndMenu();
 			}
-			if (ImGui::BeginMenu("グローバルイルミネーション")) {
+			if (ImGui::BeginMenu("Global Illumination")) {
 				auto settings = preferences;
 				int quality = static_cast<int>(settings.dynamicGIQuality);
 				int debug = static_cast<int>(settings.dynamicGIDebug);
@@ -288,20 +288,20 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 				ImGui::BeginDisabled(!support.SupportsDynamicGI());
 				bool dragging = false;
 				bool finished = false;
-				bool changed = ImGui::Checkbox("動的GIを有効", &settings.dynamicGI);
+				bool changed = ImGui::Checkbox("Enable Dynamic GI", &settings.dynamicGI);
 				ImGui::BeginDisabled(!settings.dynamicGI);
-				changed |= ImGui::Combo("品質", &quality, "軽量\0標準\0高品質\0");
-				changed |= ImGui::DragFloat("間接光の強度", &settings.indirectIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+				changed |= ImGui::Combo("Quality", &quality, "Low\0Medium\0High\0");
+				changed |= ImGui::DragFloat("Indirect Light Intensity", &settings.indirectIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 				dragging |= ImGui::IsItemActive();
 				finished |= ImGui::IsItemDeactivatedAfterEdit();
-				changed |= ImGui::DragFloat("発光の寄与", &settings.emissiveContribution, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+				changed |= ImGui::DragFloat("Emission Contribution", &settings.emissiveContribution, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 				dragging |= ImGui::IsItemActive();
 				finished |= ImGui::IsItemDeactivatedAfterEdit();
-				changed |= ImGui::Combo("更新速度", &speed, "低速\0標準\0高速\0");
-				changed |= ImGui::Combo("デバッグ表示", &debug, "通常\0間接光のみ\0キャッシュ更新箇所\0");
+				changed |= ImGui::Combo("Update Rate", &speed, "Slow\0Medium\0Fast\0");
+				changed |= ImGui::Combo("Debug View", &debug, "Default\0Indirect Lighting Only\0Cache Updates\0");
 				ImGui::EndDisabled();
 				ImGui::EndDisabled();
-				if (!support.SupportsDynamicGI()) ImGui::TextDisabled("使用不可");
+				if (!support.SupportsDynamicGI()) ImGui::TextDisabled("Unavailable");
 				if (changed || finished) {
 					settings.dynamicGIQuality = static_cast<DynamicGIQuality>(quality);
 					settings.dynamicGIDebug = static_cast<DynamicGIDebug>(debug);
@@ -312,15 +312,14 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 				ImGui::EndMenu();
 			}
 			if (!support.SupportsRayTracingPath()) {
-				ImGui::TextDisabled("未対応GPUでは実行時だけRayTracingを無効化します");
+				ImGui::TextDisabled("Ray tracing is disabled at runtime on unsupported GPUs.");
 			}
-			ImGui::Text("TLASビルド: %s", runtime.UsesAnyRayTracing() ? "有効" : "無効");
+			ImGui::Text("TLAS Build: %s", runtime.UsesAnyRayTracing() ? "Enabled" : "Disabled");
 			ImGui::EndMenu();
 		}
 
-		// GBufferの確認対象を選択
-		if (ImGui::BeginMenu("デバッグ表示")) {
-			ImGui::TextDisabled("Deferred GBuffer View");
+		// ビューのデバッグ表示を選択
+		if (ImGui::BeginMenu("Debug View")) {
 			if (context.editorState) {
 
 				// GBufferの表示候補
@@ -337,6 +336,7 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 					{"Emissive", GBufferDebugView::Emissive},
 					{"Depth", GBufferDebugView::Depth},
 					{"AO", GBufferDebugView::AmbientOcclusion},
+					{"Wireframe", GBufferDebugView::Wireframe},
 				};
 
 				GBufferDebugView& current = context.editorState->gbufferDebugView;
@@ -348,7 +348,7 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 						current = checked ? item.view : GBufferDebugView::None;
 					}
 				}
-				ImGui::Text("現在の表示: %s", current == GBufferDebugView::AmbientOcclusion ? "AO" : EnumAdapter<GBufferDebugView>::ToString(current));
+				ImGui::Text("Active View: %s", current == GBufferDebugView::AmbientOcclusion ? "AO" : EnumAdapter<GBufferDebugView>::ToString(current));
 			}
 			ImGui::EndMenu();
 		}

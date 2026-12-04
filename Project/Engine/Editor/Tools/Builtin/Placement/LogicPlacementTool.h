@@ -23,7 +23,7 @@ namespace Engine {
 	private:
 
 		ToolDescriptor descriptor_{
-			.id = "engine.logic_placement", .name = "ロジック配置", .category = "配置",
+			.id = "engine.logic_placement", .name = "Pattern Placement", .category = "Placement",
 			.owner = ToolOwner::Engine, .flags = ToolFlags::EditOnly, .order = 0,
 		};
 		LogicPlacementRequest request_;

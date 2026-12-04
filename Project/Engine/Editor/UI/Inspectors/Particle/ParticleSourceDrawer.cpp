@@ -28,7 +28,7 @@ namespace {
 		const auto owner = context.editorState ? context.editorState->selectedEntity : Entity::Null();
 		EntityEditSetting setting;
 		setting.acceptEntity = [](ECSWorld& source, Entity target) { return source.HasComponent<Component>(target); };
-		setting.rejectReason = "必要なコンポーネントがありません";
+		setting.rejectReason = "A required component is missing.";
 		return SceneEntityReferenceFields::Draw(label, *world, owner, reference, setting).valueChanged;
 	}
 
@@ -36,13 +36,13 @@ namespace {
 	bool DrawSubMeshes(std::vector<uint32_t>& subMeshes) {
 
 		bool changed = false;
-		Engine::MyGUI::Text("SubMeshを指定しない場合は全体から発生します");
+		Engine::MyGUI::Text("Leave this empty to emit from the whole mesh.");
 		for (size_t i = 0; i < subMeshes.size(); ++i) {
 			ImGui::PushID(static_cast<int32_t>(i));
 			int32_t value = static_cast<int32_t>(subMeshes[i]);
 			if (MyGUI::DragInt("SubMesh", value).valueChanged) { subMeshes[i] = static_cast<uint32_t>((std::max)(0, value)); changed = true; }
 			ImGui::SameLine();
-			if (ImGui::SmallButton("削除")) {
+			if (ImGui::SmallButton("Delete")) {
 				subMeshes.erase(subMeshes.begin() + i);
 				changed = true;
 				ImGui::PopID();
@@ -50,7 +50,7 @@ namespace {
 			}
 			ImGui::PopID();
 		}
-		if (subMeshes.size() < 1024 && ImGui::Button("SubMeshを追加")) {
+		if (subMeshes.size() < 1024 && ImGui::Button("Add Submesh")) {
 			subMeshes.push_back(subMeshes.empty() ? 0 : subMeshes.back() + 1);
 			changed = true;
 		}
@@ -62,23 +62,23 @@ namespace {
 bool Engine::ParticleSourceDrawer::Draw(const EditorPanelContext& context, ParticleSourceSettings& settings) {
 
 	using ParticleGUI::MakeDragSetting;
-	if (!MyGUI::CollapsingHeader("GPU発生元", false)) return false;
-	bool changed = MyGUI::EnumCombo("発生元", settings.kind).valueChanged;
+	if (!MyGUI::CollapsingHeader("GPU Emission Source", false)) return false;
+	bool changed = MyGUI::EnumCombo("Emission Source", settings.kind).valueChanged;
 	if (settings.kind == ParticleSourceKind::Analytic) return changed;
 	auto* database = context.editorContext ? context.editorContext->assetDatabase : nullptr;
 	AssetEditSetting edit;
 	const bool geometry = settings.kind == ParticleSourceKind::MeshVertex || settings.kind == ParticleSourceKind::MeshEdge ||
 		settings.kind == ParticleSourceKind::MeshSurface;
 	if (geometry) {
-		changed |= MyGUI::AssetReferenceField("メッシュ", settings.mesh, database, {AssetType::Mesh}, edit).valueChanged;
+		changed |= MyGUI::AssetReferenceField("Mesh", settings.mesh, database, {AssetType::Mesh}, edit).valueChanged;
 		changed |= DrawReference<MeshRendererComponent>(context, "Renderer", settings.renderer);
 		changed |= DrawSubMeshes(settings.subMeshes);
 	} else if (settings.kind == ParticleSourceKind::Texture) {
-		changed |= MyGUI::AssetReferenceField("画像", settings.texture, database, {AssetType::Texture, AssetType::RenderTexture}, edit).valueChanged;
-		changed |= MyGUI::DragVector2("画像平面の大きさ", settings.textureSize, MakeDragSetting(0.0001f, 100000)).valueChanged;
+		changed |= MyGUI::AssetReferenceField("Image", settings.texture, database, {AssetType::Texture, AssetType::RenderTexture}, edit).valueChanged;
+		changed |= MyGUI::DragVector2("Image Plane Size", settings.textureSize, MakeDragSetting(0.0001f, 100000)).valueChanged;
 	} else changed |= DrawReference<PerspectiveCameraComponent>(context, "Camera", settings.camera);
-	changed |= MyGUI::DragFloat("表面からの距離", settings.surfaceOffset).valueChanged;
-	changed |= MyGUI::Checkbox("順番に発生", settings.sequential);
+	changed |= MyGUI::DragFloat("Distance from Surface", settings.surfaceOffset).valueChanged;
+	changed |= MyGUI::Checkbox("Emit in Order", settings.sequential);
 	const bool cameraSurface = settings.kind == ParticleSourceKind::CameraSurface;
 	if (cameraSurface && (settings.attachToSurface || settings.inheritVelocity != 0)) {
 		settings.attachToSurface = false;
@@ -86,19 +86,19 @@ bool Engine::ParticleSourceDrawer::Draw(const EditorPanelContext& context, Parti
 		changed = true;
 	}
 	ImGui::BeginDisabled(cameraSurface);
-	changed |= MyGUI::Checkbox("表面へ固定", settings.attachToSurface);
-	changed |= MyGUI::DragFloat("移動速度を継承", settings.inheritVelocity, MakeDragSetting(0, 10)).valueChanged;
+	changed |= MyGUI::Checkbox("Attach to Surface", settings.attachToSurface);
+	changed |= MyGUI::DragFloat("Inherit Motion", settings.inheritVelocity, MakeDragSetting(0, 10)).valueChanged;
 	ImGui::EndDisabled();
-	if (cameraSurface) Engine::MyGUI::Text("Camera表面は同じ表面点を保持できないため、固定と速度継承を使えません");
-	changed |= MyGUI::Checkbox("表面色を継承", settings.inheritColor);
-	changed |= MyGUI::Checkbox("マスクを使う", settings.useMask);
+	if (cameraSurface) Engine::MyGUI::Text("Camera surfaces do not track surface points, so attachment and velocity inheritance are unavailable.");
+	changed |= MyGUI::Checkbox("Inherit Surface Color", settings.inheritColor);
+	changed |= MyGUI::Checkbox("Use Mask", settings.useMask);
 	if (settings.useMask) {
-		if (geometry) changed |= MyGUI::Checkbox("頂点カラーをマスクに使う", settings.maskFromVertexColors);
+		if (geometry) changed |= MyGUI::Checkbox("Use Vertex Color as Mask", settings.maskFromVertexColors);
 		if (!geometry || !settings.maskFromVertexColors)
-			changed |= MyGUI::AssetReferenceField("マスク画像", settings.maskTexture, database, {AssetType::Texture}, edit).valueChanged;
-		changed |= MyGUI::EnumCombo("チャンネル", settings.maskChannel).valueChanged;
-		changed |= MyGUI::DragFloat("最小値", settings.maskMinimum, MakeDragSetting(0, 1)).valueChanged;
-		changed |= MyGUI::DragFloat("最大値", settings.maskMaximum, MakeDragSetting(settings.maskMinimum, 1)).valueChanged;
+			changed |= MyGUI::AssetReferenceField("Mask Texture", settings.maskTexture, database, {AssetType::Texture}, edit).valueChanged;
+		changed |= MyGUI::EnumCombo("Channel", settings.maskChannel).valueChanged;
+		changed |= MyGUI::DragFloat("Minimum", settings.maskMinimum, MakeDragSetting(0, 1)).valueChanged;
+		changed |= MyGUI::DragFloat("Maximum", settings.maskMaximum, MakeDragSetting(settings.maskMinimum, 1)).valueChanged;
 	}
 	return changed;
 }

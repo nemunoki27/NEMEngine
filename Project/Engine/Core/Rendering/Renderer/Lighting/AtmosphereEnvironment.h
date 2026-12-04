@@ -37,9 +37,9 @@ namespace Engine {
 		AtmosphereEnvironment();
 		~AtmosphereEnvironment();
 
-		SceneSkyboxInfo Resolve(GraphicsCore& graphics, ECSWorld& world, uint32_t cullingMask);
+		SceneSkyboxInfo Resolve(GraphicsCore& graphics, ECSWorld& world, uint32_t cullingMask, UUID sceneInstance = {});
 		AtmosphereViewData PrepareView(GraphicsCore& graphics, ECSWorld& world, uint32_t cullingMask,
-			std::string_view viewKey, const Vector3& cameraPosition, const Matrix4x4& inverseViewProjection);
+			std::string_view viewKey, const Vector3& cameraPosition, const Matrix4x4& inverseViewProjection, UUID sceneInstance = {});
 		void CollectUnused();
 	private:
 		struct State;

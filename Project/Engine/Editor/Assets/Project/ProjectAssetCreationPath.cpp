@@ -39,38 +39,38 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::PlanToolAsset(
 	std::replace(relative.begin(), relative.end(), '\\', '/');
 	if (Algorithm::ToLower(relative).starts_with("gameassets/")) relative.erase(0, 11);
 	if (relative.empty() || relative.back() == '/') {
-		result.message = "名前を入力してください";
+		result.message = "Enter a name.";
 		return result;
 	}
 	try {
 		const auto input = Algorithm::PathFromUTF8(relative);
 		if (!ProjectAssetPath::IsSafeRelativePath(input)) {
-			result.message = "GameAssets内の相対パスを指定してください";
+			result.message = "Enter a relative path inside GameAssets.";
 			return result;
 		}
 		for (const auto& part : input) {
 			if (IsInvalidPart(Algorithm::PathToUTF8(part))) {
-				result.message = "ファイル名またはフォルダー名が無効です";
+				result.message = "Invalid file or folder name.";
 				return result;
 			}
 		}
 		const std::string name = Algorithm::PathToUTF8(input.filename());
 		if (ProjectAssetPath::RemoveTypedSuffix(name, ProjectAssetDocumentFactory::GetFileSuffix(kind)).empty()) {
-			result.message = "名前を入力してください";
+			result.message = "Enter a name.";
 			return result;
 		}
 		const auto root = std::filesystem::weakly_canonical(ProjectAssetPath::GetSourceRoot(ProjectAssetSource::Game));
 		const auto parent = std::filesystem::weakly_canonical(root / input.parent_path());
 		const auto relativeParent = parent.lexically_relative(root);
 		if ((relativeParent.empty() && parent != root) || !ProjectAssetPath::IsSafeRelativePath(relativeParent)) {
-			result.message = "GameAssets外には作成できません";
+			result.message = "Choose a location inside GameAssets.";
 			return result;
 		}
 		const size_t separator = relative.find_last_of('/');
 		const std::string directory = separator != std::string::npos ? "GameAssets/" + relative.substr(0, separator) : "GameAssets";
 		return PlanCreate(ProjectAssetSource::Game, directory, kind, name, false);
 	} catch (const std::exception& error) {
-		result.message = "作成先を確認できません: " + std::string(error.what());
+		result.message = "Could not verify the destination: " + std::string(error.what());
 		return result;
 	}
 }

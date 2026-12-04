@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Animation/Text/TextCharAnimationSampler.h>
 #include <Engine/Core/World/Components/Animation/SimpleAnimationComponent.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
@@ -38,7 +39,7 @@ void TextCharAnimationInspectorDrawer::DrawFields(const EditorPanelContext& cont
 	auto& draft = GetDraft();
 	DrawField(active, [&] { return DrawPlaybackStartFields(context, world, entity, draft.timeSource,
 		draft.playInEditMode, &draft.playOnStart); });
-	constexpr const char* labels[]{"移動", "回転", "スケール", "色"};
+	constexpr const char* labels[]{"Move", "Rotation", "Scale", "Color"};
 	auto* database = context.editorContext->assetDatabase;
 	auto* system = context.editorContext->systemContext;
 	for (size_t slot = 0; slot < std::size(labels); ++slot) {
@@ -47,9 +48,9 @@ void TextCharAnimationInspectorDrawer::DrawFields(const EditorPanelContext& cont
 			const auto* animation = source.TryGetComponentForBinding<SimpleAnimationComponent>(target);
 			return animation && !TextCharAnimationSampler::ValidateSimple(slot, animation->settings);
 		};
-		options.rejectReason = "この項目に対応するSimpleAnimationを指定してください";
+		options.rejectReason = "Select a SimpleAnimation that animates this property.";
 		const auto validateAsset = [&](AssetID asset) -> const char* {
-			if (!database || !system || !system->animationClipManager) return "アセットを参照できません";
+			if (!database || !system || !system->animationClipManager) return "Could not resolve the asset reference.";
 			return TextCharAnimationSampler::ValidateAsset(slot, world, *database, *system->animationClipManager, asset);
 		};
 		DrawField(active, [&] {
@@ -60,14 +61,14 @@ void TextCharAnimationInspectorDrawer::DrawFields(const EditorPanelContext& cont
 			return result;
 		});
 	}
-	DrawField(active, [&] { return MyGUI::EnumCombo("再生順", draft.order); });
+	DrawField(active, [&] { return MyGUI::EnumCombo("Playback Order", draft.order); });
 	if (draft.order != TextCharAnimationOrder::Simultaneous) {
-		DrawField(active, [&] { return MyGUI::EnumCombo("複数行の扱い", draft.lines); });
+		DrawField(active, [&] { return MyGUI::EnumCombo("Multiline Mode", draft.lines); });
 		if (draft.order == TextCharAnimationOrder::Random)
-			DrawField(active, [&] { return MyGUI::DragInt("シード", draft.seed); });
-		DrawField(active, [&] { return MyGUI::EnumCombo("時間指定", draft.timing); });
+			DrawField(active, [&] { return MyGUI::DragInt("Seed", draft.seed); });
+		DrawField(active, [&] { return MyGUI::EnumCombo("Timing Mode", draft.timing); });
 		const bool interval = draft.timing == TextCharAnimationTiming::Interval;
-		DrawField(active, [&] { return MyGUI::DragFloat(interval ? "文字間隔" : "全体時間",
+		DrawField(active, [&] { return MyGUI::DragFloat(interval ? "Character Interval" : "Total Duration",
 			interval ? draft.interval : draft.totalDuration, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}); });
 		static const auto easingOptions = [] {
 			std::array<ImGuiUtility::EnumOptionState, EnumAdapter<EasingType>::GetEnumCount()> options{};
@@ -76,7 +77,7 @@ void TextCharAnimationInspectorDrawer::DrawFields(const EditorPanelContext& cont
 			}
 			return options;
 		}();
-		DrawField(active, [&] { return MyGUI::EnumCombo("再生間隔のイージング", draft.easing, {}, easingOptions); });
+		DrawField(active, [&] { return MyGUI::EnumCombo("Stagger Easing", draft.easing, {}, easingOptions); });
 	}
 	DrawField(active, [&] { return MyGUI::EnumCombo(GetInspectorLabel(InspectorFieldID::PlaybackMode), draft.repeat); });
 	auto& current = world.GetComponent<TextCharAnimationComponent>(entity);
@@ -87,12 +88,12 @@ void TextCharAnimationInspectorDrawer::DrawFields(const EditorPanelContext& cont
 	if (action != InspectorPlaybackAction::None) current.runtimeRequest = static_cast<int>(action);
 	ImGui::BeginDisabled(!playbackEnabled);
 	float time = current.runtimeTime;
-	if (MyGUI::DragFloat("再生時刻", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = draft.repeat == TextCharAnimationRepeat::LoopCharacters ? 1000000.0f : current.runtimeDuration}).valueChanged) {
+	if (MyGUI::DragFloat("Playback Time", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = draft.repeat == TextCharAnimationRepeat::LoopCharacters ? 1000000.0f : current.runtimeDuration}).valueChanged) {
 		current.runtimeSeekTime = time;
 		current.runtimeRequest = 6;
 	}
 	ImGui::EndDisabled();
-	MyGUI::TextFloat("一巡の長さ（秒）", current.runtimeDuration);
+	MyGUI::TextFloat("Cycle Duration (s)", current.runtimeDuration);
 	MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState), GetInspectorPlaybackState(current.runtimePlaying, current.runtimePaused, current.runtimeFinished));
-	if (!current.runtimeDiagnostic.empty()) MyGUI::Text("適用状態", current.runtimeDiagnostic);
+	if (!current.runtimeDiagnostic.empty()) MyGUI::Text("Applied State", FormatEditorDiagnostic(current.runtimeDiagnostic));
 }

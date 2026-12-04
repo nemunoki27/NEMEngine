@@ -22,7 +22,7 @@ namespace {
 
 	Engine::ValueEditResult DrawQuality(int32_t& quality) {
 
-		return ItemEdit(ImGui::Combo("品質", &quality, "軽量\0標準\0高品質\0"));
+		return ItemEdit(ImGui::Combo("Quality", &quality, "Low\0Medium\0High\0"));
 	}
 
 	Engine::ValueEditResult DrawPassParameters(Engine::MaterialInstanceParameters& overrides,
@@ -54,12 +54,12 @@ namespace {
 Engine::ValueEditResult Engine::CameraSurfaceSettingsEditor::DrawReflection(SurfaceLightingSettings& settings, RenderAssetLibrary* library) {
 
 	ValueEditResult result{};
-	result.Merge(ItemEdit(ImGui::Checkbox("反射を使用", &settings.reflectionEnabled)));
+	result.Merge(ItemEdit(ImGui::Checkbox("Enable Reflections", &settings.reflectionEnabled)));
 	ImGui::BeginDisabled(!settings.reflectionEnabled);
 	result.Merge(DrawQuality(settings.reflectionQuality));
-	result.Merge(ItemEdit(ImGui::DragFloat("反射強度", &settings.reflectionIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
-	result.Merge(ItemEdit(ImGui::DragFloat("最大距離", &settings.reflectionMaxDistance, 0.1f, 0.01f, 100000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
-	if (library && ImGui::BeginMenu("詳細設定")) {
+	result.Merge(ItemEdit(ImGui::DragFloat("Reflection Strength", &settings.reflectionIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
+	result.Merge(ItemEdit(ImGui::DragFloat("Max Distance", &settings.reflectionMaxDistance, 0.1f, 0.01f, 100000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
+	if (library && ImGui::BeginMenu("Advanced Settings")) {
 		static const auto profile = BuildCameraReflectionProfile(SurfaceLightingSettings{});
 		for (const auto& pass : profile.passes) {
 			const auto* material = library->LoadMaterial(pass.material);
@@ -95,13 +95,13 @@ Engine::ValueEditResult Engine::CameraSurfaceSettingsEditor::DrawAmbientOcclusio
 	const bool supported = graphicsCore && graphicsCore->GetDXObject().GetFeatureController().GetSupport().SupportsInlineRayTracingPath() &&
 		graphicsCore->GetDXObject().GetFeatureController().GetSupport().SupportsShaderModel6_6();
 	ImGui::BeginDisabled(!supported);
-	result.Merge(ItemEdit(ImGui::Checkbox("AOを使用", &settings.ambientOcclusionEnabled)));
+	result.Merge(ItemEdit(ImGui::Checkbox("Use Ambient Occlusion", &settings.ambientOcclusionEnabled)));
 	ImGui::BeginDisabled(!settings.ambientOcclusionEnabled);
 	result.Merge(DrawQuality(settings.ambientOcclusionQuality));
-	result.Merge(ItemEdit(ImGui::DragFloat("強度", &settings.ambientOcclusionIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
-	result.Merge(ItemEdit(ImGui::DragFloat("半径", &settings.ambientOcclusionRadius, 0.01f, 0.001f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp)));
+	result.Merge(ItemEdit(ImGui::DragFloat("Strength", &settings.ambientOcclusionIntensity, 0.01f, 0.0f, 65504.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)));
+	result.Merge(ItemEdit(ImGui::DragFloat("Radius", &settings.ambientOcclusionRadius, 0.01f, 0.001f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp)));
 	ImGui::EndDisabled();
 	ImGui::EndDisabled();
-	if (!supported) ImGui::TextDisabled("使用不可");
+	if (!supported) ImGui::TextDisabled("Unavailable");
 	return result;
 }

@@ -227,7 +227,7 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 			if (settings.contains("iblIntensity")) {
 				world->ForEach<SkyboxRendererComponent>([&](Entity, SkyboxRendererComponent& skybox) {
 					skybox.iblIntensity = settings.at("iblIntensity").get<float>();
-					skybox.color = Color4::White();
+					skybox.materialInstance.Set("color", MaterialParameterValue{.value = Color4::White()});
 				});
 			}
 			if (settings.contains("directLightIntensity")) {

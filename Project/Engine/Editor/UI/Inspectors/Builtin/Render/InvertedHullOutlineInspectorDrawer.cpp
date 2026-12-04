@@ -19,7 +19,7 @@ void Engine::InvertedHullOutlineInspectorDrawer::DrawFields(const EditorPanelCon
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return MyGUI::ColorEdit("色", draft.color);
+			return MyGUI::ColorEdit("Color", draft.color);
 			});
 
 		// ScreenPixelsのときは単位がpxであることをラベルで示す
@@ -29,18 +29,18 @@ void Engine::InvertedHullOutlineInspectorDrawer::DrawFields(const EditorPanelCon
 			// 幅は負値を許容しない
 			setting.minValue = 0.0f;
 			setting.dragSpeed = screenPixels ? 0.1f : 0.001f;
-			return MyGUI::DragFloat(screenPixels ? "膨張幅(px)" : "膨張幅", draft.width, setting);
+			return MyGUI::DragFloat(screenPixels ? "Expansion Width (px)" : "Expansion Width", draft.width, setting);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("幅モード", draft.widthMode);
+			return InspectorDrawerCommon::DrawEnumComboField("Width Mode", draft.widthMode);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("膨張方式", draft.expansionMode);
+			return InspectorDrawerCommon::DrawEnumComboField("Expansion Mode", draft.expansionMode);
 			});
 		DrawField(anyItemActive, [&]() {
 			FloatEditSetting setting{};
 			setting.dragSpeed = 0.001f;
-			return MyGUI::DragFloat("カメラZオフセット", draft.cameraZOffset, setting);
+			return MyGUI::DragFloat("Camera Z Offset", draft.cameraZOffset, setting);
 			});
 	}
 	//============================================================================
@@ -48,26 +48,26 @@ void Engine::InvertedHullOutlineInspectorDrawer::DrawFields(const EditorPanelCon
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("ベイク法線を使用", draft.useBakedNormal);
+			return InspectorDrawerCommon::DrawCheckboxField("Use Baked Normals", draft.useBakedNormal);
 			});
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 			setting.graphicsCore = context.graphicsCore;
-			return MyGUI::AssetReferenceField("ベイク法線テクスチャ", draft.bakedNormalTexture,
+			return MyGUI::AssetReferenceField("Baked Normal Texture", draft.bakedNormalTexture,
 				context.editorContext->assetDatabase, { AssetType::Texture }, setting);
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("部位別幅を使う", draft.useOutlineSampler);
+			return InspectorDrawerCommon::DrawCheckboxField("Use Width Mask", draft.useOutlineSampler);
 			});
 		DrawField(anyItemActive, [&]() {
 			AssetEditSetting setting{};
 			setting.graphicsCore = context.graphicsCore;
-			return MyGUI::AssetReferenceField("部位別幅テクスチャ", draft.outlineSamplerTexture,
+			return MyGUI::AssetReferenceField("Width Mask Texture", draft.outlineSamplerTexture,
 				context.editorContext->assetDatabase, { AssetType::Texture }, setting);
 			});
 		DrawField(anyItemActive, [&]() {
 			return InspectorDrawerCommon::DrawCheckboxField(
-				"マテリアルの透明度を反映", draft.respectMaterialSurface);
+				"Use Material Opacity", draft.respectMaterialSurface);
 			});
 		if (draft.respectMaterialSurface) {
 			DrawField(anyItemActive, [&]() {
@@ -81,7 +81,7 @@ void Engine::InvertedHullOutlineInspectorDrawer::DrawFields(const EditorPanelCon
 	//============================================================================
 	{
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("Stencil抑制", draft.useStencil);
+			return InspectorDrawerCommon::DrawCheckboxField("Stencil Suppression", draft.useStencil);
 			});
 	}
 }

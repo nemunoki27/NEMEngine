@@ -15,7 +15,7 @@ function Copy-ProductFiles {
 
     $runtimeSource = Join-Path $sourceRuntime $runtimeExecutable
     if (-not (Test-Path -LiteralPath $runtimeSource)) {
-        throw "ゲームの実行ファイルが見つかりません: $runtimeSource"
+        throw "Game executable not found: $runtimeSource"
     }
     Copy-Item -LiteralPath $runtimeSource `
         -Destination (Join-Path $stageDirectory $executableName) -Force
@@ -23,18 +23,18 @@ function Copy-ProductFiles {
     $runtimeManifestName = "nem.runtime-dependencies.json"
     $runtimeManifestPath = Join-Path $sourceRuntime $runtimeManifestName
     if (-not (Test-Path -LiteralPath $runtimeManifestPath)) {
-        throw "ランタイム依存関係のマニフェストが見つかりません: $runtimeManifestPath"
+        throw "Runtime dependency manifest not found: $runtimeManifestPath"
     }
 
     $runtimeManifest = Get-Content -LiteralPath $runtimeManifestPath -Raw -Encoding UTF8 |
         ConvertFrom-Json
     if ([int]$runtimeManifest.schemaVersion -ne 1) {
-        throw "ランタイム依存関係のマニフェスト形式に対応していません"
+        throw "Unsupported runtime dependency manifest format."
     }
 
     $runtimeFiles = @($runtimeManifest.files | ForEach-Object { [string]$_ })
     if ($runtimeFiles.Count -eq 0 -or $runtimeFiles -notcontains "NEMRuntime.dll") {
-        throw "ランタイム依存関係のマニフェストにNEMRuntime.dllが含まれていません"
+        throw "The runtime dependency manifest is missing NEMRuntime.dll."
     }
 
     $productRuntimeFiles = @($runtimeFiles | Where-Object {
@@ -43,7 +43,7 @@ function Copy-ProductFiles {
     foreach ($runtimeFile in $productRuntimeFiles) {
         $source = Get-ChildPath -Root $sourceRuntime -Relative $runtimeFile
         if (-not (Test-Path -LiteralPath $source)) {
-            throw "ランタイムファイルが見つかりません: $source"
+            throw "Runtime file not found: $source"
         }
         $destination = Get-ChildPath -Root $stageDirectory -Relative $runtimeFile
         $destinationDirectory = [System.IO.Path]::GetDirectoryName($destination)
@@ -57,7 +57,7 @@ function Copy-ProductFiles {
     })
 
     if ($managedScripts) {
-        if (-not (Test-Path -LiteralPath $managedSource)) { throw "C#ランタイムが見つかりません: $managedSource" }
+        if (-not (Test-Path -LiteralPath $managedSource)) { throw "C# runtime not found: $managedSource" }
         $managed = Join-Path $stageDirectory 'Managed'
         New-Item -ItemType Directory -Path $managed -Force | Out-Null
         foreach ($name in 'NEM.ScriptCore.dll','NEM.ScriptCore.deps.json','NEM.ScriptCore.runtimeconfig.json') {
@@ -67,12 +67,12 @@ function Copy-ProductFiles {
     $total = $manifest.files.Count
     $copied = 0
     $percent = 45
-    Write-BuildProgress $percent "アセットをコピー・検証しています（0 / $total ファイル）"
+    Write-BuildProgress $percent "Copying and verifying assets (0 / $total files)..."
     foreach ($entry in $manifest.files) {
         $source = [System.IO.Path]::GetFullPath([string]$entry.source)
         $relative = [string]$entry.destination
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
-            throw "アセットファイルが見つかりません: $source"
+            throw "Asset file not found: $source"
         }
         Assert-FileHash -Path $source -ExpectedSize ([long]$entry.size) -ExpectedSha256 ([string]$entry.sha256)
         $destination = Get-ChildPath -Root $stageDirectory -Relative $relative
@@ -85,7 +85,7 @@ function Copy-ProductFiles {
         $next = 45 + [math]::Floor(24 * $copied / $total)
         if ($percent -lt $next) {
             $percent = $next
-            Write-BuildProgress $percent "アセットをコピー・検証しています（$copied / $total ファイル）"
+            Write-BuildProgress $percent "Copying and verifying assets ($copied / $total files)..."
         }
     }
 
@@ -109,7 +109,7 @@ function Copy-ProductGameAssemblies {
                 $path = Get-ChildPath $source $item.Name
                 if (Test-Path -LiteralPath $path -PathType Leaf) { $relative = $item.Name }
                 else { $path = Get-ChildPath $source $relative }
-                if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "C# ゲームの実行時依存ファイルがありません: $($item.Name)" }
+                if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing C# game runtime dependency: $($item.Name)" }
                 $output = Get-ChildPath $destination $relative
                 New-Item -ItemType Directory -Path (Split-Path -Parent $output) -Force | Out-Null
                 Copy-Item -LiteralPath $path -Destination $output -Force

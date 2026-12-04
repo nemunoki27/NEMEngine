@@ -159,7 +159,9 @@ namespace {
 		RenderPassPhaseBuckets buckets{};
 		RenderPipelineDeps deps{};
 		const auto required = [&] { return RenderFeatureResourceUtility::RequiresSceneColorSnapshot(context, buckets, deps); };
-		const auto resourcesRequired = [&] { return RenderFeatureResourceUtility::RequiresSceneInputResources(context, buckets, deps); };
+		const auto resourcesRequired = [&] {
+			return RenderFeatureResourceUtility::RequiresSceneInputResources(context, buckets, deps, required());
+		};
 		if (required() || resourcesRequired()) return false;
 		context.particleCameraCaptureRequired = true;
 		if (!required() || !resourcesRequired()) return false;

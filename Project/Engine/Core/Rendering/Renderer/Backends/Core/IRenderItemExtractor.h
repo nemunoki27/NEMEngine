@@ -43,7 +43,7 @@ namespace Engine {
 		const SceneObjectComponent* GetSceneObject(ECSWorld& world, const Entity& entity);
 
 		// SceneとRendererの可視レイヤーを合わせる
-		uint32_t GetVisibilityLayerMask(ECSWorld& world, const Entity& entity, uint32_t renderingLayerMask);
+		uint32_t GetVisibilityLayerMask(ECSWorld& world, const Entity& entity);
 
 		// 描画アイテムの共通フィールドを埋める
 		template <typename T>
@@ -59,8 +59,8 @@ namespace Engine {
 				item.renderingLayerMask = renderer.renderingLayerMask &
 					kRenderingLayerMaskBits;
 			}
-			item.visibilityLayerMask = GetVisibilityLayerMask(world, entity, item.renderingLayerMask);
-			item.sortingLayer = renderer.layer;
+			item.visibilityLayerMask = GetVisibilityLayerMask(world, entity);
+			item.sortingLayer = SortingLayers::GetOrder(renderer.layer);
 			item.sortingOrder = renderer.order;
 			item.blendMode = renderer.blendMode;
 			item.worldMatrix = worldMatrix;

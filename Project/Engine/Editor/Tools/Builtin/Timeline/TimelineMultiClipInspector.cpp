@@ -32,7 +32,7 @@ ValueEditResult Engine::DrawTimelineMultiClipInspector(TimelineAsset& asset,
 	std::span<const TimelineClipSelection> selection, TimelineEditMode mode, bool autoBlend, bool frames) {
 
 	ValueEditResult result;
-	MyGUI::TextUInt("選択クリップ数", static_cast<uint32_t>(selection.size()));
+	MyGUI::TextUInt("Selected Clips", static_cast<uint32_t>(selection.size()));
 	std::vector<TimelineClipSelection> editable;
 	for (const auto& item : selection) if (FindClip(asset, item)) editable.push_back(item);
 	if (editable.empty()) return result;
@@ -42,12 +42,12 @@ ValueEditResult Engine::DrawTimelineMultiClipInspector(TimelineAsset& asset,
 	});
 	bool enabled = first.enabled;
 	ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, mixedEnabled);
-	const auto enabledEdit = MyGUI::CheckboxField("有効", enabled);
+	const auto enabledEdit = MyGUI::CheckboxField("Enabled", enabled);
 	ImGui::PopItemFlag();
 	result.Merge(enabledEdit);
 	if (enabledEdit.valueChanged) for (const auto& item : editable) FindClip(asset, item)->enabled = enabled;
 	double start = first.start;
-	const auto startEdit = TimelineEditorFields::Time("開始", start, asset.frameRate, frames);
+	const auto startEdit = TimelineEditorFields::Time("Start", start, asset.frameRate, frames);
 	result.Merge(startEdit);
 	if (startEdit.valueChanged) {
 		const auto before = asset;
@@ -56,7 +56,7 @@ ValueEditResult Engine::DrawTimelineMultiClipInspector(TimelineAsset& asset,
 		return result;
 	}
 	double duration = first.duration;
-	const auto durationEdit = TimelineEditorFields::Time("長さ", duration, asset.frameRate, frames, 1.0 / asset.frameRate);
+	const auto durationEdit = TimelineEditorFields::Time("Duration", duration, asset.frameRate, frames, 1.0 / asset.frameRate);
 	result.Merge(durationEdit);
 	if (durationEdit.valueChanged) {
 		for (const auto& item : editable) {
@@ -75,11 +75,11 @@ ValueEditResult Engine::DrawTimelineMultiClipInspector(TimelineAsset& asset,
 	});
 	if (sourceTime) {
 		double clipIn = first.clipIn;
-		const auto clipInEdit = TimelineEditorFields::Time("素材の開始位置", clipIn, asset.frameRate, frames);
+		const auto clipInEdit = TimelineEditorFields::Time("Source Start", clipIn, asset.frameRate, frames);
 		result.Merge(clipInEdit);
 		if (clipInEdit.valueChanged) for (const auto& item : editable) FindClip(asset, item)->clipIn = clipIn;
 		float speed = static_cast<float>(first.speed);
-		const auto speedEdit = MyGUI::DragFloat("素材の再生速度", speed, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f});
+		const auto speedEdit = MyGUI::DragFloat("Source Playback Speed", speed, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f});
 		result.Merge(speedEdit);
 		if (speedEdit.valueChanged) for (const auto& item : editable) FindClip(asset, item)->speed = speed;
 	}

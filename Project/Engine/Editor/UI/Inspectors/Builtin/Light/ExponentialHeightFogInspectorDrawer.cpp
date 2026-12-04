@@ -13,45 +13,45 @@ void Engine::ExponentialHeightFogInspectorDrawer::DrawFields([[maybe_unused]] co
 
 	auto& draft = GetDraft();
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("密度 /m", draft.density, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Density (/m)", draft.density, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("高さ減衰 /m", draft.heightFalloff, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Height Falloff (/m)", draft.heightFalloff, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("霧色", draft.color);
+		return MyGUI::ColorEdit("Fog Color", draft.color);
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("開始距離 m", draft.startDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Start Distance (m)", draft.startDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("最大不透明度", draft.maxOpacity, { .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
+		return MyGUI::DragFloat("Max Opacity", draft.maxOpacity, { .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("打ち切り距離 m", draft.cutoffDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Cutoff Distance (m)", draft.cutoffDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("太陽方向の散乱色", draft.directionalColor);
+		return MyGUI::ColorEdit("Sun Scattering Color", draft.directionalColor);
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("太陽方向の散乱指数", draft.directionalExponent, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Sun Scattering Exponent", draft.directionalExponent, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("太陽方向の開始距離 m", draft.directionalStartDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Sun Scattering Start Distance (m)", draft.directionalStartDistance, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("太陽方向の散乱強度", draft.directionalIntensity, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Sun Scattering Intensity", draft.directionalIntensity, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("空からの色寄与", draft.skyContribution, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Sky Color Contribution", draft.skyContribution, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("第2層の密度 /m", draft.secondDensity, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Second Layer Density (/m)", draft.secondDensity, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("第2層の高さ減衰 /m", draft.secondHeightFalloff, { .dragSpeed = 0.001f, .minValue = 0.0f });
+		return MyGUI::DragFloat("Second Layer Height Falloff (/m)", draft.secondHeightFalloff, { .dragSpeed = 0.001f, .minValue = 0.0f });
 	});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragFloat("第2層の高さ m", draft.secondHeightOffset, { .dragSpeed = 0.01f, .minValue = -100000.0f });
+		return MyGUI::DragFloat("Second Layer Height (m)", draft.secondHeightOffset, { .dragSpeed = 0.01f, .minValue = -100000.0f });
 	});
 }

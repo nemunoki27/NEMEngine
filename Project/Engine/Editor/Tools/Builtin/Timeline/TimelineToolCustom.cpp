@@ -88,8 +88,8 @@ void TimelineTool::DrawCustomClipData(const EditorToolContext& context, Timeline
 	}
 	std::string type = clip.data.value("typeName", "");
 	const nlohmann::json* selectedType = nullptr;
-	if (MyGUI::BeginPropertyRow("C#クリップ")) {
-		if (ImGui::BeginCombo("##CustomClipType", type.empty() ? "選択してください" : type.c_str())) {
+	if (MyGUI::BeginPropertyRow("C# Clip")) {
+		if (ImGui::BeginCombo("##CustomClipType", type.empty() ? "Select an option" : type.c_str())) {
 			for (const auto& candidate : customCatalog_) {
 				const std::string id = candidate.value("id", candidate.value("typeName", ""));
 				const std::string name = candidate.value("displayName", candidate.value("typeName", id));
@@ -108,12 +108,12 @@ void TimelineTool::DrawCustomClipData(const EditorToolContext& context, Timeline
 		if (type == candidate.value("id", "") || type == candidate.value("typeName", "")) selectedType = &candidate;
 	}
 	if (!selectedType) {
-		TimelineClipFields::Text("型ID・型名", clip.data, "typeName");
-		MyGUI::Text("C#", "TimelineClipを継承したクラスを作成し、ゲームスクリプトをビルドしてください");
+		TimelineClipFields::Text("Type ID or Name", clip.data, "typeName");
+		MyGUI::Text("C#", "Create a class derived from TimelineClip and build the game scripts.");
 		return;
 	}
-	MyGUI::TextBool("編集中の評価に対応", selectedType->value("supportsPreview", false));
-	if (!selectedType->value("supportsPreview", false)) MyGUI::Text("プレビュー", "このC#クリップはPlay中のみ実行されます");
+	MyGUI::TextBool("Supports Edit Mode Evaluation", selectedType->value("supportsPreview", false));
+	if (!selectedType->value("supportsPreview", false)) MyGUI::Text("Preview", "This C# clip runs only in Play mode.");
 	if (!clip.data.contains("fields") || !clip.data.at("fields").is_object()) clip.data["fields"] = nlohmann::json::object();
 	auto& fields = clip.data["fields"];
 	if (!selectedType->contains("fields")) return;
@@ -129,8 +129,8 @@ void TimelineTool::DrawCustomClipData(const EditorToolContext& context, Timeline
 		const bool valid = ValidateCustomFieldValue(field, fields[key]);
 		ImGui::PushID(key.c_str());
 		if (!valid) {
-			MyGUI::Text(field.label.c_str(), "保存された値の型が正しくありません");
-			if (ImGui::Button("フィールドを初期化")) fields[key] = ScriptFieldInspector::ParseDefaultValue(field);
+			MyGUI::Text(field.label.c_str(), "The saved value has the wrong type.");
+			if (ImGui::Button("Reset Field")) fields[key] = ScriptFieldInspector::ParseDefaultValue(field);
 			ImGui::PopID();
 			continue;
 		}

@@ -3,6 +3,10 @@ namespace NEMEngine;
 // 共有Materialへ書き込まず投影ごとの値を変更する
 public sealed partial class DecalProjector {
 
+	public override int sortingOrder { get => sortOrder; set => sortOrder = value; }
+
+	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Decal);
+
     public Color4 color {
         get => MaterialInstance.TryGetColor("color", out var value) ? value : Color4.white;
         set => MaterialInstance.SetColor("color", value);
@@ -30,5 +34,5 @@ public sealed partial class DecalProjector {
 
     private UVTransform GetOrAddUV() => GetComponent<UVTransform>() ?? AddComponent<UVTransform>();
 
-    public MaterialInstance MaterialInstance => new(gameObject, RendererMaterialTarget.Decal);
+    internal MaterialInstance MaterialInstance => new(gameObject, RendererMaterialTarget.Decal);
 }

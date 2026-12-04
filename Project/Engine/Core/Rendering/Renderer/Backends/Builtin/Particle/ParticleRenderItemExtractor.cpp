@@ -43,8 +43,8 @@ void Engine::ParticleRenderItemExtractor::Extract(
 			item.renderPhase = group.renderSettings.queue;
 			// 所有Rendererの可視レイヤーを適用する
 			item.visibilityLayerMask = RenderItemExtract::GetVisibilityLayerMask(
-				world, entity, component.renderingLayerMask);
-			item.sortingLayer = component.layer;
+				world, entity);
+			item.sortingLayer = SortingLayers::GetOrder(component.layer);
 			item.sortingOrder = component.order;
 			item.blendMode = group.renderSettings.blendMode;
 			item.renderingLayerMask =

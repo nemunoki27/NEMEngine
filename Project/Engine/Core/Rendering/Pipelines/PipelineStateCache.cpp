@@ -6,6 +6,7 @@
 #include "PipelineDescriptionBuilder.h"
 #include "PipelineStateBuilder.h"
 #include "RendererPipelineSettings.h"
+#include "Stage/BlendState.h"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -15,6 +16,26 @@
 //============================================================================
 
 using namespace Engine::PipelineDescriptionBuilder;
+
+namespace {
+
+	void ApplyWireframe(Engine::GraphicsPipelineDesc& desc, std::span<const DXGI_FORMAT> colors, DXGI_FORMAT depth) {
+
+		desc.rasterizer.FillMode = D3D12_FILL_MODE_WIREFRAME;
+		desc.rasterizer.CullMode = D3D12_CULL_MODE_NONE;
+		desc.rasterizer.ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
+		desc.pixel = {.file = "Builtin/Wireframe/editorWireframe.PS.hlsl", .entry = "main", .profile = "ps_6_0"};
+		desc.depthStencil.StencilEnable = FALSE;
+		desc.depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+		if (depth == DXGI_FORMAT_UNKNOWN) desc.depthStencil.DepthEnable = FALSE;
+		desc.dsvFormat = depth;
+		desc.numRenderTargets = static_cast<UINT>(colors.size());
+		std::ranges::copy(colors, desc.rtvFormats);
+		D3D12_BLEND_DESC blend{};
+		Engine::BlendState{}.Create(Engine::BlendMode::Normal, blend.RenderTarget[0], true);
+		desc.blendOverride = blend;
+	}
+}
 
 bool Engine::PipelineCacheKey::operator==(const PipelineCacheKey& rhs) const noexcept {
 	return pipelineAsset == rhs.pipelineAsset &&
@@ -28,6 +49,8 @@ bool Engine::PipelineCacheKey::operator==(const PipelineCacheKey& rhs) const noe
 		geometryVariantIndex == rhs.geometryVariantIndex &&
 		depthForcedTestWrite == rhs.depthForcedTestWrite &&
 		twoSidedRasterizer == rhs.twoSidedRasterizer &&
+		wireframe == rhs.wireframe &&
+		selectionCapture == rhs.selectionCapture &&
 		samplerHash == rhs.samplerHash &&
 		rendererSettings == rhs.rendererSettings;
 }
@@ -37,7 +60,8 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreateComposed(Gra
 	AssetID shaderOverrideAssetID, PipelineVariantKind desiredKind,
 	std::span<const DXGI_FORMAT> runtimeRTVFormats, DXGI_FORMAT runtimeDSVFormat,
 	const GraphicsRuntimeFeatures& runtimeFeatures, const PipelineVariantDesc** outVariant,
-	bool forceTwoSidedRasterizer, const RendererRenderSettings* renderSettings) {
+	bool forceTwoSidedRasterizer, const RendererRenderSettings* renderSettings, bool wireframe,
+	SelectionCaptureMode selectionCapture) {
 
 	const RenderPipelineAsset* statePipeline = assetLibrary.LoadPipeline(pipelineAssetID);
 	const RenderPipelineAsset* geometryPipeline = assetLibrary.LoadPipeline(geometryPipelineAssetID);
@@ -64,9 +88,12 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreateComposed(Gra
 	key.stateVariantIndex = static_cast<uint32_t>(stateVariant - statePipeline->variants.data());
 	key.geometryVariantIndex = static_cast<uint32_t>(geometryVariant - geometryPipeline->variants.data());
 	key.twoSidedRasterizer = forceTwoSidedRasterizer;
+	key.wireframe = wireframe && !runtimeRTVFormats.empty() &&
+		geometryVariant->topologyType == D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	key.rendererSettings = NormalizeRendererPipelineSettings(renderSettings);
-	key.formatHash = HashFormats(ResolveRTVFormats(*stateVariant, runtimeRTVFormats),
-		ResolveDSVFormat(*stateVariant, runtimeDSVFormat));
+	key.selectionCapture = selectionCapture;
+	key.formatHash = HashFormats(key.wireframe ? runtimeRTVFormats : ResolveRTVFormats(*stateVariant, runtimeRTVFormats),
+		key.wireframe ? runtimeDSVFormat : ResolveDSVFormat(*stateVariant, runtimeDSVFormat));
 
 	if (auto found = cache_.find(key); found != cache_.end()) {
 		return found->second.get();
@@ -127,6 +154,8 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreateComposed(Gra
 		desc.rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 	}
 	ApplyRendererPipelineSettings(desc, key.rendererSettings);
+	desc.selectionCapture = key.selectionCapture;
+	if (key.wireframe) ApplyWireframe(desc, runtimeRTVFormats, runtimeDSVFormat);
 	std::unique_ptr<PipelineState> pipelineState = PipelineStateBuilder::CreateGraphics(graphicsPlatform.GetResourceRetirement(),
 		graphicsPlatform.GetDevice(), graphicsPlatform.GetDxShaderCompiler(), desc, &composedShader);
 	if (!pipelineState) {
@@ -136,8 +165,7 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreateComposed(Gra
 
 	auto [it, inserted] = cache_.emplace(key, std::move(pipelineState));
 	fallbackCache_.erase(key);
-	graphicsReflectionByPipeline_[pipelineAssetID] =
-		it->second->GetGraphicsReflection();
+	if (!key.wireframe) graphicsReflectionByPipeline_[pipelineAssetID] = it->second->GetGraphicsReflection();
 	return it->second.get();
 }
 
@@ -156,7 +184,8 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreate(GraphicsPla
 	const GraphicsRuntimeFeatures& runtimeFeatures,
 	const PipelineVariantDesc** outVariant, bool forceDepthTestWrite,
 	const PipelineStaticSamplerOverrideSet* samplerOverrides,
-	AssetID shaderOverrideAssetID, bool forceTwoSidedRasterizer, const RendererRenderSettings* renderSettings) {
+	AssetID shaderOverrideAssetID, bool forceTwoSidedRasterizer, const RendererRenderSettings* renderSettings,
+	bool wireframe, SelectionCaptureMode selectionCapture) {
 
 	// アセットライブラリからパイプラインアセットをロード
 	const RenderPipelineAsset* pipelineAsset = assetLibrary.LoadPipeline(pipelineAssetID);
@@ -185,9 +214,12 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreate(GraphicsPla
 	if (variant->kind != PipelineVariantKind::Compute) {
 		key.depthForcedTestWrite = forceDepthTestWrite;
 		key.twoSidedRasterizer = forceTwoSidedRasterizer;
+		key.wireframe = wireframe && !runtimeRTVFormats.empty() &&
+			variant->topologyType == D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 		key.rendererSettings = NormalizeRendererPipelineSettings(renderSettings);
-		key.formatHash = HashFormats(ResolveRTVFormats(*variant, runtimeRTVFormats),
-			ResolveDSVFormat(*variant, runtimeDSVFormat));
+		key.selectionCapture = selectionCapture;
+		key.formatHash = HashFormats(key.wireframe ? runtimeRTVFormats : ResolveRTVFormats(*variant, runtimeRTVFormats),
+			key.wireframe ? runtimeDSVFormat : ResolveDSVFormat(*variant, runtimeDSVFormat));
 	}
 	key.samplerHash = HashStaticSamplerOverrides(samplerOverrides);
 
@@ -255,6 +287,8 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreate(GraphicsPla
 			desc.rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 		}
 		ApplyRendererPipelineSettings(desc, key.rendererSettings);
+		desc.selectionCapture = key.selectionCapture;
+		if (key.wireframe) ApplyWireframe(desc, runtimeRTVFormats, runtimeDSVFormat);
 		// パイプラインステートオブジェクトを生成
 		pipelineState = PipelineStateBuilder::CreateGraphics(graphicsPlatform.GetResourceRetirement(), graphicsPlatform.GetDevice(),
 			graphicsPlatform.GetDxShaderCompiler(), desc, shaderAsset);
@@ -284,7 +318,7 @@ const Engine::PipelineState* Engine::PipelineStateCache::GetORCreate(GraphicsPla
 	auto [it, inserted] = cache_.emplace(key, std::move(pipelineState));
 	fallbackCache_.erase(key);
 	// マテリアルインスペクタ等がエディタ側でPSOを再生成せず、reflectionを引けるようpipelineAsset別に保存する
-	if (variant->kind != PipelineVariantKind::Compute) {
+	if (variant->kind != PipelineVariantKind::Compute && !key.wireframe) {
 		graphicsReflectionByPipeline_[pipelineAssetID] =
 			it->second->GetGraphicsReflection();
 	}
@@ -392,12 +426,12 @@ const Engine::ShaderReflectionInfo* Engine::PipelineStateCache::FindGraphicsRefl
 	AssetID pipelineAssetID, AssetID shaderOverrideAssetID) const {
 
 	for (const auto& [key, pipeline] : cache_) {
-		if (key.pipelineAsset == pipelineAssetID && key.shaderOverrideAsset == shaderOverrideAssetID && pipeline) {
+		if (!key.wireframe && key.pipelineAsset == pipelineAssetID && key.shaderOverrideAsset == shaderOverrideAssetID && pipeline) {
 			return &pipeline->GetGraphicsReflection();
 		}
 	}
 	for (const auto& [key, pipeline] : fallbackCache_) {
-		if (key.pipelineAsset == pipelineAssetID && key.shaderOverrideAsset == shaderOverrideAssetID && pipeline) {
+		if (!key.wireframe && key.pipelineAsset == pipelineAssetID && key.shaderOverrideAsset == shaderOverrideAssetID && pipeline) {
 			return &pipeline->GetGraphicsReflection();
 		}
 	}
@@ -434,6 +468,8 @@ namespace Engine {
 			h ^= std::hash<uint64_t>{}(static_cast<uint64_t>(value)) + 0x9e3779b9u + (h << 6) + (h >> 2);
 		};
 		const auto& settings = key.rendererSettings;
+		mix(key.wireframe);
+		mix(key.selectionCapture);
 		mix(settings.inheritMaterial);
 		mix(settings.fillMode);
 		mix(settings.cullMode);

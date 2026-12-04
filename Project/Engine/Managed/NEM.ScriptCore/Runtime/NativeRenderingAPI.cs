@@ -6,7 +6,10 @@ namespace NEMEngine;
 using static NEMEngine.NativeAPI;
 
 // Rendererのマテリアルスロットと一時値を操作する
-internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, RendererMaterialTarget target, int count) {
+internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, RendererMaterialTarget target) {
+
+	private int Count => ManageRendererMaterialAsset == null ? 0 :
+		ManageRendererMaterialAsset(entity, (int)target, 0, 3, null);
 
 	internal Material? Read(int slot, bool instantiate) {
 		AssetGUID id = AssetGUID.None;
@@ -22,15 +25,15 @@ internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, Rend
 	}
 
 	internal Material?[] ReadAll(bool instantiate) {
-		var result = new Material?[count];
+		var result = new Material?[Count];
 		for (int index = 0; index < result.Length; ++index) result[index] = Read(index, instantiate);
 		return result;
 	}
 
 	internal void WriteAll(Material?[] values) {
 		ArgumentNullException.ThrowIfNull(values);
-		if (values.Length != count) throw new ArgumentException("マテリアルスロット数が一致しません", nameof(values));
-		for (int index = 0; index < count; ++index) Write(index, values[index]);
+		if (values.Length != Count) throw new ArgumentException("マテリアルスロット数が一致しません", nameof(values));
+		for (int index = 0; index < values.Length; ++index) Write(index, values[index]);
 	}
 
 	internal void WriteBlock(MaterialPropertyBlock? block, int slot) {

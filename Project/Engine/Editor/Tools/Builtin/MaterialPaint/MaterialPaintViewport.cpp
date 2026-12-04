@@ -75,7 +75,7 @@ bool Engine::MaterialPaintTool::DrawScene(const EditorPanelContext& context, ImV
 	const auto life = context.GetWorld()->GetLifetime();
 	if (life != world_.lock()) { EndScenePreview(); world_ = life; }
 	if (maskDatabase_ && !PublishMaterialPaintMasks(*context.editorContext->assetDatabase, false))
-		diagnostic_ = "ペイントマスクを保存できません。シーン保存時に再試行します";
+		diagnostic_ = "Could not save the paint mask. Saving the scene will retry.";
 	if (waitingForMask_) ResolveCommittedMasks(context);
 	const ImGuiID view = ImGui::GetID("##MaterialPaintStroke");
 	if (stroke_ && strokeView_ != view) return false;

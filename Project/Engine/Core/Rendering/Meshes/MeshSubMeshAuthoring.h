@@ -18,6 +18,7 @@ namespace Engine {
 	class AssetDatabase;
 	class ECSWorld;
 	struct Entity;
+	struct MaterialAsset;
 
 	//============================================================================
 	//	MeshSubMeshLayoutItem structures
@@ -54,6 +55,7 @@ namespace Engine {
 	struct MeshAssetAuthoringInfo {
 
 		bool hasBones = false;
+		std::shared_ptr<const MeshNode> subMeshHierarchy;
 	};
 } // Engine
 namespace Engine::MeshSubMeshAuthoring {
@@ -73,6 +75,8 @@ namespace Engine::MeshSubMeshAuthoring {
 	// 編集値を保持して同期し、保持しない場合はモデルの初期値へ戻す
 	bool SyncComponentToLayout(const std::vector<MeshSubMeshLayoutItem>& layout,
 		std::vector<SubMeshMaterial>& subMeshes, bool preserveOverrides);
+
+	MaterialAsset BuildImportedMaterial(const MeshSubMeshLayoutItem& item);
 
 	// データベースから直接レイアウトを読んで正規化する
 	bool SyncComponent(AssetDatabase* assetDatabase, AssetID meshAssetID,

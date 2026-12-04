@@ -13,6 +13,7 @@
 
 // c++
 #include <memory>
+#include <array>
 #include <unordered_map>
 
 namespace Engine {
@@ -50,6 +51,7 @@ namespace Engine {
 		struct State {
 
 			std::vector<DecalDrawItem> items;
+			std::vector<DecalGPUData> decalInputs;
 			std::vector<DecalGPUData> gpuData;
 			std::vector<DecalReceiverRange> ranges;
 			std::vector<uint32_t> indices;
@@ -59,6 +61,11 @@ namespace Engine {
 			std::unique_ptr<RenderTexture2D> originalNormal;
 			uint32_t width = 0;
 			uint32_t height = 0;
+			uint32_t decalCount = 0;
+			uint32_t receiverCount = 0;
+			uint64_t sourceRevision = 0;
+			uint64_t contentRevision = 0;
+			std::array<uint64_t, kGraphicsFrameContextCount> uploadedRevisions{};
 			bool initialized = false;
 		};
 		struct DrawConstants {
@@ -68,6 +75,12 @@ namespace Engine {
 			uint32_t decalIndex = 0;
 			uint32_t orthographic = 0;
 			uint32_t _pad[2]{};
+		};
+
+		struct ScreenProjection {
+
+			D3D12_RECT rect{};
+			uint32_t decalIndex = 0;
 		};
 
 		//--------- variables ----------------------------------------------------
@@ -81,11 +94,13 @@ namespace Engine {
 		FrameConstantBufferAllocator constants_{4096};
 		uint64_t constantFrameSerial_ = UINT64_MAX;
 		RegistryAutoBindTable autoBind_;
+		std::vector<ScreenProjection> screenProjections_;
 
 		//--------- functions ----------------------------------------------------
 
 		// Geometryごとの投影候補と転送値を確定する
 		void Prepare(GraphicsCore& graphicsCore, SceneExecutionContext& context, State& state);
+		void BuildCandidates(SceneExecutionContext& context, State& state, bool raytracingEnabled);
 		// 必要なViewだけ法線の退避先を用意する
 		void EnsureNormalTarget(GraphicsCore& graphicsCore, State& state, uint32_t width, uint32_t height);
 		// チャンネルごとの合成状態を持つPipelineを生成する

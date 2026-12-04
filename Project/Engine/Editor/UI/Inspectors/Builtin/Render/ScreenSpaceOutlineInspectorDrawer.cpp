@@ -19,7 +19,7 @@ void Engine::ScreenSpaceOutlineInspectorDrawer::DrawFields(
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::ColorEdit("色", draft.color);
+		return MyGUI::ColorEdit("Color", draft.color);
 		});
 	DrawField(anyItemActive, [&]() {
 		FloatEditSetting setting{};
@@ -27,16 +27,16 @@ void Engine::ScreenSpaceOutlineInspectorDrawer::DrawFields(
 		setting.minValue = 0.0f;
 		setting.maxValue = static_cast<float>(kMaxScreenSpaceOutlineRadiusPixels);
 		setting.dragSpeed = 0.1f;
-		return MyGUI::DragFloat("幅(px)", draft.widthPixels, setting);
+		return MyGUI::DragFloat("Width (px)", draft.widthPixels, setting);
 		});
 	DrawField(anyItemActive, [&]() {
-		return MyGUI::DragInt("優先順位", draft.priority);
+		return MyGUI::DragInt("Priority", draft.priority);
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawEnumComboField("表示方式", draft.visibilityMode);
+		return InspectorDrawerCommon::DrawEnumComboField("Display Mode", draft.visibilityMode);
 		});
 	DrawField(anyItemActive, [&]() {
-		return InspectorDrawerCommon::DrawEnumComboField("領域方式", draft.regionMode);
+		return InspectorDrawerCommon::DrawEnumComboField("Region Mode", draft.regionMode);
 		});
 	const PrimitiveRendererComponent* primitive =
 		world.TryGetComponent<PrimitiveRendererComponent>(entity);
@@ -45,14 +45,14 @@ void Engine::ScreenSpaceOutlineInspectorDrawer::DrawFields(
 		(primitive && IsPrimitiveScreen2D(*primitive));
 	if (supportsAlphaSource) {
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("Alpha判定元", draft.alphaSource);
+			return InspectorDrawerCommon::DrawEnumComboField("Alpha Source", draft.alphaSource);
 			});
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::DragFloat(Engine::GetInspectorLabel(Engine::InspectorFieldID::AlphaThreshold), draft.alphaThreshold,
 				{ .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f });
 			});
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawEnumComboField("UI重なり", draft.uiOcclusionMode);
+			return InspectorDrawerCommon::DrawEnumComboField("UI Overlap", draft.uiOcclusionMode);
 			});
 	}
 }

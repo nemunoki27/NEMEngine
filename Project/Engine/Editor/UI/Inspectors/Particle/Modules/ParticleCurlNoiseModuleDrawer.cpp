@@ -14,9 +14,9 @@ bool ParticleCurlNoiseModuleDrawer::Draw(IParticleModule& module) {
 	if (!concrete) return false;
 	auto settings = concrete->GetSettings();
 	bool changed = false;
-	changed |= MyGUI::DragFloat("強さ", settings.strength, ParticleGUI::MakeDragSetting(0.0f, 1000.0f)).valueChanged;
-	changed |= MyGUI::DragFloat("周波数", settings.frequency, ParticleGUI::MakeDragSetting(0.001f, 100.0f)).valueChanged;
-	changed |= MyGUI::DragVector3("流れの移動速度", settings.scrollSpeed).valueChanged;
+	changed |= MyGUI::DragFloat("Strength", settings.strength, ParticleGUI::MakeDragSetting(0.0f, 1000.0f)).valueChanged;
+	changed |= MyGUI::DragFloat("Frequency", settings.frequency, ParticleGUI::MakeDragSetting(0.001f, 100.0f)).valueChanged;
+	changed |= MyGUI::DragVector3("Flow Speed", settings.scrollSpeed).valueChanged;
 	if (changed) concrete->SetSettings(settings);
 	return changed;
 }

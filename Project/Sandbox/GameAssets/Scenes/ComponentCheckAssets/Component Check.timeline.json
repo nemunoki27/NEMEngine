@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "name": "Component Check",
+  "duration": 3,
+  "frameRate": 60,
+  "durationMode": "FixedLength",
+  "bindings": [
+    {
+      "id": "cca5a8be3859f32d",
+      "name": "Actor",
+      "component": "Transform"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "e01f0b858b1923d5",
+      "name": "Preview Flag",
+      "value": {
+        "type": "Bool",
+        "value": false
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "fbc7aace2cd248aa",
+      "name": "Clip Preview",
+      "kind": "Property",
+      "binding": "cca5a8be3859f32d",
+      "clips": [
+        {
+          "id": "f452db0e1f9614d5",
+          "name": "Cross Meadow",
+          "start": 0,
+          "duration": 3,
+          "data": {
+            "restoreOnEnd": true,
+            "asset": "b27bac1d0e361824eb359b840058f8f0"
+          }
+        }
+      ]
+    }
+  ]
+}

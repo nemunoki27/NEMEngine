@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Tools/Registry/ToolRegistry.h>
 #include <Engine/Editor/Tools/Builtin/Timeline/TimelineTool.h>
@@ -39,14 +40,14 @@ void TimelinePlayerInspectorDrawer::DrawFields(const EditorPanelContext& context
 	DrawField(active, [&] {
 		return DrawPlaybackStartFields(context, world, entity, settings_.timeSource, settings_.playInEditMode, &settings_.playOnStart);
 	});
-	DrawField(active, [&] { return MyGUI::AssetReferenceField("タイムライン", settings_.timeline,
+	DrawField(active, [&] { return MyGUI::AssetReferenceField("Timeline", settings_.timeline,
 		context.editorContext->assetDatabase, {AssetType::Timeline}); });
 	DrawField(active, [&] { return MyGUI::DragFloat(GetInspectorLabel(InspectorFieldID::PlaybackSpeed), settings_.speed,
 		{.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f}); });
 	DrawField(active, [&] { return TimelineEditorFields::Time(GetInspectorLabel(InspectorFieldID::StartDelay),
 		settings_.startDelay, 60.0, false); });
 	DrawField(active, [&] { return DrawInspectorLoopField(settings_.loop); });
-	DrawField(active, [&] { return MyGUI::DragInt("優先度", settings_.priority); });
+	DrawField(active, [&] { return MyGUI::DragInt("Priority", settings_.priority); });
 	const auto* database = context.editorContext->assetDatabase;
 	const uint64_t revision = database ? database->GetContentRevision(settings_.timeline) : 0;
 	if (cachedAsset_ != settings_.timeline || cachedRevision_ != revision) {
@@ -58,14 +59,14 @@ void TimelinePlayerInspectorDrawer::DrawFields(const EditorPanelContext& context
 	}
 	if (assetLoaded_) {
 		DrawField(active, [&] { return DrawTimelineBindingFields(world, entity, settings_, asset_); });
-		if (!asset_.parameters.empty() && MyGUI::CollapsingHeader("パラメーター上書き")) {
+		if (!asset_.parameters.empty() && MyGUI::CollapsingHeader("Parameter Overrides")) {
 			ImGui::Indent();
 			DrawField(active, [&] { return DrawTimelineParameterOverrides(settings_, asset_); });
 			ImGui::Unindent();
 		}
 	}
 	ImGui::BeginDisabled(!settings_.timeline);
-	if (ImGui::Button("タイムラインを編集", ImVec2(-1, 0))) {
+	if (ImGui::Button("Edit Timeline", ImVec2(-1, 0))) {
 		if (auto* tool = dynamic_cast<TimelineTool*>(ToolRegistry::GetInstance().Find("engine.timeline")))
 			tool->OpenPlayer(settings_.timeline, world.GetUUID(entity));
 	}
@@ -78,7 +79,7 @@ void TimelinePlayerInspectorDrawer::DrawFields(const EditorPanelContext& context
 		if (action != InspectorPlaybackAction::None) runtime.request = static_cast<int32_t>(action);
 		ImGui::BeginDisabled(!enabled);
 		double time = runtime.time;
-		if (TimelineEditorFields::Time("再生時刻", time, asset_.frameRate, false).valueChanged) {
+		if (TimelineEditorFields::Time("Playback Time", time, asset_.frameRate, false).valueChanged) {
 			runtime.seekTime = time;
 			runtime.request = 6;
 		}
@@ -86,8 +87,8 @@ void TimelinePlayerInspectorDrawer::DrawFields(const EditorPanelContext& context
 		MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState),
 			GetInspectorPlaybackState(runtime.playing, runtime.paused, runtime.finished));
 		MyGUI::TextDouble(GetInspectorLabel(InspectorFieldID::Duration), runtime.duration);
-		MyGUI::TextUInt64("周回数", runtime.cycles);
-		if (!runtime.diagnostic.empty()) MyGUI::Text("適用状態", runtime.diagnostic);
+		MyGUI::TextUInt64("Loop Count", runtime.cycles);
+		if (!runtime.diagnostic.empty()) MyGUI::Text("Applied State", FormatEditorDiagnostic(runtime.diagnostic));
 	}
-	if (!assetError_.empty()) MyGUI::Text("アセット", assetError_);
+	if (!assetError_.empty()) MyGUI::Text("Asset", assetError_);
 }

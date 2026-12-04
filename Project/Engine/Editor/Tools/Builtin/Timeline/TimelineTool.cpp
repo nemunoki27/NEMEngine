@@ -5,6 +5,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
@@ -210,9 +211,9 @@ bool TimelineTool::ExecuteAction(const EditorToolContext& context, const Pending
 void TimelineTool::DrawPending(const EditorToolContext& context) {
 
 	if (!pending_) return;
-	ImGui::OpenPopup("タイムラインの未保存編集");
-	if (!MyGUI::BeginPopupModal("タイムラインの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-	MyGUI::Text("変更を保存しますか？");
+	ImGui::OpenPopup("Unsaved Timeline###タイムラインの未保存編集");
+	if (!MyGUI::BeginPopupModal("Unsaved Timeline###タイムラインの未保存編集", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+	MyGUI::Text("Save changes?");
 	const auto finish = [&] {
 		const auto action = *pending_;
 		if (!ExecuteAction(context, action)) return;
@@ -221,20 +222,20 @@ void TimelineTool::DrawPending(const EditorToolContext& context) {
 		resolveClose_ = false;
 		ImGui::CloseCurrentPopup();
 		};
-	if (ImGui::Button("保存", ImVec2(110, 0)) && SaveAll(context)) finish();
+	if (ImGui::Button("Save", ImVec2(110, 0)) && SaveAll(context)) finish();
 	ImGui::SameLine();
-	if (ImGui::Button("破棄", ImVec2(110, 0))) {
+	if (ImGui::Button("Discard", ImVec2(110, 0))) {
 		DiscardAll(context);
 		finish();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(110, 0))) {
+	if (ImGui::Button("Cancel", ImVec2(110, 0))) {
 		pending_.reset();
 		queuedOwner_ = {};
 		if (resolveClose_) closeResult_ = EditorToolCloseResult::Cancelled;
 		resolveClose_ = false;
 		ImGui::CloseCurrentPopup();
 	}
-	if (!session_.GetError().empty()) MyGUI::Text("診断", session_.GetError());
+	if (!session_.GetError().empty()) MyGUI::Text("Diagnostics", FormatEditorDiagnostic(session_.GetError()));
 	ImGui::EndPopup();
 }

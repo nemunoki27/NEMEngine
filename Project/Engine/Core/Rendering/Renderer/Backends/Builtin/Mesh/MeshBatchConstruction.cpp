@@ -351,6 +351,8 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 				data.hexTiling = ResolveHexTiling(*item->world, item->entity, static_cast<int32_t>(subMeshIndex));
 			}
 			data.importedBaseColor = gpuMesh.subMeshes[subMeshIndex].baseColor;
+			const bool usesSharedMaterial = renderer && renderer->HasSharedMaterial();
+			if (usesSharedMaterial) data.importedBaseColor = Color4::White();
 			if (subMeshIndex < subMeshes.size()) {
 
 				const auto& authoring = subMeshes[subMeshIndex];
@@ -368,7 +370,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 						subMeshGroupIndices[subMeshIndex];
 				}
 				// インスタンスとサブメッシュごとにMaterial値を収集
-				MaterialParameterSet materialParams = authoring.materialInstance;
+				MaterialParameterSet materialParams = ResolveMeshMaterialParameters(renderer, authoring);
 				const bool usesFoliageMaterial = MeshDrawPathCommon::UsesFoliageMaterial(profile, renderer, authoring);
 				if (usesFoliageMaterial) {
 					data.importedBaseColor = Color4::White();
@@ -378,7 +380,8 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 							subMeshIndex < imported.size() ? &imported[subMeshIndex] : nullptr);
 					} else materialParams.clear();
 				}
-				if (!usesFoliageMaterial || authoring.surfaceMode != MaterialSurfaceMode::Auto) {
+				if (!usesSharedMaterial && ((!authoring.material && (!renderer || !renderer->material) && !usesFoliageMaterial) ||
+					authoring.surfaceMode != MaterialSurfaceMode::Auto)) {
 					MaterialParameterValue alphaClip{};
 					alphaClip.value = (item->surfaceMode == MaterialSurfaceMode::Masked ||
 						(item->foliageInstance != UINT32_MAX && authoring.sourceSurfaceMode == MaterialSurfaceMode::Masked)) ?
@@ -393,7 +396,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			} else {
 
 				// 設定がなくてもSubMeshの要素数を揃える
-				subMeshParamScratch_.emplace_back();
+				subMeshParamScratch_.emplace_back(usesSharedMaterial ? renderer->propertyBlock : MaterialParameterSet{});
 			}
 			subMeshScratch_.emplace_back(data);
 		}

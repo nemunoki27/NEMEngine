@@ -3,7 +3,6 @@
 
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
 #include <Engine/Editor/Commands/Entity/ReparentEntityCommand.h>
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/World/Components/Animation/JointAttachmentComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
@@ -21,61 +20,6 @@ namespace Engine::HierarchyMeshTree {
 	void DrawJointNode(const EditorPanelContext& context, ECSWorld& world, const Entity& skinnedEntity,
 		int32_t jointIndex, const std::unordered_map<int32_t, std::vector<Entity>>& attachedByJoint,
 		const DrawEntityCallback& drawEntity);
-}
-
-void Engine::HierarchyMeshTree::DrawSubMeshNodes(const EditorPanelContext& context,
-	ECSWorld& world, const Entity& entity) {
-
-	// MeshRendererを持っていなければ何もしない
-	if (!world.HasComponent<MeshRendererComponent>(entity)) {
-		return;
-	}
-	const std::span<const SubMeshMaterial> subMeshes =
-		GetMeshSubMeshes(world, entity);
-	if (subMeshes.empty()) {
-		return;
-	}
-
-	ImGui::PushID("SubMeshesRoot");
-	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("サブメッシュ", false)) {
-
-		ImGui::Indent();
-		for (uint32_t subMeshIndex = 0;
-			subMeshIndex < static_cast<uint32_t>(subMeshes.size()); ++subMeshIndex) {
-
-			const auto& subMesh = subMeshes[subMeshIndex];
-
-			// 選択状態
-			bool isSelected = context.editorState && context.editorState->IsMeshSubMeshSelected(entity, subMesh.stableID, subMeshIndex);
-
-			ImGui::PushID(static_cast<int>(subMeshIndex));
-
-			// 表示名を決定
-			std::string displayName = subMesh.name.empty() ?
-				("SubMesh_" + std::to_string(subMesh.sourceSubMeshIndex)) : subMesh.name;
-			std::string rowLabel = displayName + "##HierarchySubMeshRow";
-			float rowWidth = ImGui::GetContentRegionAvail().x;
-			// アクティブでない場合はテキストを薄く表示する
-			if (!isSelected) {
-
-				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-			}
-
-			const bool clicked = ImGui::Selectable(rowLabel.c_str(), isSelected, 0, ImVec2(rowWidth, 0.0f));
-			if (!isSelected) {
-				ImGui::PopStyleColor();
-			}
-			if (clicked) {
-
-				context.editorState->SelectMeshSubMesh(entity, subMeshIndex, subMesh.stableID);
-			}
-			ImGui::PopID();
-		}
-		ImGui::Unindent();
-	}
-	ImGui::Unindent();
-	ImGui::PopID();
 }
 
 void Engine::HierarchyMeshTree::DrawSkinnedMeshNodes(const EditorPanelContext& context,
@@ -123,7 +67,7 @@ void Engine::HierarchyMeshTree::DrawSkinnedMeshNodes(const EditorPanelContext& c
 
 	ImGui::PushID("SkinnedMeshRoot");
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("スキンメッシュ", false)) {
+	if (MyGUI::CollapsingHeader("Skinned Mesh", false)) {
 
 		ImGui::Indent();
 		// ルートジョイントから描画する、rootが無効なら親のいないジョイントを全て描く

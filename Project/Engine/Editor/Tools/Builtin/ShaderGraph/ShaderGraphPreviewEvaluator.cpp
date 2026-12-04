@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include "ShaderGraphNodePreviewUtility.h"
 #include "ShaderGraphPreviewDependencies.h"
 #include "ShaderGraphPreviewFingerprint.h"
@@ -50,7 +51,7 @@ namespace {
 		std::string text;
 		for (const ShaderGraphDiagnostic& diagnostic : compiled.diagnostics) {
 			if (!text.empty()) text += '\n';
-			text += diagnostic.message;
+			text += FormatEditorDiagnostic(diagnostic.message);
 		}
 		return text;
 	}
@@ -213,7 +214,7 @@ void ShaderGraphPreviewEvaluator::UpdateResources(const EditorToolContext& conte
 		EditorToolRenderTexture* atlas = resources_.CreateRenderTexture(name,
 			Vector2I(atlasSize, atlasSize), Color4(0.0f, 0.0f, 0.0f, 0.0f), 1, false, DXGI_FORMAT_R16G16B16A16_FLOAT);
 		if (!atlas) {
-			status = "ノードプレビューの描画先を作成できません";
+			status = "Could not create the node preview render target.";
 			continue;
 		}
 		const bool needsUpdate = std::any_of(state.entries.begin(), state.entries.end(), [&](const PreviewEntry& entry) {
@@ -233,7 +234,7 @@ void ShaderGraphPreviewEvaluator::UpdateResources(const EditorToolContext& conte
 				}
 				if (!sceneAvailable) {
 					entry.view.textureID = 0;
-					entry.view.diagnostic = "SceneViewを描画するとプレビューできます";
+					entry.view.diagnostic = "Open Scene View to render the preview.";
 					continue;
 				}
 				bool retry = false;

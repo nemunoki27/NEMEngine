@@ -152,7 +152,10 @@ namespace Engine {
 			uint32_t wordOffset = 0;
 			uint32_t wordCount = 0;
 			uint64_t revision = 0;
+			uint64_t previewRevision = 0;
 			bool hasFoliageOverrides = false;
+			bool primitive = false;
+			MaterialParameterSet cachedOverrides;
 		};
 		// TLASと転送結果の再利用条件を保持する
 		struct SceneState {
@@ -188,6 +191,7 @@ namespace Engine {
 			UUID cachedSceneInstanceID{};
 			uint64_t cachedRenderRevision = 0;
 			uint64_t cachedMeshMaterialRevision = 0;
+			uint64_t cachedMaterialPreviewRevision = 0;
 			uint64_t cachedTransformRevision = 0;
 			uint64_t cachedMeshResourceRevision = 0;
 			uint64_t cachedGeometryContentHash = 0;

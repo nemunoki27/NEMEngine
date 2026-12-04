@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/Components/Transform/SplineComponent.h>
+#include <Engine/Core/Foundation/Math/Vector2.h>
 #include <imgui.h>
 
 namespace Engine {
@@ -29,5 +30,9 @@ namespace Engine {
 		int32_t point_ = -1;
 		uint32_t part_ = 0;
 		float depth_ = 0;
+		Vector2 dragMouseStart_;
+		Vector2 dragScreenStart_;
+		Vector2 dragDisplayOffset_;
+		Vector3 dragLocalStart_;
 	};
 }

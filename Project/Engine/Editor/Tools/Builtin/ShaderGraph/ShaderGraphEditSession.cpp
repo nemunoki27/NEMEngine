@@ -132,7 +132,7 @@ bool Engine::ShaderGraphEditSession::Load(const EditorToolContext& context, Asse
 	ShaderGraphAsset loaded{};
 	if (path.empty() || !FromJson(JsonAdapter::Load(path, false), loaded)) {
 
-		statusMessage_ = "グラフを読み込めませんでした";
+		statusMessage_ = "Could not load the graph.";
 		return false;
 	}
 
@@ -162,7 +162,7 @@ std::filesystem::path Engine::ShaderGraphEditSession::ResolveCompilePath(const E
 	}
 	const std::filesystem::path graphPath = database->ResolveFullPath(selectedAsset_);
 	if (graphPath.empty()) {
-		statusMessage_ = "グラフのパスを解決できません";
+		statusMessage_ = "Could not resolve the graph path.";
 		return {};
 	}
 
@@ -178,7 +178,7 @@ bool Engine::ShaderGraphEditSession::SaveAndCompile(const EditorToolContext& con
 		return false;
 	}
 	graphDirty_ = false;
-	statusMessage_ = "コンパイルしました";
+	statusMessage_ = "Compiled";
 	return true;
 }
 
@@ -208,7 +208,7 @@ bool Engine::ShaderGraphEditSession::Save(const EditorToolContext& context) {
 		return false;
 	}
 	graphDirty_ = false;
-	statusMessage_ = "保存しました";
+	statusMessage_ = "Saved";
 	return true;
 }
 

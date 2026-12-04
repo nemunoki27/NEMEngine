@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace Engine {
@@ -46,6 +47,8 @@ namespace Engine {
 
 		template<class T>
 		const T* Get(const RenderPayload& payload) const;
+		template<class T>
+		T* GetMutable(const RenderPayload& payload) { return const_cast<T*>(std::as_const(*this).Get<T>(payload)); }
 	private:
 		//============================================================================
 		//	private Methods

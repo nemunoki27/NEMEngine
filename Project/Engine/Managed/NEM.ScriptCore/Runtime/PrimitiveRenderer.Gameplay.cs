@@ -15,16 +15,13 @@ public sealed partial class PrimitiveRenderer {
         set => NativeType = value == Primitive2DType.Ring ? PrimitiveType.Ring : PrimitiveType.Plane;
     }
 
-	private RendererMaterialAccess materialAccess => new(native, RendererMaterialTarget.Primitive, 1);
-	public Material? sharedMaterial { get => materialAccess.Read(0, false); set => materialAccess.Write(0, value); }
-	public Material? material { get => materialAccess.Read(0, true); set => materialAccess.Write(0, value); }
-	public Material?[] sharedMaterials { get => materialAccess.ReadAll(false); set => materialAccess.WriteAll(value); }
-	public Material?[] materials { get => materialAccess.ReadAll(true); set => materialAccess.WriteAll(value); }
-	public void SetPropertyBlock(MaterialPropertyBlock? block, int materialIndex = -1) => materialAccess.WriteBlock(block, materialIndex);
-	public void GetPropertyBlock(MaterialPropertyBlock block, int materialIndex = -1) => materialAccess.ReadBlock(block, materialIndex);
+	public override int sortingLayerID { get => Layer; set => Layer = value; }
+	public override int sortingOrder { get => Order; set => Order = value; }
+
+	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Primitive);
 
 
-    public MaterialInstance MaterialInstance =>
+    internal MaterialInstance MaterialInstance =>
         new(gameObject, RendererMaterialTarget.Primitive);
 
     // 形状ごとのアクセサ、生成 wrapper 1 つにつき遅延生成してキャッシュする
@@ -35,15 +32,15 @@ public sealed partial class PrimitiveRenderer {
     public RingAccessor Ring => ring_ ??= new RingAccessor(this);
 
     // マテリアル color を上書きする。
-    public void SetColor(Color4 color) {
+    internal void SetColor(Color4 color) {
         MaterialInstance.SetColor(MaterialParameterIDs.BaseColor, MaterialParameterNames.BaseColor, color);
     }
-    public void SetColor(Color3 color) {
+    internal void SetColor(Color3 color) {
         SetColor(new Color4(color.r, color.g, color.b, 1.0f));
     }
 
     // 現在のマテリアル color を取得する。
-    public Color4 GetColor() {
+    internal Color4 GetColor() {
         return MaterialInstance.TryGetColor(MaterialParameterNames.BaseColor, out Color4 color)
             ? color
             : new Color4(1.0f, 1.0f, 1.0f, 1.0f);

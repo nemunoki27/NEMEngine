@@ -58,7 +58,7 @@ namespace {
 
 	void DrawGPUPassView(const Engine::EditorGPUPassViewSnapshot& view) {
 
-		ImGui::Text("[%s] GPUパス合計 : %.3f ms",
+		ImGui::Text("[%s] Total GPU Pass Time: %.3f ms",
 			view.name.empty() ? "-" : view.name.c_str(), view.totalMilliseconds);
 		ImGui::Spacing();
 
@@ -104,11 +104,11 @@ namespace {
 		SetNextGPUPassTooltipWindow(tooltipWidth);
 		ImGui::BeginTooltip();
 		if (!state.GetViews().empty()) {
-			ImGui::TextDisabled(state.HasCurrentData() ? "直近のGPU計測結果" : "GPU計測待ち（直近の結果を表示）");
+			ImGui::TextDisabled(state.HasCurrentData() ? "Latest GPU Timings" : "Waiting for GPU timings. Showing the latest results.");
 		}
 		if (state.GetViews().empty()) {
 
-			ImGui::TextUnformatted("GPU計測データなし");
+			ImGui::TextUnformatted("No GPU timings");
 			ImGui::EndTooltip();
 			return;
 		}

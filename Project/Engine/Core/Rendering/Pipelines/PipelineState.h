@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
 #include <Engine/Core/Rendering/Assets/ShaderAsset.h>
+#include <Engine/Core/Rendering/Core/RenderingFeatureTypes.h>
 #include <Engine/Core/Rendering/Pipelines/Stage/AutoRootSignatureBuilder.h>
 #include <Engine/Core/Rendering/Pipelines/Stage/AutoInputLayoutBuilder.h>
 #include <Engine/Core/Rendering/Pipelines/Stage/BlendState.h>
@@ -85,6 +86,7 @@ namespace Engine {
 		std::optional<D3D12_BLEND_DESC> blendOverride;
 		bool disableNormalBlending = false;
 		bool useShaderGraphBlend = false;
+		SelectionCaptureMode selectionCapture = SelectionCaptureMode::None;
 		// 合成方式を切り替えない固定PassではNormalだけを生成する
 		bool normalBlendOnly = false;
 		DXGI_SAMPLE_DESC sampleDesc{ 1, 0 };

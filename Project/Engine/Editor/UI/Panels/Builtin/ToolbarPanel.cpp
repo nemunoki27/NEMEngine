@@ -66,16 +66,16 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 
 		// 未保存の変更があれば末尾に*を付けて保存状態を分かるようにする
 		const char* dirtyMark = context.editorContext->activeSceneDirty ? "*" : "";
-		ImGui::Text("現在のシーン : %s%s", context.editorContext->activeSceneHeader->name.c_str(), dirtyMark);
+		ImGui::Text("Current Scene: %s%s", context.editorContext->activeSceneHeader->name.c_str(), dirtyMark);
 	} else {
 
-		ImGui::Text("現在のシーン : <None>");
+		ImGui::Text("Current Scene: <None>");
 	}
 
 	ImGui::SameLine(0.0f, 16.0f);
 	ImGui::TextDisabled("|");
 	ImGui::SameLine();
-	ImGui::Text("モード : %s", context.IsPlayPaused() ? "ポーズ中" : (context.IsPlaying() ? "再生中" : "編集中"));
+	ImGui::Text("Mode: %s", context.IsPlayPaused() ? "Paused" : (context.IsPlaying() ? "Playing" : "Editing"));
 
 	// Undo/Redoの数チェック
 	ImGui::SameLine(0.0f, 16.0f);
@@ -99,7 +99,7 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 			context.host->RequestPlayToggle();
 		}
 		if (ImGui::IsItemHovered()) {
-			ImGui::SetTooltip("再生");
+			ImGui::SetTooltip("Play");
 		}
 
 		// Play押下後はGameScriptsのbuild/reload完了までPlayモードに入らないので、その間は進行中であることを示す
@@ -111,12 +111,12 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 
 			ImGui::SameLine(0.0f, 8.0f);
 			ImGui::SetCursorPosY(textY);
-			ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "ビルド中...");
+			ImGui::TextColored(Engine::EditorPalette::Get("Panels.warning"), "Building...");
 		} else if (playBuildResult == ManagedScriptBuildService::PlayBuildResult::Failed) {
 
 			ImGui::SameLine(0.0f, 8.0f);
 			ImGui::SetCursorPosY(textY);
-			ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "ビルドに失敗しました");
+			ImGui::TextColored(Engine::EditorPalette::Get("Panels.error"), "Build failed");
 		}
 	} else {
 
@@ -129,7 +129,7 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 			}
 		}
 		if (ImGui::IsItemHovered()) {
-			ImGui::SetTooltip(isPaused ? "再生" : "停止");
+			ImGui::SetTooltip(isPaused ? "Play" : "Stop");
 		}
 
 		ImGui::SameLine(0.0f, playbackButtonSpacing);
@@ -143,7 +143,7 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 			}
 		}
 		if (ImGui::IsItemHovered()) {
-			ImGui::SetTooltip(isPaused ? "1フレーム進める" : "ポーズ");
+			ImGui::SetTooltip(isPaused ? "Next Frame" : "Pause");
 		}
 	}
 

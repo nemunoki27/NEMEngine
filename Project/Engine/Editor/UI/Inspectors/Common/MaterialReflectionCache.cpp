@@ -41,7 +41,7 @@ const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureRefle
 	Entry& entry = it->second;
 	const auto& materialLibraryRevision = context.renderPipeline->GetRenderAssetLibrary().GetMaterialRevision();
 	const bool reload = inserted || !entry.valid || entry.materialRevision != contentRevision ||
-		(entry.variant && entry.materialLibraryRevision.lock() != materialLibraryRevision) ||
+		((entry.variant || entry.material.shader) && entry.materialLibraryRevision.lock() != materialLibraryRevision) ||
 		(entry.material.shaderGraph && entry.graphRevision != database.GetContentRevision(entry.material.shaderGraph));
 	if (reload) {
 		entry = {};
@@ -49,11 +49,11 @@ const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureRefle
 		const auto path = database.ResolveFullPath(materialID);
 		nlohmann::json data;
 		entry.valid = !path.empty() && JsonFile::TryLoad(path, data) && FromJson(data, entry.material);
-		if (entry.valid && entry.material.parent) {
-			entry.variant = true;
+		if (entry.valid && (entry.material.parent || entry.material.shader)) {
+			entry.variant = static_cast<bool>(entry.material.parent);
 			auto& library = context.renderPipeline->GetRenderAssetLibrary();
 			const MaterialAsset* resolved = library.LoadMaterial(materialID);
-			entry.valid = resolved != nullptr;
+			entry.valid = resolved != nullptr || !entry.variant;
 			if (resolved) { entry.material = *resolved; }
 			entry.materialLibraryRevision = materialLibraryRevision;
 		}

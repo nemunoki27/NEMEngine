@@ -40,6 +40,7 @@ namespace Engine {
 			PaintMaterialAsset asset{};
 			uint64_t revision = UINT64_MAX;
 			uint64_t libraryRevision = UINT64_MAX;
+			uint64_t previewRevision = 0;
 			bool valid = false;
 			bool surface = false;
 		};

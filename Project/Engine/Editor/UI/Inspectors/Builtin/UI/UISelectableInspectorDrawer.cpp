@@ -25,13 +25,13 @@ namespace {
 	void DrawTransitionAnimationFields(DrawFieldFn&& drawField, [[maybe_unused]] const Engine::EditorPanelContext& context,
 		Engine::UITransitionStyle& style, bool& anyItemActive) {
 
-		drawField(anyItemActive, [&] { return Engine::InspectorDrawerCommon::DrawCheckboxField("アニメーションを使用", style.animationEnabled); });
+		drawField(anyItemActive, [&] { return Engine::InspectorDrawerCommon::DrawCheckboxField("Use Animation", style.animationEnabled); });
 		if (!style.animationEnabled) return;
-		ImGui::SeparatorText("色");
+		ImGui::SeparatorText("Color");
 		ImGui::PushID("ColorAnimation");
 		drawField(anyItemActive, [&] { return Engine::SimpleAnimationFields::DrawSettings(style.colorAnimation, false); });
 		ImGui::PopID();
-		ImGui::SeparatorText("スケール");
+		ImGui::SeparatorText("Scale");
 		ImGui::PushID("ScaleAnimation");
 		drawField(anyItemActive, [&] { return Engine::SimpleAnimationFields::DrawSettings(style.scaleAnimation, false); });
 		ImGui::PopID();
@@ -42,11 +42,11 @@ namespace {
 		Engine::UITransitionStyle& style, bool& anyItemActive) {
 
 		drawField(anyItemActive,
-			[&]() { return Engine::InspectorDrawerCommon::DrawCheckboxField("上書きするか", style.overrideTexture); });
+			[&]() { return Engine::InspectorDrawerCommon::DrawCheckboxField("Override", style.overrideTexture); });
 		if (style.overrideTexture && context.editorContext) {
 			drawField(anyItemActive, [&]() {
 				return Engine::MyGUI::AssetReferenceField(
-					"テクスチャ", style.texture, context.editorContext->assetDatabase, {Engine::AssetType::Texture});
+					"Texture", style.texture, context.editorContext->assetDatabase, {Engine::AssetType::Texture});
 			});
 		}
 	}
@@ -58,12 +58,12 @@ namespace {
 		if (context.editorContext) {
 			drawField(anyItemActive, [&]() {
 				return Engine::MyGUI::AssetReferenceField(
-					"オーディオクリップ", style.sound, context.editorContext->assetDatabase, {Engine::AssetType::Audio});
+					"Audio Clip", style.sound, context.editorContext->assetDatabase, {Engine::AssetType::Audio});
 			});
 		}
 		drawField(anyItemActive, [&]() {
 			return Engine::MyGUI::DragFloat(
-				"音量", style.soundVolume, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f});
+				"Volume", style.soundVolume, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f});
 		});
 	}
 
@@ -72,15 +72,15 @@ namespace {
 		Engine::UITransitionStyle& style, bool& anyItemActive) {
 
 		if (ImGui::BeginTabBar("##UITransitionStyleTabs")) {
-			if (ImGui::BeginTabItem("アニメーション")) {
+			if (ImGui::BeginTabItem("Animation")) {
 				DrawTransitionAnimationFields(drawField, context, style, anyItemActive);
 				ImGui::EndTabItem();
 			}
-			if (ImGui::BeginTabItem("テクスチャ")) {
+			if (ImGui::BeginTabItem("Texture")) {
 				DrawTransitionTextureFields(drawField, context, style, anyItemActive);
 				ImGui::EndTabItem();
 			}
-			if (ImGui::BeginTabItem("サウンド")) {
+			if (ImGui::BeginTabItem("Sound")) {
 				DrawTransitionSoundFields(drawField, context, style, anyItemActive);
 				ImGui::EndTabItem();
 			}
@@ -114,14 +114,14 @@ void Engine::UISelectableInspectorDrawer::DrawFields(const EditorPanelContext& c
 	auto& draft = GetDraft();
 
 	DrawField(anyItemActive,
-		[&]() { return InspectorDrawerCommon::DrawCheckboxField("操作可能", draft.interactable); });
+		[&]() { return InspectorDrawerCommon::DrawCheckboxField("Interactable", draft.interactable); });
 
 	auto drawField = [&](bool& active, auto&& function) { DrawField(active, std::forward<decltype(function)>(function)); };
 	// 状態ごとの表示と音声を編集する
-	DrawTransitionStyle(drawField, context, "通常", draft.normal, anyItemActive);
-	DrawTransitionStyle(drawField, context, "選択", draft.selected, anyItemActive);
-	DrawTransitionStyle(drawField, context, "決定", draft.submitted, anyItemActive);
-	DrawTransitionStyle(drawField, context, "無効", draft.disabled, anyItemActive);
+	DrawTransitionStyle(drawField, context, "Normal", draft.normal, anyItemActive);
+	DrawTransitionStyle(drawField, context, "Selection", draft.selected, anyItemActive);
+	DrawTransitionStyle(drawField, context, "Submit", draft.submitted, anyItemActive);
+	DrawTransitionStyle(drawField, context, "Disabled", draft.disabled, anyItemActive);
 }
 
 void Engine::UISelectableInspectorDrawer::ApplyPreview(

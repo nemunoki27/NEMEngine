@@ -209,6 +209,12 @@ const Engine::MeshGPUResource* Engine::MeshGPUResourceManager::Find(AssetID mesh
 	return &it->second;
 }
 
+bool Engine::MeshGPUResourceManager::IsRequestPending(AssetID meshAssetID) const {
+
+	std::scoped_lock lock(mutex_);
+	return requested_.contains(meshAssetID);
+}
+
 void Engine::MeshGPUResourceManager::CollectUnusedMeshes() {
 
 	const auto now = std::chrono::steady_clock::now();

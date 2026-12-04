@@ -1,6 +1,6 @@
 {
-    "domain": "Surface",
     "graphOverrides": [
+        "5e7e9c34697f1e85",
         "e5b69098a016423f"
     ],
     "name": "HeatDistortion",
@@ -16,6 +16,12 @@
             "name": "emissiveIntensity",
             "semantic": "EmissiveIntensity",
             "value": 0.0
+        },
+        {
+            "id": "5e7e9c34697f1e85",
+            "name": "Noise Scale",
+            "semantic": "None",
+            "value": 9.680000305175781
         },
         {
             "id": "77f5c18e246c6638",
@@ -68,61 +74,19 @@
         },
         {
             "id": "e5b69098a016423f",
-            "name": "HeatDistortion",
+            "name": "Distortion Strength",
             "semantic": "None",
-            "value": 0.0
+            "value": 0.02500000037252903
+        },
+        {
+            "id": "fc304d58bfd9238c",
+            "name": "Rise Speed",
+            "semantic": "None",
+            "value": 0.2800000011920929
         }
     ],
-    "passes": [
-        {
-            "passKind": "ZPrepass",
-            "pipeline": "149c2e2b99eea846d8df6ef583799d11",
-            "preferredVariant": "GraphicsMesh",
-            "shaderOverride": "11a16d9f4b1be0a128dedd1cd2f9509e"
-        },
-        {
-            "passKind": "EditorPicking",
-            "pipeline": "f263fea980567e37433aee34b69e5384",
-            "preferredVariant": "GraphicsVertex",
-            "shaderOverride": "f263fea980567e37433aee34b69e5384"
-        },
-        {
-            "passKind": "Draw",
-            "pipeline": "4812cda6a189d6600023785f7b97dfbf",
-            "preferredVariant": "GraphicsMesh",
-            "shaderOverride": "0cf63b5492b5a544e7b99dd5458d1b6b"
-        },
-        {
-            "passKind": "Masked",
-            "pipeline": "4812cda6a189d6600023785f7b97dfbf",
-            "preferredVariant": "GraphicsMesh",
-            "shaderOverride": "0cf63b5492b5a544e7b99dd5458d1b6b"
-        },
-        {
-            "passKind": "Transparent",
-            "pipeline": "1cdbe2eb01b212fd0137c2c197ef5daa",
-            "preferredVariant": "GraphicsMesh",
-            "shaderOverride": "0aa17b3e7e003266e073fb344d917c59"
-        },
-        {
-            "passKind": "RayTracing",
-            "pipeline": "062c9379722ea7e2faec02475c5aac29",
-            "preferredVariant": "Raytracing",
-            "shaderOverride": "736f4bc2ad6da6ebc4c1badbdcdb60c8"
-        }
-    ],
-    "renderState": {
-        "allowSurfaceOverride": false,
-        "alphaClipping": false,
-        "blendMode": "Add",
-        "castShadows": true,
-        "depthWriteMode": "Auto",
-        "overridesRenderer": true,
-        "phase": "Transparent",
-        "receiveShadows": true,
-        "surfaceMode": "Transparent",
-        "surfaceOverride": false
-    },
-    "shaderGraph": "b091008651709ad65d9ce983caf98899",
-    "usage": "Mesh"
+    "shader": {
+        "guid": "b091008651709ad65d9ce983caf98899",
+        "type": "ShaderGraph"
+    }
 }

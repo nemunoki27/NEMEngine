@@ -100,7 +100,7 @@ void Engine::ShaderGraphCanvasMenu::Draw(ImTextureID searchIcon) {
 
 			const bool canGroup = 2 <= canvas_.GetSelectedNodes(editSession_.GetDraft()).size();
 			ImGui::BeginDisabled(!canGroup);
-			if (ImGui::MenuItem("選択項目をグループ化")) {
+			if (ImGui::MenuItem("Group Selection")) {
 
 				groupEditor_.GroupSelectedNodes(canvas_.GetSelectedNodes(editSession_.GetDraft()));
 			}
@@ -123,13 +123,13 @@ void Engine::ShaderGraphCanvasMenu::DrawNodeCreationMenu(ImTextureID searchIcon)
 
 	const bool canGroup = 2 <= canvas_.GetSelectedNodes(editSession_.GetDraft()).size();
 	ImGui::BeginDisabled(!canGroup);
-	if (ImGui::MenuItem("選択項目をグループ化")) {
+	if (ImGui::MenuItem("Group Selection")) {
 
 		groupEditor_.GroupSelectedNodes(canvas_.GetSelectedNodes(editSession_.GetDraft()));
 	}
 	ImGui::EndDisabled();
-	if (ImGui::BeginMenu("プレビュー")) {
-		if (ImGui::MenuItem("すべて展開")) {
+	if (ImGui::BeginMenu("Preview")) {
+		if (ImGui::MenuItem("Expand All")) {
 			for (ShaderGraphNode& node : editSession_.GetDraft().nodes) {
 
 				if (IsPreviewableNode(node.kind)) {
@@ -138,7 +138,7 @@ void Engine::ShaderGraphCanvasMenu::DrawNodeCreationMenu(ImTextureID searchIcon)
 			}
 			editSession_.MarkDirty();
 		}
-		if (ImGui::MenuItem("すべて折りたたむ")) {
+		if (ImGui::MenuItem("Collapse All")) {
 			for (ShaderGraphNode& node : editSession_.GetDraft().nodes) {
 
 				if (IsPreviewableNode(node.kind)) {
@@ -150,10 +150,10 @@ void Engine::ShaderGraphCanvasMenu::DrawNodeCreationMenu(ImTextureID searchIcon)
 		ImGui::EndMenu();
 	}
 	ImGui::Separator();
-	nodeSearch_.DrawInput("##NodeSearch", searchIcon, "ノードを検索...");
+	nodeSearch_.DrawInput("##NodeSearch", searchIcon, "Search nodes...");
 	if (editSession_.GetDraft().domain == ShaderGraphDomain::Surface &&
 		SupportsShaderGraphVertexOutput(editSession_.GetDraft().target) && !editSession_.GetDraft().vertexOutputNode &&
-		ImGui::MenuItem("頂点出力を追加")) {
+		ImGui::MenuItem("Add Vertex Output")) {
 
 		AddNode(ShaderGraphNodeKind::VertexOutput, createNodePosition_);
 	}

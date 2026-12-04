@@ -95,7 +95,7 @@ void Engine::CompositeEditorCommand::UndoApplied(EditorCommandContext& context, 
 			// 取消済み部分を戻し、途中の状態を履歴へ残さない
 			for (size_t restored = index; restored < end; ++restored) {
 				if (commands_[restored] && !commands_[restored]->Redo(context)) {
-					throw std::runtime_error("一括操作の取消失敗後に状態を復元できませんでした");
+					throw std::runtime_error("Could not recover after undoing the batch operation failed.");
 				}
 			}
 			throw;

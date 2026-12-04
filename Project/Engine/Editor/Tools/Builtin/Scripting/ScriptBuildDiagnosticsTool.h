@@ -39,8 +39,8 @@ namespace Engine {
 
 		ToolDescriptor descriptor_{
 			.id = "engine.script_build_diagnostics",
-			.name = "スクリプトビルド診断",
-			.category = "スクリプト",
+			.name = "Script Build Diagnostics",
+			.category = "Scripts",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::AllowPlayMode,
 			.order = 0,

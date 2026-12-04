@@ -304,6 +304,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 	GameViewCameraSnapshot::Set(cameraSnapshot);
 
 	// 描画ビューごとに描画を実行
+	uint64_t skinnedMeshRevision = UINT64_MAX;
 	auto renderView = [&](RenderViewKind kind, const ResolvedRenderView& view, bool clearDefaultSurface) {
 		const RenderViewRequest* viewRequest = request.FindView(kind);
 		const bool particleSource = kind == RenderViewKind::Game && view.valid &&
@@ -344,10 +345,13 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 
 		// スキニングメッシュの頂点更新
 		if (meshBackend) {
-			GPUFrameProfiler::GetInstance().BeginPass(commandList, viewName + "/Skinning");
-			PreDispatchSceneMeshSkinning(graphicsCore, context, scenePreparation_.renderBatch_, backendRegistry_,
-				renderAssetLibrary_, pipelineStateCache_, materialResolver_);
-			GPUFrameProfiler::GetInstance().EndPass(commandList);
+			const uint64_t meshRevision = meshBackend->GetMeshResourceRevision();
+			if (skinnedMeshRevision != meshRevision) {
+				ScopedGPUProfile skinningProfile(commandList, "Shared/Skinning");
+				PreDispatchSceneMeshSkinning(graphicsCore, context, scenePreparation_.renderBatch_, backendRegistry_,
+					*meshBackend, renderAssetLibrary_, pipelineStateCache_, materialResolver_, scenePreparation_.skinningBuckets_);
+				skinnedMeshRevision = meshRevision;
+			}
 
 			// 描画で使う実行ContextへTLASとBufferを登録する
 			// 描画先のCameraでBillboardを解決する
@@ -378,21 +382,19 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		RegisterSceneTLAS(context);
 
 		// 固定RenderPathを実行
+		if (context.wireframe && context.particleCameraCaptureRequired) {
+			context.wireframe = false;
+			renderPath_.Execute(graphicsCore, passBuckets_, context);
+			particleCameraDepth_.Capture(graphicsCore, context);
+			context.wireframe = true;
+		}
 		renderPath_.Execute(graphicsCore, passBuckets_, context);
-		particleCameraDepth_.Capture(graphicsCore, context);
+		if (!context.wireframe) particleCameraDepth_.Capture(graphicsCore, context);
 
 		// 終了後に全ターゲットをシェーダーリード状態へ遷移
 		auto* dxCommand = graphicsCore.GetDXObject().GetDxCommand();
 		for (MultiRenderTarget* surface : context.targetRegistry->GatherUniqueSurfaces()) {
 			surface->TransitionForShaderRead(*dxCommand);
-		}
-		if (context.resources) {
-			if (context.resources->GetSceneMain()) {
-				context.resources->GetSceneMain()->TransitionForShaderRead(*dxCommand);
-			}
-			if (context.resources->GetSceneFinal()) {
-				context.resources->GetSceneFinal()->TransitionForShaderRead(*dxCommand);
-			}
 		}
 		RuntimeTextureResolver::EndRenderTextureWrite(view.targetTexture);
 		// 編集中に全形状を隠しても、直前に使った描画先は再表示まで保持する

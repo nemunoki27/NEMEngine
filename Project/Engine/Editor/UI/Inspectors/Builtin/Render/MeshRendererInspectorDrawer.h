@@ -6,7 +6,6 @@
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
-#include "MeshMaterialEditSession.h"
 
 // c++
 #include <string>
@@ -44,11 +43,15 @@ namespace Engine {
 		uint64_t cachedMeshContentRevision_ = 0;
 		// 解決済みのSubMesh配置
 		std::vector<MeshSubMeshLayoutItem> cachedSubMeshLayout_{};
+		std::shared_ptr<const MeshNode> cachedSubMeshHierarchy_;
 		// 配置解決の成否
 		bool cachedSubMeshLayoutResolved_ = false;
 
-		// Materialの表示と同時編集の状態
-		MeshMaterialEditSession materialEditor_;
+		ECSWorld* selectionWorld_ = nullptr;
+		Entity selectedOwner_ = Entity::Null();
+		AssetID selectedModel_{};
+		UUID selectedSubMesh_{};
+		std::string materialExtractionMessage_;
 		// DynamicBufferから分離した編集中のサブメッシュ一覧
 		std::vector<SubMeshMaterial> subMeshDraft_{};
 		// 単一サブメッシュ編集中はDynamicBuffer全体の再構築を避ける
@@ -71,13 +74,11 @@ namespace Engine {
 		void RefreshSubMeshLayoutCache(AssetDatabase* assetDatabase, AssetID meshAssetID);
 		// ドラフトのサブメッシュリストをワールドの内容と同期する
 		void SyncDraftSubMeshes(const EditorPanelContext& context, AssetID meshAssetID, bool preserveOverrides);
-		// サブメッシュの選択状態をワールドの内容と照らし合わせて確認する
-		bool TryGetSelectedSubMeshIndex(const EditorPanelContext& context, ECSWorld& world, const Entity& entity,
-			const MeshRendererComponent& draft, uint32_t& outSubMeshIndex) const;
+		ValueEditResult DrawMaterialSlot(const EditorPanelContext& context, const char* label, AssetID& material, const char* modelSlot = nullptr);
+		// モデルのノード階層からサブメッシュ選択を表示する
+		void DrawSubMeshTree(const EditorPanelContext& context, const Entity& entity, bool revealSelection);
 		// サブメッシュのフィールドを描画する
 		void DrawSubMeshFields(const EditorPanelContext& context, ECSWorld& world, const Entity& entity,
 			SubMeshMaterial& subMesh, bool& anyItemActive);
-		// モデルファイルのマテリアル係数とテクスチャを現shaderのmaterialInstanceへ再適用する
-		void ApplyModelMaterialParameters(const EditorPanelContext& context, AssetID meshAssetID);
 	};
 } // Engine

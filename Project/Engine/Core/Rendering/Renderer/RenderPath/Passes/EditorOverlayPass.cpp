@@ -29,7 +29,20 @@ void Engine::EditorOverlayPass::Execute([[maybe_unused]] GraphicsCore& graphicsC
 	const auto& colors = SceneViewGuideColors::Get();
 	settings_.cameraColor = colors.cameraIcon;
 	settings_.disabledTint = colors.disabledIconTint;
-	collector_.Collect(*context.world, *context.view, registry_, settings_, items_);
+	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
+	if (!camera) {
+		SceneComponentOverlayState::GetInstance().Clear();
+		return;
+	}
+	const CollectionStamp stamp{context.view->historyWorldRevision, context.world->GetRenderTransformRevision(),
+		context.world->GetDataRevision(), context.world->GetLightDataRevision(),
+		{context.view->width, context.view->height, context.view->GetReferenceWidth(), context.view->GetReferenceHeight()},
+		camera->matrices.viewProjectionMatrix, camera->matrices.viewMatrix, camera->cameraPos, camera->nearClip, camera->farClip,
+		colors.cameraIcon, colors.disabledIconTint};
+	if (collectionStamp_ != stamp) {
+		collector_.Collect(*context.world, *context.view, registry_, settings_, items_);
+		collectionStamp_ = stamp;
+	}
 	if (items_.empty()) {
 		SceneComponentOverlayState::GetInstance().Clear();
 		return;

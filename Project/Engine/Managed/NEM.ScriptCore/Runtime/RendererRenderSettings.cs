@@ -66,36 +66,36 @@ internal static class ComponentRenderSettings {
 
 public sealed partial class MeshRenderer {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }
 
 public sealed partial class PrimitiveRenderer {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }
 
 public sealed partial class SpriteRenderer {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }
 
 public sealed partial class TextRenderer {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }
 
 public sealed partial class LineRenderer {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }
 
 public sealed partial class ParticleSystem {
 
-	public RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
-	public void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
+	internal RendererRenderSettings GetRenderSettings() => ComponentRenderSettings.Read(native, componentTypeID);
+	internal void SetRenderSettings(RendererRenderSettings settings) => ComponentRenderSettings.Apply(native, componentTypeID, settings);
 }

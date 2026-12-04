@@ -87,6 +87,7 @@ void Engine::MeshRenderBackend::ClearWorldBatchCaches() {
 		entry.second.resources.reset();
 	}
 	staticBatchCache_.clear();
+	proceduralMeshes_.clear();
 	ClearSkinnedBatchCache();
 	skinnedSourceLookup_.clear();
 }
@@ -113,24 +114,6 @@ void Engine::MeshRenderBackend::RequestMeshes(GraphicsCore& graphicsCore,
 	}
 	// このフレーム中に読み込み完了しているものをGPUへ反映
 	meshResourceManager_.FlushUploads();
-}
-
-void Engine::MeshRenderBackend::RequestProceduralMeshes(GraphicsCore& graphicsCore, const RenderSceneBatch& batch,
-	std::span<const AssetID> meshes) {
-
-	if (std::ranges::none_of(meshes, IsProceduralMeshID)) return;
-	EnsureInitialized(graphicsCore);
-	std::unordered_set<AssetID> requested;
-	for (const auto& item : batch.GetItems()) {
-		if (item.backendID != RenderBackendID::Mesh) continue;
-		const auto* payload = batch.GetPayload<MeshRenderPayload>(item);
-		if (!payload || !IsProceduralMeshID(payload->mesh) || !item.world || !item.world->IsAlive(item.entity)) continue;
-		const auto* filter = std::as_const(*item.world).TryGetComponent<MeshFilterComponent>(item.entity);
-		if (filter && filter->procedural && std::ranges::find(meshes, payload->mesh) != meshes.end() &&
-			requested.insert(payload->mesh).second) {
-			meshResourceManager_.RequestProceduralMesh(payload->mesh, filter->shape);
-		}
-	}
 }
 
 bool Engine::MeshRenderBackend::AreMeshesReady(
@@ -219,6 +202,7 @@ void Engine::MeshRenderBackend::BeginFrame(GraphicsCore& graphicsCore) {
 	// 初期化処理
 	EnsureInitialized(graphicsCore);
 	++frameIndex_;
+	std::erase_if(proceduralMeshes_, [&](const auto& entry) { return frameIndex_ - entry.second.lastUsedFrame > 120; });
 
 	// 前フレームの検索結果だけをクリアし、スキニング結果バッファは世代比較のため保持する
 	skinnedSourceLookup_.clear();
@@ -242,7 +226,7 @@ bool Engine::MeshRenderBackend::ResolveClothVertices(GraphicsCore& graphicsCore,
 	const auto* cloth = TryGetCloth(*world, entity);
 	if (!cloth || !cloth->settings.enabled) return false;
 	const auto* shape = FindClothShape(*world, entity);
-	if (!shape) return false;
+	if (!shape || MakeProceduralMeshID(*shape) != mesh.assetID) return false;
 	const auto* geometry = clothGeometryManager_.ResolveCloth(graphicsCore, *shape, world, entity, false);
 	if (!geometry || geometry->vertexCount != mesh.vertexCount) return false;
 	ID3D12Resource* vertices = geometry->GetVertexResource();

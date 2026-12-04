@@ -25,7 +25,7 @@ namespace Engine {
 
 		// 検索欄と表示アイコンを準備する
 		void DrawSearch();
-		// 行の表示順を初期化する
+		// 行の高さと表示順を初期化する
 		void BeginFrame();
 		// Entityと子階層を表示する
 		void DrawEntityNode(const EditorPanelContext& context, ECSWorld& world, const Entity& entity, bool forceVisible);
@@ -45,6 +45,9 @@ namespace Engine {
 		bool activeIconRequested_ = false;
 		// 交互に背景を塗る行番号
 		uint32_t visibleEntityRowIndex_ = 0;
+		float rowHeight_ = 0.0f;
+		float activeIconSize_ = 0.0f;
+		float entityNodeFontScale_ = 1.0f;
 		// Entity名の検索条件
 		TextSearchFilter searchFilter_;
 

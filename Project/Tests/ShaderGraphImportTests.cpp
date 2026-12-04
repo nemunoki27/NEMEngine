@@ -79,6 +79,9 @@ namespace NEMTests {
 					data = materialData;
 					return true;
 				}
+				if (id == BuiltinAssets::MaterialShaders::Lit && type == AssetType::Shader) {
+					return JsonAdapter::TryLoad(renderingRoot / "Builtin/Mesh/MeshPBR/meshPBR.surface.shader.json", data);
+				}
 				std::string path;
 				if (id == BuiltinAssets::Pipelines::DefaultMesh) {
 					path = "meshPBR.pipeline.json";
@@ -191,7 +194,7 @@ namespace NEMTests {
 				return false;
 			}
 			const auto unchanged = ToJson(imported);
-			material.passes.front().shaderOverride = AssetID{10, 20};
+			material.parameters.Set("UnsupportedShaderParameter", MaterialParameterValue{.value = 1.0f});
 			if (ShaderGraphSettingsImporter::Import(destination, materialID, AssetType::Material, resolver, imported, error) ||
 				ToJson(imported) != unchanged) {
 				return false;

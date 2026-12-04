@@ -42,14 +42,15 @@ namespace Engine {
 		// ToolPanelへ登録する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.tag_manager",
-			.name = "タグ・描画レイヤー",
-			.category = "プロジェクト設定",
+			.name = "Tags and Layers",
+			.category = "Project Settings",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::EditOnly,
 			.order = 0,
 		};
 
 		// 追加するタグ名の入力
+		char addSortingLayerBuffer_[128]{};
 		char addBuffer_[128]{};
 		// リネーム中のタグ名、空ならリネームしていない
 		std::string renamingTag_;

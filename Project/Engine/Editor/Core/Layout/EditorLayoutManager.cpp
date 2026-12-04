@@ -137,13 +137,13 @@ bool Engine::EditorLayoutManager::SaveUserLayout(const std::string& name,
 bool Engine::EditorLayoutManager::SaveAllEngineLayouts(std::string& outError) {
 
 	if (!IsEngineSourceProject()) {
-		outError = "エンジンソース環境でのみ保存できます";
+		outError = "Saving engine defaults requires an engine source workspace.";
 		return false;
 	}
 
 	const EditorLayoutSnapshot* defaultLayout = FindLayout(engineDefaultLayoutID_);
 	if (!defaultLayout) {
-		outError = "Defaultレイアウトが見つかりません";
+		outError = "Default layout not found";
 		return false;
 	}
 
@@ -202,7 +202,7 @@ bool Engine::EditorLayoutManager::ImportEngineLayouts(EditorLayoutSnapshot& outD
 	std::string loadedDefaultLayoutID = engineDefaultLayoutID_;
 	EditorLayoutStorage::LoadCatalog(engineCatalogPath_, false, loadedLayouts, &loadedDefaultLayoutID);
 	if (loadedLayouts.empty()) {
-		outError = "エンジンレイアウトが見つかりません";
+		outError = "Engine layout not found";
 		return false;
 	}
 
@@ -211,7 +211,7 @@ bool Engine::EditorLayoutManager::ImportEngineLayouts(EditorLayoutSnapshot& outD
 		});
 	const EditorLayoutSnapshot* defaultLayout = defaultFound != loadedLayouts.end() ? &defaultFound->layout : nullptr;
 	if (!defaultLayout) {
-		outError = "Defaultレイアウトが見つかりません";
+		outError = "Default layout not found";
 		return false;
 	}
 
@@ -341,11 +341,11 @@ void Engine::EditorLayoutManager::RebuildMenuEntries() {
 bool Engine::EditorLayoutManager::ValidateSaveName(const std::string& name, std::string& outError) const {
 
 	if (name.empty()) {
-		outError = "レイアウト名を入力してください";
+		outError = "Enter a layout name.";
 		return false;
 	}
 	if (64 < name.size()) {
-		outError = "レイアウト名は64文字以内にしてください";
+		outError = "Layout names must be 64 characters or fewer.";
 		return false;
 	}
 

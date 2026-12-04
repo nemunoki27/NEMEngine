@@ -54,31 +54,19 @@ namespace Engine::InspectorDrawerCommon {
 	template <typename Enum>
 	ValueEditResult DrawEnumComboField(const char* label, Enum& value) {
 
-		ValueEditResult result{};
-		if (!MyGUI::BeginPropertyRow(label)) {
-			return result;
-		}
-
-		result.valueChanged = Engine::ImGuiUtility::EnumCombo<Enum>("##Value", &value);
-		result.anyItemActive = ImGui::IsItemActive();
-		result.editFinished = result.valueChanged || ImGui::IsItemDeactivatedAfterEdit();
-
-		MyGUI::EndPropertyRow();
-		return result;
+		return MyGUI::EnumCombo(label, value);
 	}
 	// 検索付きのBehavior型選択欄を描画する
 	ValueEditResult DrawBehaviorTypeField(const char* label, std::string& type, ImTextureID searchIcon);
 
+	ValueEditResult DrawSortingLayerField(int32_t& layer);
+
 	// Rendererの共通設定をDrawerへ渡す
 	template <typename DrawFieldFn>
-	void DrawCommonRenderFields([[maybe_unused]] const EditorPanelContext& context, DrawFieldFn&& drawField,
-		int32_t& layer, int32_t& order, BlendMode& blendMode,
-		RenderPhase& queue) {
+	void DrawCommonRenderFields(DrawFieldFn&& drawField, int32_t& layer, int32_t& order) {
 
-		drawField([&]() { return MyGUI::DragInt(Engine::GetInspectorLabel(Engine::InspectorFieldID::SortLayer), layer); });
-		drawField([&]() { return MyGUI::DragInt(Engine::GetInspectorLabel(Engine::InspectorFieldID::DrawOrder), order); });
-		drawField([&]() { return DrawEnumComboField(Engine::GetInspectorLabel(Engine::InspectorFieldID::BlendMode), blendMode); });
-		drawField([&]() { return DrawEnumComboField(Engine::GetInspectorLabel(Engine::InspectorFieldID::RenderQueue), queue); });
+		drawField([&]() { return DrawSortingLayerField(layer); });
+		drawField([&]() { return MyGUI::DragInt(GetInspectorLabel(InspectorFieldID::DrawOrder), order); });
 	}
 
 	// エンティティの種類に応じてデバッグラインを描画する

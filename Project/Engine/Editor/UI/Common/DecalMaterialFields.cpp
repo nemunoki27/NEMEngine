@@ -55,23 +55,23 @@ Engine::ValueEditResult Engine::DecalMaterialFields::Draw(MaterialParameterSet& 
 			[&](AssetID& value) { return MyGUI::AssetReferenceField(label, value, database, {AssetType::Texture, AssetType::RenderTexture}); }, result);
 	};
 	// 色TextureのAlphaで全チャンネルの形状を決める
-	checkbox("affectColor", "色を適用", true);
-	color("color", "ベースカラー");
-	texture("baseColorTexture", "ベースカラーテクスチャ");
-	number("opacity", "不透明度", 1.0f, 1.0f);
+	checkbox("affectColor", "Apply Color", true);
+	color("color", "Base Color");
+	texture("baseColorTexture", "Base Color Texture");
+	number("opacity", "Opacity", 1.0f, 1.0f);
 	ImGui::Separator();
-	checkbox("affectNormal", "法線を適用", false);
-	texture("normalTexture", "法線テクスチャ");
-	number("normalStrength", "法線の強さ", 1.0f, 8.0f);
+	checkbox("affectNormal", "Apply Normals", false);
+	texture("normalTexture", "Normal Texture");
+	number("normalStrength", "Normal Strength", 1.0f, 8.0f);
 	ImGui::Separator();
-	checkbox("affectSurface", "質感を適用", false);
-	number("metallic", "メタリック", 0.0f, 1.0f);
-	number("roughness", "ラフネス", 0.5f, 1.0f);
-	texture("metallicRoughnessTexture", "質感テクスチャ");
+	checkbox("affectSurface", "Apply Surface Properties", false);
+	number("metallic", "Metallic", 0.0f, 1.0f);
+	number("roughness", "Roughness", 0.5f, 1.0f);
+	texture("metallicRoughnessTexture", "Surface Texture");
 	ImGui::Separator();
-	checkbox("affectEmission", "発光を適用", false);
-	color("emissiveColor", "発光色");
-	number("emissiveIntensity", "発光強度", 0.0f, 10000.0f);
-	texture("emissiveTexture", "発光テクスチャ");
+	checkbox("affectEmission", "Apply Emission", false);
+	color("emissiveColor", "Emission Color");
+	number("emissiveIntensity", "Emission Intensity", 0.0f, 10000.0f);
+	texture("emissiveTexture", "Emission Texture");
 	return result;
 }

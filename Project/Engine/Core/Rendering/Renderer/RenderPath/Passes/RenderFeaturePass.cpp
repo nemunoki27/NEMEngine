@@ -76,10 +76,13 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 		return;
 	}
 
-	// トーンマッピング後はHDRシーンではなくUIと同じビューを入出力に使う
 	const bool afterToneMap = anchor_ == RenderFeatureAnchor::AfterToneMap;
-	const std::string sceneColorAlias = afterToneMap ? "View" : RenderTargetNames::kSceneColorFinal;
-	MultiRenderTarget* sceneFinal = afterToneMap ? context.defaultSurface : context.resources->GetSceneFinal();
+	const bool beforeLighting = anchor_ == RenderFeatureAnchor::BeforeLighting;
+	const bool writeSceneColor = options_.sceneColorOutput && !beforeLighting;
+	const std::string sceneColorAlias = afterToneMap ? "View" :
+		beforeLighting ? RenderTargetNames::kSceneColorMain : RenderTargetNames::kSceneColorFinal;
+	MultiRenderTarget* sceneFinal = afterToneMap ? context.defaultSurface :
+		beforeLighting ? context.resources->GetSceneMain() : context.resources->GetSceneFinal();
 	if (!sceneFinal || !sceneFinal->GetColorTexture(0)) {
 		return;
 	}
@@ -104,6 +107,8 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 	if (options_.useConfiguredResolution) runtimeFeatures.useRaytracingDownsampling = true;
 	resolutionScales_.assign(plan.nodes.size(), 1.0f);
 	RenderFeatureSelectionSession selection{};
+	std::string selectionBaseAlias;
+	bool isolatedEffectExecuted = false;
 	for (size_t nodeIndex = 0; nodeIndex < plan.nodes.size(); ++nodeIndex) {
 
 		const RenderFeaturePlanNode& node = plan.nodes[nodeIndex];
@@ -114,28 +119,46 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 		const RenderFeatureHierarchyItem* selectionGroup = node.selectionGroup;
 		const bool selectionBegin = node.selectionBegin;
 		const bool selectionEnd = node.selectionEnd;
-		if (selectionBegin &&
-			!selection.Begin(graphicsCore, context, deps_, runtime, passBuckets, selectionGroup, *sceneFinal, sceneFormat)) {
-			return;
+		const RenderFeaturePassSettings& pass = *node.pass;
+		const bool sharedPass = !selectionGroup && pass.id == passID && !outputs.empty();
+		const auto* runtimeOverride = RenderFeatureRuntimeOverrides::GetInstance().Find(pass.id);
+		const bool bloom = pass.type == RenderFeaturePassType::Bloom;
+		const auto bloomSettings = bloom ? ReadBloomSettings(
+			pass.parameterOverrides, runtimeOverride ? &runtimeOverride->parameters : nullptr) : BloomSettings{};
+		const bool bypassBloomSetup = bloom && bloomSettings.intensity == 0.0f && !sharedPass && CanBypassBloomSetup(node);
+		if (selectionBegin && !bypassBloomSetup) {
+			if (!selection.Begin(graphicsCore, context, deps_, runtime, passBuckets, selectionGroup)) return;
+			selectionBaseAlias = node.source.pass ? MakeOutputAlias(node.source) : sceneColorAlias;
+			isolatedEffectExecuted = false;
 		}
 		// 対象がない選択Passも主入力を後段へ渡す
 		const bool skipSelection = selectionGroup && selection.skippedSelection == selectionGroup;
-		const RenderFeaturePassSettings& pass = *node.pass;
 		const std::string& profileName = node.profileName;
-		const bool sharedPass = pass.id == passID && !outputs.empty();
 		auto* commandList = graphicsCore.GetDXObject().GetDxCommand()->GetCommandList();
 		std::optional<ScopedGPUProfile> gpuProfile;
-		if (!sharedPass && (!queue || queue->pass != pass.id)) gpuProfile.emplace(commandList, profileName);
+		if (!sharedPass && (!queue || queue->pass != pass.id)) gpuProfile.emplace(commandList, profileName, pass.id.value);
 
 		const float dependencyScale = node.sourceNodeIndex < nodeIndex ? resolutionScales_[node.sourceNodeIndex] : 1.0f;
 		float adaptiveScale = 1.0f;
 		if (pass.adaptiveResolution) {
-			adaptiveScale = temporalState_.UpdateResolution(pass, MakeStateKey(*context.view, pass.id), profileName);
+			adaptiveScale = temporalState_.UpdateResolution(pass, MakeStateKey(*context.view, pass.id), context.view->GetHistoryKey());
 		}
 		// 依存チェーン全体で同じ動的解像度係数を使い、各出力の基準倍率へ重ねて適用する
 		const float outputScale = pass.adaptiveResolution ? adaptiveScale : dependencyScale;
 		resolutionScales_[nodeIndex] = outputScale;
-		const RenderFeaturePassRuntimeOverride* runtimeOverride = RenderFeatureRuntimeOverrides::GetInstance().Find(pass.id);
+		if (bypassBloomSetup) {
+
+			// 出力を作らず主入力を次のPassへ渡す
+			auto& registry = *context.targetRegistry;
+			auto* source = node.source.pass ? ResolveOutputTarget(registry, node.source) : sceneFinal;
+			if (!source || !source->GetColorTexture(0)) {
+				Logger::Output(LogType::Engine, spdlog::level::err, "[Bloom] 入力を解決できません パス={}", pass.name);
+				return;
+			}
+			const auto alias = MakeOutputAlias({pass.id, GetPrimaryOutput(pass).name});
+			registry.Register(alias, source, {alias}, std::nullopt);
+			continue;
+		}
 		if (options_.allowInPlaceReflectionComposite && nodeIndex + 1 == plan.nodes.size() && !selectionGroup &&
 			!node.source.pass && plan.sceneColorOutput.pass == pass.id && plan.sceneColorOutput.output == "Color" &&
 			outputScale == 1.0f && TryCompositeCameraReflectionInPlace(graphicsCore, context, deps_, pass,
@@ -153,7 +176,7 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 				return found != targets.outputTargets.end() && CanCopyColor(output.surface, found->second);
 			});
 			if (compatible) {
-				gpuProfile.emplace(commandList, profileName + " (Shared)");
+			gpuProfile.emplace(commandList, profileName + " (Shared)", pass.id.value);
 				for (const auto& output : outputs) {
 					auto* destination = targets.outputTargets.at(output.shaderResource);
 					if (!MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, output.surface, destination)) return;
@@ -164,9 +187,12 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 				continue;
 			}
 		}
-		if (!gpuProfile && (!queue || queue->pass != pass.id)) gpuProfile.emplace(commandList, profileName);
-		const bool isolatedSource = selectionBegin && selectionGroup && !skipSelection &&
-									selectionGroup->selection.mode == RenderFeatureSelectionMode::IsolatedLayer;
+		if (!gpuProfile && (!queue || queue->pass != pass.id)) gpuProfile.emplace(commandList, profileName, pass.id.value);
+		const bool isolated = selectionGroup && !skipSelection &&
+			selectionGroup->selection.mode == RenderFeatureSelectionMode::IsolatedLayer;
+		const bool masked = selectionGroup && !skipSelection &&
+			selectionGroup->selection.mode == RenderFeatureSelectionMode::MaskedSceneColor;
+		const bool isolatedSource = selectionBegin && isolated;
 		MultiRenderTarget* sourceTarget =
 			isolatedSource ? selection.selectionTarget
 						   : (node.source.pass ? ResolveOutputTarget(*context.targetRegistry, node.source) : sceneFinal);
@@ -182,7 +208,9 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 			(!graphicsCore.GetDXObject().ShouldUseDispatchRays() || !context.raytracing.tlasResource);
 		const bool rayTracingMaterialsPending =
 			pass.type == RenderFeaturePassType::RayTracing && !context.raytracing.materialTexturesReady;
-		const bool useSelectionComposite = selectionGroup && selectionEnd && !skipSelection;
+		bool bypassPass = (bloom && bloomSettings.intensity == 0.0f) || skipSelection ||
+			(runtimeOverride && runtimeOverride->enabled == false) || rayTracingUnavailable || rayTracingMaterialsPending;
+		bool useSelectionComposite = (isolated && selectionEnd) || (masked && !bloom && !bypassPass);
 		MultiRenderTarget* executionPrimaryTarget = primaryTarget;
 		std::string executionPrimaryAlias = MakeOutputAlias(targets.primaryReference);
 		if (useSelectionComposite) {
@@ -201,36 +229,12 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 			executionPrimaryAlias = desc.name;
 			targets.outputTargets[targets.primaryOutput.shaderResource] = executionPrimaryTarget;
 		}
-		const auto bloomSettings = pass.type == RenderFeaturePassType::Bloom ?
-			ReadBloomSettings(pass.parameterOverrides, runtimeOverride ? &runtimeOverride->parameters : nullptr) : BloomSettings{};
-		const bool bloomDisabled = pass.type == RenderFeaturePassType::Bloom && bloomSettings.intensity == 0.0f;
-		const bool bypassPass = bloomDisabled || skipSelection || (runtimeOverride && runtimeOverride->enabled == false) ||
-								rayTracingUnavailable || rayTracingMaterialsPending;
-		if (bypassPass) {
-
-			// 主入力を引き継ぎ、追加出力だけを初期化
-			targets.outputTargets.erase(targets.primaryOutput.shaderResource);
-			ClearOutputTargets(graphicsCore, targets.outputTargets);
-			context.targetRegistry->Register(executionPrimaryAlias, sourceTarget, {executionPrimaryAlias}, std::nullopt);
-			if (!useSelectionComposite) {
-				const auto alias = MakeOutputAlias(targets.primaryReference);
-				context.targetRegistry->Register(alias, sourceTarget, {alias}, std::nullopt);
-				if (skipSelection && selectionEnd) {
-					selection.skippedSelection = nullptr;
-					selection.selectionTarget = nullptr;
-					selection.selectionAlias.clear();
-				}
-				continue;
-			}
-		}
-
 		if (!bypassPass) {
 			std::unordered_map<std::string, std::string> inputs{};
 			ApplyDefaultSceneInputs(inputs);
 			// 不透明色のコピー前は現在のViewの色を命中Shaderへ渡す
-			if (pass.type == RenderFeaturePassType::RayTracing && anchor_ <= RenderFeatureAnchor::BeforeTransparent) {
-				inputs[ShaderGraphBindingNames::kSceneColor] = anchor_ == RenderFeatureAnchor::BeforeLighting ?
-					RenderTargetNames::kSceneColorMain : sceneColorAlias;
+			if (beforeLighting || (pass.type == RenderFeaturePassType::RayTracing && anchor_ <= RenderFeatureAnchor::BeforeTransparent)) {
+				inputs[ShaderGraphBindingNames::kSceneColor] = sceneColorAlias;
 			}
 			for (const auto& [resourceName, targetName] : pass.sceneInputs) {
 				inputs.insert_or_assign(resourceName, targetName);
@@ -243,11 +247,13 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 
 				inputs[name] = reference.pass ? MakeOutputAlias(reference) : sceneColorAlias;
 			}
-			if (pass.type == RenderFeaturePassType::Bloom) {
+			if (bloom) {
 				// 複数のCompute処理を1つのPassとして合成する
-				if (!BloomExecutor::Execute(graphicsCore, context, deps_, pass.id, sourceAlias, executionPrimaryAlias, bloomSettings)) {
+				if (!BloomExecutor::Execute(graphicsCore, context, deps_, pass.id, sourceAlias, executionPrimaryAlias,
+					bloomSettings, masked ? selection.selectionAlias : std::string{}, selectionGroup ? sceneColorAlias : std::string{})) {
 					Logger::Output(LogType::Engine, spdlog::level::err, "[Bloom] 描画に失敗しました パス={}", pass.name);
-					return;
+					if (!selectionGroup) return;
+					bypassPass = true;
 				}
 			} else if (pass.type == RenderFeaturePassType::Compute) {
 				PostProcessExecutionDesc desc{};
@@ -302,17 +308,17 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 					queue->arguments.Transition(commands, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
 					desc.indirectSignature = queue->signature;
 					desc.indirectArguments = queue->arguments.GetResource();
-					gpuProfile.emplace(commandList, profileName);
+				gpuProfile.emplace(commandList, profileName, pass.id.value);
 				}
 				if (!deps_.postProcessExecutor->Execute(
 						graphicsCore, RenderFrameRequest{}, context, *deps_.assetLibrary, *deps_.pipelineCache, desc)) {
 
 					Logger::Output(
 						LogType::Engine, spdlog::level::err, "[レンダー機能] Computeパスに失敗しました パス={}", pass.name);
-					return;
+					if (!selectionGroup) return;
+					bypassPass = true;
 				}
-				const MaterialParameterLayout* layout = deps_.postProcessExecutor->GetLastExecutedLayout();
-				if (layout) {
+				if (const auto* layout = deps_.postProcessExecutor->GetLastExecutedLayout(); !bypassPass && layout) {
 					service.CacheReflection(pass.material, pass.materialPass, layout->GetVariables(),
 						deps_.postProcessExecutor->GetLastExecutedSRVBindings(),
 						deps_.postProcessExecutor->GetLastExecutedSamplerBindings(),
@@ -329,11 +335,12 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 				if (!deps_.rayTracingExecutor->Execute(graphicsCore, context, *deps_.assetLibrary,
 						*deps_.raytracingPipelineCache, pass, resources, runtimeOverride)) {
 
-					return;
+					if (!selectionGroup) return;
+					bypassPass = true;
 				}
 				const uint64_t pipelineID = deps_.rayTracingExecutor->GetLastExecutedPipelineID();
 				if (const ShaderReflectionInfo* reflection = deps_.rayTracingExecutor->GetLastReflection();
-					reflection && !service.HasReflection(pass.material, pass.materialPass, pipelineID)) {
+					!bypassPass && reflection && !service.HasReflection(pass.material, pass.materialPass, pipelineID)) {
 
 					std::vector<ShaderConstantBufferVariable> variables{};
 					std::vector<ShaderResourceBinding> resourceBindings{};
@@ -353,20 +360,32 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 				}
 			}
 		}
-		if (!bypassPass) {
+		if (bypassPass) {
+			// 主入力を引き継ぎ、追加出力だけを初期化する
+			targets.outputTargets.erase(targets.primaryOutput.shaderResource);
+			ClearOutputTargets(graphicsCore, targets.outputTargets);
+			useSelectionComposite = isolated && selectionEnd;
+			const auto alias = useSelectionComposite ? executionPrimaryAlias : MakeOutputAlias(targets.primaryReference);
+			context.targetRegistry->Register(alias, sourceTarget, {alias}, std::nullopt);
+		} else {
+			isolatedEffectExecuted |= isolated;
 			for (const std::string& historyKey : targets.writtenHistoryKeys) {
 				temporalState_.MarkWritten(historyKey);
 			}
 		}
 
 		if (useSelectionComposite &&
-			!selection.Composite(graphicsCore, context, deps_, selectionGroup, sceneColorAlias, executionPrimaryAlias,
-				targets.primaryReference, primaryTarget, sceneFinal, pass.name)) {
+			!selection.Composite(graphicsCore, context, deps_, selectionGroup, isolated ? selectionBaseAlias : sourceAlias,
+				executionPrimaryAlias, targets.primaryReference, pass.name, isolated && !isolatedEffectExecuted)) {
 			return;
+		}
+		if (selectionEnd && !skipSelection && writeSceneColor && nodeIndex + 1 < plan.nodes.size()) {
+			auto* output = ResolveOutputTarget(*context.targetRegistry, targets.primaryReference);
+			if (!CopySceneOutput(graphicsCore, context, deps_, targets.primaryReference, output, sceneFinal, sceneColorAlias)) return;
 		}
 	}
 
-	if (options_.sceneColorOutput && plan.sceneColorOutput.pass) {
+	if (writeSceneColor && plan.sceneColorOutput.pass) {
 		MultiRenderTarget* output = ResolveOutputTarget(*context.targetRegistry, plan.sceneColorOutput);
 		if (!output || !output->GetColorTexture(0)) {
 

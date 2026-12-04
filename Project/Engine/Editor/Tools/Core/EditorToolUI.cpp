@@ -59,7 +59,7 @@ namespace {
 	}
 
 	const char* OwnerLabel(Engine::ToolOwner owner) {
-		return owner == Engine::ToolOwner::Game ? "ゲーム" : "エンジン";
+		return owner == Engine::ToolOwner::Game ? "Game" : "Engine";
 	}
 
 	void DrawToolTooltip(const Engine::ToolDescriptor& desc, bool enabled) {
@@ -78,7 +78,7 @@ namespace {
 		}
 		if (!enabled) {
 			ImGui::Separator();
-			ImGui::TextUnformatted("現在のモードではこのツールを開けません。");
+			ImGui::TextUnformatted("This tool is unavailable in the current mode.");
 		}
 		ImGui::PopTextWrapPos();
 		ImGui::SetWindowFontScale(1.0f);
@@ -110,10 +110,10 @@ namespace {
 	// 音声設定は既存の即時保存を維持する
 	void DrawAudioSettingsMenu() {
 
-		if (!ImGui::BeginMenu("音声設定")) return;
+		if (!ImGui::BeginMenu("Audio Settings")) return;
 		Engine::Audio* audio = Engine::Audio::GetInstance();
 		bool background = audio->IsPlayInBackgroundEnabled();
-		if (ImGui::Checkbox("バックグラウンド再生", &background) && !audio->SetPlayInBackground(background)) {
+		if (ImGui::Checkbox("Play in Background", &background) && !audio->SetPlayInBackground(background)) {
 			Engine::Logger::Output(Engine::LogType::Engine, spdlog::level::warn, "音声設定を保存できません");
 		}
 		ImGui::EndMenu();
@@ -153,7 +153,7 @@ namespace {
 }
 
 void Engine::EditorToolUI::DrawMenu(const EditorPanelContext& context) {
-	if (!CanDrawToolUI(context) || !ImGui::BeginMenu("ツール")) {
+	if (!CanDrawToolUI(context) || !ImGui::BeginMenu("Tools")) {
 		return;
 	}
 
@@ -165,7 +165,7 @@ void Engine::EditorToolUI::DrawMenu(const EditorPanelContext& context) {
 	std::string openToolID;
 
 	if (tools.empty()) {
-		ImGui::MenuItem("登録されたツールはありません", nullptr, false, false);
+		ImGui::MenuItem("No registered tools", nullptr, false, false);
 	}
 
 	std::size_t first = 0;
@@ -179,7 +179,7 @@ void Engine::EditorToolUI::DrawMenu(const EditorPanelContext& context) {
 
 		// 空カテゴリと同名カテゴリのIDを分ける
 		ImGui::PushID(category.c_str());
-		if (ImGui::BeginMenu(category.empty() ? "その他" : category.c_str())) {
+		if (ImGui::BeginMenu(category.empty() ? "Other" : category.c_str())) {
 			ImGui::SetWindowFontScale(0.8f);
 			for (std::size_t index = first; index < last; ++index) {
 				DrawToolMenuItem(tools[index], toolContext, openToolID);
@@ -204,7 +204,7 @@ void Engine::EditorToolUI::OpenSceneCameraSettings(const EditorPanelContext& con
 
 void Engine::EditorToolUI::DrawProjectSettingsMenu(const EditorPanelContext& context) {
 
-	if (!CanDrawToolUI(context) || !ImGui::BeginMenu("プロジェクト設定")) return;
+	if (!CanDrawToolUI(context) || !ImGui::BeginMenu("Project Settings")) return;
 	ImGui::SetWindowFontScale(0.8f);
 	const ToolContext toolContext = MakeToolContext(context);
 	std::string openToolID;

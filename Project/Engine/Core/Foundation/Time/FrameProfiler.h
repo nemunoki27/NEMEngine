@@ -54,6 +54,7 @@ namespace Engine {
 			float milliseconds = 0.0f;
 			uint64_t frameID = 0;
 			std::string viewID{};
+			uint64_t passID = 0;
 		};
 		using GPUPassTime = NamedTime;
 
@@ -179,7 +180,7 @@ namespace Engine {
 		float GetLatestMs(Category category) const;
 
 		const std::vector<NamedTime>& GetGPUPassTimes() const { return gpuPassTimes_; }
-		float FindGPUPassMs(std::string_view name) const;
+		float FindGPUPassMs(std::string_view viewID, uint64_t passID) const;
 		float GetGPUTotalMs() const;
 		bool HasGPUData() const { return !gpuPassTimes_.empty(); }
 

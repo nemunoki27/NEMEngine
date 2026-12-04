@@ -8,6 +8,8 @@
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Editor/Core/EditorState.h>
+#include <Engine/Editor/Assets/Project/ProjectAssetIndex.h>
+#include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
 
 // c++
 #include <algorithm>
@@ -17,6 +19,15 @@ namespace Engine {
 
 
 	namespace {
+
+		IEditorPanelHost* assetRevealHost = nullptr;
+
+		void DrawAssetRevealMenu(const AssetDatabase* database, AssetID asset) {
+
+			if (!assetRevealHost || !asset) return;
+			const bool available = database && ProjectAssetIndex::ResolveAssetSource(*database, asset).has_value();
+			if (ImGui::MenuItem("Show in Project", nullptr, false, available)) assetRevealHost->RequestRevealProjectAsset(asset);
+		}
 
 		// AssetTypeごとに受け付ける主な拡張子を返す
 		// ドロップ先で何を渡せばよいか分かるようプレースホルダへ添えて使う
@@ -63,17 +74,17 @@ namespace Engine {
 			// アセットが未設定の場合は受付拡張子を添える
 			if (!assetID) {
 				const std::string hint = BuildAcceptedExtensionsHint(acceptedTypes);
-				return hint.empty() ? "未設定" : std::format("未設定（{}）", hint);
+				return hint.empty() ? "None" : std::format("None ({})", hint);
 			}
 			// データベースがない場合はIDのみ表示
 			if (!assetDatabase) { return std::format("GUID: {}", Engine::ToString(assetID)); }
 
 			const AssetMeta* meta = assetDatabase->Find(assetID);
 			// アセットが見つからないリンク切れ
-			if (!meta) { return std::format("アセットが見つかりません | GUID: {}", Engine::ToString(assetID)); }
+			if (!meta) { return std::format("Asset not found | GUID: {}", Engine::ToString(assetID)); }
 
 			// アセット名を表示
-			return std::format("名前: {}", MakeAssetDisplayNameFromPath(meta->assetPath));
+			return std::format("Name: {}", MakeAssetDisplayNameFromPath(meta->assetPath));
 		}
 
 		// アセット参照のツールチップテキストを構築する
@@ -81,27 +92,27 @@ namespace Engine {
 			const std::initializer_list<AssetType>& acceptedTypes) {
 			if (!assetID) {
 				const std::string hint = BuildAcceptedExtensionsHint(acceptedTypes);
-				return hint.empty() ? "アセットをドロップしてください" : std::format("アセットをドロップしてください\n対応拡張子: {}", hint);
+				return hint.empty() ? "Drop an asset here" : std::format("Drop an asset here\nSupported extensions: {}", hint);
 			}
 			if (!assetDatabase) { return std::format("GUID: {}", Engine::ToString(assetID)); }
 			const AssetMeta* meta = assetDatabase->Find(assetID);
-			if (!meta) { return std::format("アセットが見つかりません\nGUID: {}", Engine::ToString(assetID)); }
+			if (!meta) { return std::format("Asset not found\nGUID: {}", Engine::ToString(assetID)); }
 			// パスとGUIDを含む詳細情報をツールチップに表示
-			return std::format("名前: {}\nパス: {}\nGUID: {}", MakeAssetDisplayNameFromPath(meta->assetPath), meta->assetPath, Engine::ToString(assetID));
+			return std::format("Name: {}\nPath: {}\nGUID: {}", MakeAssetDisplayNameFromPath(meta->assetPath), meta->assetPath, Engine::ToString(assetID));
 		}
 
 		// エンティティ参照のラベルテキストを構築する
 		std::string BuildEntityReferenceLabel(UUID entityUUID, ECSWorld* world) {
-			if (!entityUUID) { return "オブジェクトをドロップ"; }
+			if (!entityUUID) { return "Drop an object here"; }
 			if (!world) { return std::format("UUID: {}", Engine::ToString(entityUUID)); }
 
 			const Entity entity = world->FindByUUID(entityUUID);
-			if (!world->IsAlive(entity)) { return std::format("オブジェクトが見つかりません | UUID: {}", Engine::ToString(entityUUID)); }
+			if (!world->IsAlive(entity)) { return std::format("Object not found | UUID: {}", Engine::ToString(entityUUID)); }
 
 			if (NameComponent* name = world->TryGetComponent<NameComponent>(entity)) {
-				return std::format("名前: {}", name->name);
+				return std::format("Name: {}", name->name);
 			}
-			return std::format("オブジェクト（{}）", Engine::ToString(entityUUID));
+			return std::format("Object ({})", Engine::ToString(entityUUID));
 		}
 
 		// エンティティ参照のツールチップテキストを構築する
@@ -110,16 +121,26 @@ namespace Engine {
 			if (!world) { return std::format("UUID: {}", Engine::ToString(entityUUID)); }
 
 			const Entity entity = world->FindByUUID(entityUUID);
-			if (!world->IsAlive(entity)) { return std::format("オブジェクトが見つかりません\nUUID: {}", Engine::ToString(entityUUID)); }
+			if (!world->IsAlive(entity)) { return std::format("Object not found\nUUID: {}", Engine::ToString(entityUUID)); }
 
 			if (NameComponent* name = world->TryGetComponent<NameComponent>(entity)) {
-				return std::format("名前: {}\nUUID: {}", name->name, Engine::ToString(entityUUID));
+				return std::format("Name: {}\nUUID: {}", name->name, Engine::ToString(entityUUID));
 			}
 			return std::format("UUID : {}", Engine::ToString(entityUUID));
 		}
 
 	} // namespace
 } // Engine
+
+Engine::MyGUI::ScopedAssetReveal::ScopedAssetReveal(IEditorPanelHost* host) : previous_(assetRevealHost) {
+
+	assetRevealHost = host;
+}
+
+Engine::MyGUI::ScopedAssetReveal::~ScopedAssetReveal() {
+
+	assetRevealHost = previous_;
+}
 
 Engine::ValueEditResult Engine::MyGUI::AssetReferenceField(const char* label, AssetID& value, const AssetDatabase* assetDatabase, const std::initializer_list<AssetType>& acceptedTypes, const AssetEditSetting& setting) {
 	ValueEditResult result{};
@@ -135,7 +156,7 @@ Engine::ValueEditResult Engine::MyGUI::AssetReferenceField(const char* label, As
 		const AssetMeta* defaultMeta = assetDatabase ? assetDatabase->Find(setting.defaultAssetID) : nullptr;
 		const std::string defaultName = defaultMeta ?
 			MakeAssetDisplayNameFromPath(defaultMeta->assetPath) : Engine::ToString(setting.defaultAssetID);
-		displayText = std::format("既定: {}", defaultName);
+		displayText = std::format("Default: {}", defaultName);
 	}
 
 	// プレビュー画像の解決で設定がなければデータベースから検索
@@ -155,15 +176,17 @@ Engine::ValueEditResult Engine::MyGUI::AssetReferenceField(const char* label, As
 	if (!hasValue && !usesDefault) { ImGui::PopStyleColor(); }
 
 	result.anyItemActive = ImGui::IsItemActive();
+	const bool editable = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) == 0;
 
-	// 右クリックメニューによる削除機能
-	if (hasValue && setting.allowDelete && ImGui::BeginPopupContextItem("##assetRefDelete")) {
-		if (ImGui::MenuItem("削除")) { value = AssetID{}; result.valueChanged = true; result.editFinished = true; }
+	const bool canDelete = hasValue && setting.allowDelete && editable;
+	if ((canDelete || (assetRevealHost && previewAssetID)) && ImGui::BeginPopupContextItem("##AssetReferenceMenu")) {
+		DrawAssetRevealMenu(assetDatabase, previewAssetID);
+		if (canDelete && ImGui::MenuItem("Delete")) { value = AssetID{}; result.valueChanged = true; result.editFinished = true; }
 		ImGui::EndPopup();
 	}
 
 	// ツールチップとプレビュー画像の表示
-	if (setting.showTooltip && ImGui::BeginItemTooltip()) {
+	if (setting.showTooltip && !ImGui::GetDragDropPayload() && ImGui::BeginItemTooltip()) {
 		const std::string tooltip = setting.resolvedLabel.empty() ? BuildAssetReferenceTooltip(value, assetDatabase, acceptedTypes) : setting.resolvedLabel;
 		ImGui::TextUnformatted(tooltip.c_str());
 		if (resolvedPreviewID != ImTextureID{}) {
@@ -173,21 +196,15 @@ Engine::ValueEditResult Engine::MyGUI::AssetReferenceField(const char* label, As
 	}
 
 	// ドラッグ＆ドロップ受け入れ処理
-	if (ImGui::BeginDragDropTarget()) {
-		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType)) {
-			if (payload->IsDelivery()) {
-				EditorAssetDragDropPayload assetPayload{};
-				if (TryReadAssetPayload(payload, assetPayload)) {
-					// ドロップされたアセットの型を解決しメタデータがなければ推測
-					const AssetType assetType = ResolveDroppedAssetType(assetPayload, assetDatabase);
-
-					// 許可された型であれば値を更新
-					if (IsAcceptedAssetType(assetType, acceptedTypes)) {
-						if (value != assetPayload.assetID) {
-							value = assetPayload.assetID; result.valueChanged = true; result.editFinished = true;
-						}
-					}
-				}
+	const auto* dropped = IEditorPanel::GetProjectAssetDragPayload();
+	if (editable && dropped && !dropped->isDirectory && dropped->assetID && ImGui::BeginDragDropTarget()) {
+		if ((!assetDatabase || assetDatabase->Find(dropped->assetID)) &&
+			IsAcceptedAssetType(ResolveDroppedAssetType(*dropped, assetDatabase), acceptedTypes) &&
+			(!setting.acceptAsset || setting.acceptAsset(dropped->assetID))) {
+			const auto* payload = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
+			if (payload && payload->IsDelivery() && value != dropped->assetID) {
+				value = dropped->assetID;
+				result.valueChanged = result.editFinished = true;
 			}
 		}
 		ImGui::EndDragDropTarget();
@@ -204,7 +221,7 @@ Engine::ValueEditResult Engine::MyGUI::EntityReferenceField(const char* label, U
 	ImGui::PushID(label);
 	const bool hasValue = value || setting.hasStoredReference;
 	const std::string display = !value && setting.hasStoredReference ?
-		"参照先が見つかりません : " + std::string(setting.missingReferenceID) : BuildEntityReferenceLabel(value, world);
+		"Reference not found: " + std::string(setting.missingReferenceID) : BuildEntityReferenceLabel(value, world);
 	if (!hasValue) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 	const ImVec2 size = setting.buttonSize.value_or(ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()));
 	if (ImGui::Button((display + "###EntityValue").c_str(), size) && world) ImGui::OpenPopup("##EntityCandidates");
@@ -212,7 +229,7 @@ Engine::ValueEditResult Engine::MyGUI::EntityReferenceField(const char* label, U
 	result.anyItemActive = ImGui::IsItemActive();
 	if (ImGui::BeginPopupContextItem("##EntityReferenceMenu")) {
 		ImGui::BeginDisabled(!hasValue);
-		if (ImGui::MenuItem("参照を解除")) {
+		if (ImGui::MenuItem("Clear Reference")) {
 			value = {};
 			result.valueChanged = result.editFinished = true;
 		}
@@ -267,13 +284,14 @@ namespace Engine {
 		std::string display;
 		if (object) display = BuildEntityReferenceLabel(object, world);
 		else if (asset) display = BuildAssetReferenceLabel(asset, database, acceptedTypes);
-		else if (setting.hasStoredReference) display = std::format("参照先が見つかりません : {}", setting.missingReferenceID);
-		else display = std::format("未設定（オブジェクト {}）", BuildAcceptedExtensionsHint(acceptedTypes));
+		else if (setting.hasStoredReference) display = std::format("Reference not found: {}", setting.missingReferenceID);
+		else display = std::format("None (Object {})", BuildAcceptedExtensionsHint(acceptedTypes));
 		if (!hasValue) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 		const ImVec2 size = setting.buttonSize.value_or(ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()));
 		if (ImGui::Button((display + "###Source").c_str(), size)) ImGui::OpenPopup("Candidates");
 		if (!hasValue) ImGui::PopStyleColor();
 		result.anyItemActive = ImGui::IsItemActive();
+		const bool editable = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) == 0;
 		const auto select = [&](UUID candidate, AssetID selectedAsset) {
 			if (object == candidate && asset == selectedAsset && !(setting.hasStoredReference && !object)) return;
 			object = candidate;
@@ -281,10 +299,11 @@ namespace Engine {
 			result.valueChanged = result.editFinished = true;
 		};
 		if (hasValue && ImGui::BeginPopupContextItem("SourceMenu")) {
-			if (ImGui::MenuItem("削除")) select({}, {});
+			DrawAssetRevealMenu(database, asset);
+			if (ImGui::MenuItem("Delete")) select({}, {});
 			ImGui::EndPopup();
 		}
-		if (ImGui::BeginDragDropTarget()) {
+		if (editable && ImGui::BeginDragDropTarget()) {
 			const auto* payload = ImGui::GetDragDropPayload();
 			UUID candidate;
 			EditorAssetDragDropPayload dropped;
@@ -295,13 +314,15 @@ namespace Engine {
 						delivered && delivered->IsDelivery()) select(candidate, {});
 				} else if (setting.rejectReason) ImGui::SetTooltip("%s", setting.rejectReason);
 			} else if (payload && payload->IsDataType(IEditorPanel::kProjectAssetDragDropPayloadType) &&
-				TryReadAssetPayload(payload, dropped) && !dropped.isDirectory && dropped.assetID) {
+				TryReadAssetPayload(payload, dropped) && !dropped.isDirectory && dropped.assetID &&
+				(!database || database->Find(dropped.assetID))) {
 				const bool accepts = IsAcceptedAssetType(ResolveDroppedAssetType(dropped, database), acceptedTypes);
-				const char* reason = !accepts ? "対応する種類のアセットを指定してください" :
+				const char* reason = !accepts ? "Choose a supported asset type." :
 					validateAsset ? validateAsset(dropped.assetID) : nullptr;
-				if (reason) ImGui::SetTooltip("%s", reason);
-				else if (const auto* delivered = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
-					delivered && delivered->IsDelivery()) select({}, dropped.assetID);
+				if (!reason) {
+					if (const auto* delivered = ImGui::AcceptDragDropPayload(IEditorPanel::kProjectAssetDragDropPayloadType);
+						delivered && delivered->IsDelivery()) select({}, dropped.assetID);
+				}
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -312,7 +333,7 @@ namespace Engine {
 			ImGui::EndTooltip();
 		}
 		if (ImGui::BeginPopup("Candidates")) {
-			if (ImGui::BeginMenu("オブジェクト")) {
+			if (ImGui::BeginMenu("Object")) {
 				if (world) world->ForEach<SceneObjectComponent>([&](Entity entity, SceneObjectComponent&) {
 					if (setting.acceptEntity && !setting.acceptEntity(*world, entity)) return;
 					ImGui::PushID(static_cast<int>(entity.index));

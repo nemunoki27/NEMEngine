@@ -50,7 +50,7 @@ void Engine::AnimationClipEditorUI::DrawCurveEditorUI(AnimationClipEditSession& 
 	session.NormalizeSelectedTrackIndex();
 
 	if (session.GetSelectedTrackIndex() < 0) {
-		ImGui::TextDisabled("プロパティトラックを選択してください");
+		ImGui::TextDisabled("Select a property track.");
 		return;
 	}
 
@@ -60,7 +60,7 @@ void Engine::AnimationClipEditorUI::DrawCurveEditorUI(AnimationClipEditSession& 
 	}
 
 	if (track.channels.empty()) {
-		ImGui::TextDisabled("表示できるカーブがありません");
+		ImGui::TextDisabled("No curves to display");
 		return;
 	}
 
@@ -99,10 +99,10 @@ void Engine::AnimationClipEditorUI::DrawCurveEditorUI(AnimationClipEditSession& 
 	}
 	case AnimationValueType::Quaternion: {
 		bool euler = IsQuaternionEulerTrack(track);
-		if (MyGUI::BeginPropertyRow("回転編集")) {
-			if (ImGui::BeginCombo("##RotationMode", euler ? "オイラー角" : "軸＋角度")) {
+		if (MyGUI::BeginPropertyRow("Rotation Editing")) {
+			if (ImGui::BeginCombo("##RotationMode", euler ? "Euler Angles" : "Axis and Angle")) {
 				for (bool nextEuler : {false, true}) {
-					if (ImGui::Selectable(nextEuler ? "オイラー角" : "軸＋角度", euler == nextEuler) && euler != nextEuler) {
+					if (ImGui::Selectable(nextEuler ? "Euler Angles" : "Axis and Angle", euler == nextEuler) && euler != nextEuler) {
 						if (nextEuler) ConvertQuaternionTrackToEuler(track);
 						else StoreQuaternionEditorCurve(BuildQuaternionEditorCurve(track), track);
 						euler = nextEuler;
@@ -171,11 +171,11 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 		static_cast<int>(session.GetClip().curveTracks.size()) <= session.GetSelectedTrackIndex()) {
 		return;
 	}
-	if (!MyGUI::CollapsingHeader("キーインスペクター")) {
+	if (!MyGUI::CollapsingHeader("Key Inspector")) {
 		return;
 	}
 	if (session.GetCurveState().selectedKeys.empty()) {
-		ImGui::TextDisabled("キーが選択されていません");
+		ImGui::TextDisabled("No key selected");
 		return;
 	}
 
@@ -189,10 +189,10 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 	CurveChannel& channel = track.channels[selection.channelIndex];
 	CurveKey& key = channel.keys[selection.keyIndex];
 
-	ImGui::Text("チャンネル: %s", ImGuiUtility::GetDisplayName(channel.name.c_str()));
+	ImGui::Text("Channel: %s", ImGuiUtility::GetDisplayName(channel.name.c_str()));
 	bool changed = false;
 	float time = key.time;
-	if (MyGUI::DragFloat("キー時間", time, {.dragSpeed = 0.001f, .minValue = 0.0f, .maxValue = 10000.0f}).valueChanged) {
+	if (MyGUI::DragFloat("Key Time", time, {.dragSpeed = 0.001f, .minValue = 0.0f, .maxValue = 10000.0f}).valueChanged) {
 		key.time = (std::max)(0.0f, time);
 		changed = true;
 	}
@@ -200,12 +200,12 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 	if (IsQuaternionAxisAngleTrack(track) && selection.channelIndex == 0u) {
 
 		CurveQuaternionAxisKey& axisKey = GetQuaternionAxisKeyForEdit(track, selection.keyIndex);
-		if (MyGUI::Checkbox("カスタム軸", axisKey.useCustomAxis)) {
+		if (MyGUI::Checkbox("Custom Axis", axisKey.useCustomAxis)) {
 			changed = true;
 		}
 		if (axisKey.useCustomAxis) {
 			Vector3 customAxis = axisKey.customAxis;
-			if (MyGUI::DragVector3("キー回転軸", customAxis, {.dragSpeed = 0.001f, .minValue = -1.0f, .maxValue = 1.0f})
+			if (MyGUI::DragVector3("Key Rotation Axis", customAxis, {.dragSpeed = 0.001f, .minValue = -1.0f, .maxValue = 1.0f})
 					.valueChanged) {
 				axisKey.customAxis = customAxis;
 				changed = true;
@@ -215,7 +215,7 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 				axisKey.axes.emplace_back(Axis::X);
 			}
 			Axis axis = axisKey.axes.front();
-			if (MyGUI::EnumCombo("キー回転軸", axis).valueChanged) {
+			if (MyGUI::EnumCombo("Key Rotation Axis", axis).valueChanged) {
 				axisKey.axes = {axis};
 				changed = true;
 			}
@@ -224,7 +224,7 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 		key.interpolation = CurveInterpolationMode::Constant;
 	} else if (IsQuaternionAxisAngleTrack(track) && selection.channelIndex == 1u) {
 
-		if (MyGUI::DragFloat("キー角度", key.value,
+		if (MyGUI::DragFloat("Key Angle", key.value,
 				{
 					.dragSpeed = 0.1f,
 					.minValue = -36000.0f,
@@ -238,14 +238,14 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 			changed = true;
 		}
 	} else {
-		if (MyGUI::DragFloat("キー値", key.value, {.dragSpeed = 0.001f, .minValue = -100000.0f, .maxValue = 100000.0f})
+		if (MyGUI::DragFloat("Key Value", key.value, {.dragSpeed = 0.001f, .minValue = -100000.0f, .maxValue = 100000.0f})
 				.valueChanged) {
 			changed = true;
 		}
 	}
 
 	const bool quaternionTrack = track.binding.valueType == AnimationValueType::Quaternion;
-	if (!(IsQuaternionAxisAngleTrack(track) && selection.channelIndex == 0u) && MyGUI::BeginPropertyRow("補間方法")) {
+	if (!(IsQuaternionAxisAngleTrack(track) && selection.channelIndex == 0u) && MyGUI::BeginPropertyRow("Interpolation")) {
 		changed |= CurveEditorUtility::DrawInterpolationCombo("##Value", key.interpolation, quaternionTrack);
 		MyGUI::EndPropertyRow();
 	}
@@ -253,14 +253,14 @@ void Engine::AnimationClipEditorUI::DrawKeyInspectorUI(AnimationClipEditSession&
 	if (key.interpolation == CurveInterpolationMode::Bezier) {
 		Vector2 inTangent = key.inTangent;
 		if (MyGUI::DragVector2(
-				"入力タンジェント", inTangent, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
+				"In Tangent", inTangent, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
 				.valueChanged) {
 			key.inTangent = inTangent;
 			changed = true;
 		}
 		Vector2 outTangent = key.outTangent;
 		if (MyGUI::DragVector2(
-				"出力タンジェント", outTangent, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
+				"Out Tangent", outTangent, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
 				.valueChanged) {
 			key.outTangent = outTangent;
 			changed = true;
@@ -299,7 +299,7 @@ void Engine::AnimationClipEditorUI::DrawGeneratorUI(AnimationClipEditSession& se
 		return;
 	}
 
-	if (!MyGUI::CollapsingHeader("カーブ生成", false)) {
+	if (!MyGUI::CollapsingHeader("Generate Curve", false)) {
 		return;
 	}
 
@@ -315,7 +315,7 @@ void Engine::AnimationClipEditorUI::DrawEventListUI(AnimationClipEditSession& se
 	if (!session.GetHasClip()) {
 		return;
 	}
-	if (!MyGUI::CollapsingHeader("イベント")) {
+	if (!MyGUI::CollapsingHeader("Event")) {
 		return;
 	}
 
@@ -324,30 +324,30 @@ void Engine::AnimationClipEditorUI::DrawEventListUI(AnimationClipEditSession& se
 
 		ImGui::PushID(i);
 		AnimationEvent& event = session.GetClip().events[static_cast<size_t>(i)];
-		if (ImGui::TreeNodeEx("Event", ImGuiTreeNodeFlags_DefaultOpen, "イベント : %s",
-				event.name.empty() ? "<名前なし>" : event.name.c_str())) {
+		if (ImGui::TreeNodeEx("Event", ImGuiTreeNodeFlags_DefaultOpen, "Event: %s",
+				event.name.empty() ? "<Unnamed>" : event.name.c_str())) {
 
-			if (MyGUI::InputText("名前", event.name).valueChanged) {
+			if (MyGUI::InputText("Name", event.name).valueChanged) {
 				session.MarkClipDirty();
 			}
-			if (MyGUI::DragFloat("時刻", event.time, {.dragSpeed = 0.001f, .minValue = 0.0f, .maxValue = 10000.0f})
+			if (MyGUI::DragFloat("Time", event.time, {.dragSpeed = 0.001f, .minValue = 0.0f, .maxValue = 10000.0f})
 					.valueChanged) {
 				event.time = std::clamp(event.time, 0.0f, session.GetClip().duration);
 				session.MarkClipDirty();
 			}
 			if (MyGUI::DragFloat(
-					"floatパラメータ", event.floatParam, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
+					"Float Parameter", event.floatParam, {.dragSpeed = 0.001f, .minValue = -10000.0f, .maxValue = 10000.0f})
 					.valueChanged) {
 				session.MarkClipDirty();
 			}
-			if (MyGUI::DragInt("整数パラメータ", event.intParam, {.dragSpeed = 1.0f, .minValue = -1000000, .maxValue = 1000000})
+			if (MyGUI::DragInt("Integer Parameter", event.intParam, {.dragSpeed = 1.0f, .minValue = -1000000, .maxValue = 1000000})
 					.valueChanged) {
 				session.MarkClipDirty();
 			}
-			if (MyGUI::InputText("文字列パラメータ", event.stringParam).valueChanged) {
+			if (MyGUI::InputText("String Parameter", event.stringParam).valueChanged) {
 				session.MarkClipDirty();
 			}
-			if (ImGui::Button("イベントを削除", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+			if (ImGui::Button("Remove Event", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 				removeIndex = i;
 			}
 			ImGui::TreePop();
@@ -360,7 +360,7 @@ void Engine::AnimationClipEditorUI::DrawEventListUI(AnimationClipEditSession& se
 		session.GetClip().events.erase(session.GetClip().events.begin() + removeIndex);
 		session.MarkClipDirty();
 	}
-	if (ImGui::Button("イベントを追加", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+	if (ImGui::Button("Add Event", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 
 		// 現在のプレビュー再生位置にイベントを追加する
 		AnimationEvent event{};

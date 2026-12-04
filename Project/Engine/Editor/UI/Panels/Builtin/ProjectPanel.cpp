@@ -1,5 +1,7 @@
 #include "ProjectPanel.h"
 #include <Engine/Editor/Assets/Project/ProjectAssetOperations.h>
+#include <Engine/Editor/Assets/Project/ProjectAssetPath.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
 //============================================================================
 //	include
@@ -21,6 +23,8 @@
 #include <string>
 #include <system_error>
 #include <vector>
+
+#include <imgui_internal.h>
 
 //============================================================================
 //	ProjectPanel classMethods
@@ -138,6 +142,7 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 
 	const std::string windowName = MakeWindowName(displayName_);
 	ApplyInitialDock();
+	if (revealAsset_) ImGui::SetNextWindowFocus();
 	const bool visible = Engine::EditorWindowPresentation::Begin(windowName.c_str(), open);
 	if (context.host && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
 		context.host->NotifyEditorCommandPanelFocused(EditorCommandPanelKind::Project);
@@ -158,6 +163,11 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 
 	// 自前のdirtyか、外部のファイル追加削除で進んだ構造リビジョンの差分でインデックスを再構築する
 	AssetDatabase& database = *context.editorContext->assetDatabase;
+	const auto revealSource = ProjectAssetIndex::ResolveAssetSource(database, revealAsset_);
+	if (revealSource && *revealSource != assetSource_) {
+		assetSource_ = *revealSource;
+		dirty_ = true;
+	}
 	thumbnailCache_.SetAssetDatabase(&database);
 	const auto structureRevision = database.GetStructureRevision();
 	if (!dirty_ && !failedStructureRevision_ && structureRevision != lastSeenStructureRevision_ &&
@@ -167,11 +177,19 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 	if (dirty_ || (structureRevision != lastSeenStructureRevision_ && failedStructureRevision_ != structureRevision)) {
 		RebuildIndex(database);
 	}
+	if (revealSource) {
+		if (const auto* meta = database.Find(revealAsset_); meta && assetIndex_.FindAssetByPath(meta->assetPath)) {
+			selectedDirectory_ = meta->assetPath.substr(0, meta->assetPath.find_last_of('/'));
+			fileSearchFilter_.Clear();
+			selectedAsset_ = scrollToAsset_ = revealAsset_;
+		}
+	}
+	revealAsset_ = {};
 	// 失敗した一覧は保持し、ユーザーの操作で再試行する
 	if (failedStructureRevision_) {
-		ImGui::TextUnformatted("Projectの一覧を更新できません");
+		ImGui::TextUnformatted("Could not refresh the Project panel.");
 		ImGui::SameLine();
-		if (ImGui::Button("再試行")) {
+		if (ImGui::Button("Retry")) {
 			RefreshDatabaseAndIndex(database);
 		}
 	}
@@ -188,8 +206,12 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 
 	// 残り領域の高さを取り、内容表示の子領域へ渡す
 	const float regionHeight = ImGui::GetContentRegionAvail().y;
+	ImRect toolbarArea = ImGui::GetCurrentWindow()->InnerRect;
+	toolbarArea.Max.y = ImGui::GetCursorScreenPos().y;
 
 	// 選択ディレクトリの内容をアイコンで描画する、検索中は一致ファイルの一覧へ切り替える
+	pendingPrefabDrop_.reset();
+	hoveringProjectMoveDestination_ = false;
 	if (ImGui::BeginChild("##ProjectContent", ImVec2(0.0f, regionHeight), true)) {
 
 		// パンくずは右側コンテンツの一番上に置く
@@ -205,9 +227,15 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 
 			DrawDirectoryContents(context, database, *node);
 		}
+		DrawPanelDropTarget(database, ImGui::GetCurrentWindow()->InnerRect);
 	}
 	ImGui::EndChild();
 
+	DrawPanelDropTarget(database, toolbarArea);
+	if (pendingPrefabDrop_) {
+		SaveDroppedEntityAsPrefab(context, database, *pendingPrefabDrop_);
+		ImGui::ClearDragDrop();
+	}
 	DrawCreateAssetPopup(database);
 	DrawRenameAssetPopup(context, database);
 	DrawDeleteAssetPopup(context, database);
@@ -220,7 +248,7 @@ void Engine::ProjectPanel::DrawSearchBar(const EditorPanelContext& context) {
 
 	// 入力枠の左端に虫眼鏡アイコンを重ねて、その右に入力文字が並ぶようにする
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(context.graphicsCore->GetTextureUploadService());
-	fileSearchFilter_.DrawInput("##ProjectFileSearch", searchIcon, "ファイル検索...");
+	fileSearchFilter_.DrawInput("##ProjectFileSearch", searchIcon, "Search files...");
 }
 
 void Engine::ProjectPanel::DrawSourceSelector([[maybe_unused]] const EditorPanelContext& context, AssetDatabase& database) {
@@ -248,88 +276,88 @@ void Engine::ProjectPanel::DrawSourceSelector([[maybe_unused]] const EditorPanel
 	drawSourceButton(ProjectAssetSource::Game, "Game");
 }
 
-bool Engine::ProjectPanel::SaveDroppedEntityAsPrefab(const EditorPanelContext& context, AssetDatabase& database,
-	const std::string& directoryVirtualPath, const void* payloadData, int32_t payloadSize) {
+void Engine::ProjectPanel::SaveDroppedEntityAsPrefab(const EditorPanelContext& context, AssetDatabase& database,
+	const PendingPrefabDrop& drop) {
 
-	// HierarchyのドラッグペイロードはEntityの安定UUIDを保持している
-	if (!context.GetWorld() || payloadSize != sizeof(UUID) || payloadData == nullptr) {
-		return false;
-	}
+	if (!context.GetWorld()) return;
 
 	ECSWorld& world = *context.GetWorld();
-	const UUID stableUUID = *static_cast<const UUID*>(payloadData);
-	const Entity entity = world.FindByUUID(stableUUID);
-	if (!world.IsAlive(entity)) {
-		return false;
-	}
+	const Entity entity = world.FindByUUID(drop.entityUUID);
+	if (!world.IsAlive(entity)) return;
 
 	ProjectAssetFileResult result;
-	if (!ProjectAssetOperations::SavePrefab(database, world, entity, assetSource_, directoryVirtualPath, result)) {
-		return false;
-	}
+	ProjectAssetOperations::SavePrefab(database, world, entity, assetSource_, drop.directoryVirtualPath, result);
 	RefreshAfterFileOperation(database, result);
-	return true;
 }
 
-void Engine::ProjectPanel::DrawPrefabCreateDropTarget(
-	const EditorPanelContext& context, AssetDatabase& database, const std::string& directoryVirtualPath) {
+void Engine::ProjectPanel::DrawPrefabCreateDropTarget(const std::string& directoryVirtualPath) {
 
-	// Projectのフォルダまたは空白へHierarchy EntityをドロップするとPrefabを作成する
-	if (!ImGui::BeginDragDropTarget()) {
-		return;
-	}
-	if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kHierarchyDragDropPayloadType)) {
-		if (payload->IsDelivery()) {
-
-			SaveDroppedEntityAsPrefab(context, database, directoryVirtualPath, payload->Data, payload->DataSize);
-		}
-	}
+	if (!ImGui::BeginDragDropTarget()) return;
+	AcceptPrefabDrop(directoryVirtualPath);
 	ImGui::EndDragDropTarget();
 }
 
-bool Engine::ProjectPanel::MoveDroppedProjectItem(
-	AssetDatabase& database, const std::string& targetDirectoryVirtualPath, const void* payloadData, int32_t payloadSize) {
+void Engine::ProjectPanel::DrawPanelDropTarget(AssetDatabase& database, const ImRect& area) {
 
-	if (payloadData == nullptr || payloadSize != sizeof(EditorAssetDragDropPayload)) {
-		return false;
+	const auto* payload = ImGui::GetDragDropPayload();
+	if (!payload || (!payload->IsDataType(kHierarchyDragDropPayloadType) &&
+		!payload->IsDataType(kProjectAssetDragDropPayloadType)) || !assetIndex_.FindDirectory(selectedDirectory_)) return;
+	// 小さいフォルダ項目のドロップ判定を優先する
+	if (!ImGui::BeginDragDropTargetCustom(area, ImGui::GetID("##ProjectPanelDrop"))) return;
+	AcceptPrefabDrop(selectedDirectory_);
+	if (!hoveringProjectMoveDestination_) AcceptProjectItemMoveDrop(database, selectedDirectory_);
+	ImGui::EndDragDropTarget();
+}
+
+void Engine::ProjectPanel::AcceptPrefabDrop(const std::string& directoryVirtualPath) {
+
+	const auto* active = ImGui::GetDragDropPayload();
+	if (!active || !active->IsDataType(kHierarchyDragDropPayloadType)) return;
+	const auto path = ProjectAssetPath::ResolveVirtualDirectory(assetSource_, directoryVirtualPath);
+	if (path.empty() || !RuntimePaths::CanWritePath(path)) return;
+
+	const auto* payload = ImGui::AcceptDragDropPayload(kHierarchyDragDropPayloadType, ImGuiDragDropFlags_AcceptBeforeDelivery);
+	if (payload && payload->Data && payload->DataSize == sizeof(UUID) &&
+		(payload->IsDelivery() || ImGui::IsMouseReleased(ImGuiMouseButton_Left))) {
+		// EndDragDropTargetでペイロードが消える前にUUIDを控える
+		pendingPrefabDrop_ = PendingPrefabDrop{ directoryVirtualPath, *static_cast<const UUID*>(payload->Data) };
 	}
-
-	const auto& payload = *static_cast<const EditorAssetDragDropPayload*>(payloadData);
-	const std::string sourcePath = payload.assetPath;
-	if (sourcePath.empty() || sourcePath == targetDirectoryVirtualPath) {
-		return false;
-	}
-
-	ProjectAssetFileResult result{};
-	if (payload.isDirectory != 0) {
-
-		result = ProjectAssetFileUtility::MoveDirectory(assetSource_, sourcePath, targetDirectoryVirtualPath);
-	} else {
-
-		const ProjectAssetEntry* asset = assetIndex_.FindAssetByPath(sourcePath);
-		if (!asset) {
-			return false;
-		}
-		result = ProjectAssetFileUtility::MoveAsset(*asset, assetSource_, targetDirectoryVirtualPath);
-	}
-
-	RefreshAfterFileOperation(database, result);
-	return result.success;
 }
 
 void Engine::ProjectPanel::DrawProjectItemMoveDropTarget(
 	AssetDatabase& database, const std::string& targetDirectoryVirtualPath) {
 
-	if (!ImGui::BeginDragDropTarget()) {
-		return;
-	}
-	if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kProjectAssetDragDropPayloadType)) {
-		if (payload->IsDelivery()) {
-
-			MoveDroppedProjectItem(database, targetDirectoryVirtualPath, payload->Data, payload->DataSize);
-		}
-	}
+	if (!GetProjectAssetDragPayload() || !ImGui::BeginDragDropTarget()) return;
+	hoveringProjectMoveDestination_ = true;
+	AcceptProjectItemMoveDrop(database, targetDirectoryVirtualPath);
 	ImGui::EndDragDropTarget();
+}
+
+void Engine::ProjectPanel::AcceptProjectItemMoveDrop(AssetDatabase& database, const std::string& targetDirectoryVirtualPath) {
+
+	const auto* dragged = GetProjectAssetDragPayload();
+	if (!dragged || !assetIndex_.FindDirectory(targetDirectoryVirtualPath)) return;
+
+	const std::string sourcePath = dragged->assetPath;
+	const size_t parentEnd = sourcePath.find_last_of("/\\");
+	if (sourcePath.empty() || sourcePath == targetDirectoryVirtualPath ||
+		(parentEnd != std::string::npos && sourcePath.compare(0, parentEnd, targetDirectoryVirtualPath) == 0)) return;
+
+	const auto target = ProjectAssetPath::ResolveVirtualDirectory(assetSource_, targetDirectoryVirtualPath);
+	if (target.empty() || !RuntimePaths::CanWritePath(target)) return;
+
+	const auto* asset = dragged->isDirectory ? nullptr : assetIndex_.FindAssetByPath(sourcePath);
+	const auto source = dragged->isDirectory ? ProjectAssetPath::ResolveVirtualDirectory(assetSource_, sourcePath) :
+		(asset ? RuntimePaths::ResolveAssetPath(asset->assetPath) : std::filesystem::path{});
+	if (source.empty() || !RuntimePaths::CanWritePath(source)) return;
+	if (dragged->isDirectory && (!assetIndex_.FindDirectory(sourcePath) ||
+		sourcePath == GetSourceRootPath() || ProjectAssetPath::IsSameOrChildPath(target, source))) return;
+
+	const auto* payload = ImGui::AcceptDragDropPayload(kProjectAssetDragDropPayloadType);
+	if (!payload || !payload->IsDelivery()) return;
+	RefreshAfterFileOperation(database, dragged->isDirectory ?
+		ProjectAssetFileUtility::MoveDirectory(assetSource_, sourcePath, targetDirectoryVirtualPath) :
+		ProjectAssetFileUtility::MoveAsset(*asset, assetSource_, targetDirectoryVirtualPath));
 }
 
 void Engine::ProjectPanel::RefreshAfterFileOperation(

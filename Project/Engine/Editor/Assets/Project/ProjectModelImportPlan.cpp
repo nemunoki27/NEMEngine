@@ -63,7 +63,7 @@ bool Engine::ProjectModelImportPlan::Prepare(const std::filesystem::path& model,
 		prepared_ = PreparePaths(layout ? *layout : local, diagnostic) && ValidateSources(diagnostic);
 		return prepared_;
 	} catch (const std::exception& error) {
-		diagnostic = "モデルの取り込み計画を作成できません: " + std::string(error.what());
+		diagnostic = "Could not plan the model import: " + std::string(error.what());
 		return false;
 	}
 }
@@ -75,7 +75,7 @@ bool Engine::ProjectModelImportPlan::AddFile(const std::filesystem::path& path, 
 		return true;
 	}
 	if (!std::filesystem::is_regular_file(source)) {
-		diagnostic = "モデルの参照ファイルが見つかりません: " + Algorithm::PathToUTF8(source);
+		diagnostic = "Model reference file not found: " + Algorithm::PathToUTF8(source);
 		return false;
 	}
 	FileEntry entry;
@@ -132,7 +132,7 @@ bool Engine::ProjectModelImportPlan::CollectReferences(std::string& diagnostic) 
 		const auto collect = [&](std::string& reference) {
 			const auto path = ResolveReference(source, reference);
 			if (path.empty()) {
-				diagnostic = "モデルの画像参照を解決できません: " + reference;
+				diagnostic = "Could not resolve the model's image reference: " + reference;
 				return false;
 			}
 			return AddFile(path, diagnostic);
@@ -153,7 +153,7 @@ bool Engine::ProjectModelImportPlan::PreparePaths(Layout& layout, std::string& d
 		main = ProjectAssetPath::MakeUniquePath(layout.targetRoot / main).lexically_relative(layout.targetRoot);
 	}
 	if (main.empty() || !ProjectAssetPath::IsSafeRelativePath(main)) {
-		diagnostic = "モデルの保存先が無効です";
+		diagnostic = "Invalid model destination.";
 		return false;
 	}
 	files_.front().relative = main;
@@ -249,7 +249,7 @@ bool Engine::ProjectModelImportPlan::ValidateSources(std::string& diagnostic) co
 
 	for (const auto& entry : files_) {
 		if (StorageFileUtility::FileRevision(entry.source) != entry.revision) {
-			diagnostic = "取り込み準備中にモデルの参照ファイルが変更されました";
+			diagnostic = "A model reference file changed while preparing the import.";
 			return false;
 		}
 	}
@@ -260,7 +260,7 @@ bool Engine::ProjectModelImportPlan::Stage(ProjectDirectoryCopyTransaction& tran
 	std::set<std::string>* staged) const {
 
 	if (!prepared_) {
-		diagnostic = "モデルの取り込み計画が準備されていません";
+		diagnostic = "The model import plan is not ready.";
 		return false;
 	}
 	if (!ValidateSources(diagnostic)) {
@@ -322,7 +322,7 @@ bool Engine::ProjectModelImportPlan::PublishFiles(const std::filesystem::path& r
 		auto copy = std::make_unique<ProjectAssetCopyTransaction>(parent);
 		if (!copy->Add(entry.source, dest) || !copy->Stage(diagnostic)) return false;
 		if (copy->GetStagedSnapshot(0).revision != entry.revision) {
-			diagnostic = "取り込み準備中にモデルの参照ファイルが変更されました";
+			diagnostic = "A model reference file changed while preparing the import.";
 			return false;
 		}
 		if (entry.outputRevision != entry.revision) {
@@ -341,7 +341,7 @@ bool Engine::ProjectModelImportPlan::PublishFiles(const std::filesystem::path& r
 	if (!Verify(root, diagnostic)) return false;
 	for (const auto* entry : shared) {
 		if (StorageFileUtility::FileRevision(root / entry->relative) != entry->outputRevision) {
-			diagnostic = "取り込み中に共有する参照ファイルが変更されました";
+			diagnostic = "A shared reference file changed during import.";
 			return false;
 		}
 	}
@@ -355,20 +355,20 @@ bool Engine::ProjectModelImportPlan::Verify(const std::filesystem::path& root, s
 	std::vector<std::vector<std::filesystem::path>> textures;
 	if (!ModelFileDependencyCollector::CollectMaterialTextures(root / GetMainRelativePath(), textures, diagnostic) ||
 		textures.size() != materialTextures_.size()) {
-		diagnostic = "取り込み後のMaterial構成を確認できません: " + diagnostic;
+		diagnostic = "Could not verify the imported materials: " + diagnostic;
 		return false;
 	}
 	// 同名画像の補完が別の画像へ変わった場合も成功扱いにしない
 	for (size_t material = 0; material < textures.size(); ++material) {
 		if (textures[material].size() != materialTextures_[material].size()) {
-			diagnostic = "取り込み後のMaterialの画像参照数が変わりました";
+			diagnostic = "The number of material image references changed during import.";
 			return false;
 		}
 		for (size_t index = 0; index < textures[material].size(); ++index) {
 			const auto* entry = FindFile(materialTextures_[material][index]);
 			if (!entry ||
 				StorageFileUtility::PathKey(textures[material][index]) != StorageFileUtility::PathKey(root / entry->relative)) {
-				diagnostic = "取り込み後のMaterialが元と異なる画像を参照しています";
+				diagnostic = "The imported material references a different image from the source.";
 				return false;
 			}
 		}

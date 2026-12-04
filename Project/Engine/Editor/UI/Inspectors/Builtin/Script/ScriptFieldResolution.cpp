@@ -71,12 +71,12 @@ namespace Engine::ScriptFieldInspector {
 
 	const char* ResolutionReasonLabel(ManagedScriptResolutionReason reason) {
 		switch (reason) {
-		case ManagedScriptResolutionReason::Resolved:          return "解決済み";
-		case ManagedScriptResolutionReason::Unassigned:        return "スクリプトが未設定です";
-		case ManagedScriptResolutionReason::BuildFailed:       return "スクリプトのビルドに失敗しています";
-		case ManagedScriptResolutionReason::TypeNotRegistered: return "登録されている型が見つかりません";
-		case ManagedScriptResolutionReason::SchemaUnavailable: return "型情報を取得できません";
-		default:                                               return "原因を特定できません";
+		case ManagedScriptResolutionReason::Resolved:          return "Resolved";
+		case ManagedScriptResolutionReason::Unassigned:        return "No script assigned";
+		case ManagedScriptResolutionReason::BuildFailed:       return "The script build failed.";
+		case ManagedScriptResolutionReason::TypeNotRegistered: return "The registered type could not be found.";
+		case ManagedScriptResolutionReason::SchemaUnavailable: return "Could not get type information.";
+		default:                                               return "Unknown Cause";
 		}
 	}
 

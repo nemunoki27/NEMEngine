@@ -34,8 +34,8 @@ namespace Engine {
 			AssetID previewID{};
 		};
 
-		ToolDescriptor descriptor_{.id = "engine.material_paint", .name = "マテリアルペイント",
-			.category = "レンダリング", .owner = ToolOwner::Engine, .flags = ToolFlags::EditOnly, .order = 0};
+		ToolDescriptor descriptor_{.id = "engine.material_paint", .name = "Material Paint",
+			.category = "Rendering", .owner = ToolOwner::Engine, .flags = ToolFlags::EditOnly, .order = 0};
 		MaterialPaintSurface surface_;
 		FrameUploadBufferAllocator previewUploads_;
 		std::unique_ptr<MeshSubMeshPicker> hoverPicker_;

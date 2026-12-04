@@ -168,7 +168,16 @@ void Engine::RaytracingSceneBuilder::BuildPrimitiveInstances(
 
 		RaytracingGeometryShaderData geometryData{};
 		geometryData.subMeshDataIndex = subMeshDataIndex;
+		const auto firstWord = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size());
 		AppendHitMaterial(work, material, src.materialInstance, geometryData);
+		work.scene.cachedMeshMaterials.push_back({
+			.key = {src.world, src.entity}, .material = material->guid,
+			.geometry = static_cast<uint32_t>(work.scene.result.sceneGeometryScratch_.size()),
+			.indexCount = geometry->indexCount, .wordOffset = firstWord,
+			.wordCount = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size()) - firstWord,
+			.previewRevision = work.assetLibrary.GetMaterialPreviewRevision(material->guid),
+			.primitive = true, .cachedOverrides = src.materialInstance ? *src.materialInstance : MaterialParameterSet{}
+		});
 		geometryData.pickRecordIndex = pickRecordIndex;
 		geometryData.boundsSphere = {geometry->boundsCenter.x, geometry->boundsCenter.y,
 			geometry->boundsCenter.z, geometry->boundsRadius};

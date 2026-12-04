@@ -5,6 +5,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
@@ -44,6 +45,33 @@ bool NEMTests::TestMaterialResolverIndexChanges() {
 	if (resolver.ResolveORDefault(empty, {}, DefaultMaterialSlot::Mesh)) {
 		return false;
 	}
+
+	// 参照先のShaderからPassと既定値を解決し、Materialの値だけを上書きする
+	const auto shaderPath = directory.GetPath() / "Surface.surface.shader.json";
+	if (!JsonFile::Save(shaderPath, nlohmann::json{
+		{"name", "Test Surface"},
+		{"materialDefinition", {
+			{"usage", "Mesh"},
+			{"passes", nlohmann::json::array({{{"passKind", "Draw"}, {"pipeline", ToString(BuiltinAssets::Pipelines::DefaultMesh)}}})},
+			{"parameters", {{"roughness", 0.5}, {"metallic", 0.0}}}
+		}}
+	})) return false;
+	const AssetID shader = database.ImportOrGet(RuntimePaths::ToAssetPath(shaderPath), AssetType::Shader);
+	if (!shader) return false;
+	MaterialAsset authored;
+	authored.shader = shader;
+	authored.guid = meta.guid;
+	authored.parameters.Set("roughness", MaterialParameterValue{.value = 0.25f});
+	const auto document = ToJson(authored);
+	if (document.contains("passes") || document.contains("usage") || !JsonFile::Save(path, document)) return false;
+	RenderAssetLibrary library;
+	library.Init(&database);
+	const auto* resolved = library.LoadMaterial(meta.guid);
+	if (!resolved || resolved->shader != shader || resolved->passes.size() != 1 || resolved->usage != MaterialUsage::Mesh) return false;
+	const auto* roughness = resolved->parameters.FindByName("roughness");
+	if (!roughness || !std::holds_alternative<float>(roughness->value) || std::get<float>(roughness->value) != 0.25f ||
+		!resolved->parameters.FindByName("metallic")) return false;
+
 	// 削除後の索引で古いGUIDを返さない
 	std::filesystem::remove(path);
 	if (!database.RebuildMeta({directory.GetPath()}) ||

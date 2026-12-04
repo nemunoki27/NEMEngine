@@ -66,3 +66,26 @@ public struct Color4 {
 
     public override readonly string ToString() => $"({r}, {g}, {b}, {a})";
 }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct Color {
+
+    public float r, g, b, a;
+
+    public Color(float r, float g, float b, float a = 1.0f) {
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.a = a;
+    }
+
+    public static Color black => Color4.black;
+    public static Color white => Color4.white;
+    public static Color red => Color4.red;
+    public static Color green => Color4.green;
+    public static Color blue => Color4.blue;
+    public static Color clear => new(0f, 0f, 0f, 0f);
+
+    public static implicit operator Color(Color4 value) => new(value.r, value.g, value.b, value.a);
+    public static implicit operator Color4(Color value) => new(value.r, value.g, value.b, value.a);
+}

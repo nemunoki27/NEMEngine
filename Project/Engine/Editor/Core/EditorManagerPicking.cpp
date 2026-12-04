@@ -97,7 +97,7 @@ Engine::Entity Engine::EditorManager::Execute2DPick(const Vector2& inputPixel, c
 		const RenderCameraDomain cameraDomain = uiRuntime ?
 			RenderCameraDomain::Screen : RenderCameraDomain::Orthographic;
 		const ResolvedCameraView* camera = view.FindCamera(cameraDomain);
-		if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity, renderer.renderingLayerMask) &
+		if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity) &
 			view.GetCullingMask(cameraDomain)) == 0) {
 			return;
 		}
@@ -139,7 +139,7 @@ Engine::Entity Engine::EditorManager::Execute2DPick(const Vector2& inputPixel, c
 		const RenderCameraDomain cameraDomain = uiRuntime ?
 			RenderCameraDomain::Screen : RenderCameraDomain::Orthographic;
 		const ResolvedCameraView* camera = view.FindCamera(cameraDomain);
-		if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity, renderer.renderingLayerMask) &
+		if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity) &
 			view.GetCullingMask(cameraDomain)) == 0) {
 			return;
 		}
@@ -181,7 +181,7 @@ Engine::Entity Engine::EditorManager::Execute2DPick(const Vector2& inputPixel, c
 			const RenderCameraDomain cameraDomain = uiRuntime ?
 				RenderCameraDomain::Screen : RenderCameraDomain::Orthographic;
 			const ResolvedCameraView* camera = view.FindCamera(cameraDomain);
-			if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity, renderer.renderingLayerMask) &
+			if (!camera || (RenderItemExtract::GetVisibilityLayerMask(*world, entity) &
 				view.GetCullingMask(cameraDomain)) == 0) {
 				return;
 			}

@@ -22,15 +22,15 @@ namespace Engine::ScriptFieldInspector {
 		// 保存済みの参照を名前で表示する
 		std::string EntityDisplayName(const nlohmann::json& value, const DrawContext& ctx) {
 
-			if (!value.is_object()) return "未設定";
+			if (!value.is_object()) return "None";
 			SceneEntityReference reference;
 			from_json(value, reference);
-			if (!reference.localFileID) return "未設定";
+			if (!reference.localFileID) return "None";
 			if (ctx.world) {
 				const auto target = reference.Resolve(*ctx.world, ctx.owner);
 				if (const auto* name = ctx.world->TryGetComponent<NameComponent>(target)) return name->name;
 			}
-			return "参照先が見つかりません: " + ToString(reference.localFileID);
+			return "Reference not found: " + ToString(reference.localFileID);
 		}
 
 		// 入れ子の値も編集UIを生成せず表示する
@@ -78,14 +78,14 @@ namespace Engine::ScriptFieldInspector {
 		}
 		case Kind::Nullable:
 			if (!value.is_null() && field.element) DrawReadOnlyValue(*field.element, value, ctx, label);
-			else MyGUI::Text(label, "未設定");
+			else MyGUI::Text(label, "None");
 			return;
 		case Kind::AssetRef: {
 			const auto& stored = ReadMember(value, "assetId");
 			const std::string id = stored.is_string() ? stored.get<std::string>() : "";
 			const auto* database = ctx.panel && ctx.panel->editorContext ? ctx.panel->editorContext->assetDatabase : nullptr;
 			const auto* asset = database ? database->Find(FromString32Hex(id)) : nullptr;
-			MyGUI::Text(label, asset ? asset->assetPath : id.empty() ? "未設定" : id);
+			MyGUI::Text(label, asset ? asset->assetPath : id.empty() ? "None" : id);
 			return;
 		}
 		case Kind::EntityRef: MyGUI::Text(label, EntityDisplayName(value, ctx)); return;
@@ -95,28 +95,28 @@ namespace Engine::ScriptFieldInspector {
 		case Kind::List:
 		case Kind::Object:
 		case Kind::ManagedReference: break;
-		default: MyGUI::Text(label, "未対応の型"); return;
+		default: MyGUI::Text(label, "Unsupported Type"); return;
 		}
 
 		ImGui::PushID(label);
 		if (ImGui::TreeNodeEx("##ReadOnly", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", label)) {
 			if (field.kind == Kind::Array || field.kind == Kind::List) {
-				MyGUI::TextUInt64("要素数", value.is_array() ? value.size() : 0);
+				MyGUI::TextUInt64("Element Count", value.is_array() ? value.size() : 0);
 				if (value.is_array() && field.element) {
 					for (size_t i = 0; i < value.size(); ++i) {
 						ImGui::PushID(static_cast<int>(i));
-						DrawReadOnlyValue(*field.element, value[i], ctx, ("要素 " + std::to_string(i)).c_str());
+						DrawReadOnlyValue(*field.element, value[i], ctx, ("Element " + std::to_string(i)).c_str());
 						ImGui::PopID();
 					}
 				}
 			} else if (field.kind == Kind::Object) {
 				DrawReadOnlyMembers(value, field.members, ctx);
 			} else if (const auto& reference = ReadMember(value, "$ref"); !reference.is_null()) {
-				MyGUI::Text("共有参照", reference.dump());
+				MyGUI::Text("Shared Reference", reference.dump());
 			} else {
 				const auto& stored = ReadMember(value, "type");
 				const std::string type = stored.is_string() ? stored.get<std::string>() : "";
-				MyGUI::Text("型", type.empty() ? "未設定" : type);
+				MyGUI::Text("Type", type.empty() ? "None" : type);
 				for (const auto& candidate : field.candidates) if (candidate.type == type) {
 					DrawReadOnlyMembers(ReadMember(value, "value"), candidate.members, ctx);
 					break;

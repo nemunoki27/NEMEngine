@@ -1,13 +1,5 @@
 {
-    "domain": "Surface",
-    "usage": "Particle",
-    "name": "Trail",
-    "parameters": {},
-    "passes": [
-        {
-            "passKind": "Transparent",
-            "pipeline": "4e454d4153534554eff0000000000012",
-            "preferredVariant": "GraphicsVertex"
-        }
-    ]
+  "name": "Trail",
+  "shader": "649b0df61d4a91a9453a3c39528b010d",
+  "parameters": {}
 }

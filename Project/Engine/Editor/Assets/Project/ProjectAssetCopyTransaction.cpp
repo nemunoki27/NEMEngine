@@ -59,11 +59,11 @@ bool Engine::ProjectAssetCopyTransaction::Add(const std::filesystem::path& sourc
 bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 
 	if (!RuntimePaths::CanWritePath(targetDirectory_)) {
-		diagnostic = "共通エンジンへはコピーできません GameAssetsを選択してください";
+		diagnostic = "Select a destination in GameAssets to copy the asset.";
 		return false;
 	}
 	if (entries_.empty() || targetDirectory_.empty() || !stagingDirectory_.empty() || committed_) {
-		diagnostic = "Assetのコピー計画が無効です";
+		diagnostic = "Invalid asset copy plan.";
 		return false;
 	}
 
@@ -71,7 +71,7 @@ bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 	std::error_code error;
 	for (const auto& entry : entries_) {
 		if (std::filesystem::exists(entry.target, error) || error) {
-			diagnostic = "コピー先にファイルが存在するか、確認できません";
+			diagnostic = "Could not check whether the destination file exists.";
 			return false;
 		}
 	}
@@ -79,12 +79,12 @@ bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 	// 既存の作業先を使用しない
 	auto staging = ProjectAssetPath::CreateCopyStaging(targetDirectory_, error);
 	if (staging.empty()) {
-		diagnostic = "Assetのコピー作業先を作成できません";
+		diagnostic = "Could not create the asset copy staging directory.";
 		return false;
 	}
 	stagingDirectory_ = std::move(staging);
 	if (!StorageFileUtility::ReadIdentity(stagingDirectory_, stagingIdentity_, error)) {
-		diagnostic = "Assetのコピー作業先の識別情報を取得できません";
+		diagnostic = "Could not identify the asset copy staging directory.";
 		return false;
 	}
 
@@ -100,7 +100,7 @@ bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 		StorageFileUtility::FileIdentity identity;
 		std::string revision;
 		if (!StorageFileUtility::CopyFileWithoutReplacement(entry.source, GetStagedPath(index), identity, revision)) {
-			diagnostic = "Assetまたは付随ファイルをコピーできません";
+			diagnostic = "Could not copy the asset or an associated file.";
 			return false;
 		}
 		if (!CaptureEntry(index, identity, std::move(revision), diagnostic)) {
@@ -114,7 +114,7 @@ bool Engine::ProjectAssetCopyTransaction::Stage(std::string& diagnostic) {
 bool Engine::ProjectAssetCopyTransaction::Prepare(size_t index, const AssetCopyPreparation& prepare, std::string& diagnostic) {
 
 	if (preparing_ || !staged_ || publishedCount_ || committed_ || index >= entries_.size() || !prepare) {
-		diagnostic = "Assetの編集対象が無効です";
+		diagnostic = "Invalid asset edit target.";
 		return false;
 	}
 	const ScopedValue preparing(preparing_, true);
@@ -130,7 +130,7 @@ bool Engine::ProjectAssetCopyTransaction::Prepare(size_t index, const AssetCopyP
 		diagnostic.clear();
 		if (!prepare(path, bytes)) {
 			if (diagnostic.empty()) {
-				diagnostic = "コピーしたAssetの編集内容を準備できません";
+				diagnostic = "Could not prepare edits for the copied asset.";
 			}
 			return false;
 		}
@@ -139,7 +139,7 @@ bool Engine::ProjectAssetCopyTransaction::Prepare(size_t index, const AssetCopyP
 		auto nextRevision = record.after;
 		// 編集中に差し替わった別ファイルを所有しない
 		if (record.beforeIdentity != entry.identity) {
-			diagnostic = "コピーしたAssetの所有が変わりました";
+			diagnostic = "Ownership of the copied asset changed.";
 			return false;
 		}
 		publication.Persist();
@@ -165,9 +165,9 @@ bool Engine::ProjectAssetCopyTransaction::Prepare(size_t index, const AssetCopyP
 		diagnostic.clear();
 		return true;
 	} catch (const std::exception& exception) {
-		diagnostic = "コピーしたAssetの編集に失敗しました: " + std::string(exception.what());
+		diagnostic = "Could not edit the copied asset: " + std::string(exception.what());
 	} catch (...) {
-		diagnostic = "コピーしたAssetの編集に失敗しました";
+		diagnostic = "Could not edit the copied asset.";
 	}
 	return false;
 }
@@ -175,7 +175,7 @@ bool Engine::ProjectAssetCopyTransaction::Prepare(size_t index, const AssetCopyP
 bool Engine::ProjectAssetCopyTransaction::Publish(std::string& diagnostic) {
 
 	if (preparing_ || !staged_ || publishedCount_ || committed_) {
-		diagnostic = "Assetのコピー準備が完了していません";
+		diagnostic = "The asset copy is not ready.";
 		return false;
 	}
 
@@ -192,7 +192,7 @@ bool Engine::ProjectAssetCopyTransaction::Publish(std::string& diagnostic) {
 		std::error_code error;
 		if (!StorageFileUtility::MoveIfRevision(
 				GetStagedPath(index - 1), entry.target, entry.revision, entry.identity, error)) {
-			diagnostic = "コピーしたファイルを公開できません";
+			diagnostic = "Could not finalize the copied file.";
 			return false;
 		}
 		++publishedCount_;
@@ -220,7 +220,7 @@ std::filesystem::path Engine::ProjectAssetCopyTransaction::GetStagedPath(size_t 
 Engine::ProjectAssetCopySnapshot Engine::ProjectAssetCopyTransaction::GetStagedSnapshot(size_t index) const {
 
 	if (!staged_ || publishedCount_ || committed_ || index >= entries_.size()) {
-		throw std::out_of_range("コピーしたファイルのSnapshotを取得できません");
+		throw std::out_of_range("Could not read a snapshot of the copied file.");
 	}
 	const auto& entry = entries_[index];
 	return {entry.identity, entry.revision};
@@ -234,7 +234,7 @@ bool Engine::ProjectAssetCopyTransaction::MatchesStaged(size_t index, std::strin
 	const auto path = GetStagedPath(index);
 	if (!StorageFileUtility::ReadIdentity(path, identity, error) || identity != entry.identity ||
 		StorageFileUtility::FileRevision(path) != entry.revision) {
-		diagnostic = "コピーしたAssetの外部変更を検出しました";
+		diagnostic = "The copied asset changed outside the editor.";
 		return false;
 	}
 	return true;
@@ -255,7 +255,7 @@ std::unique_ptr<Engine::StorageDirectoryLease> Engine::ProjectAssetCopyTransacti
 	try {
 		return std::make_unique<StorageDirectoryLease>(stagingDirectory_, stagingIdentity_);
 	} catch (const std::exception& exception) {
-		diagnostic = "Assetのコピー作業先を保持できません: " + std::string(exception.what());
+		diagnostic = "Could not retain the asset copy staging directory: " + std::string(exception.what());
 		return {};
 	}
 }

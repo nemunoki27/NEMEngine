@@ -136,6 +136,7 @@ namespace Engine {
 		DepthTextureSnapshot& GetOutlineDepthSnapshot() { return outlineDepth_; }
 		ParticleOpaqueDepthSnapshot& GetParticleOpaqueDepthSnapshot() { return particleOpaqueDepth_; }
 		const ParticleOpaqueDepthSnapshot& GetParticleOpaqueDepthSnapshot() const { return particleOpaqueDepth_; }
+		DepthTextureSnapshot& GetRenderFeatureSelectionDepth() { return renderFeatureSelectionDepth_; }
 
 		// GBuffer各アタッチメントの取得、ライティングパスが属性ごとに参照する
 		RenderTexture2D* GetGBufferAlbedo() { return GetGBufferColor(GBufferAttachment::Albedo); }
@@ -188,6 +189,7 @@ namespace Engine {
 		std::unique_ptr<MultiRenderTarget> sceneColorOpaque_;
 		DepthPyramidTexture depthPyramid_{};
 		ParticleOpaqueDepthSnapshot particleOpaqueDepth_;
+		DepthTextureSnapshot renderFeatureSelectionDepth_;
 		DepthTextureSnapshot outlineDepth_;
 		RendererDepthAttachments rendererDepthAttachments_;
 		// Runtime ScreenSpaceOutlineComponent用

@@ -117,27 +117,27 @@ std::optional<SceneViewCameraControlConflict> Engine::SceneViewCameraNavigationU
 const char* Engine::SceneViewCameraNavigationUtility::GetActionLabel(Action action) {
 
 	switch (action) {
-	case Action::Move: return "キーボード移動";
-	case Action::Pan: return "パン";
-	case Action::Look: return "視点回転";
-	case Action::Orbit: return "周回回転";
-	case Action::Zoom: return "ズーム";
+	case Action::Move: return "Keyboard Movement";
+	case Action::Pan: return "Pan";
+	case Action::Look: return "Look Around";
+	case Action::Orbit: return "Orbit";
+	case Action::Zoom: return "Zoom";
 	}
 	return "";
 }
 
 const char* Engine::SceneViewCameraNavigationUtility::GetControlDescription(Action action, Source source) {
 
-	if (!SupportsAction(action, source) || source == Source::Disabled) { return "使用しない"; }
+	if (!SupportsAction(action, source) || source == Source::Disabled) { return "Do Not Use"; }
 	switch (action) {
-	case Action::Move: return "右ボタン + WASD / QE、Shiftで加速、ホイールで速度変更";
-	case Action::Look: return "右ドラッグ";
+	case Action::Move: return "Right mouse button + WASD / QE. Shift to accelerate, scroll to adjust speed.";
+	case Action::Look: return "Right Drag";
 	case Action::Pan:
-		if (source == Source::Blender) { return "Shift + 中ドラッグ"; }
-		if (source == Source::Maya) { return "Alt + 中ドラッグ"; }
-		return source == Source::UE ? "中ドラッグ / Alt + 中ドラッグ" : "中ドラッグ";
-	case Action::Orbit: return source == Source::Blender ? "中ドラッグ" : "Alt + 左ドラッグ";
-	case Action::Zoom: return source == Source::Blender ? "ホイール / Ctrl + 中ドラッグ" : "ホイール / Alt + 右ドラッグ";
+		if (source == Source::Blender) { return "Shift + Middle Drag"; }
+		if (source == Source::Maya) { return "Alt + Middle Drag"; }
+		return source == Source::UE ? "Middle Drag / Alt + Middle Drag" : "Middle Drag";
+	case Action::Orbit: return source == Source::Blender ? "Middle Drag" : "Alt + Left Drag";
+	case Action::Zoom: return source == Source::Blender ? "Scroll / Ctrl + Middle Drag" : "Scroll / Alt + Right Drag";
 	}
 	return "";
 }

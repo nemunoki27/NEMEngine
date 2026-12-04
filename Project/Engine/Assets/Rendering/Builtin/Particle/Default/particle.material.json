@@ -1,13 +1,5 @@
 {
-    "domain": "Surface",
-    "usage": "Particle",
-    "name": "particle",
-    "parameters": {},
-    "passes": [
-        {
-            "passKind": "Transparent",
-            "pipeline": "4e454d4153534554eff0000000000005",
-            "preferredVariant": "GraphicsVertex"
-        }
-    ]
+  "name": "particle",
+  "shader": "030a7d641470ad0b7bc7d6550d9592ad",
+  "parameters": {}
 }

@@ -31,12 +31,12 @@ namespace {
 		for (const auto& argument : arguments) {
 			// パスは区切りを統一し、引用符と制御文字を拒否する
 			if (argument.find_first_of("\"\r\n\0", 0, 4) != std::string::npos) {
-				throw std::runtime_error("Gitの引数が不正です");
+				throw std::runtime_error("Invalid Git arguments.");
 			}
 			command += L" \"" + Engine::Algorithm::ConvertStringStrict(argument) + L"\"";
 		}
 		Engine::ManagedProcessRunner process;
-		if (!process.Start(command, directory)) { throw std::runtime_error("Gitを起動できません"); }
+		if (!process.Start(command, directory)) { throw std::runtime_error("Could not start Git."); }
 		GitResult result;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		while (!process.Poll([&](const std::string& line) {
@@ -44,7 +44,7 @@ namespace {
 		})) {
 			if (std::chrono::steady_clock::now() >= deadline) {
 				process.Terminate();
-				throw std::runtime_error("Gitの状態取得が時間切れになりました");
+				throw std::runtime_error("Timed out waiting for Git status.");
 			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(2));
 		}
@@ -57,7 +57,7 @@ namespace {
 
 		const auto result = RunGit(root, { "check-ignore", "--no-index", "--quiet", "--", path });
 		if (result.code != 0 && result.code != 1) {
-			throw std::runtime_error("Gitの除外状態を取得できません: " + result.output);
+			throw std::runtime_error("Could not read Git ignore status: " + result.output);
 		}
 		return result.code == 0;
 	}
@@ -67,9 +67,9 @@ namespace {
 
 		if (!std::filesystem::exists(path)) { return {}; }
 		std::ifstream input(path, std::ios::binary);
-		if (!input) { throw std::runtime_error(".gitignoreを読み込めません"); }
+		if (!input) { throw std::runtime_error("Could not load .gitignore."); }
 		std::string content((std::istreambuf_iterator<char>(input)), {});
-		if (input.bad()) { throw std::runtime_error(".gitignoreの読み込みに失敗しました"); }
+		if (input.bad()) { throw std::runtime_error("Could not read .gitignore."); }
 		return content;
 	}
 }
@@ -123,19 +123,19 @@ Engine::ProjectGitIgnoreState Engine::ProjectGitIgnoreService::Query(const std::
 	try {
 		// 入れ子のRepositoryやworktreeもGit自身に解決させる
 		const auto root = RunGit(directory ? path : path.parent_path(), { "rev-parse", "--show-toplevel" });
-		if (root.code != 0) { throw std::runtime_error("この項目はGit Repositoryにありません"); }
+		if (root.code != 0) { throw std::runtime_error("This item is outside the Git repository."); }
 		auto rootPath = root.output;
 		while (!rootPath.empty() && (rootPath.back() == '\r' || rootPath.back() == '\n')) { rootPath.pop_back(); }
 		state.repository = std::filesystem::weakly_canonical(Algorithm::PathFromUTF8(rootPath));
 		const auto target = std::filesystem::weakly_canonical(path);
 		if (!StorageFileUtility::IsInside(target, state.repository) || target == state.repository) {
-			throw std::runtime_error("Repositoryのルートや外部の項目は変更できません");
+			throw std::runtime_error("Select an item inside the repository.");
 		}
 		// Windowsの大小文字差で親を見失わないように相対パスを組む
 		std::filesystem::path relative;
 		const auto rootKey = StorageFileUtility::PathKey(state.repository);
 		for (auto current = target; StorageFileUtility::PathKey(current) != rootKey; current = current.parent_path()) {
-			if (current == current.parent_path()) { throw std::runtime_error("Repository内のパスを解決できません"); }
+			if (current == current.parent_path()) { throw std::runtime_error("Could not resolve the path within the repository."); }
 			relative = current.filename() / relative;
 		}
 		if (relative.filename().empty()) { relative = relative.parent_path(); }
@@ -151,7 +151,7 @@ Engine::ProjectGitIgnoreState Engine::ProjectGitIgnoreService::Query(const std::
 		state.metaExcluded = IsIgnored(state.repository, state.relativePath + ".meta");
 		state.excluded = state.targetExcluded || state.metaExcluded || state.parentExcluded;
 		const auto tracked = RunGit(state.repository, { "--literal-pathspecs", "ls-files", "--", state.relativePath, state.relativePath + ".meta" });
-		if (tracked.code != 0) { throw std::runtime_error("Gitの追跡状態を取得できません"); }
+		if (tracked.code != 0) { throw std::runtime_error("Could not read the Git tracking status."); }
 		state.tracked = !tracked.output.empty();
 		state.valid = true;
 	} catch (const std::exception& exception) {
@@ -169,7 +169,7 @@ Engine::ProjectGitIgnoreService::Result Engine::ProjectGitIgnoreService::Apply(
 	std::lock_guard lock(writeMutex);
 	result.state = Query(path, directory);
 	if (!result.state.valid || (included && result.state.parentExcluded)) {
-		result.message = result.state.valid ? "親フォルダーの除外を先に解除してください" : result.state.message;
+		result.message = result.state.valid ? "Include the parent folder in Git first." : result.state.message;
 		result.state.message = result.message;
 		return result;
 	}
@@ -182,19 +182,19 @@ Engine::ProjectGitIgnoreService::Result Engine::ProjectGitIgnoreService::Apply(
 		}
 		// 外部編集を検出してから既存の原子保存を使う
 		if (ReadDocument(file) != original || !StorageFileUtility::WriteBytes(file, updated)) {
-			throw std::runtime_error(".gitignoreが変更されたか、保存に失敗しました");
+			throw std::runtime_error(".gitignore changed or could not be saved.");
 		}
 		const auto refreshed = Query(path, directory);
 		if (!refreshed.valid || refreshed.targetExcluded == included || refreshed.metaExcluded == included) {
 			// より優先度の高い除外規則がある場合は元へ戻す
 			if (ReadDocument(file) != updated || !StorageFileUtility::WriteBytes(file, original)) {
-				throw std::runtime_error("除外設定の復元に失敗しました。.gitignoreを確認してください");
+				throw std::runtime_error("Could not restore the ignore settings. Check .gitignore.");
 			}
-			throw std::runtime_error("他の.gitignoreの規則が優先されています。該当する規則を確認してください");
+			throw std::runtime_error("Another .gitignore rule takes precedence. Check the applicable rules.");
 		}
 		result.state = refreshed;
-		result.message = included ? "Gitの除外設定を解除しました。ステージ操作は手動で行ってください" :
-			"Gitの除外設定を保存しました";
+		result.message = included ? "Removed the Git ignore rule. Stage the change manually." :
+			"Saved the Git ignore settings.";
 	} catch (const std::exception& exception) {
 		result.message = exception.what();
 		result.state = Query(path, directory);

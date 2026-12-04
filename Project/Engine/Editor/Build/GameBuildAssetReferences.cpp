@@ -48,7 +48,7 @@ namespace Engine {
 			if (!data.is_discarded() && !data.is_null()) {
 				if ((meta.type == AssetType::Scene || meta.type == AssetType::Prefab) && data.contains("paintSources")) {
 					if (!RestoreMaterialPaintSources(database_, data)) {
-						errors_.push_back("ペイントデータを復元できません: " + meta.assetPath);
+						errors_.push_back("Could not restore paint data: " + meta.assetPath);
 						return;
 					}
 					data.erase("paintSources");
@@ -80,7 +80,7 @@ namespace Engine {
 			for (const auto& issue : issues) {
 				errors_.push_back(issue.detail + " scene=" + sceneMeta.assetPath +
 								  " path=" + Engine::Algorithm::PathToUTF8(issue.actorPath) +
-								  " / Projectパネルのシーンデータ検証・修復を確認してください");
+								  " / See Validate and Repair Scene Data in the Project panel.");
 			}
 			return;
 		}
@@ -88,13 +88,13 @@ namespace Engine {
 		for (const nlohmann::json& actorID : sceneData["ExternalActors"]) {
 
 			if (!actorID.is_string() || !Engine::TryParseUUID16Hex(actorID.get<std::string>())) {
-				errors_.push_back("ExternalActor IDが不正です: " + sceneMeta.assetPath);
+				errors_.push_back("Invalid External Actor ID: " + sceneMeta.assetPath);
 				continue;
 			}
 			const std::filesystem::path actorPath = actorRoot / (actorID.get<std::string>() + ".actor.json");
 			const std::string assetPath = Engine::RuntimePaths::ToAssetPath(actorPath);
 			if (assetPath.empty() || !std::filesystem::is_regular_file(actorPath)) {
-				errors_.push_back("ExternalActorが見つかりません: " + Engine::Algorithm::PathToUTF8(actorPath));
+				errors_.push_back("External Actor not found: " + Engine::Algorithm::PathToUTF8(actorPath));
 				continue;
 			}
 
@@ -263,13 +263,13 @@ void Engine::GameBuildAssetCollector::PrepareFontCharacters() {
 		if (!source.empty() && RuntimePaths::CanWritePath(source) && GetRequiredCharacters(database_, source, requested, characters)) {
 			MSDFAtlasGeneration::Result generated;
 			if (!MSDFAtlasGeneration::GenerateCharacters(source, characters, generated)) {
-				errors_.push_back("フォントのMSDF生成に失敗しました: " + Algorithm::PathToUTF8(source) +
+				errors_.push_back("Could not generate the font MSDF: " + Algorithm::PathToUTF8(source) +
 					" / " + usages.begin()->first.second);
 				continue;
 			}
 			const auto result = PublishGenerated(database_, source, std::move(generated));
 			if (!result.success) {
-				errors_.push_back("フォントを保存できません: " + Algorithm::PathToUTF8(source) + " / " + result.message);
+				errors_.push_back("Could not save the font: " + Algorithm::PathToUTF8(source) + " / " + result.message);
 				continue;
 			}
 		}
@@ -277,7 +277,7 @@ void Engine::GameBuildAssetCollector::PrepareFontCharacters() {
 		MSDFFontAsset asset;
 		if (!JsonFile::TryLoad(path, document) || !FromJson(document, asset)) {
 			AddWarning(usages.begin()->first.first, font, usages.begin()->first.second,
-				"フォントデータを読み込めません: " + Algorithm::PathToUTF8(path));
+				"Could not load font data: " + Algorithm::PathToUTF8(path));
 			continue;
 		}
 		const auto reportMissing = [&](AssetID owner, const std::string& usagePath, const std::u32string& used) {
@@ -288,7 +288,7 @@ void Engine::GameBuildAssetCollector::PrepareFontCharacters() {
 			std::sort(missing.begin(), missing.end());
 			missing.erase(std::unique(missing.begin(), missing.end()), missing.end());
 			if (!missing.empty()) AddWarning(owner, font, usagePath,
-				"フォント " + Algorithm::PathToUTF8(path.filename()) + " で表示できない文字: " + FormatCharacters(missing));
+				"Font " + Algorithm::PathToUTF8(path.filename()) + " missing glyphs: " + FormatCharacters(missing));
 		};
 		for (const auto& [usage, used] : usages) reportMissing(usage.first, usage.second, used);
 		if (!additional.empty()) reportMissing(font, RuntimePaths::ToAssetPath(source), additional);

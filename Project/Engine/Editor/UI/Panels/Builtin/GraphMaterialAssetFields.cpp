@@ -1,8 +1,10 @@
 #include "GraphMaterialAssetFields.h"
+#include "MaterialAssetFields.h"
 
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Editor/UI/Common/MaterialParameterEditor.h>
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Editor/Tools/Builtin/ShaderGraph/ShaderGraphEditorTool.h>
@@ -17,63 +19,6 @@
 // c++
 #include <algorithm>
 #include <array>
-
-namespace {
-
-	using namespace Engine;
-
-	ValueEditResult DrawSurfaceOptions(MaterialRenderState& state, const MaterialRenderState& defaults, bool readOnly) {
-
-		ValueEditResult result{};
-		if (!defaults.allowSurfaceOverride || !state.surfaceOverride) state = defaults;
-		if (!defaults.allowSurfaceOverride || !MyGUI::CollapsingHeader("表面設定", true)) return result;
-		ImGui::BeginDisabled(readOnly);
-		bool overwrite = state.surfaceOverride;
-		auto enable = MyGUI::CheckboxField("表面設定を上書き", overwrite);
-		if (enable.valueChanged) {
-			state = defaults;
-			state.surfaceOverride = overwrite;
-			state.raster.inheritMaterial = !overwrite;
-		}
-		result.Merge(enable);
-		ImGui::BeginDisabled(!state.surfaceOverride);
-		int transparent = state.surfaceMode == MaterialSurfaceMode::Transparent ? 1 : 0;
-		constexpr const char* surfaceTypes[]{"Opaque", "Transparent"};
-		if (MyGUI::BeginPropertyRow("Surface Type")) {
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-			const bool changed = ImGui::Combo("##SurfaceType", &transparent, surfaceTypes, 2);
-			result.Merge({changed, false, changed});
-			MyGUI::EndPropertyRow();
-		}
-		if (transparent != 0) result.Merge(ShaderGraphWidgets::DrawSurfaceBlendMode("Blending Mode", state.blendMode));
-		result.Merge(MyGUI::CheckboxField("Alpha Clipping", state.alphaClipping));
-		constexpr std::array cullModes{RendererCullMode::BACK, RendererCullMode::FRONT, RendererCullMode::NONE};
-		constexpr const char* faces[]{"Front", "Back", "Both"};
-		const auto cullMode = std::ranges::find(cullModes, state.raster.cullMode);
-		int face = cullMode == cullModes.end() ? 0 : static_cast<int>(cullMode - cullModes.begin());
-		if (MyGUI::BeginPropertyRow("Render Face")) {
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-			const bool changed = ImGui::Combo("##RenderFace", &face, faces, IM_ARRAYSIZE(faces));
-			if (changed) state.raster.cullMode = cullModes[face];
-			result.Merge({changed, false, changed});
-			MyGUI::EndPropertyRow();
-		}
-		result.Merge(MyGUI::EnumCombo("Depth Write", state.depthWriteMode));
-		result.Merge(MyGUI::CheckboxField("Depth Test", state.raster.depthTest));
-		if (state.raster.depthTest) result.Merge(MyGUI::EnumCombo("Depth Comparison", state.raster.depthComparison));
-		result.Merge(MyGUI::CheckboxField("Cast Shadows", state.castShadows));
-		result.Merge(MyGUI::CheckboxField("Receive Shadows", state.receiveShadows));
-		if (state.surfaceOverride) {
-			state.surfaceMode = transparent ? MaterialSurfaceMode::Transparent :
-				(state.alphaClipping ? MaterialSurfaceMode::Masked : MaterialSurfaceMode::Opaque);
-			state.phase = transparent ? RenderPhase::Transparent : RenderPhase::Opaque;
-			state.raster.depthWrite = ResolveMaterialDepthWrite(state.depthWriteMode, transparent != 0);
-		}
-		ImGui::EndDisabled();
-		ImGui::EndDisabled();
-		return result;
-	}
-}
 
 //============================================================================
 //	GraphMaterialAssetFields classMethods
@@ -112,10 +57,10 @@ Engine::ValueEditResult Engine::GraphMaterialAssetFields::Draw(
 
 	ValueEditResult result{};
 	if (!loaded_) {
-		ImGui::TextWrapped("%s の参照元シェーダーグラフを読み込めません", material.name.c_str());
+		ImGui::TextWrapped("Could not load the source shader graph for %s.", material.name.c_str());
 		AssetID replacement{};
 		ImGui::BeginDisabled(readOnly);
-		const auto edit = MyGUI::AssetReferenceField("参照元を再設定", replacement, &database, { AssetType::ShaderGraph });
+		const auto edit = MyGUI::AssetReferenceField("Set Source Graph", replacement, &database, { AssetType::ShaderGraph });
 		ImGui::EndDisabled();
 		if (edit.valueChanged && replacement) {
 			ShaderGraphAsset graph;
@@ -132,13 +77,13 @@ Engine::ValueEditResult Engine::GraphMaterialAssetFields::Draw(
 				diagnostic_.clear();
 				return edit;
 			}
-			diagnostic_ = diagnostics.empty() ? "指定されたグラフからマテリアルを生成できません" : diagnostics.front().message;
+			diagnostic_ = diagnostics.empty() ? "Could not create a material from the selected graph." : FormatEditorDiagnostic(diagnostics.front().message);
 		}
 		if (!diagnostic_.empty()) ImGui::TextWrapped("%s", diagnostic_.c_str());
 		return result;
 	}
-	if (MyGUI::BeginPropertyRow("シェーダーグラフ")) {
-		const std::string label = graphName_ + " を開く###OpenGraph";
+	if (MyGUI::BeginPropertyRow("Shader Graph")) {
+		const std::string label = "Open " + graphName_ + "###OpenGraph";
 		if (ImGui::Button(label.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
 			if (auto* tool = dynamic_cast<ShaderGraphEditorTool*>(ToolRegistry::GetInstance().Find("engine.shader_graph"))) {
 				tool->OpenAsset(graphID_);
@@ -146,11 +91,11 @@ Engine::ValueEditResult Engine::GraphMaterialAssetFields::Draw(
 		}
 		MyGUI::EndPropertyRow();
 	}
-	const auto surface = DrawSurfaceOptions(material.renderState, surfaceDefaults_, readOnly);
+	const auto surface = MaterialAssetFields::DrawSurfaceOptions(material.renderState, surfaceDefaults_, readOnly);
 	if (surface.valueChanged) ShaderGraphMaterialBuilder::ApplySurfaceBlend(material);
 	result.Merge(surface);
-	if (!MyGUI::CollapsingHeader("シェーダーパラメータ", true)) return result;
-	if (exposed_.empty()) ImGui::TextDisabled("公開パラメータはありません");
+	if (!MyGUI::CollapsingHeader("Shader Parameters", true)) return result;
+	if (exposed_.empty()) ImGui::TextDisabled("No exposed parameters");
 	ImGui::BeginDisabled(readOnly);
 	for (const auto id : exposed_) {
 		const auto edit = MaterialParameterEditor::DrawGraphOverrides(material.parameters, defaults_,

@@ -15,6 +15,8 @@
 
 namespace Engine {
 
+	enum class SelectionCaptureMode : uint8_t { None, Selected, Occluder };
+
 	//============================================================================
 	//	GraphicsFeatureTypes structures
 	//============================================================================

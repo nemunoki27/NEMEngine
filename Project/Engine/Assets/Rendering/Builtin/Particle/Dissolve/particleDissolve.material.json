@@ -1,18 +1,5 @@
 {
   "name": "particleHotReloadDissolve",
-  "domain": "Surface",
-  "usage": "Particle",
-  "passes": [
-    {
-      "passKind": "Transparent",
-      "pipeline": "4e454d4153534554a110000000000003",
-      "shaderOverride": "4e454d4153534554a110000000000002",
-      "preferredVariant": "GraphicsVertex"
-    }
-  ],
-  "parameters": {
-    "color": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0 },
-    "baseColorTexture": "",
-    "noiseTexture": ""
-  }
+  "shader": "6e1b194a50945bc52bc4d8674cf76685",
+  "parameters": {}
 }

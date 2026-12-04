@@ -26,7 +26,7 @@ namespace {
 
 		DirectX::Blob bytes;
 		if (FAILED(DirectX::SaveToDDSMemory(image, DirectX::DDS_FLAGS_NONE, bytes)))
-			throw std::runtime_error("プレビューを作成できません");
+			throw std::runtime_error("Could not create the preview.");
 		TextureFileRequestDesc request{};
 		request.assetPath = "SeamlessPreview.dds";
 		request.snapshotBytes = std::make_shared<std::string>(
@@ -64,7 +64,7 @@ void Engine::SeamlessTextureTool::LoadPreview(TextureUploadService& uploads, con
 	message_.clear();
 	if (!meta) return;
 	if (!RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(meta->assetPath)))
-		throw std::runtime_error("書き込み可能なプロジェクトのテクスチャを指定してください");
+		throw std::runtime_error("Select a texture in a writable project.");
 	thumbnail_ = SeamlessTextureImage::Load(meta->assetPath, 256);
 	originalPreview_ = UploadPreview(uploads, *thumbnail_.GetImage(0, 0, 0));
 	UpdatePreview(uploads);
@@ -81,16 +81,16 @@ void Engine::SeamlessTextureTool::Save(AssetDatabase& database, const AssetMeta&
 
 	const auto source = database.ResolveFullPath(meta.guid);
 	const auto target = ProjectAssetPath::MakeUniquePath(source.parent_path() / (source.stem().wstring() + L"_Seamless.png"));
-	if (target.empty() || !RuntimePaths::CanWritePath(target)) throw std::runtime_error("保存先を決定できません");
+	if (target.empty() || !RuntimePaths::CanWritePath(target)) throw std::runtime_error("Could not resolve the output path.");
 	auto original = SeamlessTextureImage::Load(meta.assetPath, 0);
 	auto image = SeamlessTextureImage::Blend(*original.GetImage(0, 0, 0), blendWidth_);
 	StorageFileUtility::FileIdentity identity;
 	if (!StorageFileUtility::WriteBytesWithoutReplacement(target, EditorImageFile::EncodePNG(*image.GetImage(0, 0, 0)), identity))
-		throw std::runtime_error("PNGを保存できません");
+		throw std::runtime_error("Could not save the PNG.");
 	const auto path = RuntimePaths::ToAssetPath(target);
 	if (!database.ImportOrGet(path, AssetType::Texture))
-		throw std::runtime_error("PNGを保存しましたがアセットに登録できません: " + path);
-	message_ = "保存しました: " + path;
+		throw std::runtime_error("PNG saved, but asset registration failed: " + path);
+	message_ = "Saved: " + path;
 }
 
 void Engine::SeamlessTextureTool::DrawEditorTool(const EditorToolContext& context) {
@@ -106,7 +106,7 @@ void Engine::SeamlessTextureTool::DrawEditorTool(const EditorToolContext& contex
 		try {
 			auto* database = context.toolContext.assetDatabase;
 			MyGUI::ScopedPropertyLabelWidth width("SeamlessTexture");
-			const bool changed = MyGUI::AssetReferenceField("テクスチャ", source_, database,
+			const bool changed = MyGUI::AssetReferenceField("Texture", source_, database,
 				{ AssetType::Texture }, {}).valueChanged;
 			const auto* meta = database ? database->Find(source_) : nullptr;
 			if (changed) LoadPreview(uploads, meta);
@@ -114,7 +114,7 @@ void Engine::SeamlessTextureTool::DrawEditorTool(const EditorToolContext& contex
 			IntEditSetting setting{};
 			setting.minValue = 1;
 			setting.maxValue = 50;
-			if (MyGUI::DragInt("ブレンド幅 (%)", blendWidth_, setting).valueChanged && thumbnail_.GetPixels()) {
+			if (MyGUI::DragInt("Blend Width (%)", blendWidth_, setting).valueChanged && thumbnail_.GetPixels()) {
 				blendWidth_ = std::clamp(blendWidth_, 1, 50);
 				UpdatePreview(uploads);
 			}
@@ -122,12 +122,12 @@ void Engine::SeamlessTextureTool::DrawEditorTool(const EditorToolContext& contex
 				if (ImGui::BeginTable("##TexturePreviews", 2, ImGuiTableFlags_SizingStretchSame)) {
 					const auto& image = *thumbnail_.GetImage(0, 0, 0);
 					ImGui::TableNextColumn();
-					DrawTiles("元画像", uploads, originalPreview_, image);
+					DrawTiles("Original", uploads, originalPreview_, image);
 					ImGui::TableNextColumn();
-					DrawTiles("変換後", uploads, seamlessPreview_, image);
+					DrawTiles("Result", uploads, seamlessPreview_, image);
 					ImGui::EndTable();
 				}
-				if (ImGui::Button("PNGを出力")) Save(*database, *meta);
+				if (ImGui::Button("Export PNG")) Save(*database, *meta);
 			}
 		} catch (const std::exception& error) {
 			message_ = error.what();

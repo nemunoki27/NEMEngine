@@ -144,7 +144,7 @@ void TimelineTool::DuplicateTrack(UUID id) {
 		if (!identities.contains(track.id)) continue;
 		auto copy = track;
 		copy.id = identities.at(track.id);
-		if (track.id == id) copy.name += " コピー";
+		if (track.id == id) copy.name += " Copy";
 		if (identities.contains(track.parent)) copy.parent = identities.at(track.parent);
 		if (copy.branchGroup && track.id != id) {
 			if (!branches.contains(copy.branchGroup)) branches.emplace(copy.branchGroup, UUID::New());
@@ -242,20 +242,20 @@ void TimelineTool::DrawAddTrackMenu(const EditorToolContext& context) {
 			SelectInspection(context, selectedTrack_);
 		}
 	};
-	if (ImGui::BeginMenu("アニメーション")) {
+	if (ImGui::BeginMenu("Animation")) {
 		add(TimelineTrackKind::SkinnedAnimation); add(TimelineTrackKind::Motion); add(TimelineTrackKind::Property);
 		ImGui::EndMenu();
 	}
-	if (ImGui::BeginMenu("発生・状態")) {
+	if (ImGui::BeginMenu("Spawning and State")) {
 		add(TimelineTrackKind::Particle); add(TimelineTrackKind::Trail); add(TimelineTrackKind::Beam); add(TimelineTrackKind::Prefab);
 		add(TimelineTrackKind::Collision); add(TimelineTrackKind::Activation);
 		ImGui::EndMenu();
 	}
-	if (ImGui::BeginMenu("演出")) {
+	if (ImGui::BeginMenu("Presentation")) {
 		add(TimelineTrackKind::Camera); add(TimelineTrackKind::Audio); add(TimelineTrackKind::TimeScale);
 		ImGui::EndMenu();
 	}
-	if (ImGui::BeginMenu("制御")) {
+	if (ImGui::BeginMenu("Control")) {
 		add(TimelineTrackKind::Event); add(TimelineTrackKind::Window);
 		add(TimelineTrackKind::SubTimeline); add(TimelineTrackKind::Custom);
 		ImGui::EndMenu();

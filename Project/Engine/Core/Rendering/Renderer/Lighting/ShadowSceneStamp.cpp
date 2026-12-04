@@ -78,7 +78,7 @@ Engine::ShadowSceneStamp Engine::ShadowSceneStampCache::Build(GraphicsCore& grap
 	result.renderRevision = deps.renderBatch->GetSourceRevision();
 	Algorithm::HashCombine(result.renderRevision, context.lightShadowFilterRevision);
 	result.materialRevision = *deps.assetLibrary->GetMaterialRevision();
-	Algorithm::HashCombine(result.materialRevision, MaterialRenderPolicy::GetDefaultMaterialHash());
+	Algorithm::HashCombine(result.materialRevision, deps.assetLibrary->GetMaterialPreviewShadowRevision());
 	result.pipelineRevision = deps.pipelineCache ? deps.pipelineCache->GetContentRevision() : 0;
 	result.textureRevision = graphicsCore.GetTextureUploadService().GetContentRevision() + RuntimeTextureResolver::GetBindingRevision();
 	result.worldRevision = context.view->historyWorldRevision;

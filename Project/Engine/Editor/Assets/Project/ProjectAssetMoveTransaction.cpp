@@ -50,27 +50,27 @@ bool Engine::ProjectAssetMoveTransaction::Add(const std::filesystem::path& sourc
 bool Engine::ProjectAssetMoveTransaction::Execute(std::string& diagnostic) {
 
 	if (preparing_ || entries_.empty() || started_ || committed_ || rolledBack_) {
-		diagnostic = "Assetの移動計画が無効です";
+		diagnostic = "Invalid asset move plan.";
 		return false;
 	}
 	// 全ての移動先を変更前に確認する
 	std::error_code error;
 	for (auto& entry : entries_) {
 		if (!RuntimePaths::CanWritePath(entry.source) || !RuntimePaths::CanWritePath(entry.target)) {
-			diagnostic = "共通エンジンのアセットは移動できません GameAssetsへコピーしてください";
+			diagnostic = "Copy this engine asset to GameAssets to move it there.";
 			return false;
 		}
 		if (!std::filesystem::exists(entry.source, error) || error || std::filesystem::exists(entry.target, error) || error) {
-			diagnostic = "移動元が見つからないか、移動先が使用されています";
+			diagnostic = "The source is missing or the destination is in use.";
 			return false;
 		}
 		StorageFileUtility::FileIdentity identity;
 		if (!StorageFileUtility::ReadIdentity(entry.source, identity, error)) {
-			diagnostic = "移動元のファイル識別情報を取得できません";
+			diagnostic = "Could not identify the source file.";
 			return false;
 		}
 		if (entry.prepared && identity != entry.identity) {
-			diagnostic = "文書の編集準備中に移動元が差し替わりました";
+			diagnostic = "The source was replaced while preparing the document edit.";
 			return false;
 		}
 		entry.identity = identity;
@@ -82,7 +82,7 @@ bool Engine::ProjectAssetMoveTransaction::Execute(std::string& diagnostic) {
 				? StorageFileUtility::MoveIfRevision(entry.source, entry.target, entry.revision, entry.identity, error)
 				: StorageFileUtility::MoveIfIdentity(entry.source, entry.target, entry.identity, error);
 		if (!moved) {
-			diagnostic = "Assetまたは付随ファイルを移動できません";
+			diagnostic = "Could not move the asset or an associated file.";
 			return false;
 		}
 		// 移動後に履歴のメモリ確保を行わない
@@ -156,7 +156,7 @@ bool Engine::ProjectAssetMoveTransaction::Prepare(
 
 	if (preparing_ || started_ || committed_ || rolledBack_ || index >= entries_.size() || !prepare ||
 		entries_[index].prepared) {
-		diagnostic = "移動する文書の編集対象が無効です";
+		diagnostic = "Invalid edit target for the document being moved.";
 		return false;
 	}
 	const ScopedValue preparing(preparing_, true);
@@ -165,7 +165,7 @@ bool Engine::ProjectAssetMoveTransaction::Prepare(
 		std::error_code error;
 		StorageFileUtility::FileIdentity identity;
 		if (!StorageFileUtility::ReadIdentity(entry.source, identity, error)) {
-			diagnostic = "移動する文書の所有を取得できません";
+			diagnostic = "Could not acquire ownership of the document being moved.";
 			return false;
 		}
 		auto revision = StorageFileUtility::FileRevision(entry.source);
@@ -173,7 +173,7 @@ bool Engine::ProjectAssetMoveTransaction::Prepare(
 		diagnostic.clear();
 		if (!prepare(bytes)) {
 			if (diagnostic.empty()) {
-				diagnostic = "移動する文書の編集内容を準備できません";
+				diagnostic = "Could not prepare edits for the document being moved.";
 			}
 			return false;
 		}
@@ -196,7 +196,7 @@ bool Engine::ProjectAssetMoveTransaction::PublishPrepared(MoveEntry& entry, std:
 	try {
 		auto publication = std::make_unique<StorageFilePublication>(entry.target, entry.revision, entry.prepared);
 		if (publication->GetRecord().beforeIdentity != entry.identity) {
-			diagnostic = "移動した文書の所有が変わりました";
+			diagnostic = "Ownership of the moved document changed.";
 			return false;
 		}
 		// 退避前に公開記録の所有を操作へ渡す

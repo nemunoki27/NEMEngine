@@ -37,7 +37,7 @@ function Get-MSBuildPath {
     if ($command) {
         return $command.Source
     }
-    throw "MSBuild.exeが見つかりません。Visual Studioのビルド環境を確認してください"
+    throw "MSBuild.exe not found. Check the Visual Studio build environment."
 }
 
 function Get-ChildPath {
@@ -54,7 +54,7 @@ function Get-ChildPath {
     $childFull = [System.IO.Path]::GetFullPath((Join-Path $rootFull $Relative))
     $prefix = $rootFull + [System.IO.Path]::DirectorySeparatorChar
     if (-not $childFull.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "出力フォルダーの外を参照するパスは使用できません: $Relative"
+        throw "Path is outside the output directory: $Relative"
     }
     return $childFull
 }
@@ -71,11 +71,11 @@ function Assert-FileHash {
 
     $file = Get-Item -LiteralPath $Path
     if ($file.Length -ne $ExpectedSize) {
-        throw "Cook対象ファイルのサイズが一致しません: $Path"
+        throw "Cook input file size mismatch: $Path"
     }
     $actualSha256 = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualSha256 -ne $ExpectedSha256.ToLowerInvariant()) {
-        throw "Cook対象ファイルのハッシュが一致しません: $Path"
+        throw "Cook input file hash mismatch: $Path"
     }
 }
 

@@ -9,6 +9,7 @@
 // c++
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace Engine {
 
@@ -59,6 +60,8 @@ namespace Engine {
 		static bool LoadPipelineAsset(AssetID pipelineID,
 			RenderPipelineAsset& outAsset);
 		static std::shared_ptr<const DecalGraphProgram> LoadPaintGraph(AssetID shaderID);
+		static bool LoadGraphMaterial(AssetID graphID, MaterialAsset& outMaterial);
+		static AssetID FindGraphMaterial(std::string_view sourcePath);
 		// Cook済みDXILとReflectionを取得する
 		static bool Load(const ShaderCookRequest& request,
 			CompiledShader& outShader);

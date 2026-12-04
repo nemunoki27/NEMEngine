@@ -18,12 +18,12 @@ namespace Engine::EditorImageFile {
 	inline std::string EncodePNG(const DirectX::Image& source) {
 
 		const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-		if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) throw std::runtime_error("画像出力を初期化できません");
+		if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) throw std::runtime_error("Could not initialize image output.");
 		ScopedCleanup cleanup([initialized]() noexcept { if (SUCCEEDED(initialized)) CoUninitialize(); });
 		DirectX::Blob bytes;
 		if (FAILED(DirectX::SaveToWICMemory(source, DirectX::WIC_FLAGS_NONE,
 			DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), bytes, &GUID_WICPixelFormat32bppBGRA))) {
-			throw std::runtime_error("PNGへ変換できません");
+			throw std::runtime_error("Could not convert the image to PNG.");
 		}
 		return { static_cast<const char*>(bytes.GetBufferPointer()), bytes.GetBufferSize() };
 	}

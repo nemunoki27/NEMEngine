@@ -4,13 +4,9 @@
 //============================================================================
 //	include
 //============================================================================
-#include <Engine/Editor/Tools/Builtin/Material/MaterialCreationSession.h>
 #include <Engine/Editor/Commands/Assets/EditAssetDocumentCommand.h>
 #include <Engine/Editor/Commands/Core/EditorCommandExecution.h>
 #include <Engine/Editor/Core/EditorSceneDirtyState.h>
-#include <Engine/Editor/Tools/Builtin/Material/MaterialCreationImportUtility.h>
-#include <Engine/Editor/Tools/Builtin/Material/MaterialCreationDocument.h>
-#include <Engine/Editor/Tools/Core/EditorToolContext.h>
 #include <Engine/Editor/UI/Inspectors/Common/MaterialReflectionCache.h>
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
@@ -338,80 +334,10 @@ bool NEMTests::TestMaterialCreationFailures() {
 	if (!shaderID) {
 		return fail(__LINE__);
 	}
-	MaterialCreationSession session;
-	session.ApplyTypeDefaults(MaterialCreateType::Sprite);
-	session.GetDraft().createType = MaterialCreateType::Sprite;
-	session.GetDraft().createVS = AssetID{1, 2};
-	session.GetDraft().createPS = AssetID{3, 4};
-	session.GetDraft().createRelativePath = RuntimePaths::ToAssetPath(directory.GetPath() / "Fixture");
-	EditorToolContext context;
-	context.toolContext.assetDatabase = &database;
-	const auto revision = database.GetStructureRevision();
-	{
-		// 保存失敗を既存GUIDの取得成功で隠さない
-		TestFileReadLock lock(shaderPath);
-		if (session.CreateMaterialAssets(context) || session.GetDraft().createMessage.empty() ||
-			std::filesystem::exists(pipelinePath) || database.GetStructureRevision() != revision) {
-			return fail(__LINE__);
-		}
-	}
-	nlohmann::json data;
-	if (!JsonFile::TryLoad(shaderPath, data) || data != initialShader) {
-		return fail(__LINE__);
-	}
-
-	// 途中まで解析できても不正な型があれば設定を変更しない
-	nlohmann::json pipeline = {{"variants", nlohmann::json::array({{{"rasterizer", {{"cullMode", "D3D12_CULL_MODE_BACK"}}},
-												{"depthStencil", {{"depthEnable", "invalid"}}}}})}};
-	if (!JsonFile::Save(pipelinePath, pipeline)) {
-		return fail(__LINE__);
-	}
+	const auto pipeline = nlohmann::json{{"name", "Fixture"}, {"variants", nlohmann::json::array()}};
+	if (!JsonFile::Save(pipelinePath, pipeline)) return fail(__LINE__);
 	const auto pipelineID = database.ImportOrGet(RuntimePaths::ToAssetPath(pipelinePath), AssetType::RenderPipeline);
-	PipelineCreateSettings settings;
-	settings.cullMode = D3D12_CULL_MODE_NONE;
-	settings.depthEnable = false;
-	if (!pipelineID || MaterialCreationImportUtility::ReadPipelineSettings(database, pipelineID, settings) ||
-		settings.cullMode != D3D12_CULL_MODE_NONE || settings.depthEnable) {
-		return fail(__LINE__);
-	}
-	pipeline["variants"][0]["depthStencil"]["depthEnable"] = true;
-	pipeline["variants"][0]["disableNormalBlending"] = true;
-	if (!JsonFile::Save(pipelinePath, pipeline) ||
-		!MaterialCreationImportUtility::ReadPipelineSettings(database, pipelineID, settings) ||
-		settings.cullMode != D3D12_CULL_MODE_BACK || !settings.depthEnable || !settings.disableNormalBlending) {
-		return fail(__LINE__);
-	}
-	const nlohmann::json generatedPipeline = MaterialCreationDocument::MakePipelineJson(
-		"BlendStateTest", shaderID, true, false, 3, settings);
-	if (generatedPipeline["variants"].size() != 2 ||
-		!generatedPipeline["variants"][0].value("disableNormalBlending", false) ||
-		!generatedPipeline["variants"][1].value("disableNormalBlending", false)) {
-		return fail(__LINE__);
-	}
-	pipeline["variants"][0].erase("disableNormalBlending");
-	if (!JsonFile::Save(pipelinePath, pipeline) ||
-		!MaterialCreationImportUtility::ReadPipelineSettings(database, pipelineID, settings) || settings.disableNormalBlending) {
-		return fail(__LINE__);
-	}
-
-	// 不正なステージでは既存のShader参照を保持する
-	const AssetID pixelID{3, 4};
-	data["stages"] =
-		nlohmann::json::array({{{"stage", "PS"}, {"file", ToAssetReferenceJson(pixelID)}, {"entry", "mainPixel"}}, 42});
-	if (!JsonFile::Save(shaderPath, data)) {
-		return fail(__LINE__);
-	}
-	const nlohmann::json pass = {{"shaderOverride", ToAssetReferenceJson(shaderID)}};
-	MaterialCreationImportUtility::MaterialShaderReferences references;
-	references.ps = AssetID{8, 9};
-	if (MaterialCreationImportUtility::ReadShaderReferences(database, pass, references) || references.ps != AssetID{8, 9}) {
-		return fail(__LINE__);
-	}
-	data["stages"].erase(1);
-	if (!JsonFile::Save(shaderPath, data) || !MaterialCreationImportUtility::ReadShaderReferences(database, pass, references) ||
-		references.ps != pixelID || references.psEntry != "mainPixel") {
-		return fail(__LINE__);
-	}
+	if (!pipelineID) return fail(__LINE__);
 
 	// 後段の保存失敗では先に書いた文書と索引も戻す
 	const auto targetMaterialPath = directory.GetPath() / "Fixture.material.json";
@@ -470,18 +396,6 @@ bool NEMTests::TestMaterialCreationFailures() {
 		return fail(__LINE__);
 	}
 
-	// 新規作成は既存Materialを変更せず、新しい名前でだけ作成する
-	const auto existingContent = database.GetContentRevision();
-	if (session.CreateMaterialAssets(context) || session.GetDraft().createMessage.empty() ||
-		database.GetContentRevision() != existingContent) return fail(__LINE__);
-	session.GetDraft().createRelativePath = RuntimePaths::ToAssetPath(directory.GetPath() / "NewFixture");
-	if (!session.CreateMaterialAssets(context) ||
-		!database.FindByPath(RuntimePaths::ToAssetPath(directory.GetPath() / "NewFixture.shader.json")) ||
-		!database.FindByPath(RuntimePaths::ToAssetPath(directory.GetPath() / "NewFixture.pipeline.json")) ||
-		!database.FindByPath(RuntimePaths::ToAssetPath(directory.GetPath() / "NewFixture.material.json"))) {
-		return fail(__LINE__);
-	}
-
 	// 保存後の参照解析に失敗しても文書と索引を戻す
 	changes.resize(1);
 	if (!AssetDocumentPublication::Prepare(
@@ -526,51 +440,7 @@ bool NEMTests::TestMaterialCreationFailures() {
 		return fail(__LINE__);
 	}
 
-	// 取込元の検証用に元のPipeline設定を戻す
-	if (!JsonFile::Save(pipelinePath, pipeline)) {
-		return fail(__LINE__);
-	}
-
-	// Materialの取込途中で失敗しても描画タイプを戻す
-	const auto sourcePath = directory.GetPath() / "Source.material.json";
-	nlohmann::json sourceMaterial = {{"usage", "Mesh"}, {"shaderGraph", ToAssetReferenceJson(AssetID{5, 6})},
-		{"passes", nlohmann::json::array({{{"passKind", "Draw"}, {"pipeline", ToAssetReferenceJson(pipelineID)}}, 12})}};
-	if (!JsonFile::Save(sourcePath, sourceMaterial)) {
-		return fail(__LINE__);
-	}
-	const auto materialID = database.ImportOrGet(RuntimePaths::ToAssetPath(sourcePath), AssetType::Material);
-	if (!materialID) {
-		return fail(__LINE__);
-	}
-
-	// 不正な取込元では出力と索引を変更しない
-	session.GetDraft().createSourceMaterial = materialID;
-	session.GetDraft().createRelativePath = RuntimePaths::ToAssetPath(directory.GetPath() / "InvalidSource");
-	sourceMaterial["usage"] = 42;
-	const auto sourceRevision = database.GetStructureRevision();
-	if (!JsonFile::Save(sourcePath, sourceMaterial) || session.CreateMaterialAssets(context) ||
-		session.GetDraft().createMessage.empty() || database.GetStructureRevision() != sourceRevision ||
-		std::filesystem::exists(directory.GetPath() / "InvalidSource.shader.json") ||
-		std::filesystem::exists(directory.GetPath() / "InvalidSource.pipeline.json") ||
-		std::filesystem::exists(directory.GetPath() / "InvalidSource.material.json")) {
-		return fail(__LINE__);
-	}
-	sourceMaterial["usage"] = "Mesh";
-	if (!JsonFile::Save(sourcePath, sourceMaterial)) {
-		return fail(__LINE__);
-	}
-	session.LoadPipelineSettingsFromMaterial(database, materialID);
-	if (session.GetDraft().createType != MaterialCreateType::Sprite || session.GetDraft().createSourceUsesShaderGraph ||
-		session.GetDraft().createPipeline.cullMode != D3D12_CULL_MODE_NONE || session.GetDraft().createMessage.empty()) {
-		return fail(__LINE__);
-	}
-	sourceMaterial["passes"].erase(1);
-	if (!JsonFile::Save(sourcePath, sourceMaterial)) {
-		return fail(__LINE__);
-	}
-	session.LoadPipelineSettingsFromMaterial(database, materialID);
-	return session.GetDraft().createType == MaterialCreateType::Mesh && session.GetDraft().createSourceUsesShaderGraph &&
-		   session.GetDraft().createPipeline.cullMode == D3D12_CULL_MODE_BACK;
+	return true;
 }
 
 bool NEMTests::TestAssetDocumentRecovery() {

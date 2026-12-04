@@ -86,8 +86,7 @@ namespace {
 //============================================================================
 //	BuiltinComponentEditorRegistration methods
 //============================================================================
-void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
-	MeshRendererInspectorDrawer*& meshRendererDrawer) {
+void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry) {
 
 	// Transformは描画登録だけ行い追加削除メニューには出さない
 	ComponentEditorDescriptor transformDescriptor = MakeComponentEditorDescriptor<TransformInspectorDrawer>(
@@ -122,9 +121,8 @@ void Engine::RegisterBuiltinComponentEditors(ComponentEditorRegistry& registry,
 	{
 		registry.Register(MakeComponentEditorDescriptor<MeshFilterInspectorDrawer>(
 			"Mesh Filter", "MeshFilter", "Rendering", "UI/Inspectors/Builtin/Render/MeshFilterInspectorDrawer.cpp"));
-		meshRendererDrawer = static_cast<MeshRendererInspectorDrawer*>(registry.Register(MakeComponentEditorDescriptor<
-			MeshRendererInspectorDrawer>("Mesh Renderer", "MeshRenderer", "Rendering",
-				"UI/Inspectors/Builtin/Render/MeshRendererInspectorDrawer.cpp")));
+		registry.Register(MakeComponentEditorDescriptor<MeshRendererInspectorDrawer>(
+			"Mesh Renderer", "MeshRenderer", "Rendering", "UI/Inspectors/Builtin/Render/MeshRendererInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<SpriteRendererInspectorDrawer>(
 			"Sprite Renderer", "SpriteRenderer", "Rendering", "UI/Inspectors/Builtin/Render/SpriteRendererInspectorDrawer.cpp"));
 		registry.Register(MakeComponentEditorDescriptor<TextRendererInspectorDrawer>(

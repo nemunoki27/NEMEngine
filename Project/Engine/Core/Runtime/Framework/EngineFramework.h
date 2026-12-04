@@ -49,7 +49,7 @@ namespace Engine {
 
 		void Run();
 		// 終了処理後に実行エラーを通知する
-		static int ReportFailure(const char* detail) noexcept;
+		static int ReportFailure(const char* detail, bool editor = false) noexcept;
 	private:
 		//============================================================================
 		//	private Methods

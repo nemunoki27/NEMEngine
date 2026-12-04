@@ -40,25 +40,41 @@ namespace {
 	}
 	// BlendModeとMRT数からD3D12_BLEND_DESCを生成する
 	D3D12_BLEND_DESC MakeBlendDesc(ID3D12Device* device, BlendMode mode,
-		const DXGI_FORMAT* rtvFormats, UINT mrtCount, bool disableNormalBlending, bool useShaderGraphBlend) {
+		const GraphicsPipelineDesc& pipeline) {
 
 		D3D12_BLEND_DESC desc{};
+		const auto mrtCount = pipeline.numRenderTargets;
 		desc.IndependentBlendEnable = (1 < mrtCount) ? TRUE : FALSE;
 
 		// 指定モードでブレンド作成
 		D3D12_RENDER_TARGET_BLEND_DESC blendDesc{};
 		BlendState blendState;
-		blendState.Create(mode, blendDesc, disableNormalBlending);
-		if (useShaderGraphBlend && mode == BlendMode::Add) {
+		blendState.Create(mode, blendDesc, pipeline.disableNormalBlending);
+		if (pipeline.selectionCapture == SelectionCaptureMode::Occluder) {
+			// 非選択物は既存色を遮る分だけ反映する
+			const bool alphaBlend = mode == BlendMode::Normal || mode == BlendMode::Premultiplied;
+			blendDesc.DestBlendAlpha = !blendDesc.BlendEnable ? D3D12_BLEND_ZERO :
+				alphaBlend ? D3D12_BLEND_INV_SRC_ALPHA : D3D12_BLEND_ONE;
+			if (!blendDesc.BlendEnable) blendDesc.DestBlend = D3D12_BLEND_ZERO;
+			if (mode == BlendMode::Screen) blendDesc.DestBlend = D3D12_BLEND_INV_SRC_COLOR;
+			blendDesc.BlendEnable = TRUE;
+			blendDesc.SrcBlend = D3D12_BLEND_ZERO;
+			blendDesc.SrcBlendAlpha = D3D12_BLEND_ZERO;
+			blendDesc.BlendOp = D3D12_BLEND_OP_ADD;
+		} else if (pipeline.selectionCapture == SelectionCaptureMode::Selected) {
+			// 加算などの見える範囲も合成用のαに残す
+			blendDesc.SrcBlendAlpha = D3D12_BLEND_ONE;
+			blendDesc.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+		} else if (pipeline.useShaderGraphBlend && mode == BlendMode::Add) {
 			blendDesc.DestBlendAlpha = D3D12_BLEND_ONE;
-		} else if (useShaderGraphBlend && mode == BlendMode::Multiply) {
+		} else if (pipeline.useShaderGraphBlend && mode == BlendMode::Multiply) {
 			blendDesc.SrcBlendAlpha = D3D12_BLEND_ZERO;
 			blendDesc.DestBlendAlpha = D3D12_BLEND_ONE;
 		}
 		for (UINT i = 0; i < mrtCount; ++i) {
 
 			// MRTのフォーマットがブレンド可能かチェック
-			if (IsBlendableRenderTargetFormat(device, rtvFormats[i])) {
+			if (IsBlendableRenderTargetFormat(device, pipeline.rtvFormats[i])) {
 
 				desc.RenderTarget[i] = blendDesc;
 			} else {
@@ -219,7 +235,7 @@ bool Engine::PipelineStateBuilder::BuildGraphics(PipelineState& state, ID3D12Dev
 				continue;
 			}
 			pipelineDesc.BlendState = desc.blendOverride ? *desc.blendOverride :
-				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending, desc.useShaderGraphBlend);
+				MakeBlendDesc(device, blendMode, desc);
 
 			// パイプラインステートオブジェクトの生成
 			HRESULT hr = StartupProfiler::Measure(StartupProfiler::Stage::GraphicsPSO, [&] {
@@ -284,7 +300,7 @@ bool Engine::PipelineStateBuilder::BuildGraphics(PipelineState& state, ID3D12Dev
 				continue;
 			}
 			pipelineDesc.BlendState = desc.blendOverride ? *desc.blendOverride :
-				MakeBlendDesc(device, blendMode, desc.rtvFormats, desc.numRenderTargets, desc.disableNormalBlending, desc.useShaderGraphBlend);
+				MakeBlendDesc(device, blendMode, desc);
 
 			// ストリームの生成
 			CD3DX12_PIPELINE_MESH_STATE_STREAM pipelineStream = CD3DX12_PIPELINE_MESH_STATE_STREAM(pipelineDesc);

@@ -104,7 +104,8 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialParameters() {
 			}
 			const uint32_t destination = instance.subMeshDataOffset + local;
 			auto& previous = subMeshParamScratch_[destination];
-			auto values = subMeshes[source].materialInstance;
+			auto values = ResolveMeshMaterialParameters(
+				cached.world->TryGetComponent<MeshRendererComponent>(cached.entity), subMeshes[source]);
 			// 描画方式で確定したクリップしきい値を保持する
 			if (const auto* clip = previous.Find(MaterialParameterIDs::AlphaClip)) {
 				values.Set(MaterialParameterIDs::AlphaClip,

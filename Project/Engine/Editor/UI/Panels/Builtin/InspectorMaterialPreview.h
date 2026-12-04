@@ -51,6 +51,7 @@ namespace Engine {
 		bool rendered_ = false;
 		bool hasImage_ = false;
 		uint64_t textureRevision_ = 0;
+		uint64_t materialPreviewRevision_ = 0;
 		Vector2I pendingSize_{};
 		double resizeDeadline_ = 0.0;
 

@@ -1,7 +1,7 @@
 {
   "Guides.axisX": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・X軸",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo X Axis",
     "value": [
       0.8627451,
       0.1372549,
@@ -10,8 +10,8 @@
     ]
   },
   "Guides.axisY": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・Y軸",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Y Axis",
     "value": [
       0.1176471,
       0.3921569,
@@ -20,8 +20,8 @@
     ]
   },
   "Guides.axisZ": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・Z軸",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Z Axis",
     "value": [
       0.2156863,
       0.6470588,
@@ -30,8 +30,8 @@
     ]
   },
   "Guides.orientationBackdrop": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・ホバー背景",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Hover Background",
     "value": [
       0.1568627,
       0.1568627,
@@ -40,8 +40,8 @@
     ]
   },
   "Guides.orientationNegative": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・負軸の背景",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Negative Axis Background",
     "value": [
       0.1764706,
       0.1764706,
@@ -50,8 +50,8 @@
     ]
   },
   "Guides.orientationHover": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・ホバー枠",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Hover Outline",
     "value": [
       1,
       1,
@@ -60,8 +60,8 @@
     ]
   },
   "Guides.orientationText": {
-    "group": "SceneView・編集ガイド",
-    "label": "方位ギズモ・文字",
+    "group": "Scene View Guides",
+    "label": "Orientation Gizmo Text",
     "value": [
       0.0784314,
       0.0784314,
@@ -70,8 +70,8 @@
     ]
   },
   "Guides.clothPin": {
-    "group": "SceneView・編集ガイド",
-    "label": "Cloth・固定点",
+    "group": "Scene View Guides",
+    "label": "Cloth Pin",
     "value": [
       1,
       0.7686275,
@@ -80,8 +80,8 @@
     ]
   },
   "Guides.motion": {
-    "group": "SceneView・編集ガイド",
-    "label": "MotionAnimation・軌跡と始点",
+    "group": "Scene View Guides",
+    "label": "Motion Path and Start",
     "value": [
       0.3529412,
       0.9019608,
@@ -90,8 +90,8 @@
     ]
   },
   "Guides.motionEnd": {
-    "group": "SceneView・編集ガイド",
-    "label": "MotionAnimation・終点",
+    "group": "Scene View Guides",
+    "label": "Motion End Point",
     "value": [
       1,
       0.745098,
@@ -100,8 +100,8 @@
     ]
   },
   "Guides.spline": {
-    "group": "SceneView・編集ガイド",
-    "label": "Spline・曲線",
+    "group": "Scene View Guides",
+    "label": "Spline Curve",
     "value": [
       1,
       0.745098,
@@ -110,8 +110,8 @@
     ]
   },
   "Guides.splinePoint": {
-    "group": "SceneView・編集ガイド",
-    "label": "Spline・制御点",
+    "group": "Scene View Guides",
+    "label": "Spline Control Point",
     "value": [
       1,
       0.8235294,
@@ -120,8 +120,8 @@
     ]
   },
   "Guides.splineTangent": {
-    "group": "SceneView・編集ガイド",
-    "label": "Spline・接線ハンドル",
+    "group": "Scene View Guides",
+    "label": "Spline Tangent Handle",
     "value": [
       0.3529412,
       0.8235294,
@@ -130,8 +130,8 @@
     ]
   },
   "Guides.splineTangentLine": {
-    "group": "SceneView・編集ガイド",
-    "label": "Spline・接線",
+    "group": "Scene View Guides",
+    "label": "Spline Tangent Line",
     "value": [
       0.3529412,
       0.8235294,
@@ -140,8 +140,8 @@
     ]
   },
   "Guides.decalVolume": {
-    "group": "SceneView・編集ガイド",
-    "label": "Decal・投影範囲",
+    "group": "Scene View Guides",
+    "label": "Decal Projection Bounds",
     "value": [
       1,
       0.7058824,
@@ -150,8 +150,8 @@
     ]
   },
   "Guides.decalDirection": {
-    "group": "SceneView・編集ガイド",
-    "label": "Decal・投影方向",
+    "group": "Scene View Guides",
+    "label": "Decal Direction",
     "value": [
       0.3137255,
       0.7058824,
@@ -160,8 +160,8 @@
     ]
   },
   "Guides.placement": {
-    "group": "SceneView・編集ガイド",
-    "label": "ロジック配置・配置候補",
+    "group": "Scene View Guides",
+    "label": "Pattern Placement Preview",
     "value": [
       0.254902,
       0.8235294,
@@ -170,8 +170,8 @@
     ]
   },
   "Guides.placementOwner": {
-    "group": "SceneView・編集ガイド",
-    "label": "ロジック配置・制御点の配置候補",
+    "group": "Scene View Guides",
+    "label": "Control Point Placement Preview",
     "value": [
       1,
       0.745098,
@@ -180,8 +180,8 @@
     ]
   },
   "Guides.cameraBounds": {
-    "group": "SceneView・編集ガイド",
-    "label": "カメラ・描画範囲",
+    "group": "Scene View Guides",
+    "label": "Camera Bounds",
     "value": [
       1,
       1,
@@ -190,8 +190,8 @@
     ]
   },
   "Guides.outline": {
-    "group": "SceneView・編集ガイド",
-    "label": "選択・選択輪郭",
+    "group": "Scene View Guides",
+    "label": "Selection Outline",
     "value": [
       0.9411765,
       0.1529412,
@@ -200,8 +200,8 @@
     ]
   },
   "Guides.bone": {
-    "group": "SceneView・編集ガイド",
-    "label": "スキニング・ボーン",
+    "group": "Scene View Guides",
+    "label": "Skeleton Bones",
     "value": [
       1,
       1,
@@ -210,8 +210,8 @@
     ]
   },
   "Guides.emitter": {
-    "group": "SceneView・編集ガイド",
-    "label": "パーティクル・エミッター",
+    "group": "Scene View Guides",
+    "label": "Particle Emitter",
     "value": [
       1,
       0,
@@ -220,8 +220,8 @@
     ]
   },
   "Guides.force": {
-    "group": "SceneView・編集ガイド",
-    "label": "パーティクル・ForceField",
+    "group": "Scene View Guides",
+    "label": "Force Field",
     "value": [
       1,
       0.7058824,
@@ -230,8 +230,8 @@
     ]
   },
   "Guides.vector": {
-    "group": "SceneView・編集ガイド",
-    "label": "パーティクル・VectorField",
+    "group": "Scene View Guides",
+    "label": "Vector Field",
     "value": [
       0.2509804,
       0.8117647,
@@ -240,8 +240,8 @@
     ]
   },
   "Guides.collision": {
-    "group": "SceneView・編集ガイド",
-    "label": "コリジョン・形状",
+    "group": "Scene View Guides",
+    "label": "Collision Shape",
     "value": [
       0,
       1,
@@ -250,8 +250,8 @@
     ]
   },
   "Guides.trigger": {
-    "group": "SceneView・編集ガイド",
-    "label": "コリジョン・トリガー形状",
+    "group": "Scene View Guides",
+    "label": "Trigger Shape",
     "value": [
       1,
       1,
@@ -260,8 +260,8 @@
     ]
   },
   "Guides.overlap": {
-    "group": "SceneView・編集ガイド",
-    "label": "コリジョン・衝突中",
+    "group": "Scene View Guides",
+    "label": "Active Collision",
     "value": [
       1,
       0,
@@ -270,8 +270,8 @@
     ]
   },
   "Guides.timelinePath": {
-    "group": "SceneView・編集ガイド",
-    "label": "タイムライン・軌跡",
+    "group": "Scene View Guides",
+    "label": "Timeline Path",
     "value": [
       0.5370987,
       0.9546872,
@@ -280,8 +280,8 @@
     ]
   },
   "Guides.grid2D": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・2D線",
+    "group": "Scene View Guides",
+    "label": "Grid2 D",
     "value": [
       1,
       1,
@@ -290,8 +290,8 @@
     ]
   },
   "Guides.gridMinor": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・細線",
+    "group": "Scene View Guides",
+    "label": "Grid Minor",
     "value": [
       1,
       1,
@@ -300,8 +300,8 @@
     ]
   },
   "Guides.gridMajor": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・主線",
+    "group": "Scene View Guides",
+    "label": "Grid Major",
     "value": [
       1,
       1,
@@ -310,8 +310,8 @@
     ]
   },
   "Guides.gridCoarse": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・大区画",
+    "group": "Scene View Guides",
+    "label": "Grid Coarse",
     "value": [
       1,
       1,
@@ -320,8 +320,8 @@
     ]
   },
   "Guides.gridX": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・X軸",
+    "group": "Scene View Guides",
+    "label": "Grid X",
     "value": [
       1,
       0,
@@ -330,8 +330,8 @@
     ]
   },
   "Guides.gridZ": {
-    "group": "SceneView・編集ガイド",
-    "label": "グリッド・Z軸",
+    "group": "Scene View Guides",
+    "label": "Grid Z",
     "value": [
       0,
       1,
@@ -340,8 +340,8 @@
     ]
   },
   "Guides.gridSnap": {
-    "label": "グリッド・スナップ線",
-    "group": "SceneView・編集ガイド",
+    "label": "Grid Snap",
+    "group": "Scene View Guides",
     "value": [
       1,
       1,
@@ -350,8 +350,8 @@
     ]
   },
   "Guides.cameraIcon": {
-    "label": "カメラアイコン",
-    "group": "SceneView・編集ガイド",
+    "label": "Camera Icon",
+    "group": "Scene View Guides",
     "value": [
       1,
       1,
@@ -360,8 +360,8 @@
     ]
   },
   "Guides.disabledIconTint": {
-    "label": "無効なアイコンの乗算色",
-    "group": "SceneView・編集ガイド",
+    "label": "Disabled Icon Tint",
+    "group": "Scene View Guides",
     "value": [
       1,
       1,
@@ -370,8 +370,8 @@
     ]
   },
   "Guides.manipulatorAxisX": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・X軸",
+    "group": "Scene View Guides",
+    "label": "Manipulator Axis X",
     "value": [
       0.6666667,
       0,
@@ -380,8 +380,8 @@
     ]
   },
   "Guides.manipulatorAxisY": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・Y軸",
+    "group": "Scene View Guides",
+    "label": "Manipulator Axis Y",
     "value": [
       0,
       0.6666667,
@@ -390,8 +390,8 @@
     ]
   },
   "Guides.manipulatorAxisZ": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・Z軸",
+    "group": "Scene View Guides",
+    "label": "Manipulator Axis Z",
     "value": [
       0,
       0,
@@ -400,8 +400,8 @@
     ]
   },
   "Guides.manipulatorPlaneX": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・YZ平面",
+    "group": "Scene View Guides",
+    "label": "Manipulator YZ Plane",
     "value": [
       0.6666667,
       0,
@@ -410,8 +410,8 @@
     ]
   },
   "Guides.manipulatorPlaneY": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・XZ平面",
+    "group": "Scene View Guides",
+    "label": "Manipulator XZ Plane",
     "value": [
       0,
       0.6666667,
@@ -420,8 +420,8 @@
     ]
   },
   "Guides.manipulatorPlaneZ": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・XY平面",
+    "group": "Scene View Guides",
+    "label": "Manipulator XY Plane",
     "value": [
       0,
       0,
@@ -430,8 +430,8 @@
     ]
   },
   "Guides.manipulatorSelected": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・選択",
+    "group": "Scene View Guides",
+    "label": "Manipulator Selected",
     "value": [
       1,
       0.5019608,
@@ -440,8 +440,8 @@
     ]
   },
   "Guides.manipulatorDisabled": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・無効",
+    "group": "Scene View Guides",
+    "label": "Manipulator Disabled",
     "value": [
       0.6,
       0.6,
@@ -450,8 +450,8 @@
     ]
   },
   "Guides.manipulatorGuide": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・移動ガイド",
+    "group": "Scene View Guides",
+    "label": "Manipulator Movement Guide",
     "value": [
       0.6666667,
       0.6666667,
@@ -460,8 +460,8 @@
     ]
   },
   "Guides.manipulatorCenter": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・中央ハンドル",
+    "group": "Scene View Guides",
+    "label": "Manipulator Center",
     "value": [
       1,
       1,
@@ -470,8 +470,8 @@
     ]
   },
   "Guides.manipulatorSectorFill": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・回転角の塗り",
+    "group": "Scene View Guides",
+    "label": "Manipulator Sector Fill",
     "value": [
       1,
       0.5019608,
@@ -480,8 +480,8 @@
     ]
   },
   "Guides.manipulatorSectorBorder": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・回転角の縁",
+    "group": "Scene View Guides",
+    "label": "Manipulator Sector Border",
     "value": [
       1,
       0.5019608,
@@ -490,8 +490,8 @@
     ]
   },
   "Guides.manipulatorText": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・操作値",
+    "group": "Scene View Guides",
+    "label": "Manipulator Text",
     "value": [
       1,
       1,
@@ -500,8 +500,8 @@
     ]
   },
   "Guides.manipulatorTextShadow": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・操作値の影",
+    "group": "Scene View Guides",
+    "label": "Manipulator Text Shadow",
     "value": [
       0,
       0,
@@ -510,8 +510,8 @@
     ]
   },
   "Guides.manipulatorHatch": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・裏側の軸線",
+    "group": "Scene View Guides",
+    "label": "Manipulator Hidden Axis",
     "value": [
       0,
       0,
@@ -520,8 +520,8 @@
     ]
   },
   "Guides.manipulatorScaleOrigin": {
-    "group": "SceneView・編集ガイド",
-    "label": "マニピュレーター・拡縮前の軸",
+    "group": "Scene View Guides",
+    "label": "Manipulator Scale Origin",
     "value": [
       0.2509804,
       0.2509804,

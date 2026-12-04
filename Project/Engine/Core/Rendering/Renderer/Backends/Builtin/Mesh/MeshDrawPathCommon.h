@@ -50,6 +50,8 @@ namespace Engine::MeshDrawPathCommon {
 
 	// バッチ内で使用するメッシュアセットIDを解決
 	AssetID ResolveBatchMesh(const RenderSceneBatch& batch, std::span<const RenderItem* const> items);
+	// 形状とサブメッシュの描画範囲からバッチキーを作る
+	uint64_t BuildMeshBatchKey(const MeshRenderPayload& payload, const ECSWorld& world, Entity entity);
 
 	// サブメッシュのテクスチャアセットIDを解決(種別ごと)
 	AssetID ResolveSubMeshBaseColorTextureAssetID(const MeshGPUResource& gpuMesh,

@@ -187,10 +187,10 @@ void Engine::DecalCollector::Collect(GraphicsCore& graphicsCore, RenderAssetLibr
 				!std::isfinite(component.startAngleFade) || !std::isfinite(component.endAngleFade) ||
 				!std::isfinite(component.color.r) || !std::isfinite(component.color.g) ||
 				!std::isfinite(component.color.b) || !std::isfinite(component.color.a)) return;
-			uint32_t mask = component.renderingLayerMask;
+			uint32_t mask = 1u;
 			if (const auto* object = context.world->TryGetComponent<SceneObjectComponent>(entity)) {
 				if (!object->activeInHierarchy || (context.sceneInstance && object->sceneInstanceID != context.sceneInstance->instanceID)) return;
-				mask &= object->visibilityLayerMask;
+				mask = object->GetLayerMask();
 			}
 			if ((mask & cameraMask) == 0) return;
 			DecalDrawItem item;

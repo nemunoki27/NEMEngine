@@ -144,8 +144,20 @@ public sealed class MaterialPropertyBlock {
 		return id.isValid ? new Texture(id) : null;
 	}
 
+	public void SetFloat(int nameID, float value) => SetFloat(Shader.GetPropertyName(nameID), value);
+	public float GetFloat(int nameID) => GetFloat(Shader.GetPropertyName(nameID));
+	public void SetInt(int nameID, int value) => SetInt(Shader.GetPropertyName(nameID), value);
+	public int GetInt(int nameID) => GetInt(Shader.GetPropertyName(nameID));
+	public void SetVector(int nameID, Vector4 value) => SetVector(Shader.GetPropertyName(nameID), value);
+	public Vector4 GetVector(int nameID) => GetVector(Shader.GetPropertyName(nameID));
+	public void SetColor(int nameID, Color value) => SetColor(Shader.GetPropertyName(nameID), value);
+	public Color GetColor(int nameID) => GetColor(Shader.GetPropertyName(nameID));
+	public void SetTexture(int nameID, Texture? value) => SetTexture(Shader.GetPropertyName(nameID), value);
+	public Texture? GetTexture(int nameID) => GetTexture(Shader.GetPropertyName(nameID));
+
 	private void Set(string name, JsonNode? value) {
 		ArgumentException.ThrowIfNullOrEmpty(name);
+		name = Material.ResolvePropertyName(name);
 		var record = Find(name);
 		if (record == null) {
 			record = new JsonObject { ["name"] = name, ["id"] = MaterialParameterID.FromName(name).value.ToString("x16") };
@@ -154,7 +166,7 @@ public sealed class MaterialPropertyBlock {
 		record["value"] = value;
 	}
 	private JsonObject? Find(string name) => values.OfType<JsonObject>().FirstOrDefault(record => record["name"]?.GetValue<string>() == name);
-	private JsonNode? Read(string name) => Find(name)?["value"];
+	private JsonNode? Read(string name) => Find(Material.ResolvePropertyName(name))?["value"];
 	private static float ReadComponent(JsonArray value, int index) => index < value.Count ? ReadValue<float>(value[index]) : 0f;
 
 	private static T ReadValue<T>(JsonNode? node) =>

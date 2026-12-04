@@ -19,7 +19,7 @@ namespace Engine::GameBuildUtility {
 		const auto path = RuntimePaths::GetProjectSettingsPath(ConfigPaths::kGameBuild);
 		if (!std::filesystem::exists(path)) return {};
 		const auto data = LoadJson(path);
-		if (!data.is_object()) throw std::runtime_error("ゲームのビルド設定を読み込めません");
+		if (!data.is_object()) throw std::runtime_error("Could not load the game build settings.");
 		return data.value("additionalAssets", std::vector<std::string>{});
 	}
 
@@ -50,16 +50,16 @@ namespace Engine::GameBuildUtility {
 			outName.resize(outName.size() - 4);
 		}
 		if (outName.empty()) {
-			outError = "Exeの名前を入力してください";
+			outError = "Enter an executable name.";
 			return false;
 		}
 		if (outName.find_first_of("<>:\"/\\|?*") != std::string::npos ||
 			outName.back() == '.' || outName.back() == ' ') {
-			outError = "Exeの名前に使用できない文字が含まれています";
+			outError = "The executable name contains invalid characters.";
 			return false;
 		}
 		if (IsReservedWindowsName(outName)) {
-			outError = "Windowsの予約名はExeの名前に使用できません";
+			outError = "The executable name is reserved by Windows.";
 			return false;
 		}
 		return true;

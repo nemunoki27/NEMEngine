@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/FrameLightBatch.h>
 #include <unordered_set>
 #include <span>
@@ -44,6 +45,7 @@ namespace Engine {
 		friend class RenderPipelineRunner;
 
 		RenderSceneBatch renderBatch_{};
+		RenderPassPhaseBuckets skinningBuckets_{};
 		FrameLightBatch frameLightBatch_{};
 		std::unordered_set<AssetID> visibleMeshSet_{};
 		std::vector<AssetID> visibleMeshes_{};

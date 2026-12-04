@@ -84,7 +84,7 @@ void Engine::CameraControllerInspectorDrawer::OnBeforeCommit(
 
 Engine::ValueEditResult Engine::CameraControllerInspectorDrawer::DrawModeField(CameraControlMode& mode) {
 
-	return InspectorDrawerCommon::DrawEnumComboField("モード", mode);
+	return InspectorDrawerCommon::DrawEnumComboField("Mode", mode);
 }
 
 Engine::ValueEditResult Engine::CameraControllerInspectorDrawer::DrawEntityTargetField(
@@ -98,22 +98,22 @@ Engine::ValueEditResult Engine::CameraControllerInspectorDrawer::DrawFollowSetti
 
 	ValueEditResult result{};
 	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::Enabled), settings.enabled));
-	Accumulate(result, DrawEntityTargetField("対象", world, settings.target));
-	Accumulate(result, MyGUI::DragVector3("オフセット", settings.offset, { .dragSpeed = 0.01f }));
-	Accumulate(result, MyGUI::DragVector3("軸マスク", settings.axisMask, { .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f }));
-	Accumulate(result, MyGUI::DragFloat("位置補間", settings.posLerpSpeed, { .dragSpeed = 0.01f, .minValue = 0.0f }));
+	Accumulate(result, DrawEntityTargetField("Target", world, settings.target));
+	Accumulate(result, MyGUI::DragVector3("Offset", settings.offset, { .dragSpeed = 0.01f }));
+	Accumulate(result, MyGUI::DragVector3("Axis Mask", settings.axisMask, { .dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1.0f }));
+	Accumulate(result, MyGUI::DragFloat("Position Smoothing", settings.posLerpSpeed, { .dragSpeed = 0.01f, .minValue = 0.0f }));
 
 	// 入力でのオービット回転
-	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("入力で回転", settings.enableInputRotation));
+	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Rotate with Input", settings.enableInputRotation));
 	if (settings.enableInputRotation) {
 
-		Accumulate(result, MyGUI::DragFloat("入力補間", settings.inputLerpRate, { .dragSpeed = 0.01f, .minValue = 0.0f }));
-		Accumulate(result, MyGUI::DragVector2("パッド感度", settings.padSensitivity, { .dragSpeed = 0.01f, .minValue = 0.0f }));
-		Accumulate(result, MyGUI::DragVector2("マウス感度", settings.mouseSensitivity, { .dragSpeed = 0.001f, .minValue = 0.0f }));
-		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("パッド操作有効", settings.padEnabled));
-		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("マウス操作有効", settings.mouseEnabled));
-		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("操作から自動で入力を設定", settings.autoInputDevice));
-		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("縦回転反転", settings.invertPitch));
+		Accumulate(result, MyGUI::DragFloat("Input Smoothing", settings.inputLerpRate, { .dragSpeed = 0.01f, .minValue = 0.0f }));
+		Accumulate(result, MyGUI::DragVector2("Gamepad Sensitivity", settings.padSensitivity, { .dragSpeed = 0.01f, .minValue = 0.0f }));
+		Accumulate(result, MyGUI::DragVector2("Mouse Sensitivity", settings.mouseSensitivity, { .dragSpeed = 0.001f, .minValue = 0.0f }));
+		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Enable Gamepad", settings.padEnabled));
+		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Enable Mouse", settings.mouseEnabled));
+		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Detect Input Device", settings.autoInputDevice));
+		Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Invert Vertical Rotation", settings.invertPitch));
 	}
 	return result;
 }
@@ -123,9 +123,9 @@ Engine::ValueEditResult Engine::CameraControllerInspectorDrawer::DrawLookAtSetti
 
 	ValueEditResult result{};
 	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField(Engine::GetInspectorLabel(Engine::InspectorFieldID::Enabled), settings.enabled));
-	Accumulate(result, DrawEntityTargetField("対象", world, settings.target));
-	Accumulate(result, MyGUI::DragVector3("オフセット", settings.offset, { .dragSpeed = 0.01f }));
-	Accumulate(result, MyGUI::DragFloat("回転補間", settings.rotationLerpSpeed, { .dragSpeed = 0.01f, .minValue = 0.0f }));
-	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("ロール固定", settings.lockRoll));
+	Accumulate(result, DrawEntityTargetField("Target", world, settings.target));
+	Accumulate(result, MyGUI::DragVector3("Offset", settings.offset, { .dragSpeed = 0.01f }));
+	Accumulate(result, MyGUI::DragFloat("Rotation Smoothing", settings.rotationLerpSpeed, { .dragSpeed = 0.01f, .minValue = 0.0f }));
+	Accumulate(result, InspectorDrawerCommon::DrawCheckboxField("Lock Roll", settings.lockRoll));
 	return result;
 }

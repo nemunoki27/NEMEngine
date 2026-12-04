@@ -42,12 +42,12 @@ void LogicPlacementTool::DrawEditorTool(const EditorToolContext& context) {
 	const bool expanded = EditorWindowPresentation::Begin(MakeWindowName("ロジック配置").c_str(), &openWindow_);
 	if (expanded) {
 		if (!world || !context.CanEditScene() || !context.panelContext || !context.panelContext->host) {
-			MyGUI::Text("配置", "編集可能なシーンがありません");
+			MyGUI::Text("Place", "No editable scene");
 		} else {
 			MyGUI::ScopedPropertyLabelWidth labelWidth("LogicPlacementSettings");
 			static const std::array<std::string, 2> dimensions{"2D", "3D"};
 			std::string dimension = request_.settings.is2D ? "2D" : "3D";
-			bool changed = MyGUI::StringCombo("次元", dimension, dimensions).valueChanged;
+			bool changed = MyGUI::StringCombo("Dimension", dimension, dimensions).valueChanged;
 			if (changed) {
 				request_.settings.is2D = dimension == "2D";
 				if (request_.settings.is2D) {
@@ -59,32 +59,32 @@ void LogicPlacementTool::DrawEditorTool(const EditorToolContext& context) {
 				request_.forward = request_.settings.is2D ? LogicPlacementForwardAxis::PositiveX : LogicPlacementForwardAxis::PositiveZ;
 				request_.rotationOffset = {};
 			}
-			MyGUI::InputText("親オブジェクトの名前", request_.parentName);
+			MyGUI::InputText("Parent Object Name", request_.parentName);
 			EntityEditSetting reference;
 			reference.acceptEntity = [&](ECSWorld& source, Entity object) {
 				const auto* transform = source.TryGetComponent<TransformComponent>(object);
 				return transform && ((transform->dimension == Dimension::Type2D) == request_.settings.is2D);
 			};
-			reference.rejectReason = "選択した次元に合うオブジェクトを設定してください";
-			MyGUI::ObjectOrAssetReferenceField("配置オブジェクト", request_.source.object, request_.source.prefab,
+			reference.rejectReason = "Assign an object that matches the selected dimension.";
+			MyGUI::ObjectOrAssetReferenceField("Object to Place", request_.source.object, request_.source.prefab,
 				world, context.toolContext.assetDatabase, {AssetType::Prefab}, reference);
-			ImGui::SeparatorText("親オブジェクトの初期トランスフォーム");
+			ImGui::SeparatorText("Initial Parent Transform");
 			if (request_.settings.is2D) {
 				Vector2 position(request_.parentTransform.localPos.x, request_.parentTransform.localPos.y);
-				if (MyGUI::DragVector2("位置", position).valueChanged)
+				if (MyGUI::DragVector2("Position", position).valueChanged)
 					request_.parentTransform.localPos = {position.x, position.y, 0};
 				auto euler = Quaternion::ToEulerDegrees(request_.parentTransform.localRotation);
-				if (MyGUI::DragFloat("回転", euler.z, {.dragSpeed = 1, .minValue = -360, .maxValue = 360}).valueChanged)
+				if (MyGUI::DragFloat("Rotation", euler.z, {.dragSpeed = 1, .minValue = -360, .maxValue = 360}).valueChanged)
 					request_.parentTransform.localRotation = Quaternion::FromEulerDegrees({0, 0, euler.z});
 				Vector2 scale(request_.parentTransform.localScale.x, request_.parentTransform.localScale.y);
-				if (MyGUI::DragVector2("スケール", scale).valueChanged)
+				if (MyGUI::DragVector2("Scale", scale).valueChanged)
 					request_.parentTransform.localScale = {scale.x, scale.y, 1};
 			} else {
-				MyGUI::DragVector3("位置", request_.parentTransform.localPos);
-				MyGUI::DragQuaternion("回転", request_.parentTransform.localRotation);
-				MyGUI::DragVector3("スケール", request_.parentTransform.localScale);
+				MyGUI::DragVector3("Position", request_.parentTransform.localPos);
+				MyGUI::DragQuaternion("Rotation", request_.parentTransform.localRotation);
+				MyGUI::DragVector3("Scale", request_.parentTransform.localScale);
 			}
-			ImGui::SeparatorText("配置設定");
+			ImGui::SeparatorText("Placement Settings");
 			changed |= LogicPlacementFields::DrawShape(request_.settings);
 			LogicPlacementFields::DrawOrientation(request_);
 			if (changed || !preview_) preview_ = std::make_shared<LogicPlacementResult>(BuildLogicPlacement(request_.settings));
@@ -92,12 +92,12 @@ void LogicPlacementTool::DrawEditorTool(const EditorToolContext& context) {
 			std::string diagnostic;
 			const bool validSource = ResolveLogicPlacementSource(*world, context.toolContext.assetDatabase,
 				request_.source, request_.settings.is2D, sourceTransform, diagnostic, &prefabCache_);
-			if (!validSource) MyGUI::Text("配置元", diagnostic);
-			if (!preview_->diagnostic.empty()) MyGUI::Text("配置", preview_->diagnostic);
-			MyGUI::TextInt("配置数", static_cast<int32_t>(preview_->points.size()));
+			if (!validSource) MyGUI::Text("Placement Source", diagnostic);
+			if (!preview_->diagnostic.empty()) MyGUI::Text("Place", preview_->diagnostic);
+			MyGUI::TextInt("Instance Count", static_cast<int32_t>(preview_->points.size()));
 			ImGui::Separator();
 			ImGui::BeginDisabled(!validSource || !preview_->IsValid());
-			if (ImGui::Button("配置", ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
+			if (ImGui::Button("Place", ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
 				context.panelContext->host->ExecuteEditorCommand(std::make_unique<PlaceObjectsCommand>(request_));
 			}
 			ImGui::EndDisabled();

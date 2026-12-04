@@ -27,7 +27,7 @@ void TimelineTool::DrawTrackBinding(const EditorToolContext& context, TimelineTr
 		return shared ? HasTimelineBindingComponent(source, entity, TimelineEditorFields::RequiredComponent(track.kind)) :
 			IsTimelineBindingTargetAllowed(source, session_.GetAsset(), track.binding, entity);
 	};
-	setting.rejectReason = "トラックに必要なコンポーネントを持つオブジェクトを設定してください";
+	setting.rejectReason = "Assign an object with the component required by this track.";
 	ImGui::SetCursorScreenPos(origin);
 	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 0.0f));
 	ImGui::BeginDisabled(track.locked || !world || !world->IsAlive(session_.GetOwner(context)));
@@ -72,12 +72,12 @@ void TimelineTool::SetTrackBinding(const EditorToolContext& context, UUID trackI
 
 void TimelineTool::DrawBindingChoice(const EditorToolContext& context) {
 
-	if (pendingBindingTrack_) ImGui::OpenPopup("共有している割り当ての変更");
-	const float buttonWidth = (std::max)(160.0f, ImGui::CalcTextSize("このトラックのみ").x + ImGui::GetStyle().FramePadding.x * 2.0f);
+	if (pendingBindingTrack_) ImGui::OpenPopup("Change Shared Binding###共有している割り当ての変更");
+	const float buttonWidth = (std::max)(160.0f, ImGui::CalcTextSize("This Track Only").x + ImGui::GetStyle().FramePadding.x * 2.0f);
 	const float popupWidth = buttonWidth * 3.0f + ImGui::GetStyle().ItemSpacing.x * 2.0f + ImGui::GetStyle().WindowPadding.x * 2.0f;
-	if (!MyGUI::BeginPopupModal("共有している割り当ての変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize, popupWidth)) return;
-	MyGUI::Text("この割り当ては複数のトラックで使われています");
-	if (ImGui::Button("このトラックのみ", ImVec2(buttonWidth, 0))) {
+	if (!MyGUI::BeginPopupModal("Change Shared Binding###共有している割り当ての変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize, popupWidth)) return;
+	MyGUI::Text("Multiple tracks use this binding.");
+	if (ImGui::Button("This Track Only", ImVec2(buttonWidth, 0))) {
 		SetTrackBinding(context, pendingBindingTrack_, pendingBindingTarget_, false);
 		pendingBindingTrack_ = {}; ImGui::CloseCurrentPopup();
 	}
@@ -87,14 +87,14 @@ void TimelineTool::DrawBindingChoice(const EditorToolContext& context) {
 		IsTimelineBindingTargetAllowed(*context.GetWorld(), session_.GetAsset(), track->binding,
 			context.GetWorld()->FindByUUID(pendingBindingTarget_)));
 	ImGui::BeginDisabled(!valid);
-	if (ImGui::Button("共有先すべて", ImVec2(buttonWidth, 0))) {
+	if (ImGui::Button("All Linked Tracks", ImVec2(buttonWidth, 0))) {
 		SetTrackBinding(context, pendingBindingTrack_, pendingBindingTarget_, true);
 		pendingBindingTrack_ = {}; ImGui::CloseCurrentPopup();
 	}
 	ImGui::EndDisabled();
 	if (!valid && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-		ImGui::SetTooltip("共有する他のトラックに必要なコンポーネントがありません");
+		ImGui::SetTooltip("The target is missing components required by another linked track.");
 	ImGui::SameLine();
-	if (ImGui::Button("キャンセル", ImVec2(buttonWidth, 0))) { pendingBindingTrack_ = {}; ImGui::CloseCurrentPopup(); }
+	if (ImGui::Button("Cancel", ImVec2(buttonWidth, 0))) { pendingBindingTrack_ = {}; ImGui::CloseCurrentPopup(); }
 	ImGui::EndPopup();
 }

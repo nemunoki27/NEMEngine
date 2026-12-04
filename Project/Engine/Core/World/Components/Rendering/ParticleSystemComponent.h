@@ -111,6 +111,7 @@ namespace Engine {
 		int previewStep = 0;
 		std::shared_ptr<ParticleSimulationReplay> previewReplay;
 		ParticleInstanceState instance{};
+		MaterialParameterSet materialPropertyBlock;
 		std::vector<ParticleSystemCommand> commands{};
 	};
 

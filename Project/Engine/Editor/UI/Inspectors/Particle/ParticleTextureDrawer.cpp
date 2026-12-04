@@ -21,13 +21,13 @@ bool Engine::ParticleTextureDrawer::Draw(const EditorPanelContext& context,
 	const bool reload = MaterialParameterEditor::DrawReloadButton(HasOverrides(settings));
 	if (reload) settings = {};
 	bool changed = reload;
-	changed |= MyGUI::AssetReferenceField("ベースカラーテクスチャ", settings.baseColorTexture,
+	changed |= MyGUI::AssetReferenceField("Base Color Texture", settings.baseColorTexture,
 		database, { AssetType::Texture, AssetType::RenderTexture }, editSetting).valueChanged;
 	AssetID normalTexture{};
 	if (const auto found = settings.textureOverrides.find("particleNormalTexture"); found != settings.textureOverrides.end()) {
 		normalTexture = found->second;
 	}
-	if (MyGUI::AssetReferenceField("法線テクスチャ", normalTexture, database,
+	if (MyGUI::AssetReferenceField("Normal Texture", normalTexture, database,
 		{AssetType::Texture, AssetType::RenderTexture}, editSetting).valueChanged) {
 		if (normalTexture) settings.textureOverrides["particleNormalTexture"] = normalTexture;
 		else settings.textureOverrides.erase("particleNormalTexture");
@@ -35,12 +35,12 @@ bool Engine::ParticleTextureDrawer::Draw(const EditorPanelContext& context,
 	}
 	const auto material = LoadMaterialAsset(context, materialID);
 	if (!material) {
-		Engine::MyGUI::Text("マテリアルを解決できません");
+		Engine::MyGUI::Text("Could not resolve the material.");
 		return changed;
 	}
 	const ShaderReflectionInfo* reflection = FindParticleMaterialReflection(context, *material);
 	if (!reflection) {
-		Engine::MyGUI::Text("シェーダーリフレクションを取得できません");
+		Engine::MyGUI::Text("Could not get shader reflection data.");
 		return changed;
 	}
 	// Shaderが公開するTextureだけを名前で対応付ける

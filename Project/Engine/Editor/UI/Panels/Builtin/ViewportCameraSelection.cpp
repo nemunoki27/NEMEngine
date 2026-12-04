@@ -129,18 +129,18 @@ void Engine::ViewportCameraSelection::DrawPopup(const EditorPanelContext& contex
 	}
 
 	ImGui::PushItemWidth(256.0f);
-	DrawCameraChoiceCombo("2D カメラ", selection.orthographicCameraUUID, orthoChoices, "<Auto 2D>");
-	DrawCameraChoiceCombo("3D カメラ", selection.perspectiveCameraUUID, perspChoices, "<Auto 3D>");
+	DrawCameraChoiceCombo("2D Camera", selection.orthographicCameraUUID, orthoChoices, "<Auto 2D>");
+	DrawCameraChoiceCombo("3D Camera", selection.perspectiveCameraUUID, perspChoices, "<Auto 3D>");
 	ImGui::PopItemWidth();
 
 	ImGui::Separator();
 
-	if (ImGui::Button("選択クリア")) {
+	if (ImGui::Button("Clear Selection")) {
 
 		selection.ClearAssignedCameras();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("デバッグカメラに戻す")) {
+	if (ImGui::Button("Return to Debug Camera")) {
 
 		selection.mode = SceneViewCameraMode::DebugManual;
 		selection.ClearAssignedCameras();

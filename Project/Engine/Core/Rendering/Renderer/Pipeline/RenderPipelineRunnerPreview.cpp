@@ -153,6 +153,7 @@ bool RenderPipelineRunner::RenderEntityPreview(
 	context.world = request.world;
 	context.systemContext = request.systemContext;
 	context.assetDatabase = request.assetDatabase;
+	context.assetLibrary = &renderAssetLibrary_;
 
 	// プレビュー用のライトバッファを更新しSceneView/GameViewのGPUバッファは触らない
 	previewResources_.previewLightSet_.Clear();

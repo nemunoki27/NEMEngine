@@ -104,9 +104,9 @@ namespace {
 			}
 			for (const auto& [group, keys] : groups) groupOrder.push_back(group);
 			const auto priority = [](const std::string& group) {
-				if (group == "基本UI・文字と操作表示") return 0;
-				if (group.starts_with("基本UI")) return 1;
-				if (group == "パネル・ツールバー") return 2;
+				if (group == "Core UI - Text and Controls") return 0;
+				if (group.starts_with("Core UI")) return 1;
+				if (group == "Panels and Toolbar") return 2;
 				return 3;
 			};
 			std::stable_sort(groupOrder.begin(), groupOrder.end(), [&](const auto& a, const auto& b) {
@@ -247,13 +247,13 @@ namespace {
 			value.x = enabled ? 1.0f : 0.0f;
 		} else if (key == "Style.WindowMenuButtonPosition") {
 			int index = static_cast<int>(value.x) + 1;
-			edited = ImGui::Combo("##Value", &index, "なし\0左\0右\0");
+			edited = ImGui::Combo("##Value", &index, "None\0Left\0Right\0");
 			value.x = static_cast<float>(index - 1);
 		} else {
 			edited = ImGui::DragFloat("##Value", &value.x, entry.maximum <= 1 ? 0.01f : 0.1f,
 				entry.minimum, entry.maximum, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 			if (key.starts_with("Style.TabCloseButtonMinWidth") && ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("-1で常に表示、0でホバー時に表示、正の値で最小タブ幅を指定");
+				ImGui::SetTooltip("-1 always shows the button, 0 shows it on hover, and a positive value sets the minimum tab width.");
 			}
 		}
 		if (edited) EditorPalette::Set(key, value);
@@ -273,17 +273,17 @@ namespace {
 			if (rows.empty()) continue;
 			matched = true;
 			if (search.IsActive()) ImGui::SetNextItemOpen(true);
-			const bool defaultOpen = group == "基本UI・文字と操作表示" || dimensions;
+			const bool defaultOpen = group == "Core UI - Text and Controls" || dimensions;
 			if (!ImGui::CollapsingHeader(group.c_str(), defaultOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0)) continue;
 			ImGui::PushID(group.c_str());
-			if (!ImGui::BeginTable("項目", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+			if (!ImGui::BeginTable("Property", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
 				ImGui::PopID();
 				continue;
 			}
-			ImGui::TableSetupColumn("項目名", ImGuiTableColumnFlags_WidthStretch, 1.5f);
-			ImGui::TableSetupColumn("編集", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-			ImGui::TableSetupColumn("復元", ImGuiTableColumnFlags_WidthFixed,
-				ImGui::CalcTextSize("既定に戻す").x + ImGui::GetFrameHeight());
+			ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+			ImGui::TableSetupColumn("Edit", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+			ImGui::TableSetupColumn("Restore", ImGuiTableColumnFlags_WidthFixed,
+				ImGui::CalcTextSize("Reset to Default").x + ImGui::GetFrameHeight());
 			for (const auto& key : rows) {
 				const auto& entry = palette.entries.at(key);
 				ImGui::PushID(key.c_str());
@@ -294,13 +294,13 @@ namespace {
 				ImGui::TableNextColumn();
 				DrawValue(key, entry);
 				ImGui::TableNextColumn();
-				if (Changed(entry) && ImGui::SmallButton("既定に戻す")) EditorPalette::Set(key, entry.base);
+				if (Changed(entry) && ImGui::SmallButton("Reset to Default")) EditorPalette::Set(key, entry.base);
 				ImGui::PopID();
 			}
 			ImGui::EndTable();
 			ImGui::PopID();
 		}
-		if (!matched) ImGui::TextDisabled("表示条件に一致する項目がありません");
+		if (!matched) ImGui::TextDisabled("No matching settings");
 	}
 }
 
@@ -310,41 +310,41 @@ void Engine::EditorPalette::DrawSettings(bool& open) {
 	static bool changedOnly = false;
 	static std::string error;
 	ImGui::SetNextWindowSize(ImVec2(680, 620), ImGuiCond_FirstUseEver);
-	if (ImGui::Begin("配色設定", &open)) {
+	if (ImGui::Begin("Color Settings###配色設定", &open)) {
 		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-		if (ImGui::InputTextWithHint("##SearchColors", "項目を検索...", search.InputBuf, sizeof(search.InputBuf))) search.Build();
+		if (ImGui::InputTextWithHint("##SearchColors", "Search settings...", search.InputBuf, sizeof(search.InputBuf))) search.Build();
 		ImGui::SameLine();
-		ImGui::Checkbox("変更した項目のみ", &changedOnly);
-		if (ImGui::Button("すべて既定に戻す")) ImGui::OpenPopup("個人設定のリセット");
+		ImGui::Checkbox("Show Only Modified", &changedOnly);
+		if (ImGui::Button("Reset All to Defaults")) ImGui::OpenPopup("Reset Personal Settings###個人設定のリセット");
 		if (EditorSourceNavigation::IsEngineSourceProject()) {
 			ImGui::SameLine();
-			if (ImGui::Button("現在の配色をエンジン既定に保存")) ImGui::OpenPopup("配布用の既定設定");
+			if (ImGui::Button("Save Colors as Engine Defaults")) ImGui::OpenPopup("Distribution Defaults###配布用の既定設定");
 		}
-		if (ImGui::BeginPopupModal("個人設定のリセット", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-			ImGui::TextUnformatted("配色と寸法を、このエンジンの既定値に戻しますか？");
-			if (ImGui::Button("既定に戻す")) {
+		if (ImGui::BeginPopupModal("Reset Personal Settings###個人設定のリセット", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::TextUnformatted("Reset colors and dimensions to the engine defaults?");
+			if (ImGui::Button("Reset to Default")) {
 				for (const auto& [key, entry] : State().entries) Set(key, entry.base);
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
+			if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
-		if (ImGui::BeginPopupModal("配布用の既定設定", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-			ImGui::TextUnformatted("現在の配色と寸法を、次回配布するエンジンの既定値にしますか？");
-			if (ImGui::Button("エンジン既定に保存")) {
-				error = SaveDefaults() ? "" : "設定の保存に失敗しました";
+		if (ImGui::BeginPopupModal("Distribution Defaults###配布用の既定設定", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::TextUnformatted("Use the current colors and dimensions as defaults for the next engine release?");
+			if (ImGui::Button("Save as Engine Defaults")) {
+				error = SaveDefaults() ? "" : "Could not save the settings.";
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
+			if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
 		if (!error.empty()) ImGui::TextWrapped("%s", error.c_str());
-		if (ImGui::BeginTabBar("設定の種類")) {
+		if (ImGui::BeginTabBar("Setting Type")) {
 			for (const bool dimensions : {false, true}) {
-				if (ImGui::BeginTabItem(dimensions ? "寸法・表示" : "配色")) {
-					ImGui::BeginChild("一覧");
+				if (ImGui::BeginTabItem(dimensions ? "Dimensions and Display" : "Colors")) {
+					ImGui::BeginChild("List");
 					DrawEntries(dimensions, search, changedOnly);
 					ImGui::EndChild();
 					ImGui::EndTabItem();
@@ -355,6 +355,6 @@ void Engine::EditorPalette::DrawSettings(bool& open) {
 	}
 	ImGui::End();
 	if (!State().dirty.empty() && !ImGui::IsAnyItemActive()) {
-		error = SaveUser() ? "" : "個人設定を保存できませんでした";
+		error = SaveUser() ? "" : "Could not save personal settings.";
 	}
 }

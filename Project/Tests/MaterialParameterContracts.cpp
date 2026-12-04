@@ -19,7 +19,6 @@
 #include <Engine/Core/Rendering/Materials/MaterialParameter.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterBinder.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Rendering/Renderer/RenderTargets/RenderColorPrecisionPolicy.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
@@ -266,47 +265,7 @@ namespace {
 		if (instance.size() != 1 || !instance.FindByName("speed")) {
 			return false;
 		}
-		NEMTests::TestDirectory directory("MaterialSettings", RuntimePaths::GetGameAssetsRoot() / "Materials");
-		auto path = directory.GetPath() / L"既定設定.json";
-		auto pathText = Algorithm::PathToUTF8(path);
-		DefaultMaterialSettings settings;
-		AssetID mesh{1, 2}, sprite{3, 4};
-		if (!settings.Load(pathText)) {
-			return false;
-		}
-		settings.SetMesh(mesh);
-		settings.SetSprite(sprite);
-		if (!settings.Save()) {
-			return false;
-		}
-		DefaultMaterialSettings restored;
-		if (!restored.Load(pathText) || restored.GetMesh() != mesh || restored.GetSprite() != sprite) {
-			return false;
-		}
-		auto document = JsonFile::Load(path, false);
-		{
-			// 保存失敗時に以前の設定ファイルを維持する
-			NEMTests::TestFileReadLock lock(path);
-			settings.SetMesh(AssetID{5, 6});
-			if (settings.Save() || JsonFile::Load(path, false) != document) {
-				return false;
-			}
-		}
-		if (!JsonFile::Save(path, nlohmann::json{{"mesh", 42}}) || restored.Load(pathText) ||
-			restored.GetMesh() != mesh || restored.GetSprite() != sprite) {
-			return false;
-		}
-		// 別Projectの破損設定と未作成設定へ旧GUIDを持ち越さない
-		auto malformed = directory.GetPath() / "Other.json";
-		if (!JsonFile::Save(malformed, nlohmann::json{{"mesh", 42}}) ||
-			restored.Load(Algorithm::PathToUTF8(malformed)) || restored.GetMesh() || restored.GetSprite()) {
-			return false;
-		}
-		restored.SetMesh(mesh);
-		if (!restored.Load(Algorithm::PathToUTF8(directory.GetPath() / "Missing.json")) || restored.GetMesh() ||
-			restored.GetMeshOrBuiltin() != BuiltinAssets::Materials::DefaultMesh) {
-			return false;
-		}
+
 		return true;
 	}
 }

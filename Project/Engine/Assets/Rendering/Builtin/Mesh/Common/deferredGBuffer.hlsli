@@ -19,6 +19,7 @@ static const uint kMaterialFlagReceiveShadow = 1u << 2;
 static const uint kMaterialFlagReceiveIBL = 1u << 3;
 static const uint kMaterialFlagReceiveReflection = 1u << 4;
 static const uint kMaterialFlagReceiveDecal = 1u << 5;
+static const uint kMaterialFlagPrimitive = 1u << 7;
 // 上位24bitはRendererの描画対象マスクとして保持する
 static const uint kRenderingLayerMaskShift = 8u;
 static const uint kRenderingLayerMaskBits = 0x00FFFFFFu;

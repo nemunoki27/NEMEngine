@@ -42,8 +42,8 @@ namespace Engine {
 		// ToolPanelへ登録する情報
 		ToolDescriptor descriptor_{
 			.id = "engine.collision_manager",
-			.name = "衝突設定",
-			.category = "物理",
+			.name = "Collision Settings",
+			.category = "Physics",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::AllowPlayMode,
 			.order = 0,

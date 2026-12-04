@@ -98,15 +98,22 @@ void Engine::ViewLightData::Update(const PerViewLightSet& lightSet) {
 	lightCountsScratch_ = counts;
 
 	// 平行光源
+	Entity owner{}, sun{}, moon{};
+	auto* world = lightSet.directionalLights.empty() ? nullptr : lightSet.directionalLights.front()->common.world;
+	const auto* sky = world && lightSet.view ?
+		AtmosphereLighting::Find(*world, lightSet.view->GetCullingMask(RenderCameraDomain::Perspective),
+			owner, lightSet.sceneInstanceID) : nullptr;
+	float groundHeight = 0.0f;
+	if (sky) {
+		const uint32_t mask = lightSet.view->GetCullingMask(RenderCameraDomain::Perspective);
+		sun = AtmosphereLighting::ResolveSun(*world, owner, *sky, mask);
+		moon = AtmosphereLighting::ResolveMoon(*world, owner, *sky, mask);
+		groundHeight = LightExtract::GetWorldPos(*world, owner).y;
+	}
 	FillLightScratch(lightSet.directionalLights, directionalScratch_,
 		[&](const DirectionalLightItem& item) {
 			auto result = LightGPUConversion::ToGPU(item);
-			if (!item.common.world || !lightSet.camera) return result;
-			Entity owner{};
-			const auto* sky = AtmosphereLighting::Find(*item.common.world, lightSet.camera->cullingMask, owner);
-			if (sky && (AtmosphereLighting::ResolveSun(*item.common.world, owner, *sky) == item.common.entity ||
-				AtmosphereLighting::ResolveMoon(*item.common.world, owner, *sky) == item.common.entity)) {
-				const float groundHeight = LightExtract::GetWorldPos(*item.common.world, owner).y;
+			if (sky && lightSet.camera && (item.common.entity == sun || item.common.entity == moon)) {
 				const Vector3 transmission = AtmosphereLighting::SunTransmittance(*sky,
 					(lightSet.camera->cameraPos.y - groundHeight) * 0.001f, item.direction * -1.0f);
 				result.color.r *= transmission.x;
@@ -204,6 +211,16 @@ void Engine::ViewLightData::BuildClusters(
 
 	const ResolvedRenderView& view = *lightSet.view;
 	const ResolvedCameraView& camera = *lightSet.camera;
+	const auto& viewMatrix = camera.matrices.viewMatrix;
+	const auto& projection = camera.matrices.projectionMatrix;
+	// 透明描画は透視投影のWか平行投影の反転Zからビュー深度を求める
+	const bool perspective = projection.m[2][3] == 1.0f && projection.m[3][3] == 0.0f;
+	const bool orthographic = projection.m[2][3] == 0.0f && projection.m[3][3] == 1.0f &&
+		projection.m[2][2] < 0.0f && 0.001f <= camera.nearClip && camera.nearClip + 0.001f <= camera.farClip;
+	if (projection.m[0][3] == 0.0f && projection.m[1][3] == 0.0f && (perspective || orthographic)) {
+		constants.viewportWidth = view.width;
+		constants.viewportHeight = view.height;
+	}
 	constants.tileCountX = (view.width + kTileSize - 1) / kTileSize;
 	constants.tileCountY = (view.height + kTileSize - 1) / kTileSize;
 	constants.nearClip = (std::max)(camera.nearClip, 0.001f);
@@ -233,8 +250,7 @@ void Engine::ViewLightData::BuildClusters(
 		float radius, uint32_t lightIndex) {
 
 		radius = (std::max)(radius, 0.001f);
-		const Vector3 viewCenter = Vector3::Transform(
-			worldCenter, camera.matrices.viewMatrix);
+		const Vector3 viewCenter = Vector3::Transform(worldCenter, viewMatrix);
 		const float minDepth = viewCenter.z - radius;
 		const float maxDepth = viewCenter.z + radius;
 		if (maxDepth < constants.nearClip ||
@@ -250,7 +266,6 @@ void Engine::ViewLightData::BuildClusters(
 			(std::min)(maxDepth, constants.farClip));
 
 		// 球の接線で投影範囲を求め、近クリップ面を跨ぐ時はクリップ済みの箱で囲う
-		const auto& projection = camera.matrices.projectionMatrix;
 		const auto projectAxis = [&](float center, uint32_t axis) -> Vector2 {
 			const float scale = projection.m[axis][axis];
 			if (projection.m[3][3] != 0.0f) {

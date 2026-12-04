@@ -59,9 +59,9 @@ namespace {
 
 void TimelineTool::DrawPropertyClipData(const EditorToolContext& context, TimelineTrack& track, TimelineClip& clip) {
 
-	TimelineClipFields::Asset("アニメーションクリップ", clip.data, "asset", context.toolContext.assetDatabase,
+	TimelineClipFields::Asset("Animation Clip", clip.data, "asset", context.toolContext.assetDatabase,
 		{AssetType::AnimationClip});
-	TimelineClipFields::Bool("終了時に元へ戻す", clip.data, "restoreOnEnd", true);
+	TimelineClipFields::Bool("Restore on End", clip.data, "restoreOnEnd", true);
 	if (ParseAssetID(clip.data, "asset")) return;
 	AnimationPropertyBinding binding;
 	if (clip.data.contains("binding")) binding = clip.data.at("binding").get<AnimationPropertyBinding>();
@@ -83,7 +83,7 @@ void TimelineTool::DrawPropertyClipData(const EditorToolContext& context, Timeli
 				selected = static_cast<int>(i);
 		}
 		for (const auto& label : labels) names.push_back(label.c_str());
-		if (!names.empty() && TimelineEditorFields::Select("適用先", selected, names.data(), static_cast<int>(names.size())).valueChanged) {
+		if (!names.empty() && TimelineEditorFields::Select("Target", selected, names.data(), static_cast<int>(names.size())).valueChanged) {
 			const auto& property = properties[selected];
 			binding = {property.componentName, property.propertyPath, property.valueType};
 			AnimationPropertyValue value;
@@ -94,13 +94,13 @@ void TimelineTool::DrawPropertyClipData(const EditorToolContext& context, Timeli
 			clip.data["binding"] = binding;
 		}
 	}
-	if (MyGUI::CollapsingHeader("プロパティの指定", false)) {
+	if (MyGUI::CollapsingHeader("Target Property", false)) {
 		ImGui::Indent();
-		bool changed = MyGUI::InputText("コンポーネント", binding.componentName).valueChanged;
-		changed |= MyGUI::InputText("プロパティ", binding.propertyPath).valueChanged;
+		bool changed = MyGUI::InputText("Component", binding.componentName).valueChanged;
+		changed |= MyGUI::InputText("Property", binding.propertyPath).valueChanged;
 		const char* types[]{"float", "Vector2", "Vector3", "Vector4", "Color3", "Color4", "Quaternion", "int"};
 		int type = static_cast<int>(binding.valueType);
-		if (TimelineEditorFields::Select("型", type, types, 8).valueChanged) {
+		if (TimelineEditorFields::Select("Type", type, types, 8).valueChanged) {
 			binding.valueType = static_cast<AnimationValueType>(type);
 			const auto value = WritePropertyValue(ReadPropertyValue(binding.valueType, nlohmann::json()));
 			clip.data["from"] = value; clip.data["to"] = value;
@@ -114,10 +114,10 @@ void TimelineTool::DrawPropertyClipData(const EditorToolContext& context, Timeli
 	if (!clip.data.contains("from") || clip.data["from"].is_null()) clip.data["from"] = initial;
 	if (!clip.data.contains("to") || clip.data["to"].is_null()) clip.data["to"] = initial;
 	if (binding.valueType == AnimationValueType::Quaternion) {
-		const char* modes[]{"軸と角度", "オイラー角"};
+		const char* modes[]{"Axis and Angle", "Euler Angles"};
 		int mode = euler ? 1 : 0;
-		if (TimelineEditorFields::Select("回転編集", mode, modes, 2).valueChanged) clip.data["eulerEdit"] = euler = mode == 1;
+		if (TimelineEditorFields::Select("Rotation Editing", mode, modes, 2).valueChanged) clip.data["eulerEdit"] = euler = mode == 1;
 	}
-	DrawPropertyValue("開始値", clip.data["from"], binding.valueType, euler);
-	DrawPropertyValue("終了値", clip.data["to"], binding.valueType, euler);
+	DrawPropertyValue("Start Value", clip.data["from"], binding.valueType, euler);
+	DrawPropertyValue("End Value", clip.data["to"], binding.valueType, euler);
 }

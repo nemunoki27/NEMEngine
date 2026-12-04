@@ -31,19 +31,19 @@ namespace NEMTests {
 		using namespace Engine;
 		ECSWorld world(ECSWorldKind::Runtime);
 		const Entity entity = world.CreateEntity();
-		world.AddComponent<SceneObjectComponent>(entity);
-		world.AddComponent<MeshRendererComponent>(entity);
+		world.AddComponent<SceneObjectComponent>(entity).layer = 3;
+		world.AddComponent<MeshRendererComponent>(entity).mesh = AssetID{ 20, 1 };
 		world.AddComponent<PrimitiveRendererComponent>(entity).renderSpace = PrimitiveRenderSpace::World3D;
 		world.AddComponent<SpriteRendererComponent>(entity);
 		world.AddComponent<TextRendererComponent>(entity);
 		world.AddComponent<LineRendererComponent>(entity);
 		world.AddComponent<ParticleSystemComponent>(entity);
-		world.GetComponent<MeshRendererComponent>(entity).renderingLayerMask = 8;
-		world.GetComponent<PrimitiveRendererComponent>(entity).renderingLayerMask = 8;
-		world.GetComponent<SpriteRendererComponent>(entity).renderingLayerMask = 8;
-		world.GetComponent<TextRendererComponent>(entity).renderingLayerMask = 8;
-		world.GetComponent<LineRendererComponent>(entity).renderingLayerMask = 8;
-		world.GetComponent<ParticleSystemComponent>(entity).renderingLayerMask = 8;
+		world.GetComponent<MeshRendererComponent>(entity).renderingLayerMask = 4;
+		world.GetComponent<PrimitiveRendererComponent>(entity).renderingLayerMask = 4;
+		world.GetComponent<SpriteRendererComponent>(entity).renderingLayerMask = 4;
+		world.GetComponent<TextRendererComponent>(entity).renderingLayerMask = 4;
+		world.GetComponent<LineRendererComponent>(entity).renderingLayerMask = 4;
+		world.GetComponent<ParticleSystemComponent>(entity).renderingLayerMask = 4;
 		const std::vector<LinePoint> points = { { Vector3(0, 0, 0), Color4::White() },
 			{ Vector3(1, 0, 0), Color4::White() } };
 		SetLinePoints(world, entity, points);
@@ -55,9 +55,11 @@ namespace NEMTests {
 		left.perspective.valid = true;
 		left.perspective.cullingMask = 1 | 4;
 		left.orthographic.valid = true;
+		left.orthographic.cullingMask = 1 | 4;
 		left.screen.valid = true;
 		ResolvedRenderView right = left;
 		right.perspective.cullingMask = 1 | 8;
+		right.orthographic.cullingMask = 1 | 8;
 		RenderSceneBatch batch;
 		MeshRenderItemExtractor{}.Extract(world, batch);
 		PrimitiveRenderItemExtractor{}.Extract(world, batch);
@@ -73,7 +75,7 @@ namespace NEMTests {
 		for (const RenderItem& item : batch.GetItems()) {
 
 			// 粒子の描画レイヤーもComponentの表示設定に揃える
-			if (item.backendID == RenderBackendID::Particle && item.renderingLayerMask != 8) return false;
+			if (item.renderingLayerMask != 4) return false;
 			RenderPassItemCollector::CollectForView(batch, item.renderPhase, left, leftItems);
 			RenderPassItemCollector::CollectForView(batch, item.renderPhase, right, rightItems);
 			if (item.visibilityLayerMask != 8 || !leftItems.IsEmpty() ||
@@ -83,17 +85,18 @@ namespace NEMTests {
 		RenderItem screen{};
 		screen.cameraDomain = RenderCameraDomain::Screen;
 		screen.visibilityLayerMask = 8;
+		screen.renderingLayerMask = 0;
 		RenderSceneBatch screenBatch;
 		screenBatch.Add(RenderItem(screen));
 		RenderPassItemCollector::CollectForView(screenBatch, screen.renderPhase, left, leftItems);
 		RenderPassItemCollector::CollectForView(screenBatch, screen.renderPhase, right, rightItems);
-		if (!leftItems.IsEmpty() || rightItems.items.size() != 1) return false;
+		if (!leftItems.IsEmpty() || rightItems.items.size() != 1 || rightItems.items.front()->renderingLayerMask != 0u) return false;
 		right.kind = RenderViewKind::Scene;
 		RenderPassItemCollector::CollectForView(screenBatch, screen.renderPhase, right, rightItems);
 		if (rightItems.items.size() != 1) return false;
 
 		// Scene側で非表示のレイヤーはRendererから復活させない
-		world.GetComponent<SceneObjectComponent>(entity).visibilityLayerMask = 4;
+		world.GetComponent<SceneObjectComponent>(entity).layer = 2;
 		batch.Clear();
 		PrimitiveRenderItemExtractor{}.Extract(world, batch);
 		if (batch.GetItems().size() != 1) return false;
@@ -102,17 +105,19 @@ namespace NEMTests {
 
 		// 背景と反射で同じレイヤーのSkyboxを選ぶ
 		const Entity leftSky = world.CreateEntity();
+		world.AddComponent<SceneObjectComponent>(leftSky).layer = 2;
 		world.AddComponent<SkyboxRendererComponent>(leftSky);
-		world.GetComponent<SkyboxRendererComponent>(leftSky).cubemapTexture = AssetID{ 1, 2 };
+		world.GetComponent<SkyboxRendererComponent>(leftSky).material = AssetID{ 1, 2 };
 		world.GetComponent<SkyboxRendererComponent>(leftSky).renderingLayerMask = 4;
 		const Entity rightSky = world.CreateEntity();
+		world.AddComponent<SceneObjectComponent>(rightSky).layer = 3;
 		world.AddComponent<SkyboxRendererComponent>(rightSky);
-		world.GetComponent<SkyboxRendererComponent>(rightSky).cubemapTexture = AssetID{ 3, 4 };
-		world.GetComponent<SkyboxRendererComponent>(rightSky).renderingLayerMask = 8;
+		world.GetComponent<SkyboxRendererComponent>(rightSky).material = AssetID{ 3, 4 };
+		world.GetComponent<SkyboxRendererComponent>(rightSky).renderingLayerMask = 4;
 		const auto* selectedLeft = SceneSkyboxResolver::Find(world, 1 | 4);
 		const auto* selectedRight = SceneSkyboxResolver::Find(world, 1 | 8);
-		if (!selectedLeft || !selectedRight || selectedLeft->cubemapTexture != AssetID{ 1, 2 } ||
-			selectedRight->cubemapTexture != AssetID{ 3, 4 } || SceneSkyboxResolver::Find(world, 1)) return false;
+		if (!selectedLeft || !selectedRight || selectedLeft->material != AssetID{ 1, 2 } ||
+			selectedRight->material != AssetID{ 3, 4 } || SceneSkyboxResolver::Find(world, 1)) return false;
 		// 植生の共通材質を継承し、明示した部位だけを別バッチへ送る
 		FoliageAsset profile{};
 		profile.material = AssetID{12, 3};
@@ -173,7 +178,7 @@ namespace NEMTests {
 		if (RenderPassItemCollector::IsBrushSurface(ground, world, {}, true)) return false;
 		const nlohmann::json particleData = world.GetComponent<ParticleSystemComponent>(entity);
 		const nlohmann::json skyData = world.GetComponent<SkyboxRendererComponent>(rightSky);
-		return particleData.get<ParticleSystemComponent>().renderingLayerMask == 8 &&
-			skyData.get<SkyboxRendererComponent>().renderingLayerMask == 8;
+		return particleData.get<ParticleSystemComponent>().renderingLayerMask == 4 &&
+			skyData.get<SkyboxRendererComponent>().renderingLayerMask == 4;
 	}
 } // NEMTests

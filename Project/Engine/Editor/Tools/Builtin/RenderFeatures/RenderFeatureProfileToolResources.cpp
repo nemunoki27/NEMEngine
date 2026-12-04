@@ -40,7 +40,7 @@ std::string Engine::RenderFeatureProfileTool::MakeReferenceLabel(
 			return pass.id == reference.pass;
 		});
 	const std::string_view passName = found == profile.passes.end() ?
-		"(なし)" : std::string_view(found->name);
+		"(None)" : std::string_view(found->name);
 	return std::string(passName) + " / " +
 		(reference.output.empty() ? "Color" : reference.output);
 }
@@ -96,30 +96,30 @@ bool Engine::RenderFeatureProfileTool::DrawOutputReferenceCombo(
 bool Engine::RenderFeatureProfileTool::DrawSamplerSettings(PipelineStaticSamplerSettings& settings) {
 
 	bool changed = false;
-	changed |= MyGUI::EnumCombo("フィルタ", settings.filter).valueChanged;
-	changed |= MyGUI::EnumCombo("アドレスU", settings.addressU).valueChanged;
-	changed |= MyGUI::EnumCombo("アドレスV", settings.addressV).valueChanged;
-	changed |= MyGUI::EnumCombo("アドレスW", settings.addressW).valueChanged;
-	changed |= MyGUI::EnumCombo("比較関数",
+	changed |= MyGUI::EnumCombo("Filter", settings.filter).valueChanged;
+	changed |= MyGUI::EnumCombo("Address U", settings.addressU).valueChanged;
+	changed |= MyGUI::EnumCombo("Address V", settings.addressV).valueChanged;
+	changed |= MyGUI::EnumCombo("Address W", settings.addressW).valueChanged;
+	changed |= MyGUI::EnumCombo("Comparison Function",
 		settings.comparisonFunc).valueChanged;
-	changed |= MyGUI::EnumCombo("境界色", settings.borderColor).valueChanged;
+	changed |= MyGUI::EnumCombo("Border Color", settings.borderColor).valueChanged;
 	int32_t anisotropy = static_cast<int32_t>(settings.maxAnisotropy);
-	if (MyGUI::DragInt("異方性", anisotropy,
+	if (MyGUI::DragInt("Anisotropy", anisotropy,
 		{ .minValue = 1, .maxValue = 16 }).valueChanged) {
 
 		settings.maxAnisotropy = static_cast<uint32_t>(anisotropy);
 		changed = true;
 	}
-	changed |= MyGUI::DragFloat("ミップLODバイアス",
+	changed |= MyGUI::DragFloat("Mip LOD Bias",
 		settings.mipLODBias).valueChanged;
-	changed |= MyGUI::DragFloat("最小LOD", settings.minLOD).valueChanged;
-	changed |= MyGUI::DragFloat("最大LOD", settings.maxLOD).valueChanged;
+	changed |= MyGUI::DragFloat("Min LOD", settings.minLOD).valueChanged;
+	changed |= MyGUI::DragFloat("Max LOD", settings.maxLOD).valueChanged;
 	return changed;
 }
 
 void Engine::RenderFeatureProfileTool::DrawOutputs(RenderFeaturePassSettings& pass) {
 
-	if (!MyGUI::CollapsingHeader("出力", false)) {
+	if (!MyGUI::CollapsingHeader("Output", false)) {
 		return;
 	}
 	bool changed = false;
@@ -129,33 +129,33 @@ void Engine::RenderFeatureProfileTool::DrawOutputs(RenderFeaturePassSettings& pa
 		ImGui::PushID(static_cast<int32_t>(index));
 		if (MyGUI::CollapsingHeader(output.name.c_str(), false)) {
 			MyGUI::ScopedPropertyLabelWidth width("RenderFeatureOutput");
-			changed |= MyGUI::InputText("名前", output.name).valueChanged;
-			changed |= MyGUI::InputText("書き込みリソース名", output.shaderResource).valueChanged;
-			changed |= MyGUI::EnumCombo("フォーマット", output.format).valueChanged;
-			changed |= MyGUI::DragFloat("幅スケール", output.widthScale,
+			changed |= MyGUI::InputText("Name", output.name).valueChanged;
+			changed |= MyGUI::InputText("Output Resource Name", output.shaderResource).valueChanged;
+			changed |= MyGUI::EnumCombo("Format", output.format).valueChanged;
+			changed |= MyGUI::DragFloat("Width Scale", output.widthScale,
 				{ .minValue = 0.0625f, .maxValue = 4.0f }).valueChanged;
-			changed |= MyGUI::DragFloat("高さスケール", output.heightScale,
+			changed |= MyGUI::DragFloat("Height Scale", output.heightScale,
 				{ .minValue = 0.0625f, .maxValue = 4.0f }).valueChanged;
-			changed |= MyGUI::Checkbox("履歴を保持", output.history);
+			changed |= MyGUI::Checkbox("Keep History", output.history);
 			if (output.history) {
-				changed |= MyGUI::InputText("履歴読み込み名",
+				changed |= MyGUI::InputText("History Input Name",
 					output.historyShaderResource).valueChanged;
 			}
 			bool clear = output.clearColor.has_value();
-			if (MyGUI::Checkbox("実行前にクリア", clear)) {
+			if (MyGUI::Checkbox("Clear Before Execution", clear)) {
 				output.clearColor = clear ?
 					std::optional<Color4>{ Color4::Black() } : std::nullopt;
 				changed = true;
 			}
 			if (output.clearColor.has_value()) {
 				Color4 color = *output.clearColor;
-				if (MyGUI::ColorEdit("クリア色", color).valueChanged) {
+				if (MyGUI::ColorEdit("Clear Color", color).valueChanged) {
 					output.clearColor = color;
 					changed = true;
 				}
 			}
 			if (kShowOutputCollectionEditing &&
-				ImGui::Button("出力を削除")) {
+				ImGui::Button("Remove Output")) {
 
 				pass.outputs.erase(pass.outputs.begin() + index);
 				changed = true;
@@ -166,7 +166,7 @@ void Engine::RenderFeatureProfileTool::DrawOutputs(RenderFeaturePassSettings& pa
 		ImGui::PopID();
 		++index;
 	}
-	if (kShowOutputCollectionEditing && ImGui::Button("出力を追加")) {
+	if (kShowOutputCollectionEditing && ImGui::Button("Add Output")) {
 		RenderFeatureOutputSettings output{};
 		output.name += std::to_string(pass.outputs.size());
 		output.shaderResource += std::to_string(pass.outputs.size());
@@ -181,7 +181,7 @@ void Engine::RenderFeatureProfileTool::DrawOutputs(RenderFeaturePassSettings& pa
 
 void Engine::RenderFeatureProfileTool::DrawResources(const EditorToolContext& context, RenderFeaturePassSettings& pass) {
 
-	if (!MyGUI::CollapsingHeader("リソースとパラメータ", false)) {
+	if (!MyGUI::CollapsingHeader("Resources and Parameters", false)) {
 		return;
 	}
 	RenderFeatureProfileService& service =
@@ -224,7 +224,7 @@ void Engine::RenderFeatureProfileTool::DrawResources(const EditorToolContext& co
 				variables, resources, samplers);
 		}
 	}
-	if (ImGui::Button("シェーダーを再読み込み",
+	if (ImGui::Button("Reload Shader",
 		ImVec2(ImGui::GetContentRegionAvail().x, 0.0f)) &&
 		pass.material && renderPipeline) {
 
@@ -279,8 +279,8 @@ void Engine::RenderFeatureProfileTool::DrawResources(const EditorToolContext& co
 			}
 			ImGui::PushID(binding.name.c_str());
 			if (binding.name == PostProcessBindingNames::kSourceColor) {
-				if (MyGUI::BeginPropertyRow("入力元")) {
-					ImGui::TextUnformatted("主入力");
+				if (MyGUI::BeginPropertyRow("Input Source")) {
+					ImGui::TextUnformatted("Main Input");
 					MyGUI::EndPropertyRow();
 				}
 				ImGui::PopID();
@@ -295,15 +295,15 @@ void Engine::RenderFeatureProfileTool::DrawResources(const EditorToolContext& co
 			const bool hasPassInput = passInput != pass.passInputs.end();
 			const RenderFeatureOutputReference passInputValue = hasPassInput ?
 				passInput->second : RenderFeatureOutputReference{};
-			std::string inputPreview = "テクスチャ";
+			std::string inputPreview = "Texture";
 			if (hasSceneInput) {
 				inputPreview = sceneInputValue;
 			} else if (hasPassInput) {
 				inputPreview = MakeReferenceLabel(profile,
-					passInputValue, "未設定");
+					passInputValue, "None");
 			}
-			if (ImGui::BeginCombo("入力元", inputPreview.c_str())) {
-				if (ImGui::Selectable("テクスチャ",
+			if (ImGui::BeginCombo("Input Source", inputPreview.c_str())) {
+				if (ImGui::Selectable("Texture",
 					!hasSceneInput && !hasPassInput)) {
 
 					pass.sceneInputs.erase(binding.name);
@@ -382,7 +382,7 @@ void Engine::RenderFeatureProfileTool::DrawResources(const EditorToolContext& co
 			if (MyGUI::CollapsingHeader(binding.name.c_str(), false)) {
 				const auto found = pass.samplerOverrides.find(binding.name);
 				bool overrideSampler = found != pass.samplerOverrides.end();
-				if (MyGUI::Checkbox("上書き", overrideSampler)) {
+				if (MyGUI::Checkbox("Override", overrideSampler)) {
 					if (overrideSampler) {
 						pass.samplerOverrides.emplace(binding.name,
 							PipelineStaticSamplerSettings{});

@@ -1,13 +1,5 @@
 {
-    "domain": "UI",
-    "usage": "Particle",
-    "name": "particle2D",
-    "parameters": {},
-    "passes": [
-        {
-            "passKind": "Draw",
-            "pipeline": "4e454d4153534554eff0000000000007",
-            "preferredVariant": "GraphicsVertex"
-        }
-    ]
+  "name": "particle2D",
+  "shader": "c560cdd56e7a6e9d831a747f571c16d2",
+  "parameters": {}
 }

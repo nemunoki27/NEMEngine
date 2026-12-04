@@ -35,8 +35,8 @@ namespace Engine {
 
 		ToolDescriptor descriptor_{
 			.id = "engine.script_profiler",
-			.name = "スクリプトプロファイラー",
-			.category = "スクリプト",
+			.name = "Script Profiler",
+			.category = "Scripts",
 			.owner = ToolOwner::Engine,
 			.flags = ToolFlags::AllowPlayMode,
 			.order = 1,

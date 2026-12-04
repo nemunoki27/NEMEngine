@@ -11,12 +11,15 @@
 #include <Engine/Editor/Assets/Project/AssetActionRegistry.h>
 #include <Engine/Editor/UI/Common/TextSearchFilter.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewTypes.h>
+#include <Engine/Core/Foundation/Identity/UUID.h>
 #include <Engine/Core/Foundation/Math/Vector3.h>
 #include <Engine/Core/World/Scene/Serialization/SceneAssetStorage.h>
 
 #include <memory>
 #include <optional>
 #include <unordered_map>
+
+struct ImRect;
 
 namespace Engine {
 
@@ -41,6 +44,8 @@ namespace Engine {
 		nlohmann::json SaveLayoutState() const override;
 		void LoadLayoutState(const nlohmann::json& state) override;
 		nlohmann::json MakeDuplicateState(const EditorPanelContext& context) const override;
+		// 次の描画でアセットの所属フォルダーを表示する
+		void RequestRevealAsset(AssetID asset) { revealAsset_ = asset; }
 
 		EditorPanelPhase GetPhase() const override { return EditorPanelPhase::PostScene; }
 		bool CanDuplicate([[maybe_unused]] const EditorPanelContext& context) const override { return true; }
@@ -49,6 +54,13 @@ namespace Engine {
 		//============================================================================
 		//	private Methods
 		//============================================================================
+
+		//--------- structure ----------------------------------------------------
+
+		struct PendingPrefabDrop {
+			std::string directoryVirtualPath;
+			UUID entityUUID;
+		};
 
 		//--------- variables ----------------------------------------------------
 
@@ -67,7 +79,11 @@ namespace Engine {
 		std::string displayName_ = "Project";
 		// 現在選択されているディレクトリの仮想パスとアセットID
 		std::string selectedDirectory_ = "Engine/Assets";
+		std::optional<PendingPrefabDrop> pendingPrefabDrop_;
+		bool hoveringProjectMoveDestination_ = false;
 		AssetID selectedAsset_{};
+		AssetID revealAsset_{};
+		AssetID scrollToAsset_{};
 
 		// 上部のファイル検索フィルタ、入力中は右側に一致ファイルの一覧を表示する
 		TextSearchFilter fileSearchFilter_;
@@ -175,16 +191,15 @@ namespace Engine {
 		// アセットのダブルクリック操作を処理する
 		void HandleAssetDoubleClick(const EditorPanelContext& context, const ProjectAssetEntry& asset);
 		// HierarchyからドロップされたEntityをPrefabとして保存する
-		bool SaveDroppedEntityAsPrefab(const EditorPanelContext& context, AssetDatabase& database,
-			const std::string& directoryVirtualPath, const void* payloadData, int32_t payloadSize);
+		void SaveDroppedEntityAsPrefab(const EditorPanelContext& context, AssetDatabase& database,
+			const PendingPrefabDrop& drop);
 		// Hierarchy EntityのPrefab化ドロップ先を描画する
-		void DrawPrefabCreateDropTarget(
-			const EditorPanelContext& context, AssetDatabase& database, const std::string& directoryVirtualPath);
+		void DrawPrefabCreateDropTarget(const std::string& directoryVirtualPath);
+		void DrawPanelDropTarget(AssetDatabase& database, const ImRect& area);
+		void AcceptPrefabDrop(const std::string& directoryVirtualPath);
+		void AcceptProjectItemMoveDrop(AssetDatabase& database, const std::string& directoryVirtualPath);
 		// Project内ファイル/フォルダ移動のドロップ先を描画する
 		void DrawProjectItemMoveDropTarget(AssetDatabase& database, const std::string& targetDirectoryVirtualPath);
-		// Project内ファイル/フォルダ移動を実行する
-		bool MoveDroppedProjectItem(AssetDatabase& database, const std::string& targetDirectoryVirtualPath,
-			const void* payloadData, int32_t payloadSize);
 		// 作成処理の入力状態を初期化する
 		void BeginCreateAsset(ProjectAssetFileKind kind, const std::string& directoryVirtualPath);
 		// リネーム処理の入力状態を初期化する

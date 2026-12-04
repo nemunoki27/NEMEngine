@@ -180,10 +180,10 @@ float Engine::FrameProfiler::GetGPUTotalMs() const {
 	return total;
 }
 
-float Engine::FrameProfiler::FindGPUPassMs(std::string_view name) const {
+float Engine::FrameProfiler::FindGPUPassMs(std::string_view viewID, uint64_t passID) const {
 
 	for (const GPUPassTime& pass : gpuPassTimes_) {
-		if (pass.name == name) {
+		if (pass.passID == passID && pass.viewID == viewID) {
 			return pass.milliseconds;
 		}
 	}

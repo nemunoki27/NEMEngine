@@ -172,7 +172,7 @@ void Engine::GPUFrameProfiler::BeginFrame(ID3D12Device* device, ID3D12CommandQue
 	state.active = true;
 }
 
-void Engine::GPUFrameProfiler::BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name) {
+void Engine::GPUFrameProfiler::BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID) {
 
 	FrameQueryState& state =
 		frameStates_[GraphicsFrameState::GetCurrentIndex()];
@@ -192,6 +192,7 @@ void Engine::GPUFrameProfiler::BeginPass(ID3D12GraphicsCommandList* commandList,
 		D3D12_QUERY_TYPE_TIMESTAMP, state.pendingBegin);
 	state.pendingName = name;
 	state.pendingViewID = viewID_;
+	state.pendingPassID = passID;
 	state.pendingPass = true;
 }
 
@@ -208,7 +209,7 @@ void Engine::GPUFrameProfiler::EndPass(ID3D12GraphicsCommandList* commandList) {
 	commandList->EndQuery(state.queryHeap.Get(),
 		D3D12_QUERY_TYPE_TIMESTAMP, endIndex);
 	state.passes.push_back({
-		state.pendingName, state.pendingBegin, endIndex, state.pendingViewID
+		state.pendingName, state.pendingBegin, endIndex, state.pendingViewID, state.pendingPassID
 		});
 	state.pendingPass = false;
 }
@@ -293,7 +294,7 @@ void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 		if (end < begin) { state.incomplete = true; continue; }
 		const float milliseconds = (begin < end) ?
 			static_cast<float>(end - begin) / static_cast<float>(frequency_) * 1000.0f : 0.0f;
-		passTimes.push_back({ pass.name, milliseconds, state.cpuFrameID, pass.viewID });
+		passTimes.push_back({ pass.name, milliseconds, state.cpuFrameID, pass.viewID, pass.passID });
 	}
 
 	const D3D12_RANGE writtenRange{ 0, 0 };
@@ -327,9 +328,10 @@ void Engine::GPUFrameProfiler::Finalize() {
 //============================================================================
 //	ScopedGPUProfile classMethods
 //============================================================================
-Engine::ScopedGPUProfile::ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name) : commandList_(commandList) {
+Engine::ScopedGPUProfile::ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID) :
+	commandList_(commandList) {
 
-	GPUFrameProfiler::GetInstance().BeginPass(commandList_, name);
+	GPUFrameProfiler::GetInstance().BeginPass(commandList_, name, passID);
 }
 
 Engine::ScopedGPUProfile::~ScopedGPUProfile() {

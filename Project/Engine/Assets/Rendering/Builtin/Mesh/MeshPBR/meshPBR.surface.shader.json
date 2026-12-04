@@ -1,0 +1,74 @@
+{
+  "name": "NEM/3D/Lit",
+  "materialDefinition": {
+    "name": "NEM/3D/Lit",
+    "domain": "Surface",
+    "usage": "Mesh",
+    "passes": [
+      {
+        "passKind": "ZPrepass",
+        "pipeline": "4e454d4153534554a100000000000002",
+        "preferredVariant": "GraphicsMesh"
+      },
+      {
+        "passKind": "EditorPicking",
+        "pipeline": "4e454d41535345548d50435034671c2c",
+        "preferredVariant": "GraphicsVertex"
+      },
+      {
+        "passKind": "Draw",
+        "pipeline": "4e454d4153534554966f3e8a34595313",
+        "preferredVariant": "GraphicsMesh"
+      },
+      {
+        "passKind": "Masked",
+        "pipeline": "4e454d4153534554966f3e8a34595314",
+        "preferredVariant": "GraphicsMesh"
+      },
+      {
+        "passKind": "Transparent",
+        "pipeline": "4e454d4153534554b8996e4516e31236",
+        "preferredVariant": "GraphicsMesh"
+      }
+    ],
+    "parameters": {
+      "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+      },
+      "emissiveColor": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "emissiveIntensity": 0.0,
+      "displacementMidpoint": 0.5,
+      "displacementScale": 0.0,
+      "baseColorTexture": "",
+      "normalTexture": "",
+      "metallicRoughnessTexture": "",
+      "metallicTexture": "",
+      "roughnessTexture": "",
+      "ambientOcclusionTexture": "",
+      "emissiveTexture": "",
+      "opacityTexture": "",
+      "specularTexture": "",
+      "displacementTexture": "",
+      "alphaClip": 0.5
+    },
+    "renderState": {
+      "overridesRenderer": true,
+      "surfaceMode": "Opaque",
+      "phase": "Opaque",
+      "blendMode": "Normal",
+      "depthWriteMode": "Auto",
+      "allowSurfaceOverride": true,
+      "surfaceOverride": false
+    }
+  }
+}

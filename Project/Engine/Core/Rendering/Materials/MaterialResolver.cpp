@@ -4,7 +4,6 @@
 //	include
 //============================================================================
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 
 //============================================================================
@@ -16,25 +15,6 @@ Engine::AssetID Engine::MaterialResolver::ResolveORDefault(
 	// 指定されたIDを優先する
 	if (requested) {
 		return requested;
-	}
-
-	// 登録済みの設定MaterialをBuiltinより優先する
-	AssetID configured{};
-	switch (slot) {
-	case DefaultMaterialSlot::Decal: configured = DefaultMaterialSettings::GetInstance().GetDecal(); break;
-	case DefaultMaterialSlot::Mesh:   configured = DefaultMaterialSettings::GetInstance().GetMesh();   break;
-	case DefaultMaterialSlot::Sprite: configured = DefaultMaterialSettings::GetInstance().GetSprite(); break;
-	case DefaultMaterialSlot::Text:   configured = DefaultMaterialSettings::GetInstance().GetText();   break;
-	case DefaultMaterialSlot::Line:   configured = DefaultMaterialSettings::GetInstance().GetLine();   break;
-	case DefaultMaterialSlot::Primitive: configured = DefaultMaterialSettings::GetInstance().GetPrimitive(); break;
-	case DefaultMaterialSlot::Primitive2D: configured = DefaultMaterialSettings::GetInstance().GetPrimitive2D(); break;
-	default: break;
-	}
-	if (configured) {
-		const AssetMeta* meta = database.Find(configured);
-		if (meta && meta->type == AssetType::Material) {
-			return configured;
-		}
 	}
 
 	// 固定GUIDを現在の索引で確認する

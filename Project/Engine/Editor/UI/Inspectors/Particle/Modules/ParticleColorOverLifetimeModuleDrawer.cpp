@@ -14,10 +14,10 @@ bool ParticleColorOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 	auto settings = concrete->GetSettings();
 
 	bool changed = false;
-	changed |= MyGUI::ColorEdit("開始色", settings.startColor).valueChanged;
-	changed |= MyGUI::ColorEdit("終了色", settings.endColor).valueChanged;
+	changed |= MyGUI::ColorEdit("Start Color", settings.startColor).valueChanged;
+	changed |= MyGUI::ColorEdit("End Color", settings.endColor).valueChanged;
 	changed |= ParticleGUI::DrawInterpolationEasing(settings.easingType);
-	changed |= MyGUI::Checkbox("カーブを使用", settings.useCurve);
+	changed |= MyGUI::Checkbox("Use Curve", settings.useCurve);
 	if (settings.useCurve) {
 
 		CurveEditSetting setting{};
@@ -28,7 +28,7 @@ bool ParticleColorOverLifetimeModuleDrawer::Draw(IParticleModule& module) {
 		// 可視時間範囲の色遷移を帯で表示する
 		MyGUI::CurveColorGradientBar(settings.curve.channels, curveState_.visibleTimeMin, curveState_.visibleTimeMax, true);
 
-		if (MyGUI::CollapsingHeader("カーブ生成", false)) {
+		if (MyGUI::CollapsingHeader("Generate Curve", false)) {
 
 			ImGui::Indent();
 			static const CurveBakeTarget targets[] = {

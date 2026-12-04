@@ -25,7 +25,7 @@ void Engine::HierarchyEntityMenu::Draw(
 		}
 
 		// アクティブ切り替え、選択中なら全選択へ同じ状態を適用する
-		if (ImGui::MenuItem(activeSelf ? "非アクティブにする" : "アクティブにする", nullptr, false,
+		if (ImGui::MenuItem(activeSelf ? "Deactivate" : "Activate", nullptr, false,
 				context.CanEditScene() || context.IsPlaying())) {
 
 			const bool newActive = !activeSelf;
@@ -35,20 +35,20 @@ void Engine::HierarchyEntityMenu::Draw(
 		ImGui::Separator();
 
 		// 子エンティティの種類を階層メニューから選択する
-		DrawEntityCreationMenu(context, world.GetUUID(entity), "子にオブジェクトを作成",
+		DrawEntityCreationMenu(context, world.GetUUID(entity), "Create Child Object",
 			ResolveSceneViewCameraDimension(context.editorState->sceneViewPickDimension));
 		if (PrefabInstanceEditUtility::IsPrefabRoot(world, entity)) {
 
 			const bool canUnpack =
 				context.CanEditScene() && PrefabInstanceEditUtility::CanUnpack(context.editorContext, world, entity);
-			if (ImGui::BeginMenu("プレファブ", canUnpack)) {
+			if (ImGui::BeginMenu("Prefab", canUnpack)) {
 
-				if (ImGui::MenuItem("リンクを解除")) {
+				if (ImGui::MenuItem("Unpack")) {
 
 					context.host->ExecuteEditorCommand(
 						std::make_unique<UnpackPrefabCommand>(entity, PrefabUnpackMode::OutermostRoot));
 				}
-				if (ImGui::MenuItem("リンクを完全解除")) {
+				if (ImGui::MenuItem("Unpack Completely")) {
 
 					context.host->ExecuteEditorCommand(
 						std::make_unique<UnpackPrefabCommand>(entity, PrefabUnpackMode::Completely));
@@ -57,18 +57,18 @@ void Engine::HierarchyEntityMenu::Draw(
 			}
 		}
 		// エンティティを複製
-		if (ImGui::MenuItem("複製", "Ctrl+D", false, context.CanEditScene())) {
+		if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, context.CanEditScene())) {
 
 			context.host->DuplicateSelection();
 		}
 		// クリップボードにエンティティをコピー
-		if (ImGui::MenuItem("コピー", "Ctrl+C", false, context.CanEditScene())) {
+		if (ImGui::MenuItem("Copy", "Ctrl+C", false, context.CanEditScene())) {
 
 			context.host->CopySelectionToClipboard();
 		}
 		// エンティティを削除、複数選択ならまとめて消す
 		const bool canDelete = PrefabInstanceEditUtility::CanDelete(context.editorContext, world, entity);
-		if (ImGui::MenuItem("削除", "Del", false, context.CanEditScene() && canDelete)) {
+		if (ImGui::MenuItem("Delete", "Del", false, context.CanEditScene() && canDelete)) {
 
 			context.host->DeleteSelection();
 		}

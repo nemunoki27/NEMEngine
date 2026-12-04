@@ -19,7 +19,6 @@
 #include <Engine/Core/Platform/Input/InputSystem.h>
 #include <Engine/Core/Platform/Windows/Win32Window.h>
 #include <Engine/Core/Rendering/DebugDraw/Lines/LineRenderer.h>
-#include <Engine/Core/Rendering/Materials/DefaultMaterialSettings.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureRuntimeOverrides.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Line/LineImmediateBuffer.h>
 #include <Engine/Core/Runtime/Application/RuntimeSystemRegistration.h>
@@ -27,6 +26,7 @@
 #include <Engine/Core/Runtime/Application/ApplicationSceneSettings.h>
 #include <Engine/Core/Runtime/Paths/ConfigPaths.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
 #include <Engine/Core/Scripting/Managed/Diagnostics/ManagedScriptExceptionStore.h>
 #include <Engine/Core/Scripting/Managed/ManagedScriptRuntime.h>
 #include <Engine/Core/Scripting/Managed/ManagedWorldRegistry.h>
@@ -131,9 +131,9 @@ void Engine::GameApplication::Init(GraphicsCore& graphicsCore) {
 	assetDatabase_.RebuildMeta();
 	LoadActiveSceneConfig();
 
+	SortingLayers::Load();
 	FrameRateSettings::GetInstance().Load(Algorithm::PathToUTF8(RuntimePaths::GetProjectSettingsPath(kFrameRateConfigPath)));
 	FrameRateSettings::GetInstance().SetUseEditorTargetFps(false);
-	DefaultMaterialSettings::GetInstance().LoadProject();
 	RegisterBuiltinAnimationProperties();
 
 	skinnedAnimationManager_.Init();

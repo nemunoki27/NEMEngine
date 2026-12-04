@@ -36,26 +36,26 @@ Engine::ProjectDirectoryCopyTransaction::~ProjectDirectoryCopyTransaction() {
 
 bool Engine::ProjectDirectoryCopyTransaction::Begin(std::string& diagnostic) {
 
-	if (!RuntimePaths::CanWritePath(target_)) { diagnostic = "共通エンジンにはフォルダーを作成できません"; return false; }
+	if (!RuntimePaths::CanWritePath(target_)) { diagnostic = "Engine folders are read-only here."; return false; }
 	if (target_.empty() || target_.filename().empty() || target_.filename() == "." || target_.filename() == ".." ||
 		!staging_.empty() || committed_) {
-		diagnostic = "フォルダーのコピー先が無効です";
+		diagnostic = "Invalid folder copy destination.";
 		return false;
 	}
 	std::error_code error;
 	if (std::filesystem::exists(target_, error) || error) {
-		diagnostic = "フォルダーのコピー先が存在するか確認できません";
+		diagnostic = "Could not check whether the destination folder exists.";
 		return false;
 	}
 	// 既存の作業先を所有しない
 	auto staging = ProjectAssetPath::CreateCopyStaging(target_.parent_path(), error);
 	if (staging.empty()) {
-		diagnostic = "フォルダーのコピー作業先を作成できません";
+		diagnostic = "Could not create the folder copy staging directory.";
 		return false;
 	}
 	staging_ = std::move(staging);
 	if (!StorageFileUtility::ReadIdentity(staging_, rootIdentity_, error)) {
-		diagnostic = "コピー作業先の識別情報を取得できません";
+		diagnostic = "Could not identify the copy staging directory.";
 		return false;
 	}
 	return true;
@@ -64,7 +64,7 @@ bool Engine::ProjectDirectoryCopyTransaction::Begin(std::string& diagnostic) {
 bool Engine::ProjectDirectoryCopyTransaction::AddDirectory(const std::filesystem::path& relative, std::string& diagnostic) {
 
 	if (preparing_ || staging_.empty() || published_ || committed_ || !ProjectAssetPath::IsSafeRelativePath(relative)) {
-		diagnostic = "コピー先の相対位置が無効です";
+		diagnostic = "Invalid destination relative path.";
 		return false;
 	}
 	try {
@@ -87,18 +87,18 @@ bool Engine::ProjectDirectoryCopyTransaction::AddDirectory(const std::filesystem
 			std::error_code error;
 			if (!std::filesystem::create_directory(staging_ / current, error) || error) {
 				directories_.pop_back();
-				diagnostic = "コピー先のフォルダーを作成できません";
+				diagnostic = "Could not create the destination folder.";
 				return false;
 			}
 			if (!StorageFileUtility::ReadIdentity(staging_ / current, directories_.back().identity, error)) {
-				diagnostic = "コピー先のフォルダーの識別情報を取得できません";
+				diagnostic = "Could not identify the destination folder.";
 				return false;
 			}
 			leases.push_back(std::make_unique<StorageDirectoryLease>(staging_ / current, directories_.back().identity));
 		}
 		return true;
 	} catch (const std::exception& exception) {
-		diagnostic = "コピー先のフォルダーを保持できません: " + std::string(exception.what());
+		diagnostic = "Could not retain the destination folder: " + std::string(exception.what());
 		return false;
 	}
 }
@@ -108,7 +108,7 @@ bool Engine::ProjectDirectoryCopyTransaction::StageFile(const std::filesystem::p
 
 	if (preparing_ || !ProjectAssetPath::IsSafeRelativePath(relative) || relative.filename().empty() ||
 		relative.filename() == "." || !AddDirectory(relative.parent_path(), diagnostic)) {
-		diagnostic = "コピーするファイルの相対位置が無効です";
+		diagnostic = "Invalid relative path for the file being copied.";
 		return false;
 	}
 	const ScopedValue preparing(preparing_, true);
@@ -136,7 +136,7 @@ bool Engine::ProjectDirectoryCopyTransaction::StageFile(const std::filesystem::p
 		diagnostic.clear();
 		return true;
 	} catch (const std::exception& exception) {
-		diagnostic = "コピーするファイルの親を保持できません: " + std::string(exception.what());
+		diagnostic = "Could not retain the parent folder for the file being copied: " + std::string(exception.what());
 		return false;
 	}
 }
@@ -144,7 +144,7 @@ bool Engine::ProjectDirectoryCopyTransaction::StageFile(const std::filesystem::p
 bool Engine::ProjectDirectoryCopyTransaction::Publish(std::string& diagnostic) {
 
 	if (preparing_ || staging_.empty() || published_ || committed_) {
-		diagnostic = "フォルダーのコピー準備が完了していません";
+		diagnostic = "The folder copy is not ready.";
 		return false;
 	}
 	try {
@@ -157,7 +157,7 @@ bool Engine::ProjectDirectoryCopyTransaction::Publish(std::string& diagnostic) {
 		// 移動時のhandleで所有を再検証する
 		std::error_code error;
 		if (!StorageFileUtility::MoveIfIdentity(staging_, target_, rootIdentity_, error)) {
-			diagnostic = "コピーしたフォルダーを公開できません";
+			diagnostic = "Could not finalize the copied folder.";
 			return false;
 		}
 		published_ = true;
@@ -166,7 +166,7 @@ bool Engine::ProjectDirectoryCopyTransaction::Publish(std::string& diagnostic) {
 		validated_ = ValidateFiles(target_, diagnostic);
 		return validated_;
 	} catch (const std::exception& exception) {
-		diagnostic = "コピーしたフォルダーを確認できません: " + std::string(exception.what());
+		diagnostic = "Could not verify the copied folder: " + std::string(exception.what());
 		return false;
 	}
 }
@@ -192,7 +192,7 @@ std::vector<std::unique_ptr<Engine::StorageDirectoryLease>> Engine::ProjectDirec
 		current /= part;
 		const auto found = std::ranges::find_if(directories_, [&](const auto& entry) { return entry.relative == current; });
 		if (found == directories_.end()) {
-			throw std::runtime_error("コピー先の親フォルダーの所有が未登録です");
+			throw std::runtime_error("Ownership of the destination parent folder is unknown.");
 		}
 		leases.push_back(std::make_unique<StorageDirectoryLease>(staging_ / current, found->identity));
 	}
@@ -233,7 +233,7 @@ bool Engine::ProjectDirectoryCopyTransaction::ValidateFiles(const std::filesyste
 		const auto relative = entry.path().lexically_relative(root);
 		const auto found = expected.find(relative);
 		if (found == expected.end() || entry.symlink_status().type() != found->second.type) {
-			diagnostic = "コピー作業先に未登録のファイルがあります";
+			diagnostic = "The copy staging directory contains an unregistered file.";
 			return false;
 		}
 		// 登録した内容と子フォルダーの差替えを確認
@@ -242,13 +242,13 @@ bool Engine::ProjectDirectoryCopyTransaction::ValidateFiles(const std::filesyste
 		const auto& wanted = found->second;
 		if (!StorageFileUtility::ReadIdentity(entry.path(), identity, error) || identity != *wanted.identity ||
 			(wanted.revision && StorageFileUtility::FileRevision(entry.path()) != *wanted.revision)) {
-			diagnostic = "コピー作業先の外部変更を検出しました";
+			diagnostic = "The copy staging directory changed outside the editor.";
 			return false;
 		}
 		expected.erase(found);
 	}
 	if (!expected.empty()) {
-		diagnostic = "コピー作業先のファイルが見つかりません";
+		diagnostic = "File missing from the copy staging directory.";
 		return false;
 	}
 	return true;

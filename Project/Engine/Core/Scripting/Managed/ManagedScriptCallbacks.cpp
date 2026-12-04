@@ -217,6 +217,7 @@ Engine::ManagedNativeAPITable Engine::ManagedScriptRuntime::CreateNativeCallback
 	callbacks.cameraRenderPassAction = &ManagedScriptRuntime::CameraRenderPassActionCallback;
 	callbacks.copyComponentSettings = &ManagedScriptRuntime::CopyComponentSettingsCallback;
 	callbacks.applyComponentSettings = &ManagedScriptRuntime::ApplyComponentSettingsCallback;
+	callbacks.findMaterialShader = &ManagedScriptRuntime::FindMaterialShaderCallback;
 	callbacks.getAssetRuntimeParameter = &ManagedScriptRuntime::GetAssetRuntimeParameterCallback;
 	callbacks.setAssetRuntimeParameter = &ManagedScriptRuntime::SetAssetRuntimeParameterCallback;
 	callbacks.transferRendererPropertyBlock = &ManagedScriptRuntime::TransferRendererPropertyBlockCallback;

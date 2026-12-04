@@ -200,7 +200,7 @@ float Engine::ShaderGraphNodeDrawer::CalculateNodeWidth(const ShaderGraphNode& n
 		const ImGuiStyle& style = ImGui::GetStyle();
 		const float fieldWidth = ImGui::CalcTextSize("-0.000").x + style.FramePadding.x * 2.0f +
 			ImGui::CalcTextSize("W").x + style.ItemInnerSpacing.x;
-		const float rowWidth = ImGui::CalcTextSize("値").x + 4.0f + style.CellPadding.x * 4.0f +
+		const float rowWidth = ImGui::CalcTextSize("Value").x + 4.0f + style.CellPadding.x * 4.0f +
 			fieldWidth * count + style.ItemInnerSpacing.x * (count - 1.0f);
 		nodeWidth = (std::max)(nodeWidth, rowWidth);
 	}

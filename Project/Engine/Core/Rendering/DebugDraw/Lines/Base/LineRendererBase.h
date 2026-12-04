@@ -124,7 +124,6 @@ namespace Engine {
 		std::unique_ptr<PipelineState> pipeline_{};
 		// 深度オクルージョン用パイプライン、シーン深度でテストし書き込みはしない
 		std::unique_ptr<PipelineState> occludedPipeline_{};
-		std::unique_ptr<PipelineState> hiddenPipeline_{};
 
 		// ラインパス定数バッファb0のスロットキャッシュ
 		PipelineBindingCache lineBindCache_{};
@@ -224,11 +223,7 @@ namespace Engine {
 			desc.depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 			occludedPipeline_ = PipelineStateBuilder::CreateGraphics(
 				graphicsCore.GetDXObject().GetResourceRetirement(), device, compiler, desc);
-			desc.depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
-			desc.pixel.entry = "HiddenDebugLine";
-			hiddenPipeline_ = PipelineStateBuilder::CreateGraphics(
-				graphicsCore.GetDXObject().GetResourceRetirement(), device, compiler, desc);
-			Assert::Call(occludedPipeline_ && hiddenPipeline_, "3Dデバッグ線の深度Pipeline作成に失敗しました");
+			Assert::Call(occludedPipeline_ != nullptr, "3Dデバッグ線の深度Pipeline作成に失敗しました");
 		}
 
 		// 描画用バッファは同じフレーム内の描画回数に応じて確保する
@@ -340,15 +335,6 @@ namespace Engine {
 
 		// 描画
 		commandList->DrawInstanced(static_cast<UINT>(batch.size()), 1, 0, 0);
-		if (occlusionDepth && hiddenPipeline_) {
-			commandList->SetGraphicsRootSignature(hiddenPipeline_->GetRootSignature());
-			commandList->SetPipelineState(hiddenPipeline_->GetGraphicsPipeline(BlendMode::Normal));
-			lineBindCache_.Sync(*hiddenPipeline_);
-			if (lineBindCache_.Has(lineCBVSlot_))
-				RootBindingCommand::SetGraphicsCBV(commandList, lineBindCache_.Get(lineCBVSlot_),
-					renderResource.passBuffer.GetResource()->GetGPUVirtualAddress());
-			commandList->DrawInstanced(static_cast<UINT>(batch.size()), 1, 0, 0);
-		}
 		batch.clear();
 	}
 

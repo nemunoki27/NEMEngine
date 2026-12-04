@@ -38,8 +38,7 @@ void Engine::QueueRenderPass::Execute(
 		return;
 	}
 	const RenderPassItemList& items = passBuckets.Get(desc_.phase);
-	if (desc_.kind == RenderPathPassKind::Transparent && context.resources &&
-		(!items.IsEmpty() || RenderFeatureResourceUtility::RequiresSceneColorSnapshot(context, passBuckets, deps_))) {
+	if (desc_.kind == RenderPathPassKind::Transparent && context.resources && context.sceneColorSnapshotRequired) {
 
 		if (auto* opaque = context.resources->GetSceneColorOpaque()) {
 			MultiRenderTargetCopy::CopyColor0Resource(graphicsCore, context.resources->GetSceneFinal(), opaque);
@@ -58,13 +57,18 @@ void Engine::QueueRenderPass::Execute(
 			itemScratch_.emplace_back(item);
 		}
 	}
-	if (desc_.kind == RenderPathPassKind::Transparent && context.resources && deps_.renderBatch && depth &&
-		(context.particleCameraCaptureRequired || ParticleRenderRequirements::RequiresOpaqueDepth(*deps_.renderBatch, itemScratch_,
-			context.view->perspective.sourceCamera, context.gameView ? context.gameView->perspective.sourceCamera : Entity::Null()))) {
+	if (desc_.kind == RenderPathPassKind::Transparent && context.resources && deps_.renderBatch && depth) {
+		const bool selectionDepth = !items.IsEmpty() && RenderFeatureResourceUtility::RequiresSelectionDepth(context);
+		const bool particleDepth = context.particleCameraCaptureRequired ||
+			ParticleRenderRequirements::RequiresOpaqueDepth(*deps_.renderBatch, itemScratch_,
+				context.view->perspective.sourceCamera, context.gameView ? context.gameView->perspective.sourceCamera : Entity::Null());
 		// 描画中の深度と別資源を参照し、透明Materialの深度書き込みを保つ
-		auto* snapshot = context.resources->GetParticleOpaqueDepthSnapshot().Copy(graphicsCore, *depth);
-		if (snapshot) context.bufferRegistry.Register({.alias = "gParticleSceneDepth", .resource = snapshot->GetResource(),
-			.srvGPUHandle = snapshot->GetSRVGPUHandle()});
+		if (selectionDepth || particleDepth) {
+			auto* snapshot = context.resources->GetParticleOpaqueDepthSnapshot().Copy(graphicsCore, *depth);
+			if (selectionDepth) context.renderFeatureOpaqueDepth = snapshot;
+			if (particleDepth && snapshot) context.bufferRegistry.Register({.alias = "gParticleSceneDepth",
+				.resource = snapshot->GetResource(), .srvGPUHandle = snapshot->GetSRVGPUHandle()});
+		}
 	}
 	ScopedValue countVertices(context.countDrawVertices, true);
 	if (itemScratch_.size() != items.items.size() || !desc_.usePhaseExecution) {

@@ -24,10 +24,10 @@ $publishDirectory = ""
 $stageDirectory = ""
 try {
     if (-not (Test-Path -LiteralPath $ManifestPath)) {
-        throw "製品ビルドのマニフェストが見つかりません"
+        throw "Game build manifest not found."
     }
 
-    Write-BuildProgress 2 "ビルド設定とツールを確認しています"
+    Write-BuildProgress 2 "Checking build settings and tools..."
     $manifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $projectPath = [System.IO.Path]::GetFullPath([string]$manifest.projectPath)
     $sourceRuntime = [System.IO.Path]::GetFullPath([string]$manifest.sourceRuntime)
@@ -37,11 +37,11 @@ try {
     $executableName = [string]$manifest.executableName
 
     if (-not (Test-Path -LiteralPath $projectPath)) {
-        throw "ゲームプロジェクトが見つかりません: $projectPath"
+        throw "Game project not found: $projectPath"
     }
     $gameScriptsProject = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) "Scripts\GameScripts.csproj"
     if (-not (Test-Path -LiteralPath $gameScriptsProject -PathType Leaf)) {
-        throw "C#ゲームスクリプトのプロジェクトが見つかりません: $gameScriptsProject"
+        throw "C# game scripts project not found: $gameScriptsProject"
     }
 
     $buildToolProject = [string]$manifest.buildToolProject
@@ -51,11 +51,11 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($buildToolProject)) {
         $buildToolProject = [System.IO.Path]::GetFullPath($buildToolProject)
         if (-not (Test-Path -LiteralPath $buildToolProject -PathType Leaf)) {
-            throw "製品ビルドツールのプロジェクトが見つかりません: $buildToolProject"
+            throw "Game build tool project not found: $buildToolProject"
         }
     }
     elseif (-not (Test-Path -LiteralPath $buildToolExecutable -PathType Leaf)) {
-        throw "製品ビルドツールが見つかりません。エンジンを修復してください: $buildToolExecutable"
+        throw "Game build tool not found. Repair the engine installation: $buildToolExecutable"
     }
 
     Invoke-ProductCompilation $projectPath $sourceRuntime $buildToolProject $buildToolExecutable $gameScriptsProject ([bool]$prebuiltRuntime) $toolchainRoot
@@ -72,31 +72,31 @@ try {
 
     $managedBuildOutput = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) 'Managed/Release'
     $managedScripts = Test-ProductManagedScripts $managedBuildOutput $ManifestPath $toolchainRoot
-    Write-BuildProgress 40 "実行ファイルとランタイムを配置しています"
+    Write-BuildProgress 40 "Staging the executable and runtime..."
     Copy-ProductFiles $manifest $sourceRuntime $runtimeExecutable $stageDirectory $executableName $managedSource $managedScripts
     if ($managedScripts) {
-        Write-BuildProgress 70 "ゲームスクリプトと.NETランタイムを配置しています"
+        Write-BuildProgress 70 "Staging game scripts and the .NET runtime..."
         Copy-ProductGameAssemblies $managedBuildOutput (Join-Path $stageDirectory 'Managed')
-    } else { Write-BuildProgress 70 "C#を使用しないゲームとして配置しています" }
+    } else { Write-BuildProgress 70 "Staging the game without C# scripts..." }
 
     # Cookも配置済みの同じ入力だけを読む
     Write-ProductAssetRoots $manifest $stageDirectory $productName $executableName
 
     Invoke-ProductCook $stageDirectory $buildToolExecutable $ManifestPath
 
-    Write-BuildProgress 96 "製品の設定を書き込んでいます"
+    Write-BuildProgress 96 "Writing game settings..."
     Write-ProductSettings $manifest $stageDirectory $productName $executableName $managedScripts
 
-    Write-BuildProgress 97 "アセットをバイナリ化して検証しています"
+    Write-BuildProgress 97 "Packing and verifying assets..."
     New-PackedProduct $manifest $stageDirectory $publishDirectory $executableName $buildToolExecutable $ManifestPath $toolchainRoot $managedScripts
     $runtimeBytes = (Get-ChildItem -LiteralPath (Join-Path $publishDirectory 'Data/Runtime') -Recurse -File | Measure-Object Length -Sum).Sum
     $packBytes = (Get-Item -LiteralPath (Join-Path $publishDirectory 'Data/Content.nempak')).Length
     $totalBytes = $runtimeBytes + $packBytes + (Get-Item -LiteralPath (Join-Path $publishDirectory $executableName)).Length
-    Write-Output ('[NEM_GAME_BUILD_SIZE] 製品合計 {0:N2} MB（アセット {1:N2} MB、ランタイム {2:N2} MB）' -f ($totalBytes/1e6), ($packBytes/1e6), ($runtimeBytes/1e6))
+    Write-Output ('[NEM_GAME_BUILD_SIZE] Total build: {0:N2} MB (assets {1:N2} MB, runtime {2:N2} MB)' -f ($totalBytes/1e6), ($packBytes/1e6), ($runtimeBytes/1e6))
     if (100000000 -lt $totalBytes) {
-        Write-Output ('[NEM_GAME_BUILD_SIZE] 100 MBを {0:N2} MB超えています' -f (($totalBytes-100000000)/1e6))
+        Write-Output ('[NEM_GAME_BUILD_SIZE] Exceeds 100 MB by {0:N2} MB' -f (($totalBytes-100000000)/1e6))
     }
-    Write-BuildProgress 99 "完成したゲームを出力先に配置しています"
+    Write-BuildProgress 99 "Publishing the game to the output directory..."
     Publish-PackedProduct $outputRoot $productName $publishName $backupName $buildToolExecutable ([string]$manifest.projectGuid) $executableName
 
     Write-Output "製品ビルドが完了しました: $targetDirectory"

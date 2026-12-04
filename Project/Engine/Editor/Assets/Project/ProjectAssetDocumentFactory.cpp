@@ -13,6 +13,7 @@
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
 #include <Engine/Core/Rendering/Assets/RenderTextureAsset.h>
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAsset.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderPassesAsset.h>
 #include <Engine/Core/World/Components/Scene/NameComponent.h>
@@ -136,8 +137,10 @@ namespace Engine {
 		case ProjectAssetFileKind::Foliage:
 			return JsonAdapter::SerializeCanonical(ToJson(FoliageAsset{}), 2);
 		case ProjectAssetFileKind::Material: {
-			// 標準PBRの型付き既定値からマテリアル雛形を生成する
-			return JsonAdapter::SerializeCanonical(ToJson(CreateDefaultMeshMaterialAsset(assetName)), 2);
+			MaterialAsset material;
+			material.name = assetName;
+			material.shader = BuiltinAssets::MaterialShaders::Lit;
+			return JsonAdapter::SerializeCanonical(ToJson(material), 2);
 		}
 		case ProjectAssetFileKind::AnimationClip:
 			return std::format("{{\n  \"guid\": \"\",\n  \"name\": \"{}\",\n  \"duration\": 1.0,\n  \"curveTracks\": [],\n  "

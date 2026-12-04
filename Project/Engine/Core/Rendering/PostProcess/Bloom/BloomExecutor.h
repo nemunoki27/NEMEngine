@@ -22,6 +22,7 @@ namespace Engine {
 
 		// 入力を保持したまま指定出力へHDRの光を重ねる
 		bool Execute(GraphicsCore& graphicsCore, SceneExecutionContext& context, const RenderPipelineDeps& deps,
-			UUID passID, const std::string& sourceAlias, const std::string& outputAlias, const BloomSettings& settings);
+			UUID passID, const std::string& sourceAlias, const std::string& outputAlias, const BloomSettings& settings,
+			const std::string& selectionSource = {}, const std::string& exposureSource = {});
 	}
 }

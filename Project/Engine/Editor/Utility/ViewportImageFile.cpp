@@ -21,7 +21,7 @@ void Engine::ViewportImageFile::Capture(GraphicsCore& graphicsCore, const Render
 	const auto state = texture.GetCurrentState();
 	if (FAILED(DirectX::CaptureTexture(graphicsCore.GetDXObject().GetCommandQueue()->GetQueue(),
 		texture.GetResource(), false, captured, state, state))) {
-		throw std::runtime_error("Viewの画像取得に失敗しました");
+		throw std::runtime_error("Could not capture the view image.");
 	}
 }
 
@@ -32,7 +32,7 @@ std::string Engine::ViewportImageFile::EncodePNG(const DirectX::Image& source, b
 	DirectX::ScratchImage converted;
 	if (source.format != format) {
 		if (FAILED(DirectX::Convert(source, format, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, converted))) {
-			throw std::runtime_error("Viewの画像変換に失敗しました");
+			throw std::runtime_error("Could not convert the view image.");
 		}
 		image = converted.GetImage(0, 0, 0);
 	}
@@ -55,7 +55,7 @@ std::filesystem::path Engine::ViewportImageFile::SaveScreenshot(GraphicsCore& gr
 	const auto path = ProjectAssetPath::MakeUniquePath(directory / filename);
 	StorageFileUtility::FileIdentity identity;
 	if (path.empty() || !StorageFileUtility::WriteBytesWithoutReplacement(path, png, identity)) {
-		throw std::runtime_error("スクリーンショットを書き込めません");
+		throw std::runtime_error("Could not write the screenshot.");
 	}
 	return path;
 }

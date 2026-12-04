@@ -64,11 +64,11 @@ static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& datab
 	Result result{};
 	try {
 		if (!IsFontSourceExtension(fontSourcePath)) {
-			result.message = "対応していない拡張子です";
+			result.message = "Unsupported file extension.";
 			return result;
 		}
 		if (!std::filesystem::is_regular_file(fontSourcePath)) {
-			result.message = "フォントファイルが見つかりません";
+			result.message = "Font file not found.";
 			return result;
 		}
 
@@ -99,7 +99,7 @@ static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& datab
 		// 生成開始前の保存先とGUIDを保持する
 		const auto scope = AssetDocumentRecovery::MakeScope(AssetDocumentSaveKind::Font);
 		if (!scope.isWritable(fontJsonPath) || !scope.isWritable(atlasPath)) {
-			result.message = "Fontの保存先が編集可能なAsset範囲にありません";
+			result.message = "Choose a writable asset directory for the font.";
 			return result;
 		}
 		std::array<AssetDocumentChange, 2> changes;
@@ -119,7 +119,7 @@ static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& datab
 				std::u32string characters;
 				GetRequiredCharacters(database, fontSourcePath, {}, characters);
 				if (!MSDFAtlasGeneration::GenerateCharacters(fontSourcePath, characters, generated)) {
-					result.message = "MSDF生成に失敗しました";
+					result.message = "MSDF generation failed.";
 					return result;
 				}
 			}
@@ -129,7 +129,7 @@ static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& datab
 		} else {
 			// 未登録の既存生成物も同じ保存窓口で登録する
 			if (!JsonFile::TryLoad(fontJsonPath, fontChange.document)) {
-				result.message = "既存のFont情報を読み込めません";
+				result.message = "Could not load the existing font data.";
 				return result;
 			}
 			atlasChange.bytes = StorageFileUtility::ReadVerifiedBytes(atlasPath, atlasChange.fileRevision);
@@ -137,18 +137,18 @@ static Engine::MSDFFontGenerator::Result EnsureFont(Engine::AssetDatabase& datab
 
 		// 対応するAtlasのGUIDを保存前に確定する
 		if (!fontChange.document.is_object()) {
-			result.message = "生成したフォントデータの形式が不正です";
+			result.message = "Invalid generated font data format.";
 			return result;
 		}
 		fontChange.document["atlasTexture"] = ToString(atlasChange.metadata.guid);
 		MSDFFontAsset font;
 		if (!FromJson(fontChange.document, font) || font.glyphMap.empty() || atlasChange.bytes->empty()) {
-			result.message = "生成したフォントデータの検証に失敗しました";
+			result.message = "Could not verify the generated font data.";
 			return result;
 		}
 		fontChange.bytes = JsonCanonical::SerializeCanonical(fontChange.document, 2);
 		if (fontChange.bytes->empty()) {
-			result.message = ".font.jsonの書き出しに失敗しました";
+			result.message = "Could not write the .font.json file.";
 			return result;
 		}
 

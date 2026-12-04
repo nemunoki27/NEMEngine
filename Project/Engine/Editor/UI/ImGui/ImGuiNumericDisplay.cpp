@@ -7,6 +7,16 @@
 #include <algorithm>
 #include <format>
 
+namespace {
+
+	void DrawCopyMenu(const char* id, const char* value) {
+
+		if (!ImGui::BeginPopupContextItem(id)) return;
+		if (ImGui::MenuItem("Copy")) ImGui::SetClipboardText(value);
+		ImGui::EndPopup();
+	}
+}
+
 namespace Engine {
 
 	// 各成分を同じ幅で表示する
@@ -33,29 +43,36 @@ namespace Engine {
 	}
 }
 
-void Engine::DrawCopyableValue(const char* id, const std::string& value, float width) {
+void Engine::DrawCopyableValue(const char* id, const std::string& value, float width, CopyableValueStyle style) {
 
-	const ImVec2 padding = ImGui::GetStyle().FramePadding;
 	width = (std::max)(1.0f, width);
-	const float textWidth = (std::max)(1.0f, width - padding.x * 2.0f);
+	const ImVec2 position = ImGui::GetCursorScreenPos();
+	const ImVec2 padding = ImGui::GetStyle().FramePadding;
+	const float textPaddingX = style == CopyableValueStyle::Button ? padding.x : 0.0f;
+	const float textWidth = (std::max)(1.0f, width - textPaddingX * 2.0f);
 	const ImVec2 textSize = ImGui::CalcTextSize(value.data(), value.data() + value.size(), false, textWidth);
 	const ImVec2 size(width, (std::max)(ImGui::GetFrameHeight(), textSize.y + padding.y * 2.0f));
-	const ImVec2 position = ImGui::GetCursorScreenPos();
-	if (ImGui::Button(id, size)) ImGui::SetClipboardText(value.c_str());
-	// 表示文字列をIDへ含めず、値の変化中もクリック先を保持する
-	ImGui::GetWindowDrawList()->AddText(nullptr, 0.0f, ImVec2(position.x + padding.x, position.y + padding.y),
-		ImGui::GetColorU32(ImGuiCol_Text), value.data(), value.data() + value.size(), textWidth);
-	if (ImGui::BeginPopupContextItem()) {
-		if (ImGui::MenuItem("コピー")) ImGui::SetClipboardText(value.c_str());
-		ImGui::EndPopup();
+	if (style == CopyableValueStyle::Button) {
+		if (ImGui::Button(id, size)) ImGui::SetClipboardText(value.c_str());
+	} else {
+		ImGui::Dummy(size);
 	}
+	ImGui::GetWindowDrawList()->AddText(nullptr, 0.0f, {position.x + textPaddingX, position.y + padding.y},
+		ImGui::GetColorU32(ImGuiCol_Text), value.data(), value.data() + value.size(), textWidth);
+	DrawCopyMenu(id, value.c_str());
 }
 
 void Engine::MyGUI::Text(const char* text) {
 
+	const ImVec2 position = ImGui::GetCursorPos();
+	ImGui::PushID(static_cast<int>(position.x));
+	ImGui::PushID(static_cast<int>(position.y));
 	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x);
 	ImGui::TextUnformatted(text);
 	ImGui::PopTextWrapPos();
+	DrawCopyMenu("##TextCopy", text);
+	ImGui::PopID();
+	ImGui::PopID();
 }
 
 void Engine::MyGUI::Text(const char* label, const std::string& value) {

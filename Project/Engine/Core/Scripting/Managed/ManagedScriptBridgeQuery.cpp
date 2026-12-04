@@ -67,7 +67,7 @@ namespace Engine {
 
 		// 描画カリング用のマスク、カメラのcullingMaskと照合される
 		SceneObjectComponent* sceneObject = world->TryGetComponentForBinding<SceneObjectComponent>(resolved);
-		return sceneObject ? static_cast<int32_t>(sceneObject->visibilityLayerMask) : 0;
+		return sceneObject ? static_cast<int32_t>(sceneObject->layer) : 0;
 	}
 
 	void ManagedScriptRuntime::SetVisibilityLayerMaskCallback(ManagedNativeEntity entity, int32_t mask) {
@@ -77,7 +77,10 @@ namespace Engine {
 			return;
 		}
 		if (SceneObjectComponent* sceneObject = world->TryGetComponentForBinding<SceneObjectComponent>(resolved)) {
-			sceneObject->visibilityLayerMask = static_cast<uint32_t>(mask);
+			if (0 <= mask && mask < 32 && sceneObject->layer != static_cast<uint32_t>(mask)) {
+				sceneObject->layer = static_cast<uint32_t>(mask);
+				world->MarkComponentModified<SceneObjectComponent>(resolved);
+			}
 		}
 	}
 

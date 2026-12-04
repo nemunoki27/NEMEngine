@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Utility/EditorDiagnosticText.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorDrawerCommon.h>
 #include <Engine/Editor/UI/Inspectors/Common/TimeSourceFields.h>
 #include <Engine/Editor/UI/ImGui/ImGuiEnum.h>
@@ -27,24 +28,24 @@ void Engine::AnimationClipPlayerInspectorDrawer::DrawFields(const EditorPanelCon
 		if (result.valueChanged) draft.unscaledTime = false;
 		return result;
 	});
-	DrawField(anyItemActive, [&] { return MyGUI::AssetReferenceField("クリップ", draft.clip,
+	DrawField(anyItemActive, [&] { return MyGUI::AssetReferenceField("Clip", draft.clip,
 		context.editorContext->assetDatabase, {AssetType::AnimationClip}); });
 	DrawField(anyItemActive, [&] { return MyGUI::DragFloat(Engine::GetInspectorLabel(Engine::InspectorFieldID::PlaybackSpeed), draft.speed, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 100.0f}); });
 	DrawField(anyItemActive, [&] { return MyGUI::DragFloat(GetInspectorLabel(InspectorFieldID::StartDelay), draft.startDelay, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}); });
 	DrawField(anyItemActive, [&] { return MyGUI::EnumCombo(GetInspectorLabel(InspectorFieldID::PlaybackMode), draft.wrapMode); });
-	DrawField(anyItemActive, [&] { return MyGUI::DragInt("回数・0は無制限", draft.repeatCount, {.minValue = 0}); });
-	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("反復間隔", draft.interval, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}); });
+	DrawField(anyItemActive, [&] { return MyGUI::DragInt("Repeat Count (0 = Unlimited)", draft.repeatCount, {.minValue = 0}); });
+	DrawField(anyItemActive, [&] { return MyGUI::DragFloat("Repeat Interval", draft.interval, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 1000000.0f}); });
 	auto& current = world.GetComponent<AnimationClipPlayerComponent>(entity);
 	const bool playbackEnabled = context.IsPlaying() || draft.playInEditMode;
 	const auto action = DrawInspectorPlaybackControls(playbackEnabled, false);
 	if (action != InspectorPlaybackAction::None) current.runtimeRequest = static_cast<int>(action);
 	ImGui::BeginDisabled(!playbackEnabled);
 	float time = current.runtimeTime;
-	if (MyGUI::DragFloat("再生時刻", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = current.runtimeDuration}).valueChanged) {
+	if (MyGUI::DragFloat("Playback Time", time, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = current.runtimeDuration}).valueChanged) {
 		current.runtimeSeekTime = time;
 		current.runtimeRequest = 6;
 	}
 	ImGui::EndDisabled();
 	MyGUI::Text(GetInspectorLabel(InspectorFieldID::PlaybackState), GetInspectorPlaybackState(current.runtimePlaying, current.runtimePaused, current.runtimeFinished));
-	if (!current.runtimeDiagnostic.empty()) MyGUI::Text("適用状態", current.runtimeDiagnostic);
+	if (!current.runtimeDiagnostic.empty()) MyGUI::Text("Applied State", FormatEditorDiagnostic(current.runtimeDiagnostic));
 }

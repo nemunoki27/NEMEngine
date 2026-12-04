@@ -5,7 +5,6 @@
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/InspectorPresentation.h>
 #include <Engine/Editor/UI/Inspectors/Builtin/BuiltinComponentEditorRegistration.h>
-#include <Engine/Editor/UI/Inspectors/Builtin/Render/MeshRendererInspectorDrawer.h>
 #include <Engine/Editor/Commands/Components/AddComponentCommand.h>
 #include <Engine/Editor/Commands/Components/AddScriptEntryCommand.h>
 #include <Engine/Editor/Commands/Components/RemoveComponentCommand.h>
@@ -30,7 +29,7 @@
 
 void Engine::InspectorComponentSession::Init() {
 
-	RegisterBuiltinComponentEditors(componentEditorRegistry_, meshRendererDrawer_);
+	RegisterBuiltinComponentEditors(componentEditorRegistry_);
 }
 
 void Engine::InspectorComponentSession::EndPreview() {
@@ -52,24 +51,19 @@ void Engine::InspectorComponentSession::DrawComponents(
 
 	const std::string entityID = ToString(world.GetUUID(entity));
 	ImGui::PushID(entityID.c_str());
+	const MyGUI::ScopedHeaderColors colors(GetInspectorHeaderColors(false));
+	bool drewComponent = false;
 	// 対象が持つComponentのDrawerだけを描画する
 	for (const auto& drawer : componentEditorRegistry_.GetDrawers()) {
 		if (drawer->CanDraw(world, entity)) {
+			if (drewComponent) DrawInspectorComponentSpacing();
 			ImGui::PushID(drawer->GetComponentTypeName().c_str());
 			drawer->Draw(context, world, entity);
 			ImGui::PopID();
+			drewComponent = true;
 		}
 	}
 	ImGui::PopID();
-}
-
-void Engine::InspectorComponentSession::DrawSubMesh(const EditorPanelContext& context, ECSWorld& world, const Entity& entity) {
-
-	if (meshRendererDrawer_ && meshRendererDrawer_->CanDraw(world, entity)) {
-		ImGui::PushID("SubMeshInspector");
-		meshRendererDrawer_->Draw(context, world, entity);
-		ImGui::PopID();
-	}
 }
 
 void Engine::InspectorComponentSession::DrawComponentToolbar(
@@ -84,13 +78,13 @@ void Engine::InspectorComponentSession::DrawComponentToolbar(
 	}
 
 	// コンポーネントの追加、削除のボタンを表示する
-	if (ImGui::Button("コンポーネント追加", ImVec2(width, 0.0f))) {
+	if (ImGui::Button("Add Component", ImVec2(width, 0.0f))) {
 		addComponentSearchFilter_.Clear();
 		addScriptSearchFilter_.Clear();
 		ImGui::OpenPopup("##Inspector_AddComponentPopup");
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("コンポーネント削除", ImVec2(width, 0.0f))) {
+	if (ImGui::Button("Remove Component", ImVec2(width, 0.0f))) {
 		ImGui::OpenPopup("##Inspector_RemoveComponentPopup");
 	}
 
@@ -114,7 +108,7 @@ void Engine::InspectorComponentSession::DrawComponentPopupEntries(const EditorPa
 
 	// 検索欄の左端にProjectPanelと同じ虫眼鏡アイコンを重ねる
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(context.graphicsCore->GetTextureUploadService());
-	searchFilter.DrawInput(searchInputID, searchIcon, "検索...");
+	searchFilter.DrawInput(searchInputID, searchIcon, "Search...");
 	ImGui::Separator();
 
 	// 表示対象だけを集め、同じ分類をサブメニューへまとめる
@@ -166,7 +160,7 @@ void Engine::InspectorComponentSession::DrawAddComponentPopup(
 	}
 
 	DrawComponentPopupEntries(
-		context, addComponentSearchFilter_, "##AddComponentSearch", "追加できるコンポーネントはありません",
+		context, addComponentSearchFilter_, "##AddComponentSearch", "No components available to add",
 		// すでに持っているコンポーネントは追加できない、複数追加を許可したものは除く
 		[&](const ComponentEditorDescriptor& entry) { return componentEditorRegistry_.CanAdd(entry, world, entity); },
 		[&](const ComponentEditorDescriptor& entry) {
@@ -196,7 +190,7 @@ void Engine::InspectorComponentSession::DrawAddComponentPopup(
 void Engine::InspectorComponentSession::DrawAddScriptEntries(const EditorPanelContext& context, const Entity& entity) {
 
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(context.graphicsCore->GetTextureUploadService());
-	addScriptSearchFilter_.DrawInput("##AddScriptSearch", searchIcon, "スクリプト検索...");
+	addScriptSearchFilter_.DrawInput("##AddScriptSearch", searchIcon, "Search scripts...");
 	ImGui::Separator();
 
 	const BehaviorTypeRegistry& registry = BehaviorTypeRegistry::GetInstance();
@@ -233,7 +227,7 @@ void Engine::InspectorComponentSession::DrawAddScriptEntries(const EditorPanelCo
 		ImGui::PopID();
 	}
 	if (!hasAny) {
-		ImGui::TextDisabled("一致するスクリプトはありません");
+		ImGui::TextDisabled("No matching scripts");
 	}
 }
 
@@ -265,7 +259,7 @@ void Engine::InspectorComponentSession::DrawRemoveComponentPopup(
 	}
 
 	DrawComponentPopupEntries(
-		context, removeComponentSearchFilter_, "##RemoveComponentSearch", "削除できるコンポーネントはありません",
+		context, removeComponentSearchFilter_, "##RemoveComponentSearch", "No components available to remove",
 		// 持っていないコンポーネントは削除できない
 		[&](const ComponentEditorDescriptor& entry) {
 			return entry.showInRemoveMenu && world.HasComponent(entity, entry.typeName);

@@ -35,7 +35,7 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 	const AssetMeta* sceneMeta = database.Find(settings.startupScene);
 	if (!sceneMeta || sceneMeta->type != AssetType::Scene ||
 		!StartsWith(sceneMeta->assetPath, "GameAssets/")) {
-		outError = "GameAssets内の最初のシーンを選択してください";
+		outError = "Select a startup scene in GameAssets.";
 		return false;
 	}
 
@@ -46,12 +46,12 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 
 	std::error_code ec;
 	if (settings.outputRoot.empty()) {
-		outError = "出力先を選択してください";
+		outError = "Select an output directory.";
 		return false;
 	}
 	std::filesystem::create_directories(settings.outputRoot, ec);
 	if (ec || !std::filesystem::is_directory(settings.outputRoot, ec)) {
-		outError = "出力先フォルダを作成できません";
+		outError = "Could not create the output directory.";
 		return false;
 	}
 
@@ -68,11 +68,11 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 	outScriptPath = ResolveGameBuildScript(buildRoot);
 
 	if (!std::filesystem::is_regular_file(projectPath, ec)) {
-		outError = "ゲームプロジェクトが見つかりません: " + Algorithm::PathToUTF8(projectPath);
+		outError = "Game project not found: " + Algorithm::PathToUTF8(projectPath);
 		return false;
 	}
 	if (!std::filesystem::is_regular_file(outScriptPath, ec)) {
-		outError = "製品ビルドスクリプトが見つかりません: " + Algorithm::PathToUTF8(outScriptPath);
+		outError = "Game build script not found: " + Algorithm::PathToUTF8(outScriptPath);
 		return false;
 	}
 
@@ -82,7 +82,7 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 	}
 	// 未確認の欠損が増えた場合は再確認を要求する
 	if (!warnings.empty() && warnings != settings.confirmedWarnings) {
-		outError = "参照先の欠損があります、診断を確認して継続するか選択してください";
+		outError = "Some references are missing. Review the diagnostics and choose whether to continue.";
 		return false;
 	}
 
@@ -156,21 +156,21 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 	manifest["cookHash"] = ContentHash::SHA256(
 		std::span<const uint8_t>(cookHashBytes, cookHashSource.size()));
 	if (manifest["cookHash"].get_ref<const std::string&>().empty()) {
-		outError = "Cookマニフェストのハッシュを計算できません";
+		outError = "Could not hash the cook manifest.";
 		return false;
 	}
 
 	const std::filesystem::path manifestDirectory = installed ? RuntimePaths::GetLibraryRoot() / "GameBuild" : buildRoot / "Generated/GameBuild";
 	std::filesystem::create_directories(manifestDirectory, ec);
 	if (ec) {
-		outError = "ビルド用一時フォルダを作成できません";
+		outError = "Could not create the build staging directory.";
 		return false;
 	}
 	std::filesystem::path manifestFileName = projectNamePath;
 	manifestFileName += Algorithm::PathFromUTF8("." + ToString(UUID::New()) + ".gameBuildManifest.json");
 	manifestPath = manifestDirectory / manifestFileName;
 	if (!JsonAdapter::SaveCanonical(manifestPath, manifest)) {
-		outError = "ビルド用マニフェストを作成できません";
+		outError = "Could not create the build manifest.";
 		return false;
 	}
 

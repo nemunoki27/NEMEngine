@@ -83,7 +83,7 @@ void Engine::ShaderGraphNodeTransfer::CopySelection(std::span<const UUID> select
 	}
 	const std::string text = "NEM_SHADER_GRAPH_CLIPBOARD\n" + ToJson(fragment).dump();
 	ImGui::SetClipboardText(text.c_str());
-	session_.GetStatusMessage() = "選択ノードをコピーしました";
+	session_.GetStatusMessage() = "Copied selected nodes.";
 }
 
 bool Engine::ShaderGraphNodeTransfer::PasteSelection() {
@@ -102,7 +102,7 @@ bool Engine::ShaderGraphNodeTransfer::PasteSelection() {
 	const nlohmann::json data = nlohmann::json::parse(text.substr(kHeader.size()), nullptr, false);
 	ShaderGraphAsset fragment{};
 	if (data.is_discarded() || !FromJson(data, fragment)) {
-		session_.GetStatusMessage() = "コピーしたノードを読み込めませんでした";
+		session_.GetStatusMessage() = "Could not read copied nodes.";
 		return false;
 	}
 
@@ -133,6 +133,6 @@ bool Engine::ShaderGraphNodeTransfer::PasteSelection() {
 		session_.GetDraft().links.emplace_back(std::move(link));
 	}
 	session_.MarkDirty();
-	session_.GetStatusMessage() = "ノードを貼り付けました";
+	session_.GetStatusMessage() = "Pasted nodes.";
 	return true;
 }

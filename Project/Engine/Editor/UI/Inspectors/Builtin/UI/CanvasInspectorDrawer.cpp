@@ -24,82 +24,82 @@ void Engine::CanvasInspectorDrawer::DrawFields([[maybe_unused]] const EditorPane
 	auto& draft = GetDraft();
 
 	// 基準解像度は変更不可
-	MyGUI::TextVector2("基準解像度", draft.referenceResolution, 1);
+	MyGUI::TextVector2("Reference Resolution", draft.referenceResolution, 1);
 
-	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("ソートレイヤー", draft.sortingLayer); });
+	DrawField(anyItemActive, [&]() { return MyGUI::DragInt("Sorting Layer", draft.sortingLayer); });
 	DrawField(anyItemActive, [&]() { return MyGUI::DragInt(Engine::GetInspectorLabel(Engine::InspectorFieldID::DrawOrder), draft.order); });
 	if (ImGui::IsItemHovered()) {
 		ImGui::BeginTooltip();
 
-		Engine::MyGUI::Text("キャンバス単位の制御");
+		Engine::MyGUI::Text("Canvas Controls");
 
 		ImGui::EndTooltip();
 	}
 
 	ImGui::Indent();
-	if (MyGUI::CollapsingHeader("入力設定", false)) {
+	if (MyGUI::CollapsingHeader("Input Settings", false)) {
 		DrawField(anyItemActive,
-			[&]() { return InspectorDrawerCommon::DrawEnumComboField("ゲーム入力ブロック", draft.inputBlockMode); });
+			[&]() { return InspectorDrawerCommon::DrawEnumComboField("Block Game Input", draft.inputBlockMode); });
 		DrawField(anyItemActive, [&]() {
 			int32_t playerIndex = static_cast<int32_t>(draft.playerIndex);
-			ValueEditResult result = MyGUI::DragInt("プレイヤー番号", playerIndex, {.dragSpeed = 1.0f, .minValue = 0, .maxValue = 3});
+			ValueEditResult result = MyGUI::DragInt("Player Index", playerIndex, {.dragSpeed = 1.0f, .minValue = 0, .maxValue = 3});
 			draft.playerIndex = static_cast<uint32_t>(std::clamp(playerIndex, 0, 3));
 			return result;
 		});
 		DrawField(anyItemActive,
-			[&]() { return InspectorDrawerCommon::DrawCheckboxField("編集中に入力有効", draft.inputInEditMode); });
+			[&]() { return InspectorDrawerCommon::DrawCheckboxField("Enable Input in Edit Mode", draft.inputInEditMode); });
 		DrawField(anyItemActive, [&]() {
-			return InspectorDrawerCommon::DrawCheckboxField("決定後入力を受け付けない", draft.blockInputAfterSubmit);
+			return InspectorDrawerCommon::DrawCheckboxField("Block Input After Submit", draft.blockInputAfterSubmit);
 		});
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::DragFloat(
-				"リピート開始", draft.repeatDelay, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 10.0f});
+				"Repeat Delay", draft.repeatDelay, {.dragSpeed = 0.01f, .minValue = 0.0f, .maxValue = 10.0f});
 		});
 		DrawField(anyItemActive, [&]() {
 			return MyGUI::DragFloat(
-				"リピート間隔", draft.repeatInterval, {.dragSpeed = 0.01f, .minValue = 0.01f, .maxValue = 10.0f});
+				"Repeat Interval", draft.repeatInterval, {.dragSpeed = 0.01f, .minValue = 0.01f, .maxValue = 10.0f});
 		});
 		DrawField(anyItemActive, [&]() {
-			return CanvasNavigationEditing::DrawEntityReference("初期アクティブUI", world, draft.firstSelectedLocalFileID);
+			return CanvasNavigationEditing::DrawEntityReference("Initial Active UI", world, draft.firstSelectedLocalFileID);
 		});
 
 		DrawField(anyItemActive,
-			[&]() { return InspectorDrawerCommon::DrawEnumComboField("ナビゲーション方式", draft.navigationMode); });
+			[&]() { return InspectorDrawerCommon::DrawEnumComboField("Navigation Mode", draft.navigationMode); });
 		DrawField(anyItemActive,
-			[&]() { return InspectorDrawerCommon::DrawCheckboxField("ナビゲーションをループ", draft.wrapNavigation); });
+			[&]() { return InspectorDrawerCommon::DrawCheckboxField("Wrap Navigation", draft.wrapNavigation); });
 
 		ImGui::Indent();
-		if (MyGUI::CollapsingHeader("UI入力デバイス", false)) {
+		if (MyGUI::CollapsingHeader("UI Input Device", false)) {
 			DrawField(anyItemActive,
-				[&]() { return InspectorDrawerCommon::DrawCheckboxField("キーボード入力有効", draft.keyboardInputEnabled); });
+				[&]() { return InspectorDrawerCommon::DrawCheckboxField("Enable Keyboard Input", draft.keyboardInputEnabled); });
 			DrawField(anyItemActive,
-				[&]() { return InspectorDrawerCommon::DrawCheckboxField("ゲームパッド入力有効", draft.gamepadInputEnabled); });
+				[&]() { return InspectorDrawerCommon::DrawCheckboxField("Enable Gamepad Input", draft.gamepadInputEnabled); });
 
 			if (ImGui::BeginTabBar("##CanvasUIInputTabs")) {
-				if (ImGui::BeginTabItem("選択")) {
-					ImGui::SeparatorText("キーボード");
+				if (ImGui::BeginTabItem("Selection")) {
+					ImGui::SeparatorText("Keyboard");
 					ImGui::PushID("KeyboardNavigation");
 					DrawField(anyItemActive,
-						[&]() { return CanvasInputEditing::DrawKeyboardBindings("上", navigationUpKeys_, KeyDIKCode::UP); });
+						[&]() { return CanvasInputEditing::DrawKeyboardBindings("Up", navigationUpKeys_, KeyDIKCode::UP); });
 					DrawField(anyItemActive, [&]() {
-						return CanvasInputEditing::DrawKeyboardBindings("下", navigationDownKeys_, KeyDIKCode::DOWN);
+						return CanvasInputEditing::DrawKeyboardBindings("Down", navigationDownKeys_, KeyDIKCode::DOWN);
 					});
 					DrawField(anyItemActive, [&]() {
-						return CanvasInputEditing::DrawKeyboardBindings("左", navigationLeftKeys_, KeyDIKCode::LEFT);
+						return CanvasInputEditing::DrawKeyboardBindings("Left", navigationLeftKeys_, KeyDIKCode::LEFT);
 					});
 					DrawField(anyItemActive, [&]() {
-						return CanvasInputEditing::DrawKeyboardBindings("右", navigationRightKeys_, KeyDIKCode::RIGHT);
+						return CanvasInputEditing::DrawKeyboardBindings("Right", navigationRightKeys_, KeyDIKCode::RIGHT);
 					});
 					ImGui::PopID();
 
-					ImGui::SeparatorText("ゲームパッド");
+					ImGui::SeparatorText("Gamepad");
 					ImGui::PushID("GamepadNavigation");
 					DrawField(anyItemActive, [&]() {
-						return InspectorDrawerCommon::DrawCheckboxField("左スティックを使用", draft.gamepadLeftStickEnabled);
+						return InspectorDrawerCommon::DrawCheckboxField("Use Left Stick", draft.gamepadLeftStickEnabled);
 					});
 					if (draft.gamepadLeftStickEnabled) {
 						DrawField(anyItemActive, [&]() {
-							return MyGUI::DragFloat("スティックしきい値", draft.stickThreshold,
+							return MyGUI::DragFloat("Stick Dead Zone", draft.stickThreshold,
 								{.dragSpeed = 0.01f,
 									.minValue = 0.0f,
 									.maxValue = 1.0f,
@@ -108,30 +108,30 @@ void Engine::CanvasInspectorDrawer::DrawFields([[maybe_unused]] const EditorPane
 					}
 					DrawField(anyItemActive, [&]() {
 						return CanvasInputEditing::DrawGamepadBindings(
-							"上", navigationUpGamepadButtons_, GamePadButtons::ARROW_UP);
+							"Up", navigationUpGamepadButtons_, GamePadButtons::ARROW_UP);
 					});
 					DrawField(anyItemActive, [&]() {
 						return CanvasInputEditing::DrawGamepadBindings(
-							"下", navigationDownGamepadButtons_, GamePadButtons::ARROW_DOWN);
+							"Down", navigationDownGamepadButtons_, GamePadButtons::ARROW_DOWN);
 					});
 					DrawField(anyItemActive, [&]() {
 						return CanvasInputEditing::DrawGamepadBindings(
-							"左", navigationLeftGamepadButtons_, GamePadButtons::ARROW_LEFT);
+							"Left", navigationLeftGamepadButtons_, GamePadButtons::ARROW_LEFT);
 					});
 					DrawField(anyItemActive, [&]() {
 						return CanvasInputEditing::DrawGamepadBindings(
-							"右", navigationRightGamepadButtons_, GamePadButtons::ARROW_RIGHT);
+							"Right", navigationRightGamepadButtons_, GamePadButtons::ARROW_RIGHT);
 					});
 					ImGui::PopID();
 					ImGui::EndTabItem();
 				}
-				if (ImGui::BeginTabItem("決定")) {
-					ImGui::SeparatorText("キーボード");
+				if (ImGui::BeginTabItem("Submit")) {
+					ImGui::SeparatorText("Keyboard");
 					DrawField(anyItemActive,
-						[&]() { return CanvasInputEditing::DrawKeyboardBindings("決定", submitKeys_, KeyDIKCode::RETURN); });
-					ImGui::SeparatorText("ゲームパッド");
+						[&]() { return CanvasInputEditing::DrawKeyboardBindings("Submit", submitKeys_, KeyDIKCode::RETURN); });
+					ImGui::SeparatorText("Gamepad");
 					DrawField(anyItemActive, [&]() {
-						return CanvasInputEditing::DrawGamepadBindings("決定", submitGamepadButtons_, GamePadButtons::A);
+						return CanvasInputEditing::DrawGamepadBindings("Submit", submitGamepadButtons_, GamePadButtons::A);
 					});
 					ImGui::EndTabItem();
 				}
@@ -142,10 +142,10 @@ void Engine::CanvasInspectorDrawer::DrawFields([[maybe_unused]] const EditorPane
 
 		if (draft.navigationMode == CanvasNavigationMode::TransitionTable) {
 			ImGui::Indent();
-			if (MyGUI::CollapsingHeader("遷移テーブル", false)) {
+			if (MyGUI::CollapsingHeader("Navigation Table", false)) {
 				DrawField(anyItemActive, [&]() {
 					int32_t rows = navigationTable_.rows;
-					ValueEditResult result = MyGUI::DragInt("縦", rows, {.dragSpeed = 1.0f, .minValue = 1});
+					ValueEditResult result = MyGUI::DragInt("Vertical", rows, {.dragSpeed = 1.0f, .minValue = 1});
 					if (result.valueChanged) {
 						if (!ResizeCanvasNavigationTable(navigationTable_, rows, navigationTable_.columns)) {
 							result.valueChanged = false;
@@ -155,7 +155,7 @@ void Engine::CanvasInspectorDrawer::DrawFields([[maybe_unused]] const EditorPane
 				});
 				DrawField(anyItemActive, [&]() {
 					int32_t columns = navigationTable_.columns;
-					ValueEditResult result = MyGUI::DragInt("横", columns, {.dragSpeed = 1.0f, .minValue = 1});
+					ValueEditResult result = MyGUI::DragInt("Horizontal", columns, {.dragSpeed = 1.0f, .minValue = 1});
 					if (result.valueChanged) {
 						if (!ResizeCanvasNavigationTable(navigationTable_, navigationTable_.rows, columns)) {
 							result.valueChanged = false;

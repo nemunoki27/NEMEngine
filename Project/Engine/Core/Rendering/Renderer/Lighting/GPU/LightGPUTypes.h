@@ -154,7 +154,8 @@ namespace Engine {
 
 		uint32_t clusterCount = 0;
 		uint32_t maxLightsPerCluster = 256;
-		uint32_t pad[2] = { 0, 0 };
+		uint32_t viewportWidth = 0;
+		uint32_t viewportHeight = 0;
 	};
 	static_assert(sizeof(LightClusterConstantsGPU) % 16 == 0,
 		"LightClusterConstantsGPU must be 16 byte aligned");

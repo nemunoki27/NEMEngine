@@ -4,11 +4,13 @@
 //	include
 //============================================================================
 #include "LightGPUTypes.h"
+#include <Engine/Core/Foundation/Identity/UUID.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/DefaultStructuredInstanceBuffer.h>
 
 namespace Engine {
 
 	class GraphicsCore;
+	class ECSWorldLifetime;
 	class RenderBufferRegistry;
 	struct PerViewLightSet;
 
@@ -53,6 +55,9 @@ namespace Engine {
 		DefaultStructuredInstanceBuffer<Node> buffer_{ "gWorldLightNodes" };
 		float buildCost_ = 0.0f;
 		bool initialized_ = false;
+		std::weak_ptr<const ECSWorldLifetime> sourceWorld_;
+		UUID sourceScene_{};
+		uint64_t sourceRevision_ = UINT64_MAX;
 
 		void Update(const PerViewLightSet& lights);
 		bool UpdateGrid(uint32_t side);

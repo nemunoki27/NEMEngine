@@ -153,7 +153,7 @@ namespace {
 					drawer.DrawNode(node);
 					if (frame == 2) {
 						ImGui::PushID(static_cast<int>(node.id.value));
-						const auto* table = GImGui->Tables.GetByKey(ImGui::GetID("##MyGUI_RowTable_Public_値"));
+						const auto* table = GImGui->Tables.GetByKey(ImGui::GetID("##MyGUI_RowTable_Public_Value"));
 						ImGui::PopID();
 						if (!table) { valid = false; continue; }
 						const float count = static_cast<float>(index + 2);
@@ -224,7 +224,7 @@ namespace {
 				ed::SetNodePosition(ed::NodeId(41), ImVec2(60, 80));
 				ed::BeginNode(ed::NodeId(41));
 				ImGui::PushID(41);
-				const auto tableID = ImGui::GetID("##MyGUI_RowTable_Public_値");
+				const auto tableID = ImGui::GetID("##MyGUI_RowTable_Public_Value");
 				editor.DrawValue(session, session.GetDraft().nodes.front(), 380);
 				const auto* table = GImGui->Tables.GetByKey(tableID);
 				const auto& style = ImGui::GetStyle();
