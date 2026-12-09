@@ -89,9 +89,6 @@ try {
     if (!$SkipBuild) {
         # ソースを増減していない配布作業では再生成しない
         $msbuild = Get-MSBuildPath
-        if ($IsolatedBuild) {
-            & (Join-Path $engineRepository 'Tools/GenerateEditorBuildInfo.ps1') -Configuration Develop -OutputPath (Join-Path $buildRoot 'BuildInfo/Develop/EditorBuildInfo.generated.h')
-        }
         foreach ($entry in @(@('Develop', 'NEMEditor'), @('Release', 'NEMPlayer'), @('Release', 'NEMBuildTool'))) {
             $buildArguments = @(Get-NativeBuildArguments $entry[0] $entry[1])
             if ($IsolatedBuild) {

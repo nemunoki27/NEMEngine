@@ -75,7 +75,7 @@ void GitPanel::DrawFiles(bool staged) {
 		ImGui::TableSetColumnIndex(1);
 		ImGui::BeginDisabled(groups.empty());
 		if (IconButton(staged ? "\xef\x81\xa8" : "\xef\x81\xa7", staged ? "-" : "+", staged ? "Unstage All" : "Stage All"))
-			Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, true)});
+			Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, true), false, true});
 		ImGui::EndDisabled();
 		ImGui::EndTable();
 	}
@@ -139,7 +139,7 @@ void GitPanel::DrawFiles(bool staged) {
 					stagedSelection_ = staged;
 					if (group) selection_.insert(file.path + ".meta");
 				}
-				Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, false)});
+				Submit({staged ? "Unstage file" : "Stage file", StageFiles(staged, false), false, true});
 			}
 			if (child) ImGui::Unindent();
 			ImGui::PopID();
@@ -190,7 +190,10 @@ void GitPanel::DrawChanges() {
 	}
 	ImGui::EndDisabled();
 	ImGui::SameLine();
+	ImGui::BeginDisabled(repo_.head == "(initial)");
 	ImGui::Checkbox("Amend", &amend_);
+	ImGui::SetItemTooltip("Replace the last commit with this message and any staged changes. Usually used before pushing.");
+	ImGui::EndDisabled();
 	const bool writable = !context_->IsPlaying();
 	auto submit = [this](Job job) { Submit({"Update worktree", std::move(job), true}); };
 	if (!repo_.operation.empty()) conflicts_.DrawOperation(repo_.root, repo_.operation, writable, submit);

@@ -12,7 +12,6 @@
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
-#include <EditorBuildInfo.generated.h>
 
 // c++
 #include <stdexcept>
@@ -74,7 +73,7 @@ void Engine::EditorDeveloperLauncher::Launch() {
 	if (!pipe_.Open()) { LogLaunchError("Could not open the named pipe for the developer launcher."); return; }
 
 	std::filesystem::path executable;
-	for (const auto& config : {std::string(EditorBuildInfo::kConfiguration), std::string("Release"), std::string("Develop"), std::string("Debug")}) {
+	for (const char* config : {_PROFILE, "Release", "Develop", "Debug"}) {
 		const auto candidate = directory / "bin" / config / "net10.0-windows/NEMDeveloperLauncher.exe";
 		if (std::filesystem::is_regular_file(candidate)) { executable = candidate; break; }
 	}

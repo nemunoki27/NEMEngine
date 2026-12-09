@@ -148,6 +148,8 @@ Engine::EditorLayoutSnapshot Engine::EditorManager::CaptureEditorLayout() const 
 	layout.visibility.showProject = layoutState_.showProject;
 	layout.visibility.showConsole = layoutState_.showConsole;
 	layout.visibility.showGit = layoutState_.showGit;
+	layout.visibility.gitPinned = layoutState_.gitPinned;
+	layout.visibility.gitWidth = layoutState_.gitWidth;
 	layout.visibility.showSceneView = layoutState_.showSceneView;
 	layout.visibility.showGameView = layoutState_.showGameView;
 	layout.visibility.showToolbar = layoutState_.showToolbar;
@@ -188,6 +190,8 @@ void Engine::EditorManager::ApplyEditorLayout(const EditorLayoutSnapshot& layout
 	layoutState_.showProject = layout.visibility.showProject;
 	layoutState_.showConsole = layout.visibility.showConsole;
 	layoutState_.showGit = layout.visibility.showGit;
+	layoutState_.gitPinned = layout.visibility.gitPinned;
+	layoutState_.gitWidth = layout.visibility.gitWidth;
 	layoutState_.showSceneView = layout.visibility.showSceneView;
 	layoutState_.showGameView = layout.visibility.showGameView;
 	layoutState_.showToolbar = layout.visibility.showToolbar;

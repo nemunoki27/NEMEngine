@@ -5,6 +5,9 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
+#include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Editor/UI/Inspectors/Common/InspectorPresentation.h>
+
 #include <Windows.h>
 #include <imgui_stdlib.h>
 
@@ -149,10 +152,12 @@ void GitPanel::RunAction(Action action) {
 	}
 	invalidateRefresh_ = refreshJob_.valid();
 	const std::string label = action.label;
-	Start(std::move(action.job), [this, label](GitResult result) {
+	Start(std::move(action.job), [this, label, summaryOnly = action.summaryOnly](GitResult result) {
 		message_ = result.exitCode == 0 ? label + " completed." : label + " failed.";
-		if (!result.error.empty()) message_ += "\n" + result.error;
-		if (!result.output.empty()) message_ += "\n" + result.output;
+		if (result.exitCode != 0 || !summaryOnly) {
+			if (!result.error.empty()) message_ += "\n" + result.error;
+			if (!result.output.empty()) message_ += "\n" + result.output;
+		}
 		if (message_.size() > 4000) message_.resize(4000);
 		if (result.exitCode == 0 && label == "Commit") { commit_.clear(); amend_ = false; }
 		diff_ = {};
@@ -236,8 +241,27 @@ bool GitPanel::IconButton(const char* glyph, const char* fallback, const char* t
 	return pressed;
 }
 
+void GitPanel::LoadIdentity() {
+	auto values = std::make_shared<std::pair<std::string, std::string>>();
+	Start([root = repo_.root, values] {
+		for (auto [key, value] : {std::pair{"user.name", &values->first}, std::pair{"user.email", &values->second}}) {
+			auto result = GitCommand::Run(root, {"config", "--get", key});
+			if (result.exitCode == 1) continue;
+			if (result.exitCode != 0) return result;
+			result.output.erase(result.output.find_last_not_of("\r\n") + 1);
+			*value = std::move(result.output);
+		}
+		return GitResult{0, {}, {}};
+	}, [this, values](GitResult result) {
+		if (result.exitCode != 0) { message_ = std::move(result.error); return; }
+		setup_.SetIdentity(values->first, values->second);
+		openIdentity_ = true;
+	}, "Read commit identity");
+}
+
 void GitPanel::DrawToolbar() {
-	auto dialog = GitProjectSetup::Dialog::None;
+	auto dialog = openIdentity_ ? GitProjectSetup::Dialog::Identity : GitProjectSetup::Dialog::None;
+	openIdentity_ = false;
 	if (repo_.root.empty()) {
 		if (ImGui::Button("Initialize Repository")) dialog = GitProjectSetup::Dialog::Initialize;
 		ImGui::SameLine();
@@ -253,21 +277,7 @@ void GitPanel::DrawToolbar() {
 		const float width = ImGui::GetContentRegionAvail().x;
 		const bool sameRow = width >= toolsWidth + ImGui::GetFontSize() * 6;
 		ImGui::SetNextItemWidth(sameRow ? width - toolsWidth : -1.0f);
-		const std::string label = EditorWindowPresentation::HasIconFont() ? "\xef\x84\xa6  " + repo_.branch : repo_.branch;
-		if (ImGui::BeginCombo("##Branch", label.c_str())) {
-			ImGui::SetNextItemWidth(-1);
-			ImGui::InputTextWithHint("##SwitchSearch", "Search branches...", &branchSearch_);
-			for (const auto& branch : repo_.branches) {
-				if (branch.name.find(branchSearch_) == branch.name.npos) continue;
-				ImGui::PushID(branch.remote);
-				if (ImGui::Selectable(branch.name.c_str(), !branch.remote && branch.name == repo_.branch)) {
-					SwitchBranch(branch);
-					branchSearch_.clear();
-				}
-				ImGui::PopID();
-			}
-			ImGui::EndCombo();
-		}
+		DrawBranchPicker();
 		if (sameRow) ImGui::SameLine();
 		ImGui::BeginDisabled(repo_.remotes.empty());
 		if (IconButton("\xef\x80\x99", "F", "Fetch")) Command("Fetch", {"fetch", "--all"});
@@ -291,7 +301,7 @@ void GitPanel::DrawToolbar() {
 			if (ImGui::MenuItem("Manage Branches")) focusRepository_ = true;
 			ImGui::Separator();
 			if (ImGui::MenuItem("Clone Repository...")) dialog = GitProjectSetup::Dialog::Clone;
-			if (ImGui::MenuItem("Commit Identity...")) dialog = GitProjectSetup::Dialog::Identity;
+			if (ImGui::MenuItem("Commit Identity...")) LoadIdentity();
 			ImGui::EndPopup();
 		}
 		if (!repo_.upstream.empty()) {
@@ -302,10 +312,8 @@ void GitPanel::DrawToolbar() {
 	setup_.Draw(project_, dialog, [this](Job job) { Submit({"Project setup", std::move(job)}); });
 }
 
-void GitPanel::Draw(const EditorPanelContext& context) {
-	if (!context.layoutState || !context.layoutState->showGit) { wasOpen_ = focused_ = false; return; }
-	const bool visible = EditorWindowPresentation::Begin(MakeWindowName("Git").c_str(), &context.layoutState->showGit);
-	if (!visible) { focused_ = false; ImGui::End(); return; }
+void GitPanel::DrawContent(const EditorPanelContext& context) {
+	const MyGUI::ScopedHeaderColors colors(GetInspectorHeaderColors(true));
 	context_ = &context;
 	const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 	const auto* database = context.editorContext ? context.editorContext->assetDatabase : nullptr;
@@ -324,7 +332,6 @@ void GitPanel::Draw(const EditorPanelContext& context) {
 		if (!operation_.empty()) ImGui::TextDisabled("%s...", operation_.c_str());
 		if (!message_.empty()) {
 			ImGui::TextWrapped("%s", message_.c_str());
-			if (ImGui::SmallButton("Dismiss")) message_.clear();
 		}
 		if (!repo_.root.empty()) {
 			ImGui::Separator();
@@ -344,8 +351,8 @@ void GitPanel::Draw(const EditorPanelContext& context) {
 		ImGui::EndTabBar();
 		focusRepository_ = false;
 	}
+	DrawNewBranch();
 	DrawPending();
 	ImGui::PopFont();
-	ImGui::End();
 	context_ = nullptr;
 }

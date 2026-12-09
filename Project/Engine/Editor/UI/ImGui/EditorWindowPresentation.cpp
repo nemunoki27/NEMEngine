@@ -173,3 +173,36 @@ void Engine::EditorWindowPresentation::PrepareDockNodes() {
 		node->WantHiddenTabBarUpdate = false;
 	}
 }
+
+bool Engine::EditorWindowPresentation::DrawVerticalTab(const char* label, float width, bool selected, bool rightEdge) {
+
+	const ImVec2 text = ImGui::CalcTextSize(label);
+	const float padding = ImGui::GetStyle().FramePadding.x;
+	const float labelPadding = padding + (rightEdge ? ImGui::CalcTextSize(" ").x : 0.0f);
+	const bool pressed = ImGui::InvisibleButton(label, ImVec2(width, text.x + labelPadding * 2.0f), ImGuiButtonFlags_EnableNav);
+	if (!ImGui::IsItemVisible()) {
+		return pressed;
+	}
+	ImDrawList* draw = ImGui::GetWindowDrawList();
+	const ImVec2 start = ImGui::GetItemRectMin();
+	const ImVec2 end = ImGui::GetItemRectMax();
+	const ImGuiCol color = selected ? ImGuiCol_TabSelected : ImGui::IsItemHovered() ? ImGuiCol_TabHovered : ImGuiCol_Tab;
+	draw->AddRectFilled(start, end, ImGui::GetColorU32(color));
+	if (rightEdge) {
+		const ImGuiCol lineColor = selected || ImGui::IsItemHovered() ? ImGuiCol_TabSelectedOverline : ImGuiCol_TextDisabled;
+		draw->AddRectFilled(ImVec2(end.x - 2.0f, start.y + padding), ImVec2(end.x, end.y - padding), ImGui::GetColorU32(lineColor));
+	} else if (selected) {
+		draw->AddRectFilled(start, ImVec2(start.x + 2.0f, end.y), ImGui::GetColorU32(ImGuiCol_TabSelectedOverline));
+	}
+
+	// ラベルの頂点だけを右回りに90度回転する
+	const int first = draw->VtxBuffer.Size;
+	ImGui::GetFont()->RenderText(draw, ImGui::GetFontSize(), ImVec2(), ImGui::GetColorU32(ImGuiCol_Text),
+		ImVec4(-width, -width, text.x + width, text.y + width), label, nullptr);
+	const ImVec2 origin(start.x + (width + text.y) * 0.5f, start.y + labelPadding);
+	for (int i = first; i < draw->VtxBuffer.Size; ++i) {
+		ImVec2& point = draw->VtxBuffer[i].pos;
+		point = ImVec2(origin.x - point.y, origin.y + point.x);
+	}
+	return pressed;
+}

@@ -10,7 +10,30 @@
 #include <Engine/Core/Scripting/Managed/ManagedScriptBuildService.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
-#include <EditorBuildInfo.generated.h>
+#include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
+
+// c++
+#include <chrono>
+#include <ctime>
+
+namespace {
+
+	std::string EditorVersion() {
+
+		using namespace Engine;
+		if (RuntimePaths::IsInstalledEngine()) return RuntimePaths::GetEngineVersion();
+
+		std::error_code error;
+		const auto modified = std::filesystem::last_write_time(Algorithm::GetExecutablePath(), error);
+		if (error) return "Unknown";
+
+		const auto time = std::chrono::system_clock::to_time_t(std::chrono::clock_cast<std::chrono::system_clock>(modified));
+		std::tm local{};
+		char buffer[32]{};
+		if (localtime_s(&local, &time) || !std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &local)) return "Unknown";
+		return buffer;
+	}
+}
 
 //============================================================================
 //	MenuBarPanel classMethods
@@ -139,8 +162,8 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 	layoutSession_.DrawMenu(context);
 
 	// 使用中のSDK情報を表示
-	const std::string version = RuntimePaths::IsInstalledEngine() ? RuntimePaths::GetEngineVersion() : EditorBuildInfo::kVersion;
-	ImGui::TextDisabled("Engine: %s / %s", version.c_str(), EditorBuildInfo::kConfiguration);
+	static const std::string version = EditorVersion();
+	ImGui::TextDisabled("Engine: %s / %s", version.c_str(), _PROFILE);
 	developerLauncher_.DrawButton();
 
 	ImGui::SetWindowFontScale(1.0f);

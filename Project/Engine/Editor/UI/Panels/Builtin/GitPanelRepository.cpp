@@ -67,11 +67,113 @@ void GitPanel::DrawDetails() {
 }
 
 void GitPanel::SwitchBranch(const GitBranch& branch) {
-	if (!branch.remote && branch.name == repo_.branch) return;
-	std::vector<std::string> args{"switch"};
-	if (branch.remote) args.emplace_back("--track");
-	args.emplace_back(branch.remote ? "refs/remotes/" + branch.name : branch.name);
-	Command("Switch from " + repo_.branch + " to " + branch.name, std::move(args), true);
+	std::string local = branch.name;
+	if (branch.remote) {
+		const auto ref = "refs/remotes/" + branch.name;
+		local.clear();
+		bool multiple = false;
+		for (const auto& candidate : repo_.branches) {
+			if (candidate.remote || candidate.upstream != ref) continue;
+			if (candidate.name == repo_.branch) return;
+			multiple |= !local.empty();
+			local = candidate.name;
+		}
+		if (multiple) {
+			message_ = "Multiple local branches track " + branch.name + ". Select one in Local.";
+			return;
+		}
+		if (local.empty()) {
+			Command("Track " + branch.name, {"switch", "--track", "--", ref}, true);
+			return;
+		}
+	}
+	if (local != repo_.branch) Command("Switch to " + local, {"switch", "--", local}, true);
+}
+
+void GitPanel::DeleteBranch(const GitBranch& branch) {
+	if (branch.remote) {
+		const auto label = "Delete branch '" + branch.remoteRef.substr(11) + "' from remote '" + branch.remoteName + "'";
+		Submit({label, [root = repo_.root, branch] { return branch.DeleteRemote(root); }, false}, true);
+		return;
+	}
+	if (branch.name == repo_.branch) return;
+	Command("Delete local branch " + branch.name, {"branch", "-d", "--", branch.name}, false, true);
+}
+
+void GitPanel::NewBranch(const std::string& source) {
+	branchSource_ = source;
+	branchName_.clear();
+	checkoutNewBranch_ = openNewBranch_ = true;
+}
+
+void GitPanel::DrawNewBranch() {
+	if (openNewBranch_) {
+		ImGui::OpenPopup("New Branch");
+		openNewBranch_ = false;
+	}
+	if (!ImGui::BeginPopupModal("New Branch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+	if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+	ImGui::InputText("Branch name", &branchName_);
+	if (ImGui::BeginCombo("Create from", branchSource_.c_str())) {
+		if (ImGui::Selectable("HEAD", branchSource_ == "HEAD")) branchSource_ = "HEAD";
+		for (const auto& branch : repo_.branches) {
+			const auto ref = (branch.remote ? "refs/remotes/" : "refs/heads/") + branch.name;
+			if (ImGui::Selectable(ref.c_str(), ref == branchSource_)) branchSource_ = ref;
+		}
+		ImGui::EndCombo();
+	}
+	ImGui::Checkbox("Checkout branch", &checkoutNewBranch_);
+	ImGui::BeginDisabled(!ValidArgument(branchName_));
+	if (ImGui::Button("Create")) {
+		const auto args = checkoutNewBranch_ ? std::vector<std::string>{"switch", "-c", branchName_, "--", branchSource_}
+			: std::vector<std::string>{"branch", "--", branchName_, branchSource_};
+		Command("Create branch " + branchName_, args, checkoutNewBranch_);
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
+}
+
+void GitPanel::DrawBranchPicker() {
+	const auto title = EditorWindowPresentation::HasIconFont() ? "\xef\x84\xa6  " + repo_.branch : repo_.branch;
+	const float width = ImGui::GetFontSize() * 30;
+	ImGui::SetNextWindowSizeConstraints({width, 0}, {FLT_MAX, ImGui::GetTextLineHeightWithSpacing() * 24});
+	if (!ImGui::BeginCombo("##Branch", title.c_str(), ImGuiComboFlags_HeightLarge)) return;
+	const bool appearing = ImGui::IsWindowAppearing();
+	if (appearing) {
+		branchSearch_.clear();
+		ImGui::SetKeyboardFocusHere();
+	}
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("New Branch...").x
+		- ImGui::GetStyle().FramePadding.x * 2 - ImGui::GetStyle().ItemSpacing.x);
+	ImGui::InputTextWithHint("##SwitchSearch", "Filter branches...", &branchSearch_);
+	ImGui::SameLine();
+	if (ImGui::Button("New Branch...")) {
+		NewBranch("HEAD");
+		ImGui::CloseCurrentPopup();
+	}
+	if (ImGui::BeginTabBar("##BranchLocations")) {
+		for (bool remote : {false, true}) {
+			if (!ImGui::BeginTabItem(remote ? "Remote" : "Local", nullptr, appearing && !remote ? ImGuiTabItemFlags_SetSelected : 0)) continue;
+			for (const auto& branch : repo_.branches) {
+				if (branch.remote != remote || branch.name.find(branchSearch_) == branch.name.npos) continue;
+				const bool current = !remote && branch.name == repo_.branch;
+				ImGui::PushID(branch.name.c_str());
+				if (ImGui::Selectable(branch.name.c_str(), current)) SwitchBranch(branch);
+				if (ImGui::BeginPopupContextItem("Branch actions")) {
+					if (ImGui::MenuItem(remote ? "Delete Remote Branch..." : "Delete...", nullptr, false,
+						!current && (!remote || !branch.remoteName.empty()))) DeleteBranch(branch);
+					ImGui::EndPopup();
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndTabItem();
+		}
+		ImGui::EndTabBar();
+	}
+	ImGui::EndCombo();
 }
 
 void GitPanel::DrawRepository() {
@@ -102,8 +204,8 @@ void GitPanel::DrawBranches() {
 		branchRef_.clear();
 		details_.clear();
 	}
-	bool create = false, rename = false;
-	if (ImGui::SmallButton("New Branch...")) { create = true; branchName_.clear(); }
+	bool rename = false;
+	if (ImGui::SmallButton("New Branch...")) NewBranch("HEAD");
 	for (bool remote : {false, true}) {
 		if (!MyGUI::CollapsingHeader(remote ? "Remotes" : "Local Branches", !remote)) continue;
 		for (const auto& branch : repo_.branches) {
@@ -120,7 +222,7 @@ void GitPanel::DrawBranches() {
 			if (ImGui::BeginPopupContextItem()) {
 				branchRef_ = ref;
 				if (ImGui::MenuItem("Checkout", nullptr, false, !current)) SwitchBranch(branch);
-				if (ImGui::MenuItem("New Branch From...")) { create = true; branchName_.clear(); }
+				if (ImGui::MenuItem("New Branch From...")) NewBranch(ref);
 				if (ImGui::MenuItem("Compare with Current Branch", nullptr, false, !current))
 					ReadText("Compare with " + branch.name, {"diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch", "HEAD", ref, "--"});
 				if (ImGui::MenuItem("Merge into Current Branch", nullptr, false, !current))
@@ -129,23 +231,21 @@ void GitPanel::DrawBranches() {
 					Command("Rebase " + repo_.branch + " onto " + branch.name, {"rebase", ref}, true, true);
 				ImGui::Separator();
 				if (ImGui::MenuItem("Rename...", nullptr, false, !remote)) { rename = true; branchName_ = branch.name; }
-				if (ImGui::MenuItem("Delete", nullptr, false, !remote && !current))
-					Command("Delete branch " + branch.name, {"branch", "-d", "--", branch.name}, false, true);
+				if (ImGui::MenuItem(remote ? "Delete Remote Branch..." : "Delete", nullptr, false,
+					!current && (!remote || !branch.remoteName.empty())))
+					DeleteBranch(branch);
 				ImGui::EndPopup();
 			}
 			ImGui::PopID();
 		}
 	}
-	if (create) ImGui::OpenPopup("New Branch");
 	if (rename) ImGui::OpenPopup("Rename Branch");
-	for (bool edit : {false, true}) {
-		if (!ImGui::BeginPopupModal(edit ? "Rename Branch" : "New Branch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) continue;
-		ImGui::TextUnformatted(branchRef_.empty() ? "HEAD" : branchRef_.c_str());
+	if (ImGui::BeginPopupModal("Rename Branch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+		ImGui::TextUnformatted(branchRef_.c_str());
 		ImGui::InputText("Branch name", &branchName_);
-		ImGui::BeginDisabled(!ValidArgument(branchName_) || (edit && !branchRef_.starts_with("refs/heads/")));
-		if (ImGui::Button(edit ? "Rename" : "Create")) {
-			if (edit) Command("Rename branch to " + branchName_, {"branch", "-m", "--", branchRef_.substr(11), branchName_}, false, true);
-			else Command("Create branch " + branchName_, {"branch", "--", branchName_, branchRef_.empty() ? "HEAD" : branchRef_});
+		ImGui::BeginDisabled(!ValidArgument(branchName_) || !branchRef_.starts_with("refs/heads/"));
+		if (ImGui::Button("Rename")) {
+			Command("Rename branch to " + branchName_, {"branch", "-m", "--", branchRef_.substr(11), branchName_}, false, true);
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndDisabled();

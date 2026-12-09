@@ -10,6 +10,8 @@ namespace {
 			{ "project", visibility.showProject },
 			{ "console", visibility.showConsole },
 			{ "git", visibility.showGit },
+			{ "gitPinned", visibility.gitPinned },
+			{ "gitWidth", visibility.gitWidth },
 			{ "sceneView", visibility.showSceneView },
 			{ "gameView", visibility.showGameView },
 			{ "toolbar", visibility.showToolbar }
@@ -27,7 +29,11 @@ namespace {
 		visibility.showInspector = data.value("inspector", visibility.showInspector);
 		visibility.showProject = data.value("project", visibility.showProject);
 		visibility.showConsole = data.value("console", visibility.showConsole);
-		visibility.showGit = data.value("git", visibility.showGit);
+		if (data.contains("gitPinned")) {
+			visibility.showGit = data.value("git", true);
+			visibility.gitPinned = data.value("gitPinned", false);
+			visibility.gitWidth = data.value("gitWidth", visibility.gitWidth);
+		}
 		visibility.showSceneView = data.value("sceneView", visibility.showSceneView);
 		visibility.showGameView = data.value("gameView", visibility.showGameView);
 		visibility.showToolbar = data.value("toolbar", visibility.showToolbar);

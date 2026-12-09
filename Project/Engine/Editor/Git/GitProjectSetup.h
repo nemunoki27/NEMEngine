@@ -25,6 +25,7 @@ namespace Engine {
 
 		enum class Dialog { None, Initialize, Clone, Identity };
 
+		void SetIdentity(const std::string& name, const std::string& email);
 		void Draw(const std::filesystem::path& projectRoot, Dialog dialog,
 			const std::function<void(std::function<GitResult()>)>& submit);
 

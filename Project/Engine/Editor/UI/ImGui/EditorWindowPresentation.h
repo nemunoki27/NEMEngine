@@ -19,6 +19,8 @@ namespace Engine::EditorWindowPresentation {
 	const char* GetPlainTitle(const char* title);
 	// フォントへ組み込まれたアイコンを使用できるか確認する
 	bool HasIconFont();
+	// 右端に縦書きのタブを描く
+	bool DrawVerticalTab(const char* label, float width, bool selected, bool rightEdge = false);
 	// 標準フォントへエディターのアイコンを合成する
 	void ConfigureFont(ImGuiIO& io);
 	// 共通のタイトル表示でウィンドウを開始する

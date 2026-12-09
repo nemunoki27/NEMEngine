@@ -11,9 +11,4 @@
       <ImportLibrary>$(OutDir)$(TargetName).lib</ImportLibrary>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)' == 'NEMEditor'">
-    <ClCompile>
-      <AdditionalIncludeDirectories>$(NEMDistributionBuildRoot)\BuildInfo\$(Configuration);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-  </ItemDefinitionGroup>
 </Project>

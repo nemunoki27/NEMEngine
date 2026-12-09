@@ -18,6 +18,7 @@ namespace Engine {
 		~GitPanel() override;
 		void Draw(const EditorPanelContext& context) override;
 		void UpdateBackground() override;
+		EditorPanelPhase GetPhase() const override { return EditorPanelPhase::PreDockSpace; }
 
 	private:
 		using Job = std::function<GitResult()>;
@@ -26,6 +27,7 @@ namespace Engine {
 			std::string label;
 			Job job;
 			bool worktree = false;
+			bool summaryOnly = false;
 		};
 
 		void Start(Job job, Completion complete, const std::string& label);
@@ -42,6 +44,12 @@ namespace Engine {
 		void DrawTextLines(const std::string& content, const std::vector<size_t>& lines,
 			const std::function<void(size_t)>& drawAction = {});
 		void DrawToolbar();
+		void DrawContent(const EditorPanelContext& context);
+		void DrawBranchPicker();
+		void DeleteBranch(const GitBranch& branch);
+		void NewBranch(const std::string& source);
+		void DrawNewBranch();
+		void LoadIdentity();
 		void DrawRepository();
 		static bool IconButton(const char* glyph, const char* fallback, const char* title);
 		std::string FilePaths(bool staged, bool all) const;
@@ -86,6 +94,10 @@ namespace Engine {
 		bool stagedSelection_ = false, amend_ = false, includeUntracked_ = true;
 		bool guarded_ = false, refreshPending_ = true, wasOpen_ = false, focused_ = false;
 		bool openConfirm_ = false;
+		bool openNewBranch_ = false, checkoutNewBranch_ = true, openIdentity_ = false;
+		std::string branchSource_;
+		bool expanded_ = false;
+		float resizeStartWidth_ = 0.0f;
 		bool showRepository_ = false, focusRepository_ = false;
 		std::string historyRef_;
 		size_t historyLimit_ = 75;

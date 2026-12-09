@@ -523,7 +523,6 @@ void Engine::EditorManager::BuildDefaultDockLayout(ImGuiID dockSpaceID, const Im
 	dockWindow("Inspector", "Inspector:inspector.primary", inspectorDockID);
 	dockWindow("Project", "Project:project.primary", bottomDockID);
 	dockWindow("Console", "Console", consoleDockID);
-	dockWindow("Git", "Git", bottomDockID);
 	dockWindow("SceneView", "SceneView", mainDockID);
 	dockWindow("GameView", "GameView", mainDockID);
 	ImGui::DockBuilderFinish(dockSpaceID);

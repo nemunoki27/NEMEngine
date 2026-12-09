@@ -68,6 +68,35 @@ bool NEMTests::TestGitPanelWorkflow() {
 		run(work, {"push", "-u", "origin", "main"}).exitCode ||
 		run(root, {"clone", "--", "remote.git", "clone"}).exitCode) return false;
 	const auto clone = root / "clone";
+	GitRepository tracked;
+	if (tracked.Read(clone).exitCode) return false;
+	bool foundLocal = false, foundRemote = false;
+	for (const auto& branch : tracked.branches) {
+		if (branch.remote && branch.name == "origin/HEAD") return false;
+		if (branch.remote && branch.name == "origin/main") foundRemote = true;
+		if (!branch.remote && branch.name == "main" && branch.upstream == "refs/remotes/origin/main") foundLocal = true;
+	}
+	if (!foundLocal || !foundRemote) return false;
+	const std::string topic = "refs/heads/team/topic";
+	if (run(work, {"push", "origin", "HEAD~1:" + topic}).exitCode ||
+		run(clone, {"config", "--add", "remote.origin.fetch", "+" + topic + ":refs/remotes/review/item"}).exitCode ||
+		run(clone, {"fetch", "origin"}).exitCode || run(clone, {"branch", "team/topic"}).exitCode ||
+		tracked.Read(clone).exitCode) return false;
+	auto reviewBranch = [&]() -> GitBranch {
+		for (const auto& item : tracked.branches) if (item.remote && item.name == "review/item") return item;
+		return {};
+	};
+	const auto stale = reviewBranch();
+	if (stale.remoteName != "origin" || stale.remoteRef != topic ||
+		run(work, {"push", "origin", "HEAD:" + topic}).exitCode || stale.DeleteRemote(clone).exitCode == 0 ||
+		run(clone, {"fetch", "origin"}).exitCode || tracked.Read(clone).exitCode) return false;
+	const auto target = reviewBranch();
+	const auto bare = root / "remote.git";
+	if (run(bare, {"config", "receive.denyDeletes", "true"}).exitCode || target.DeleteRemote(clone).exitCode == 0 ||
+		run(bare, {"config", "receive.denyDeletes", "false"}).exitCode || target.DeleteRemote(clone).exitCode ||
+		GitCommand::Run(bare, {"show-ref", "--verify", "--quiet", topic}).exitCode != 1 ||
+		run(clone, {"show-ref", "--verify", topic}).exitCode || run(bare, {"show-ref", "--verify", "refs/heads/main"}).exitCode)
+		return false;
 	std::ofstream(clone / "extra.txt") << "remote";
 	if (run(clone, {"add", "--", "extra.txt"}).exitCode ||
 		run(clone, {"-c", "user.name=NEM Test", "-c", "user.email=test@example.invalid", "commit", "-m", "remote"}).exitCode ||

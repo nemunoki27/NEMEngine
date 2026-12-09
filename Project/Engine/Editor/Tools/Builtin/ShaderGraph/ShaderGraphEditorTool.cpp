@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Editor/UI/ImGui/EditorWindowPresentation.h>
 #include <Engine/Editor/Utility/EditorSourceNavigation.h>
 
 // c++
@@ -18,36 +19,6 @@
 namespace {
 
 	namespace ed = ax::NodeEditor;
-
-	bool DrawVerticalTab(const char* label, float width, bool selected) {
-
-		const ImVec2 text = ImGui::CalcTextSize(label);
-		const float padding = ImGui::GetStyle().FramePadding.x;
-		const bool pressed = ImGui::InvisibleButton(label, ImVec2(width, text.x + padding * 2.0f), ImGuiButtonFlags_EnableNav);
-		if (!ImGui::IsItemVisible()) {
-			return pressed;
-		}
-		ImDrawList* draw = ImGui::GetWindowDrawList();
-		const ImVec2 start = ImGui::GetItemRectMin();
-		const ImVec2 end = ImGui::GetItemRectMax();
-		const ImGuiCol color = selected ? ImGuiCol_TabSelected : ImGui::IsItemHovered() ? ImGuiCol_TabHovered : ImGuiCol_Tab;
-		draw->AddRectFilled(start, end, ImGui::GetColorU32(color));
-		if (selected) {
-			draw->AddRectFilled(start, ImVec2(start.x + 2.0f, end.y), ImGui::GetColorU32(ImGuiCol_TabSelectedOverline));
-		}
-
-		// ラベルの頂点だけを右回りに90度回転する
-		const int first = draw->VtxBuffer.Size;
-		ImGui::GetFont()->RenderText(draw, ImGui::GetFontSize(), ImVec2(), ImGui::GetColorU32(ImGuiCol_Text),
-			ImVec4(-width, -width, text.x + width, text.y + width), label, nullptr);
-		const ImVec2 origin(start.x + (width + text.y) * 0.5f, start.y + padding);
-		for (int i = first; i < draw->VtxBuffer.Size; ++i) {
-			ImVec2& point = draw->VtxBuffer[i].pos;
-			point = ImVec2(origin.x - point.y, origin.y + point.x);
-		}
-		return pressed;
-	}
-
 
 }
 
@@ -509,7 +480,7 @@ void Engine::ShaderGraphEditorTool::DrawWorkspace(const EditorToolContext& conte
 	ImGui::SameLine(0.0f, 0.0f);
 	if (ImGui::BeginChild("ShaderGraphTabs", ImVec2(railWidth, 0.0f))) {
 		for (const TabEntry& entry : entries) {
-			if (entry.visible && DrawVerticalTab(entry.label, tabWidth, entry.tab == settingsTab_)) {
+			if (entry.visible && EditorWindowPresentation::DrawVerticalTab(entry.label, tabWidth, entry.tab == settingsTab_)) {
 				settingsTab_ = entry.tab == settingsTab_ ? SettingsTab::None : entry.tab;
 			}
 		}

@@ -83,6 +83,44 @@ namespace {
 		while (std::getline(stream, line)) lines.push_back(TrimLine(line));
 		return lines;
 	}
+
+	struct FetchMapping {
+		std::string_view remote, source, destination;
+	};
+
+	void ResolveRemote(Engine::GitBranch& branch, std::string_view ref, const std::vector<FetchMapping>& mappings) {
+		for (const auto& mapping : mappings) {
+			auto source = std::string(mapping.source);
+			const auto star = mapping.destination.find('*');
+			if (star == ref.npos) {
+				if (ref != mapping.destination) continue;
+			} else {
+				const auto prefix = mapping.destination.substr(0, star);
+				const auto suffix = mapping.destination.substr(star + 1);
+				if (ref.size() < prefix.size() + suffix.size() || !ref.starts_with(prefix) || !ref.ends_with(suffix)) continue;
+				const auto sourceStar = source.find('*');
+				if (sourceStar == source.npos) continue;
+				source.replace(sourceStar, 1, ref.substr(star, ref.size() - prefix.size() - suffix.size()));
+			}
+			if (!source.starts_with("refs/heads/") || (!branch.remoteName.empty() &&
+				(branch.remoteName != mapping.remote || branch.remoteRef != source))) {
+				branch.remoteName.clear();
+				branch.remoteRef.clear();
+				return;
+			}
+			branch.remoteName = mapping.remote;
+			branch.remoteRef = std::move(source);
+		}
+	}
+}
+
+Engine::GitResult Engine::GitBranch::DeleteRemote(const std::filesystem::path& root) const {
+	if (!remote || remoteName.empty() || !remoteRef.starts_with("refs/heads/") || objectID.empty())
+		return {-1, {}, "Could not identify the remote branch to delete."};
+	auto configured = GitCommand::Run(root, {"remote", "get-url", "--push", "--", remoteName});
+	if (configured.exitCode != 0) return configured;
+	return GitCommand::Run(root, {"-c", "remote." + remoteName + ".mirror=false", "push", "--no-follow-tags",
+		"--force-with-lease=" + remoteRef + ":" + objectID, "--", remoteName, ":" + remoteRef});
 }
 
 Engine::GitResult Engine::GitRepository::Read(const std::filesystem::path& project) {
@@ -115,16 +153,35 @@ Engine::GitResult Engine::GitRepository::Read(const std::filesystem::path& proje
 			break;
 		}
 	}
-	auto refs = GitCommand::Run(root, {"for-each-ref", "--format=%(refname)%09%(objectname)%09%(symref)", "refs/heads", "refs/remotes"});
+	auto refs = GitCommand::Run(root, {"for-each-ref", "--format=%(refname)%09%(objectname)%09%(upstream)%09%(symref)", "refs/heads", "refs/remotes"});
 	if (refs.exitCode != 0) return refs;
 	refRevision = std::hash<std::string>{}(refs.output);
+	// 追跡ブランチの表示名と送信先はfetchの設定によって異なる
+	auto config = GitCommand::Run(root, {"config", "--null", "--get-regexp", "^remote\\..*\\.fetch$"});
+	if (config.exitCode != 0 && config.exitCode != 1) return config;
+	std::vector<FetchMapping> mappings;
+	std::string_view entries(config.output);
+	while (!entries.empty()) {
+		auto entry = Token(entries, '\0');
+		const auto key = Token(entry, '\n');
+		if (entry.starts_with('+')) entry.remove_prefix(1);
+		const auto source = Token(entry, ':');
+		if (!entry.empty()) mappings.push_back({key.substr(7, key.size() - 13), source, entry});
+	}
 	for (const auto& line : Lines(refs.output)) {
 		std::string_view row(line);
 		const auto ref = Token(row, '\t');
-		Token(row, '\t');
+		const auto objectID = Token(row, '\t');
+		const auto trackingRef = Token(row, '\t');
 		if (!row.empty()) continue;
-		if (ref.starts_with("refs/heads/")) branches.push_back({std::string(ref.substr(11)), false});
-		if (ref.starts_with("refs/remotes/")) branches.push_back({std::string(ref.substr(13)), true});
+		if (ref.starts_with("refs/heads/")) branches.push_back({std::string(ref.substr(11)), false, std::string(trackingRef)});
+		if (ref.starts_with("refs/remotes/")) {
+			auto& item = branches.emplace_back();
+			item.name = ref.substr(13);
+			item.remote = true;
+			item.objectID = objectID;
+			ResolveRemote(item, ref, mappings);
+		}
 	}
 	auto remote = GitCommand::Run(root, {"remote"});
 	if (remote.exitCode != 0) return remote;

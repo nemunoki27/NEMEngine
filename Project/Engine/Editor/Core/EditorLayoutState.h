@@ -18,7 +18,9 @@ namespace Engine {
 		bool showInspector = true;
 		bool showProject = true;
 		bool showConsole = true;
-		bool showGit = false;
+		bool showGit = true;
+		bool gitPinned = false;
+		float gitWidth = 360.0f;
 		bool showSceneView = true;
 		bool showGameView = true;
 		bool showToolbar = true;

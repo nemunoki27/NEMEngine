@@ -69,6 +69,11 @@ namespace {
 	}
 }
 
+void Engine::GitProjectSetup::SetIdentity(const std::string& name, const std::string& email) {
+	author_ = name;
+	email_ = email;
+}
+
 void Engine::GitProjectSetup::Draw(const std::filesystem::path& projectRoot, Dialog dialog,
 	const std::function<void(std::function<GitResult()>)>& submit) {
 
@@ -76,7 +81,7 @@ void Engine::GitProjectSetup::Draw(const std::filesystem::path& projectRoot, Dia
 	if (dialog == Dialog::Clone) ImGui::OpenPopup("Clone Repository");
 	if (dialog == Dialog::Identity) ImGui::OpenPopup("Repository Commit Identity");
 	if (ImGui::BeginPopupModal("Repository Commit Identity", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-		ImGui::TextUnformatted("Set the author for commits in this repository.");
+		ImGui::TextUnformatted("New commits record this name and email. Save applies to this clone only.");
 		ImGui::InputText("Name", &author_);
 		ImGui::InputText("Email", &email_);
 		ImGui::BeginDisabled(author_.empty() || email_.empty());

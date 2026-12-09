@@ -22,6 +22,10 @@ namespace Engine {
 	struct GitBranch {
 		std::string name;
 		bool remote = false;
+		std::string upstream;
+		std::string remoteName, remoteRef, objectID;
+
+		GitResult DeleteRemote(const std::filesystem::path& root) const;
 	};
 
 	struct GitRepository {
