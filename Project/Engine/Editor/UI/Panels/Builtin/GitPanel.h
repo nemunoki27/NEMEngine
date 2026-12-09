@@ -27,7 +27,6 @@ namespace Engine {
 			std::string label;
 			Job job;
 			bool worktree = false;
-			bool summaryOnly = false;
 		};
 
 		void Start(Job job, Completion complete, const std::string& label);

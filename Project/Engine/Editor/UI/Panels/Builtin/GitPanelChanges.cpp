@@ -75,7 +75,7 @@ void GitPanel::DrawFiles(bool staged) {
 		ImGui::TableSetColumnIndex(1);
 		ImGui::BeginDisabled(groups.empty());
 		if (IconButton(staged ? "\xef\x81\xa8" : "\xef\x81\xa7", staged ? "-" : "+", staged ? "Unstage All" : "Stage All"))
-			Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, true), false, true});
+			Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, true)});
 		ImGui::EndDisabled();
 		ImGui::EndTable();
 	}
@@ -139,7 +139,7 @@ void GitPanel::DrawFiles(bool staged) {
 					stagedSelection_ = staged;
 					if (group) selection_.insert(file.path + ".meta");
 				}
-				Submit({staged ? "Unstage file" : "Stage file", StageFiles(staged, false), false, true});
+				Submit({staged ? "Unstage file" : "Stage file", StageFiles(staged, false)});
 			}
 			if (child) ImGui::Unindent();
 			ImGui::PopID();

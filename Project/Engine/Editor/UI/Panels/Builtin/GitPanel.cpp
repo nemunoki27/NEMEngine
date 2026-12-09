@@ -152,9 +152,9 @@ void GitPanel::RunAction(Action action) {
 	}
 	invalidateRefresh_ = refreshJob_.valid();
 	const std::string label = action.label;
-	Start(std::move(action.job), [this, label, summaryOnly = action.summaryOnly](GitResult result) {
+	Start(std::move(action.job), [this, label](GitResult result) {
 		message_ = result.exitCode == 0 ? label + " completed." : label + " failed.";
-		if (result.exitCode != 0 || !summaryOnly) {
+		if (result.exitCode != 0) {
 			if (!result.error.empty()) message_ += "\n" + result.error;
 			if (!result.output.empty()) message_ += "\n" + result.output;
 		}

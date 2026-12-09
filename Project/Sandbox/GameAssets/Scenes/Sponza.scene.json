@@ -23171,7 +23171,7 @@
                     "enableSharedMaterial": true,
                     "enableSubMeshViewSelection": false,
                     "layer": 0,
-                    "lighting": false,
+                    "lighting": true,
                     "material": "",
                     "mesh": "",
                     "order": 0,
