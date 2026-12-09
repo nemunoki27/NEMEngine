@@ -219,12 +219,6 @@ void Engine::InspectorPanel::Draw(const EditorPanelContext& context) {
 
 	ImGui::SetWindowFontScale(fontScale_);
 
-	// サブメッシュ選択中もコンポーネント一覧を表示する
-	if (!lockedEntityUUID_ && context.editorState->HasValidSubMeshSelection(world)) {
-
-		InspectorSelectionDisplay::DrawSelectedSubMeshHeader(context, *world, selected);
-	}
-
 	// エンティティのヘッダー部分を描画
 	DrawEntityHeader(context, *world, selected);
 	// コンポーネント操作UI

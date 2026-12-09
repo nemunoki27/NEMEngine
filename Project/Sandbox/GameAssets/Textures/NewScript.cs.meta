@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "guid": "9f28938897524e89b827d00fc9c00208",
+  "type": "Script",
+  "importer": "ScriptImporter",
+  "importerVersion": 1,
+  "settings": {},
+  "scripts": [
+    {
+      "fullTypeName": "SandboxScripts.NewScript",
+      "scriptTypeId": "7de8f5f3-c604-41c9-a8d9-15f6646a4de6",
+      "formerNames": [],
+      "fields": []
+    }
+  ]
+}

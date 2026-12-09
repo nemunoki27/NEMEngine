@@ -17,9 +17,10 @@ namespace Engine::EditorTextureHelper {
 	// Editor専用アイコンは論理パスで扱い、RuntimePaths側で実ファイルへ解決する
 	std::string MakeEditorTexturePath(const std::string& category, const std::string& filename);
 
-	// テクスチャがvalidならそのIDを返し未準備またはvalidでない場合はエラーテクスチャにフォールバックする
+	// アイコンのテクスチャが描画可能な場合にIDを返す
 	ImTextureID GetImTextureID(const TextureUploadService& service, const std::string& key);
 
-	// 検索ボックス共通の虫眼鏡アイコンを取得する、未要求なら要求してから返す
-	ImTextureID GetSearchIcon(TextureUploadService& service);
+	// 検索欄共通のアイコンを読み込む
+	void RequestSearchIcon(TextureUploadService& service);
+	ImTextureID GetSearchIcon(const TextureUploadService& service);
 }

@@ -34,6 +34,13 @@ namespace Engine {
 		bool RebuildMeta();
 		// 指定した走査範囲から索引全体を作り直す
 		bool RebuildMeta(const std::vector<std::filesystem::path>& scanRoots);
+		// 監視で通知を取りこぼしたとき非公開の索引を再走査する
+		bool PrepareWatchedRescan();
+		// 非公開の索引で変更ファイルだけを検査する
+		bool PrepareFileChanges(const std::vector<std::string>& removedPaths,
+			const std::vector<std::filesystem::path>& addedFiles);
+		// 同じ世代を基に準備した索引だけを公開する
+		bool PublishFileChanges(AssetDatabase& prepared, uint64_t structureRevision, uint64_t contentRevision);
 		// 検出済みの孤立metaを元Assetの不在を確認して削除する
 		bool DeleteOrphanMeta(const std::filesystem::path& metaPath);
 		// 欠損したFont参照を指定したAtlasへ修復する
@@ -135,6 +142,8 @@ namespace Engine {
 		static std::filesystem::path MetaPathOf(const std::filesystem::path& assetFullPath);
 
 		// ファイル走査とUID索引の構築で重複や破損や孤立を検出する
+		bool RebuildDefaultRoots(bool recover);
+		bool RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover);
 		void RebuildIndex(const std::vector<std::filesystem::path>& scanRoots);
 		// 索引構築後に依存関係・逆引き参照・参照診断を構築する
 		void RebuildDependencies();
@@ -148,4 +157,3 @@ namespace Engine {
 		void AddIssue(AssetDatabaseIssue&& issue);
 	};
 } // Engine
-

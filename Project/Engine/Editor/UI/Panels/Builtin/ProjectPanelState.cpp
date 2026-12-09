@@ -22,8 +22,19 @@ void Engine::ProjectPanel::PreserveIndexAfterFailure(const AssetDatabase& databa
 
 	// 表示中のソースへ戻し、同じ失敗を毎frame繰り返さない
 	assetSource_ = assetIndex_.GetSource();
+	ValidateAssetSource();
 	failedStructureRevision_ = database.GetStructureRevision();
 	dirty_ = false;
+}
+
+void Engine::ProjectPanel::ValidateAssetSource() {
+
+	if (!canBrowseEngine_ && (assetSource_ == ProjectAssetSource::Engine ||
+		(selectedDirectory_ != "GameAssets" && !selectedDirectory_.starts_with("GameAssets/")))) {
+		assetSource_ = ProjectAssetSource::Game;
+		selectedDirectory_ = "GameAssets";
+		selectedAsset_ = {};
+	}
 }
 
 nlohmann::json Engine::ProjectPanel::SaveLayoutState() const {
@@ -50,6 +61,7 @@ void Engine::ProjectPanel::LoadLayoutState(const nlohmann::json& state) {
 	if (auto value = state.find("selectedDirectory"); value != state.end() && value->is_string()) {
 		selectedDirectory_ = value->get<std::string>();
 	}
+	ValidateAssetSource();
 	selectedAsset_ = {};
 	dirty_ = true;
 }

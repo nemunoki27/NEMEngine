@@ -50,7 +50,6 @@ namespace Engine {
 
 		TextureUploadService* textureUploadService_ = nullptr;
 		IconSet icons_{};
-		bool iconsRequested_ = false;
 
 		//--------- functions ----------------------------------------------------
 

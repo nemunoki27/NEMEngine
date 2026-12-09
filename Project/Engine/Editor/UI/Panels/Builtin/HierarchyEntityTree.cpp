@@ -42,12 +42,13 @@ namespace {
 }
 
 Engine::HierarchyEntityTree::HierarchyEntityTree(TextureUploadService& textureUploadService)
-	: textureUploadService_(textureUploadService) {}
+	: textureUploadService_(textureUploadService) {
+
+	RequestActiveIconTextures();
+}
 
 void Engine::HierarchyEntityTree::DrawSearch() {
 
-	// 表示アイコンを要求して検索欄を描画
-	RequestActiveIconTextures();
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(textureUploadService_);
 	searchFilter_.DrawInput("##HierarchySearch", searchIcon, "Search...");
 }
@@ -62,15 +63,10 @@ void Engine::HierarchyEntityTree::BeginFrame() {
 
 void Engine::HierarchyEntityTree::RequestActiveIconTextures() {
 
-	if (activeIconRequested_) {
-		return;
-	}
-
 	textureUploadService_.RequestTextureFile(
 		kActiveEyeTextureKey, EditorTextureHelper::MakeEditorTexturePath("Hierarchy", "entityActiveEye.dds"));
 	textureUploadService_.RequestTextureFile(
 		kInactiveEyeTextureKey, EditorTextureHelper::MakeEditorTexturePath("Hierarchy", "entityActiveOffEye.dds"));
-	activeIconRequested_ = true;
 }
 
 void Engine::HierarchyEntityTree::DrawActiveToggleIcon(const EditorPanelContext& context, ECSWorld& world, const Entity& entity,

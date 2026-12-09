@@ -7,6 +7,7 @@
 #include <Engine/Editor/Assets/Project/ProjectAssetDocumentFactory.h>
 #include <Engine/Editor/Core/EditorViewportSizing.h>
 #include <Engine/Editor/Assets/Project/ProjectAssetFileUtility.h>
+#include <Engine/Editor/Assets/Project/ProjectAssetOperations.h>
 #include <Engine/Editor/Assets/Project/ProjectAssetPath.h>
 #include <Engine/Editor/Utility/EditorManualNavigation.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
@@ -21,6 +22,9 @@
 #include <Engine/Core/World/Scene/Serialization/SceneDocument.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
+#include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
+#include <Engine/Core/Rendering/RenderFeatures/RenderPassesAsset.h>
+#include <Engine/Core/World/Scene/Serialization/SceneAssetStorage.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewResolver.h>
 #include <Engine/Core/Platform/Input/InputViewMapping.h>
 
@@ -32,6 +36,79 @@
 #include <imgui_internal.h>
 
 namespace {
+
+	bool CheckProjectFileQueue() {
+
+		using namespace Engine;
+		NEMTests::TestDirectory fixture("ProjectFileQueue", RuntimePaths::GetGameAssetsRoot());
+		const auto root = fixture.GetPath();
+		std::filesystem::create_directories(root / "Source/Empty");
+		std::filesystem::create_directory(root / "Target");
+		std::ofstream(root / "Source/Note.txt") << "test";
+		AssetDatabase database;
+		database.Init();
+		const std::string source = RuntimePaths::ToAssetPath(root / "Source");
+		const std::string target = RuntimePaths::ToAssetPath(root / "Target");
+		const std::string original = source + "/Note.txt";
+		const AssetID id = database.ImportOrGet(original, AssetType::Text);
+		ProjectAssetIndex browser;
+		if (!id || !browser.Rebuild(database, ProjectAssetSource::Game)) return false;
+		uint64_t revision = database.GetStructureRevision();
+		const auto storage = std::make_shared<SceneAssetStorage>();
+		ProjectFileQueue jobs;
+		const auto finish = [&] {
+			jobs.Wait(database, storage);
+			return jobs.GetCompletion().result.success && jobs.ApplyChanges(browser, database, revision);
+		};
+		if (!jobs.Submit({ProjectFileAction::Duplicate, ProjectAssetSource::Game, source, {}, {}}, "project.primary") ||
+			!finish()) return false;
+		const auto copyRoot = jobs.GetCompletion().result.assetPath;
+		const auto* copied = browser.FindAssetByPath(copyRoot + "/Note.txt");
+		if (!copied || copied->assetID == id || !browser.FindDirectory(copyRoot + "/Empty")) return false;
+		if (!jobs.Submit({ProjectFileAction::Move, ProjectAssetSource::Game, source, {}, target}, "project.primary")) return false;
+		jobs.Update(database, storage, true);
+		// 操作中に索引が更新されてもファイル操作を二重実行しない
+		database.NotifyContentChanged(id);
+		if (!finish()) return false;
+		const auto movedRoot = jobs.GetCompletion().result.assetPath;
+		const auto* moved = browser.FindAssetByPath(movedRoot + "/Note.txt");
+		if (!moved || moved->assetID != id || browser.FindDirectory(source) ||
+			!browser.FindDirectory(movedRoot + "/Empty") || !PublishedAssetChanges::Matches(database, root / "Source/Note.txt")) {
+			return false;
+		}
+		if (!jobs.Submit({ProjectFileAction::Delete, ProjectAssetSource::Game, movedRoot, {}, {}}, "project.primary") ||
+			!finish() || browser.FindDirectory(movedRoot) || database.Find(id)) return false;
+		return browser.FindAssetByPath(copyRoot + "/Note.txt") != nullptr;
+	}
+
+	bool CheckRenderPassesTemplate() {
+
+		using namespace Engine;
+		NEMTests::TestDirectory fixture("RenderPassesTemplate", RuntimePaths::GetGameAssetsRoot());
+		const auto folder = RuntimePaths::ToAssetPath(fixture.GetPath());
+		const auto templatePath = RuntimePaths::GetEngineAssetsRoot() / "Rendering/Builtin/PostProcess/default.renderpasses.json";
+		RenderPassesAsset source, first, second;
+		const auto firstFile = ProjectAssetFileUtility::Create(ProjectAssetSource::Game, folder, ProjectAssetFileKind::RenderPasses, "First");
+		const auto secondFile = ProjectAssetFileUtility::Create(ProjectAssetSource::Game, folder, ProjectAssetFileKind::RenderPasses, "Second");
+		if (!firstFile.success || !secondFile.success || !FromJson(JsonFile::Load(templatePath, false), source) ||
+			!FromJson(JsonFile::Load(firstFile.fullPath, false), first) || !FromJson(JsonFile::Load(secondFile.fullPath, false), second) ||
+			source.passes.empty() || first.passes.size() != source.passes.size() || second.passes.size() != source.passes.size() ||
+			first.name != "First" || second.name != "Second" || first.gameView != source.gameView ||
+			first.sceneView != source.sceneView || first.hierarchy.size() != source.hierarchy.size()) return false;
+		for (size_t i = 0; i < source.passes.size(); ++i) {
+			if (first.passes[i].name != source.passes[i].name || first.passes[i].type != source.passes[i].type ||
+				first.passes[i].id == source.passes[i].id || first.passes[i].id == second.passes[i].id) return false;
+		}
+		AssetDatabase database;
+		database.Init();
+		const AssetID engineDefault = database.ImportOrGet(RuntimePaths::ToAssetPath(templatePath), AssetType::RenderPasses);
+		if (engineDefault != BuiltinAssets::RenderPasses::Default) return false;
+		if (RuntimePaths::IsInstalledEngine() && (ProjectAssetIndex::CanBrowseSource(ProjectAssetSource::Engine) ||
+			ProjectAssetIndex::ResolveAssetSource(database, engineDefault) || RuntimePaths::CanWritePath(templatePath))) return false;
+		const AssetID a = database.ImportOrGet(firstFile.assetPath, AssetType::RenderPasses);
+		const AssetID b = database.ImportOrGet(secondFile.assetPath, AssetType::RenderPasses);
+		return a && b && a != b && a != BuiltinAssets::RenderPasses::Default && b != BuiltinAssets::RenderPasses::Default;
+	}
 
 	// 作成した文書とmetaを揃え、同名の内容を上書きしない
 	bool CheckToolAssetCreation() {
@@ -405,7 +482,7 @@ bool NEMTests::TestEditorViewportVisibility() {
 bool NEMTests::TestEditorAssetWorkflow() {
 
 	using namespace Engine;
-	if (!CheckToolAssetCreation()) return false;
+	if (!CheckToolAssetCreation() || !CheckProjectFileQueue() || !CheckRenderPassesTemplate()) return false;
 	const auto scene = nlohmann::json::parse(ProjectAssetDocumentFactory::BuildFileContent(ProjectAssetFileKind::Scene, "NewScene"));
 	if (!SceneDocument::ValidateSceneFileRoot(scene) || !SceneDocument::ValidateSerializedLocalFileIDs(scene) ||
 		scene["Entities"].size() != 2 || scene["Entities"][0]["LocalFileID"] == scene["Entities"][1]["LocalFileID"]) {

@@ -41,8 +41,6 @@ namespace Engine {
 
 		// Applicationが所有するTextureの要求窓口
 		TextureUploadService& textureUploadService_;
-		// 表示アイコンの要求済み状態
-		bool activeIconRequested_ = false;
 		// 交互に背景を塗る行番号
 		uint32_t visibleEntityRowIndex_ = 0;
 		float rowHeight_ = 0.0f;

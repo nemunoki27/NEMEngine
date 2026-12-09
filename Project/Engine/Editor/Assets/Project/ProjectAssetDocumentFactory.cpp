@@ -9,6 +9,7 @@
 #include <Engine/Core/Animation/Timeline/TimelineAsset.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
+#include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include <Engine/Core/Foundation/Serialization/StorageFileUtility.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Rendering/Foliage/FoliageAsset.h>
@@ -26,6 +27,53 @@
 #include <fstream>
 #include <format>
 #include <iterator>
+#include <stdexcept>
+#include <unordered_map>
+
+namespace {
+
+	std::string BuildRenderPassesContent(const std::string& assetName) {
+
+		using namespace Engine;
+		RenderPassesAsset asset;
+		const auto path = RuntimePaths::GetEngineAssetsRoot() / "Rendering/Builtin/PostProcess/default.renderpasses.json";
+		const auto document = JsonFile::Load(path, false);
+		if (!document.is_object() || !document.contains("passes") || !document["passes"].is_array() ||
+			!FromJson(document, asset) || asset.guid != BuiltinAssets::RenderPasses::Default ||
+			document["passes"].size() != asset.passes.size()) {
+			throw std::runtime_error("Could not load the engine's default Render Passes.");
+		}
+
+		// 別のプロファイルと再生中のパス設定を共有しない
+		std::unordered_map<Engine::UUID, Engine::UUID> passIDs;
+		for (auto& pass : asset.passes) {
+			auto [entry, inserted] = passIDs.try_emplace(pass.id, Engine::UUID::New());
+			if (!pass.id || !inserted) throw std::runtime_error("The default Render Passes contain invalid pass IDs.");
+			pass.id = entry->second;
+		}
+		const auto remapPass = [&](Engine::UUID& id) {
+			if (!id) return;
+			const auto found = passIDs.find(id);
+			if (found == passIDs.end()) throw std::runtime_error("The default Render Passes reference an unknown pass.");
+			id = found->second;
+		};
+		for (auto& pass : asset.passes) {
+			remapPass(pass.source.pass);
+			for (auto& [binding, input] : pass.passInputs) remapPass(input.pass);
+		}
+		const auto remapHierarchy = [&](auto&& self, auto& items) -> void {
+			for (auto& item : items) {
+				if (item.type == RenderFeatureHierarchyItemType::Pass) remapPass(item.id);
+				else item.id = Engine::UUID::New();
+				self(self, item.children);
+			}
+		};
+		remapHierarchy(remapHierarchy, asset.hierarchy);
+		asset.guid = {};
+		asset.name = assetName;
+		return JsonAdapter::SerializeCanonical(ToJson(asset), 2);
+	}
+}
 
 namespace Engine {
 
@@ -155,11 +203,8 @@ namespace Engine {
 		case ProjectAssetFileKind::ShaderGraph:
 			// 新規グラフは標準PBRノードを接続済みの状態で作成する
 			return JsonAdapter::SerializeCanonical(ToJson(CreateDefaultSurfaceShaderGraph(assetName)), 2);
-		case ProjectAssetFileKind::RenderPasses: {
-			RenderPassesAsset extension{};
-			extension.name = assetName;
-			return JsonAdapter::SerializeCanonical(ToJson(extension), 2);
-		}
+		case ProjectAssetFileKind::RenderPasses:
+			return BuildRenderPassesContent(assetName);
 		case ProjectAssetFileKind::RenderTexture:
 			return JsonAdapter::SerializeCanonical(ToJson(RenderTextureAsset{}), 2);
 		case ProjectAssetFileKind::Text:

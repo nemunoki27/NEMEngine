@@ -4,11 +4,14 @@
 //	include
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetMaintenance.h>
+#include <Engine/Core/Assets/Utility/AssetTypeResolver.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
 // c++
 #include <algorithm>
+#include <unordered_set>
 
 bool Engine::AssetDatabase::DeleteOrphanMeta(const std::filesystem::path& metaPath) {
 
@@ -51,5 +54,83 @@ bool Engine::AssetDatabase::RepairFontAtlas(AssetID fontID, AssetID atlasID, std
 	if (!indexed && diagnostic) {
 		*diagnostic = "Atlas参照は保存しましたが索引の更新に失敗しました 再検査してください";
 	}
+	return true;
+}
+
+bool Engine::AssetDatabase::PrepareFileChanges(const std::vector<std::string>& removedPaths,
+	const std::vector<std::filesystem::path>& addedFiles) {
+
+	std::unordered_set<AssetID> changed;
+	std::unordered_set<AssetID> refresh;
+	std::unordered_set<std::string> changedKeys;
+	for (const auto& path : removedPaths) {
+		const auto key = NormalizeLookupKey(path);
+		changedKeys.insert(key);
+		const auto found = pathToGuid_.find(key);
+		if (found == pathToGuid_.end()) continue;
+		const AssetID id = found->second;
+		changed.insert(id);
+		const auto& metadata = guidToMeta_.at(id);
+		for (AssetID dependency : metadata.dependencies) {
+			auto referencers = referencersByGuid_.find(dependency);
+			if (referencers == referencersByGuid_.end()) continue;
+			std::erase(referencers->second, id);
+			if (referencers->second.empty()) referencersByGuid_.erase(referencers);
+		}
+		guidToMeta_.erase(id);
+		pathToGuid_.erase(found);
+	}
+
+	buildingIndex_ = true;
+	for (const auto& file : addedFiles) {
+		const std::string path = RuntimePaths::ToAssetPath(file);
+		if (path.empty()) return false;
+		changedKeys.insert(NormalizeLookupKey(path));
+		const AssetID id = ImportOrGet(path, AssetTypeResolver::GuessByPath(file));
+		if (!id) return false;
+		changed.insert(id);
+	}
+	buildingIndex_ = false;
+
+	for (const AssetID id : changed) {
+		if (guidToMeta_.contains(id)) refresh.insert(id);
+		const auto& referencers = FindReferencers(id);
+		refresh.insert(referencers.begin(), referencers.end());
+	}
+	for (const auto& issue : issues_) {
+		if (issue.type == AssetDatabaseIssueType::MissingReference && !issue.relatedPath.empty() &&
+			changedKeys.contains(NormalizeLookupKey(issue.relatedPath))) refresh.insert(issue.assetID);
+	}
+	std::erase_if(issues_, [&](const AssetDatabaseIssue& issue) {
+		return (changed.contains(issue.assetID) && !guidToMeta_.contains(issue.assetID)) ||
+			(refresh.contains(issue.assetID) && (issue.type == AssetDatabaseIssueType::MissingReference ||
+				issue.type == AssetDatabaseIssueType::ReferenceTypeMismatch));
+	});
+	for (const AssetID id : refresh) {
+		auto found = guidToMeta_.find(id);
+		if (found == guidToMeta_.end()) continue;
+		auto& metadata = found->second;
+		for (const AssetID dependency : metadata.dependencies) {
+			auto referencers = referencersByGuid_.find(dependency);
+			if (referencers == referencersByGuid_.end()) continue;
+			std::erase(referencers->second, id);
+			if (referencers->second.empty()) referencersByGuid_.erase(referencers);
+		}
+		metadata.dependencies = ExtractDependencies(metadata);
+		for (const AssetID dependency : metadata.dependencies) referencersByGuid_[dependency].push_back(id);
+	}
+	return true;
+}
+
+bool Engine::AssetDatabase::PublishFileChanges(AssetDatabase& prepared, uint64_t structureRevision, uint64_t contentRevision) {
+
+	if (structureRevision_ != structureRevision || contentRevision_ != contentRevision) return false;
+	guidToMeta_.swap(prepared.guidToMeta_);
+	pathToGuid_.swap(prepared.pathToGuid_);
+	referencersByGuid_.swap(prepared.referencersByGuid_);
+	issues_.swap(prepared.issues_);
+	scanRoots_.swap(prepared.scanRoots_);
+	lastRebuildError_.clear();
+	++structureRevision_;
 	return true;
 }

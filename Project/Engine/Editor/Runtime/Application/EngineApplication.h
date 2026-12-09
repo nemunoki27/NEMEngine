@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Assets/Watch/AssetWatchService.h>
+#include <Engine/Editor/Assets/Project/ProjectAssetOperations.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderFrameTypes.h>
@@ -98,6 +99,7 @@ namespace Engine {
 		AssetDatabase assetDatabase_;
 		// アセットの外部編集を非同期監視してホットリロードを発火する
 		AssetWatchService assetWatchService_;
+		ProjectFileQueue projectFiles_;
 
 		// エディタとプレイのシーンインスタンス
 		SceneInstanceManager editScenes_;
@@ -265,4 +267,3 @@ namespace Engine {
 	// Editor実行用Applicationを生成してFrameworkを起動
 	int RunEditorApplication();
 } // Engine
-

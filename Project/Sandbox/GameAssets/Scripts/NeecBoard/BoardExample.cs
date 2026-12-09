@@ -7,10 +7,17 @@ namespace NeecSample;
 
 public sealed class BoardExample : MonoBehaviour {
     [SerializeField] private GameObject timerDisplay = null!;
+    [SerializeField] private GameObject player = null!;
+    [SerializeField] private GameObject startPoint = null!;
+    [SerializeField] private GameObject goalPoint = null!;
 
     private readonly NeecBoard board = new();
     private readonly BoardRace race = new();
     private TextRenderer? timerText;
+    private Transform? playerTransform;
+    private Vector3 startPosition;
+    private Vector3 goalPosition;
+    private float? displayedProgress;
     private BoardRace.Stage? ledStage;
     private long displayedTime;
     private bool boardReady;
@@ -19,6 +26,7 @@ public sealed class BoardExample : MonoBehaviour {
     private void Start() {
         timerText = timerDisplay?.GetComponent<TextRenderer>();
         if (timerText != null) timerText.Text = BoardRace.FormatTime(0);
+        PrepareCourse();
         board.SwitchPressed += OnSwitchPressed;
         board.DistanceSampleReceived += OnDistanceSample;
         board.Connect();
@@ -30,19 +38,43 @@ public sealed class BoardExample : MonoBehaviour {
             if (lastError.Length != 0) Debug.Log(lastError);
         }
 
-        if (PrepareBoard()) {
-            UpdateLed();
-        } else if (!board.IsConnected) {
+        bool ready = PrepareBoard();
+        if (!ready && !board.IsConnected) {
             boardReady = false;
             ledStage = null;
             if (race.Cancel()) Debug.Log("基板との接続が切れたため計測を中断しました");
         }
 
-        long elapsed = race.ElapsedCentiseconds(Stopwatch.GetTimestamp());
+        long now = Stopwatch.GetTimestamp();
+        UpdatePlayer(race.Advance(now, out bool finished));
+        long elapsed = race.ElapsedCentiseconds(now);
         if (timerText != null && displayedTime != elapsed) {
             displayedTime = elapsed;
             timerText.Text = BoardRace.FormatTime(elapsed);
         }
+        if (finished) Debug.Log($"ゴール {BoardRace.FormatTime(elapsed)}");
+        if (ready) UpdateLed();
+    }
+
+    private void PrepareCourse() {
+        if (player == null || startPoint == null || goalPoint == null) {
+            Debug.Log("Player、Start、Goalを設定してください");
+            return;
+        }
+
+        playerTransform = player.transform;
+        startPosition = startPoint.transform.position;
+        goalPosition = goalPoint.transform.position;
+        float heightOffset = playerTransform.position.y - startPosition.y;
+        startPosition.y += heightOffset;
+        goalPosition.y += heightOffset;
+        UpdatePlayer(0.0f);
+    }
+
+    private void UpdatePlayer(float progress) {
+        if (playerTransform == null || displayedProgress == progress) return;
+        playerTransform.position = progress == 1.0f ? goalPosition : Vector3.Lerp(startPosition, goalPosition, progress);
+        displayedProgress = progress;
     }
 
     private bool PrepareBoard() {
@@ -64,11 +96,8 @@ public sealed class BoardExample : MonoBehaviour {
     }
 
     private void OnDistanceSample(int millimeters) {
-        if (race.State != BoardRace.Stage.Running || !board.IsConnected) return;
-        long now = Stopwatch.GetTimestamp();
-        if (race.ObserveDistance(millimeters, now, board.SetServoAngle)) {
-            Debug.Log($"ゴール {BoardRace.FormatTime(race.ElapsedCentiseconds(now))}");
-        }
+        if (!board.IsConnected) return;
+        race.ObserveDistance(millimeters, Stopwatch.GetTimestamp(), board.SetServoAngle);
     }
 
     private void UpdateLed() {
@@ -99,6 +128,7 @@ internal sealed class BoardRace {
     private const int FarMinMm = 220;
     private const int FarSamplesRequired = 2;
     private const int GestureIntervalMs = 300;
+    private const int StepMoveMs = 150;
 
     private int servoAngle = StartAngle;
     private int farSamples;
@@ -128,29 +158,41 @@ internal sealed class BoardRace {
         return true;
     }
 
-    internal bool ObserveDistance(int millimeters, long now, Func<int, bool> moveServo) {
-        if (State != Stage.Running) return false;
+    internal void ObserveDistance(int millimeters, long now, Func<int, bool> moveServo) {
+        if (State != Stage.Running || servoAngle == GoalAngle) return;
         if (millimeters == -1 || FarMinMm <= millimeters) {
             farSamples = Math.Min(farSamples + 1, FarSamplesRequired);
             if (farSamples == FarSamplesRequired) gestureArmed = true;
-            return false;
+            return;
         }
 
         farSamples = 0;
-        if (!gestureArmed || millimeters < NearMinMm || NearMaxMm < millimeters) return false;
+        if (!gestureArmed || millimeters < NearMinMm || NearMaxMm < millimeters) return;
         if (lastGestureAt is long last && Stopwatch.GetElapsedTime(last, now).TotalMilliseconds < GestureIntervalMs)
-            return false;
+            return;
 
         int nextAngle = Math.Min(servoAngle + StepAngle, GoalAngle);
-        if (!moveServo(nextAngle)) return false;
+        if (!moveServo(nextAngle)) return;
         servoAngle = nextAngle;
         gestureArmed = false;
         lastGestureAt = now;
-        if (servoAngle < GoalAngle) return false;
+    }
 
-        finishedAt = now;
-        State = Stage.Finished;
-        return true;
+    internal float Advance(long now, out bool finished) {
+        finished = false;
+        if (State == Stage.Finished) return 1.0f;
+        if (lastGestureAt is not long gestureAt) return 0.0f;
+
+        double elapsedMs = Stopwatch.GetElapsedTime(gestureAt, now).TotalMilliseconds;
+        if (servoAngle == GoalAngle && StepMoveMs <= elapsedMs) {
+            finishedAt = now;
+            State = Stage.Finished;
+            finished = true;
+            return 1.0f;
+        }
+
+        float step = Mathf.SmoothStep(0.0f, 1.0f, (float)(elapsedMs / StepMoveMs));
+        return (servoAngle - StepAngle - StartAngle + StepAngle * step) / (GoalAngle - StartAngle);
     }
 
     internal long ElapsedCentiseconds(long now) {

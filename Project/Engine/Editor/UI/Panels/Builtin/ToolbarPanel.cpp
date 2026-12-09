@@ -19,6 +19,7 @@ Engine::ToolbarPanel::ToolbarPanel(TextureUploadService& textureUploadService) :
 	icons_.stopKey = "editor:toolbar:stop";
 	icons_.pauseKey = "editor:toolbar:pause";
 	icons_.frameStepKey = "editor:toolbar:frameStep";
+	RequestIcons();
 }
 
 void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
@@ -33,7 +34,6 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 	if (!context.layoutState->showToolbar) {
 		return;
 	}
-	RequestIcons();
 
 	// メニューバーの下に固定して表示領域を確保する
 	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings |
@@ -154,10 +154,6 @@ void Engine::ToolbarPanel::Draw(const EditorPanelContext& context) {
 
 void Engine::ToolbarPanel::RequestIcons() {
 
-	if (iconsRequested_ || !textureUploadService_) {
-		return;
-	}
-
 	textureUploadService_->RequestTextureFile(icons_.playKey,
 		EditorTextureHelper::MakeEditorTexturePath("Toolbar", "gamePlayIcon.png"));
 	textureUploadService_->RequestTextureFile(icons_.stopKey,
@@ -166,7 +162,6 @@ void Engine::ToolbarPanel::RequestIcons() {
 		EditorTextureHelper::MakeEditorTexturePath("Toolbar", "gamePauseIcon.png"));
 	textureUploadService_->RequestTextureFile(icons_.frameStepKey,
 		EditorTextureHelper::MakeEditorTexturePath("Toolbar", "gameFrameNextIcon.png"));
-	iconsRequested_ = true;
 }
 
 ImTextureID Engine::ToolbarPanel::GetTextureID(const std::string& key) const {

@@ -199,6 +199,9 @@ void Engine::EngineApplication::Finalize() {
 
 	// アセット監視スレッドを止めてから他のリソースを解放する
 	assetWatchService_.Stop();
+	if constexpr (BuildConfig::kEditorEnabled) {
+		projectFiles_.Wait(assetDatabase_, sceneSystem_.GetStorage());
+	}
 
 	// 終了時点のWorldに合わせてSystemContextを更新してから切り離す
 	systemContext_.mode = worldManager_.IsPlaying() ? WorldMode::Play : WorldMode::Edit;

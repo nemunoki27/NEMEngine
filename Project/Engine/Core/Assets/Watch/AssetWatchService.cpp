@@ -61,11 +61,16 @@ void Engine::AssetWatchService::Start(AssetDatabase* assetDatabase, TextureUploa
 void Engine::AssetWatchService::Stop() {
 
 	++sessionRevision_;
+	if (rebuild_.valid()) {
+		rebuild_.wait();
+		rebuild_ = {};
+	}
 	for (std::unique_ptr<AssetChangeWatcher>& watcher : watchers_) {
 		watcher->Stop();
 	}
 	watchers_.clear();
 	pendingChanges_.clear();
+	importerReloads_.clear();
 	assetDatabase_ = nullptr;
 	textureUploadService_ = nullptr;
 	meshReloadCallback_ = {};
@@ -74,43 +79,38 @@ void Engine::AssetWatchService::Stop() {
 	rebuildPending_ = false;
 }
 
-void Engine::AssetWatchService::Update() {
+void Engine::AssetWatchService::Update(bool projectFilesChanging) {
 
 	if (watchers_.empty()) {
 		return;
 	}
 
-	// 数フレームに一度だけ検知処理を行いmainループへの負荷を抑える
-	if (++frameCounter_ < kPollIntervalFrames) {
-		return;
-	}
-	frameCounter_ = 0;
-
-	// 背景スレッドが溜めた変更パスを回収する
-	std::vector<std::filesystem::path> changed;
-	for (std::unique_ptr<AssetChangeWatcher>& watcher : watchers_) {
-		watcher->DrainChanges(changed);
-		if (!watcher->IsRunning()) {
-
-			// 終了した監視は通知を回収してから張り直す
-			const auto directory = watcher->GetDirectory();
-			watcher->Start(directory);
-			rebuildPending_ = true;
+	const auto now = std::chrono::steady_clock::now();
+	// 数フレームに一度だけ監視スレッドから通知を回収する
+	if (++frameCounter_ >= kPollIntervalFrames) {
+		frameCounter_ = 0;
+		std::vector<std::filesystem::path> changed;
+		for (const auto& watcher : watchers_) {
+			watcher->DrainChanges(changed);
+			if (!watcher->IsRunning()) {
+				const auto directory = watcher->GetDirectory();
+				watcher->Start(directory);
+				rebuildPending_ = true;
+			}
 		}
+		for (const auto& path : changed) pendingChanges_[path] = now;
 	}
-
-	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-
-	// 変更を受理時刻付きで控える、連続書き込みは最後の時刻で上書きしてdebounceを延ばす
-	// 削除やディレクトリの変更も構造変更として扱うため、存在チェックでは弾かずに全て控える
-	for (const std::filesystem::path& path : changed) {
-		pendingChanges_[path] = now;
+	if (projectFilesChanging) return;
+	if (rebuild_.valid()) {
+		UpdateRebuild();
+		if (rebuild_.valid()) return;
 	}
 
 	// debounce窓を過ぎて安定した変更だけを処理へ回す
 	// 内容リロードできなかった変更(追加/削除/リネーム等)はアセット集合の構造変更とみなす
 	std::vector<std::filesystem::path> ready;
-	for (auto it = pendingChanges_.begin(); it != pendingChanges_.end();) {
+	constexpr size_t kMaxNotificationsPerFrame = 32;
+	for (auto it = pendingChanges_.begin(); it != pendingChanges_.end() && ready.size() < kMaxNotificationsPerFrame;) {
 
 		if (now - it->second >= kDebounceDuration) {
 
@@ -134,10 +134,35 @@ void Engine::AssetWatchService::Update() {
 		}
 		rebuildPending_ |= !reloaded;
 	}
-	// 書込途中で失敗した索引は次回も再構築する
-	if (rebuildPending_ && assetDatabase_) {
-		rebuildPending_ = !assetDatabase_->RebuildMeta();
+	if (rebuildPending_ && frameCounter_ == 0) UpdateRebuild();
+}
+
+void Engine::AssetWatchService::UpdateRebuild() {
+
+	if (rebuild_.valid()) {
+		if (rebuild_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+		auto prepared = rebuild_.get();
+		if (!prepared || !assetDatabase_->PublishFileChanges(*prepared, rebuildStructureRevision_, rebuildContentRevision_)) {
+			rebuildPending_ = true;
+			return;
+		}
+		for (const auto& file : importerReloads_) {
+			const auto* meta = assetDatabase_->FindByPath(RuntimePaths::ToAssetPath(file));
+			if (textureUploadService_ && meta && meta->type == AssetType::Texture) {
+				const auto settings = ParseTextureImportSettings(meta->importerSettings);
+				textureUploadService_->RequestReloadByFile(file, &settings);
+			}
+		}
+		importerReloads_.clear();
+		return;
 	}
+	if (!assetDatabase_) return;
+	rebuildPending_ = false;
+	rebuildStructureRevision_ = assetDatabase_->GetStructureRevision();
+	rebuildContentRevision_ = assetDatabase_->GetContentRevision();
+	rebuild_ = std::async(std::launch::async, [candidate = std::make_unique<AssetDatabase>(*assetDatabase_)]() mutable {
+		return candidate->PrepareWatchedRescan() ? std::move(candidate) : nullptr;
+	});
 }
 
 bool Engine::AssetWatchService::DispatchReload(const std::filesystem::path& path) {
@@ -154,30 +179,11 @@ bool Engine::AssetWatchService::DispatchReload(const std::filesystem::path& path
 		Algorithm::PathToUTF8(path.extension()));
 	if (extension == ".meta") {
 
-		// Importer設定の外部変更をDBと既存GPUテクスチャへ同時に反映する
+		// 索引の再走査後に新しいImporter設定でGPUテクスチャを更新する
 		std::filesystem::path assetFullPath = path;
 		assetFullPath.replace_extension();
-		if (!assetDatabase_->RebuildMeta()) {
-
-			pendingChanges_[path] = std::chrono::steady_clock::now();
-			return false;
-		}
-		if (textureUploadService_) {
-
-			const std::string changedAssetPath = RuntimePaths::ToAssetPath(assetFullPath);
-			const AssetMeta* changedMeta = changedAssetPath.empty() ? nullptr :
-				assetDatabase_->FindByPath(changedAssetPath);
-			if (changedMeta && changedMeta->type == AssetType::Texture) {
-
-				const TextureImportSettings settings = ParseTextureImportSettings(
-					changedMeta->importerSettings);
-				textureUploadService_->RequestReloadByFile(assetFullPath, &settings);
-			}
-		}
-		Logger::Output(LogType::Engine,
-			"[AssetWatch] Import設定の変更を検出しました: {}",
-			Algorithm::PathToUTF8(assetFullPath));
-		return true;
+		if (isRegularFile) importerReloads_.insert(std::move(assetFullPath));
+		return false;
 	}
 
 	// 内容リロードは実ファイルが存在するときだけ行う、削除やディレクトリ変更は構造変更へ回す

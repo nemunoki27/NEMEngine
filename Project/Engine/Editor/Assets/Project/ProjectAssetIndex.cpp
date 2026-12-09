@@ -8,6 +8,7 @@
 #include <Engine/Core/Assets/Utility/AssetTypeResolver.h>
 #include <Engine/Core/Assets/Watch/PublishedAssetChanges.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
+#include <Engine/Editor/Utility/EditorSourceNavigation.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
 // c++
@@ -163,14 +164,60 @@ bool Engine::ProjectAssetIndex::ApplyAdditions(const AssetDatabase& database, ui
 	return true;
 }
 
+void Engine::ProjectAssetIndex::ApplyFileChanges(const AssetDatabase& database, const ProjectAssetIndexChanges& changes) {
+
+	const std::string prefix = root_.virtualPath + "/";
+	const auto findParent = [this](const std::string& path) {
+		return const_cast<ProjectDirectoryNode*>(FindDirectory(path.substr(0, path.find_last_of('/'))));
+	};
+	for (const auto& path : changes.removedFiles) {
+		if (!path.starts_with(prefix)) continue;
+		if (auto* parent = findParent(path)) {
+			std::erase_if(parent->assets, [&](const auto& asset) { return asset.assetPath == path; });
+		}
+	}
+	for (const auto& path : changes.removedDirectories) {
+		if (!path.starts_with(prefix)) continue;
+		if (auto* parent = findParent(path)) {
+			std::erase_if(parent->children_, [&](const auto& child) { return child->virtualPath == path; });
+		}
+	}
+	for (const auto& path : changes.addedDirectories) {
+		if (path.starts_with(prefix)) EnsureDirectory(Algorithm::PathFromUTF8(path.substr(prefix.size())));
+	}
+	for (const auto& path : changes.visibleAssets) {
+		if (!path.starts_with(prefix)) continue;
+		if (const auto* meta = database.FindByPath(path)) {
+			AddAsset(*meta, Algorithm::PathFromUTF8(path.substr(prefix.size())), true);
+		}
+	}
+}
+
 const Engine::ProjectDirectoryNode* Engine::ProjectAssetIndex::FindDirectory(const std::string& virtualPath) const {
 
-	return FindRecursive(root_, virtualPath);
+	const ProjectDirectoryNode* current = &root_;
+	std::string_view remaining = virtualPath;
+	if (!remaining.starts_with(root_.virtualPath)) return nullptr;
+	remaining.remove_prefix(root_.virtualPath.size());
+	while (!remaining.empty()) {
+		if (remaining.front() != '/') return nullptr;
+		remaining.remove_prefix(1);
+		const auto separator = remaining.find('/');
+		const auto name = remaining.substr(0, separator);
+		const auto child = std::ranges::lower_bound(current->children_, name, {}, &ProjectDirectoryNode::name);
+		if (child == current->children_.end() || (*child)->name != name) return nullptr;
+		current = child->get();
+		remaining.remove_prefix(name.size());
+	}
+	return current;
 }
 
 const Engine::ProjectAssetEntry* Engine::ProjectAssetIndex::FindAssetByPath(const std::string& assetPath) const {
 
-	return FindAssetRecursive(root_, assetPath);
+	const auto* directory = FindDirectory(assetPath.substr(0, assetPath.find_last_of('/')));
+	if (!directory) return nullptr;
+	const auto found = std::ranges::find(directory->assets, assetPath, &ProjectAssetEntry::assetPath);
+	return found == directory->assets.end() ? nullptr : &*found;
 }
 
 std::optional<Engine::ProjectAssetSource> Engine::ProjectAssetIndex::ResolveAssetSource(const AssetDatabase& database, AssetID asset) {
@@ -180,10 +227,18 @@ std::optional<Engine::ProjectAssetSource> Engine::ProjectAssetIndex::ResolveAsse
 	const auto& path = meta->assetPath;
 	if (!path.starts_with("GameAssets/") && !path.starts_with("Engine/Assets/")) return std::nullopt;
 
+	const auto source = path.starts_with("GameAssets/") ? ProjectAssetSource::Game : ProjectAssetSource::Engine;
+	if (!CanBrowseSource(source)) return std::nullopt;
+
 	const auto fullPath = database.ResolveFullPath(asset);
 	std::error_code error;
 	if (!std::filesystem::is_regular_file(fullPath, error) || ShouldHideInBrowser(fullPath)) return std::nullopt;
-	return path.starts_with("GameAssets/") ? ProjectAssetSource::Game : ProjectAssetSource::Engine;
+	return source;
+}
+
+bool Engine::ProjectAssetIndex::CanBrowseSource(ProjectAssetSource source) {
+
+	return source == ProjectAssetSource::Game || EditorSourceNavigation::IsEngineSourceProject();
 }
 
 bool Engine::ProjectAssetIndex::ShouldHideInBrowser(const std::filesystem::path& fullPath) {
@@ -271,37 +326,4 @@ void Engine::ProjectAssetIndex::SortRecursive(ProjectDirectoryNode& node) {
 
 		SortRecursive(*child);
 	}
-}
-
-const Engine::ProjectDirectoryNode* Engine::ProjectAssetIndex::FindRecursive(
-	const ProjectDirectoryNode& node, const std::string& virtualPath) {
-
-	// 仮想パスが一致する場合はそのノードを返す
-	if (node.virtualPath == virtualPath) {
-		return &node;
-	}
-	// 子ディレクトリを再帰的に検索
-	for (const auto& child : node.GetChildren()) {
-		if (const ProjectDirectoryNode* found = FindRecursive(child, virtualPath)) {
-
-			return found;
-		}
-	}
-	return nullptr;
-}
-
-const Engine::ProjectAssetEntry* Engine::ProjectAssetIndex::FindAssetRecursive(
-	const ProjectDirectoryNode& node, const std::string& assetPath) {
-
-	for (const ProjectAssetEntry& asset : node.assets) {
-		if (asset.assetPath == assetPath) {
-			return &asset;
-		}
-	}
-	for (const auto& child : node.GetChildren()) {
-		if (const ProjectAssetEntry* found = FindAssetRecursive(child, assetPath)) {
-			return found;
-		}
-	}
-	return nullptr;
 }

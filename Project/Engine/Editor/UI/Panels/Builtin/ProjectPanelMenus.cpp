@@ -29,7 +29,8 @@ void Engine::ProjectPanel::DrawDirectoryContextMenu(
 		return;
 	}
 
-	if (ImGui::BeginMenu("Create", RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath)))) {
+	if (ImGui::BeginMenu("Create", !IsFileOperationBusy() &&
+		RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath)))) {
 
 		DrawCreateMenuItems(node.virtualPath);
 		ImGui::EndMenu();
@@ -49,7 +50,7 @@ void Engine::ProjectPanel::DrawFolderContextMenu(
 
 		EditorShell::OpenDirectory(RuntimePaths::ResolveAssetPath(node.virtualPath));
 	}
-	const bool writable = RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath));
+	const bool writable = !IsFileOperationBusy() && RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(node.virtualPath));
 	if (writable) { DrawGitContextMenu(RuntimePaths::ResolveAssetPath(node.virtualPath), true); }
 	if (ImGui::MenuItem("Rename", nullptr, false, writable)) {
 
@@ -63,18 +64,11 @@ void Engine::ProjectPanel::DrawFolderContextMenu(
 	}
 	if (ImGui::MenuItem("Duplicate", nullptr, false, writable)) {
 
-		ProjectAssetFileResult result =
-			ProjectAssetFileUtility::DuplicateDirectory(assetSource_, node.virtualPath, context.editorContext->sceneStorage);
-		RefreshAfterFileOperation(database, result);
+		SubmitFileOperation({ProjectFileAction::Duplicate, assetSource_, node.virtualPath, {}, {}});
 	}
 	if (ImGui::MenuItem("Delete", nullptr, false, writable)) {
 
-		ProjectAssetFileResult result = ProjectAssetFileUtility::DeleteDirectory(
-			assetSource_, node.virtualPath, database, context.editorContext->sceneStorage);
-		if (!result.success) {
-			Logger::Output(LogType::Engine, spdlog::level::err, "[Project] {}", result.message);
-		}
-		RefreshAfterFileOperation(database, result);
+		SubmitFileOperation({ProjectFileAction::Delete, assetSource_, node.virtualPath, {}, {}});
 	}
 	ImGui::EndPopup();
 }
@@ -87,7 +81,8 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 	}
 
 	selectedAsset_ = asset.assetID;
-	const bool writable = RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(asset.assetPath));
+	const bool canWrite = RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(asset.assetPath));
+	const bool writable = canWrite && !IsFileOperationBusy();
 	if (writable) { DrawGitContextMenu(RuntimePaths::ResolveAssetPath(asset.assetPath), false); }
 
 	if (ImGui::MenuItem("Rename", nullptr, false, writable)) {
@@ -111,21 +106,18 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 		copiedAssetID_ = asset.assetID;
 	}
 	DrawPasteAssetMenuItem(context, database, Algorithm::PathToUTF8(Algorithm::PathFromUTF8(asset.assetPath).parent_path()));
-	if (!writable && ImGui::MenuItem("Copy to GameAssets")) {
+	if (!canWrite && ImGui::MenuItem("Copy to GameAssets", nullptr, false, !IsFileOperationBusy())) {
 
-		const auto result = ProjectAssetFileUtility::CopyAsset(asset, ProjectAssetSource::Game, "GameAssets", context.editorContext->sceneStorage);
-		RefreshAfterFileOperation(database, result);
+		SubmitFileOperation({ProjectFileAction::Copy, ProjectAssetSource::Game, {}, asset, "GameAssets"});
 	}
 	if (ImGui::MenuItem("Duplicate", nullptr, false, writable)) {
 
-		ProjectAssetFileResult result = ProjectAssetFileUtility::DuplicateAsset(asset, context.editorContext->sceneStorage);
-		RefreshAfterFileOperation(database, result);
+		SubmitFileOperation({ProjectFileAction::Duplicate, assetSource_, {}, asset, {}});
 	}
 	if (ImGui::MenuItem("Delete", nullptr, false, writable)) {
 
 		// 削除前に参照元を集めて確認ポップアップを開く
 		pendingDeleteAsset_ = asset;
-		deleteErrorMessage_.clear();
 		pendingDeleteReferencers_.clear();
 		for (const AssetID& referencer : database.FindReferencers(asset.assetID)) {
 
@@ -170,35 +162,22 @@ void Engine::ProjectPanel::DrawAssetContextMenu(
 }
 
 void Engine::ProjectPanel::DrawPasteAssetMenuItem(
-	const EditorPanelContext& context, AssetDatabase& database, const std::string& directoryVirtualPath) {
+	[[maybe_unused]] const EditorPanelContext& context, AssetDatabase& database, const std::string& directoryVirtualPath) {
 
 	const AssetMeta* meta = copiedAssetID_ ? database.Find(copiedAssetID_) : nullptr;
-	if (!ImGui::MenuItem("Paste", nullptr, false, meta != nullptr && RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(directoryVirtualPath)))) {
+	if (!ImGui::MenuItem("Paste", nullptr, false, meta && !IsFileOperationBusy() &&
+		(!meta->assetPath.starts_with("Engine/") || canBrowseEngine_) &&
+		RuntimePaths::CanWritePath(RuntimePaths::ResolveAssetPath(directoryVirtualPath)))) {
 		return;
 	}
 
 	// 名前変更や移動後の情報をIDから取得する
-	const ProjectAssetEntry* asset = assetIndex_.FindAssetByPath(meta->assetPath);
-	ProjectAssetIndex sourceIndex;
-	if (!asset) {
-		const ProjectAssetSource source = meta->assetPath.starts_with("Engine/") ?
-			ProjectAssetSource::Engine : ProjectAssetSource::Game;
-		if (sourceIndex.Rebuild(database, source)) {
-			asset = sourceIndex.FindAssetByPath(meta->assetPath);
-		}
-	}
-	if (!asset) {
-		Logger::Output(LogType::Engine, spdlog::level::err, "[Project] コピー元のアセットが見つかりません");
-		return;
-	}
-
-	// 複製と同じ処理で付随ファイルとSceneも扱う
-	const ProjectAssetFileResult result = ProjectAssetFileUtility::CopyAsset(
-		*asset, assetSource_, directoryVirtualPath, context.editorContext->sceneStorage);
-	if (!result.success) {
-		Logger::Output(LogType::Engine, spdlog::level::err, "[Project] {}", result.message);
-	}
-	RefreshAfterFileOperation(database, result);
+	ProjectAssetEntry asset;
+	asset.assetID = meta->guid;
+	asset.assetPath = meta->assetPath;
+	asset.type = meta->type;
+	if (const auto* visible = assetIndex_.FindAssetByPath(meta->assetPath)) asset = *visible;
+	SubmitFileOperation({ProjectFileAction::Copy, assetSource_, {}, std::move(asset), directoryVirtualPath});
 }
 
 void Engine::ProjectPanel::DrawCreateAssetPopup(AssetDatabase& database) {
@@ -221,7 +200,7 @@ void Engine::ProjectPanel::DrawCreateAssetPopup(AssetDatabase& database) {
 	TextInputPopupResult inputResult = MyGUI::InputTextPopupContent(
 		"Name", createNameBuffer_, createErrorMessage_.empty() ? nullptr : createErrorMessage_.c_str());
 
-	if (inputResult.submitted) {
+	if (inputResult.submitted && !IsFileOperationBusy()) {
 
 		ProjectAssetFileResult result =
 			ProjectAssetFileUtility::Create(assetSource_, pendingCreateDirectory_, pendingCreateKind_, createNameBuffer_);
@@ -249,7 +228,8 @@ void Engine::ProjectPanel::DrawCreateAssetPopup(AssetDatabase& database) {
 	ImGui::EndPopup();
 }
 
-void Engine::ProjectPanel::DrawRenameAssetPopup(const EditorPanelContext& context, AssetDatabase& database) {
+void Engine::ProjectPanel::DrawRenameAssetPopup([[maybe_unused]] const EditorPanelContext& context,
+	[[maybe_unused]] AssetDatabase& database) {
 
 	if (requestOpenRenamePopup_) {
 
@@ -274,22 +254,13 @@ void Engine::ProjectPanel::DrawRenameAssetPopup(const EditorPanelContext& contex
 
 	if (inputResult.submitted) {
 
-		ProjectAssetFileResult result =
-			pendingRenameIsDirectory_
-				? ProjectAssetFileUtility::RenameDirectory(assetSource_, pendingRenameDirectoryPath_, renameNameBuffer_)
-				: ProjectAssetFileUtility::RenameAsset(pendingRenameAsset_, renameNameBuffer_);
-
-		if (result.success) {
-
+		if (SubmitFileOperation({ProjectFileAction::Rename, assetSource_,
+			pendingRenameIsDirectory_ ? pendingRenameDirectoryPath_ : std::string{},
+			pendingRenameIsDirectory_ ? ProjectAssetEntry{} : pendingRenameAsset_, renameNameBuffer_})) {
 			renameErrorMessage_.clear();
-			RefreshAfterFileOperation(database, result);
-			if (!pendingRenameIsDirectory_ && pendingRenameAsset_.type == AssetType::Scene) {
-				ProjectAssetOperations::UpdateLoadedSceneName(context, pendingRenameAsset_.assetID, result.fullPath);
-			}
 			ImGui::CloseCurrentPopup();
 		} else {
-
-			renameErrorMessage_ = result.message.empty() ? "Could not rename the file." : result.message;
+			renameErrorMessage_ = "Another project file operation is in progress.";
 		}
 	}
 	if (inputResult.canceled) {
@@ -301,7 +272,8 @@ void Engine::ProjectPanel::DrawRenameAssetPopup(const EditorPanelContext& contex
 	ImGui::EndPopup();
 }
 
-void Engine::ProjectPanel::DrawDeleteAssetPopup(const EditorPanelContext& context, AssetDatabase& database) {
+void Engine::ProjectPanel::DrawDeleteAssetPopup([[maybe_unused]] const EditorPanelContext& context,
+	[[maybe_unused]] AssetDatabase& database) {
 
 	if (requestOpenDeletePopup_) {
 
@@ -318,18 +290,11 @@ void Engine::ProjectPanel::DrawDeleteAssetPopup(const EditorPanelContext& contex
 	for (const auto& referencer : pendingDeleteReferencers_) {
 		ImGui::TextWrapped("Referenced by: %s", referencer.c_str());
 	}
-	if (!deleteErrorMessage_.empty()) {
-		ImGui::TextWrapped("%s", deleteErrorMessage_.c_str());
-	}
 	ImGui::Separator();
 
 	if (ImGui::Button("Delete")) {
 
-		ProjectAssetFileResult result =
-			ProjectAssetFileUtility::DeleteAsset(pendingDeleteAsset_, database, context.editorContext->sceneStorage);
-		deleteErrorMessage_ = result.message;
-		RefreshAfterFileOperation(database, result);
-		if (result.success) {
+		if (SubmitFileOperation({ProjectFileAction::Delete, assetSource_, {}, pendingDeleteAsset_, {}})) {
 			pendingDeleteReferencers_.clear();
 			ImGui::CloseCurrentPopup();
 		}

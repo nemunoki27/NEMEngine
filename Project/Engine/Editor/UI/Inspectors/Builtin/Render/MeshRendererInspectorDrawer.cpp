@@ -88,9 +88,8 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	}
 	bool revealSelection = false;
 	if (context.editorState && context.editorState->selectedEntity == entity) {
-		uint32_t index = 0;
-		if (context.editorState->TryResolveSelectedSubMeshIndex(&world, index) && index < subMeshDraft_.size()) {
-			const auto selected = subMeshDraft_[index].stableID;
+		if (context.editorState->selectionKind == EditorSelectionKind::MeshSubMesh) {
+			const UUID selected = context.editorState->selectedSubMeshStableID;
 			revealSelection = selected && selected != selectedSubMesh_;
 			selectedSubMesh_ = selected;
 		} else if (context.editorState->selectionKind == EditorSelectionKind::Entity) {
@@ -109,6 +108,12 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		if (0 <= index) {
 			previewSubMeshIndex_ = static_cast<uint32_t>(index);
 			auto& subMesh = subMeshDraft_[index];
+			if (ImGui::Button("Back to Owner Object", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
+				selectedSubMesh_ = {};
+				if (context.editorState && context.editorState->selectedEntity == entity) {
+					context.editorState->SelectEntity(entity);
+				}
+			}
 			DrawSubMeshFields(context, world, entity, subMesh, anyItemActive);
 			if (context.editorContext && context.editorContext->assetDatabase &&
 				static_cast<size_t>(index) < cachedSubMeshLayout_.size() &&
@@ -266,7 +271,6 @@ void Engine::MeshRendererInspectorDrawer::DrawSubMeshTree(const EditorPanelConte
 			selectedSubMesh_ = subMesh.stableID;
 			if (context.editorState) context.editorState->SelectMeshSubMesh(entity, index, subMesh.stableID);
 		}
-		if (revealSelection && selectedSubMesh_ == subMesh.stableID) ImGui::SetScrollHereY();
 		ImGui::PopID();
 	};
 	const auto drawNode = [&](auto&& self, const MeshNode& node) -> void {

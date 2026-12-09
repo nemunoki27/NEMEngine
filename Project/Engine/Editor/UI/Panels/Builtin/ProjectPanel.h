@@ -25,6 +25,8 @@ namespace Engine {
 
 	// front
 	class TextureUploadService;
+	class ProjectFileQueue;
+	struct ProjectFileRequest;
 
 	//============================================================================
 	//	ProjectPanel class
@@ -75,6 +77,10 @@ namespace Engine {
 		AssetActionRegistry assetActionRegistry_{};
 		// 表示対象にしているアセットソース
 		ProjectAssetSource assetSource_ = ProjectAssetSource::Engine;
+		bool canBrowseEngine_ = false;
+		ProjectFileQueue* fileQueue_ = nullptr;
+		uint64_t lastFileCompletion_ = 0;
+		std::string fileOperationError_;
 		// ウィンドウの表示名
 		std::string displayName_ = "Project";
 		// 現在選択されているディレクトリの仮想パスとアセットID
@@ -123,7 +129,6 @@ namespace Engine {
 		ProjectAssetEntry pendingDeleteAsset_{};
 		// 削除対象を参照しているアセットのパス一覧(確認表示用)
 		std::vector<std::string> pendingDeleteReferencers_;
-		std::string deleteErrorMessage_;
 		// 削除確認ポップアップを次の描画で開くか
 		bool requestOpenDeletePopup_ = false;
 		// ファイル操作結果の遅延反映用キャッシュ
@@ -141,6 +146,10 @@ namespace Engine {
 		bool RefreshDatabaseAndIndex(AssetDatabase& database);
 		// 一覧と選択を保持し、次の更新要求まで待つ
 		void PreserveIndexAfterFailure(const AssetDatabase& database);
+		void ValidateAssetSource();
+		bool IsFileOperationBusy() const;
+		bool SubmitFileOperation(ProjectFileRequest request);
+		void ApplyFileOperationCompletion(const EditorPanelContext& context, AssetDatabase& database);
 		// 外部エクスプローラーからドロップされたファイルをカレントフォルダへ取り込む
 		void HandleExternalFileDrop(const EditorPanelContext& context, AssetDatabase& database);
 		// 上部のファイル検索ボックスを描画する、左端に検索アイコンを重ねる

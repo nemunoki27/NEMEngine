@@ -14,6 +14,7 @@ namespace Engine {
 
 	struct ToolContext;
 	struct EditorToolContext;
+	class AssetDatabase;
 
 	//============================================================================
 	//	RenderFeatureEditSession class
@@ -36,7 +37,8 @@ namespace Engine {
 		// 別AssetのPass構成を取り込む
 		bool ImportProfileSettings(const EditorToolContext& context, AssetID sourceProfile);
 		// 編集した構成を保存する
-		void Save();
+		void Save(const AssetDatabase* database);
+		bool IsReadOnly(const AssetDatabase* database) const;
 		// 保存済みの構成へ戻す
 		void Reload();
 		// 編集状態と実行構成を更新する

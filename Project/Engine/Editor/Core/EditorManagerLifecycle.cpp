@@ -10,6 +10,7 @@
 #include <Engine/Core/Runtime/Context/EngineContext.h>
 #include <Engine/Editor/UI/Panels/Builtin/BuiltinEditorPanelRegistration.h>
 #include <Engine/Editor/Tools/Builtin/BuiltinEditorTools.h>
+#include <Engine/Editor/Utility/EditorTextureHelper.h>
 
 // c++
 #include <memory>
@@ -64,7 +65,9 @@ void Engine::EditorManager::Init(GraphicsCore& graphicsCore) {
 	developerLauncher_ = std::make_unique<EditorDeveloperLauncher>();
 
 	// 各パネルの生成と登録
-	EditorPanelCreateContext panelCreateContext{graphicsCore.GetTextureUploadService()};
+	auto& textureUploadService = graphicsCore.GetTextureUploadService();
+	EditorTextureHelper::RequestSearchIcon(textureUploadService);
+	EditorPanelCreateContext panelCreateContext{textureUploadService};
 	for (auto& panel : CreateBuiltinEditorPanels(panelCreateContext, *developerLauncher_)) {
 		panels_.emplace_back(std::move(panel));
 	}
@@ -75,6 +78,9 @@ void Engine::EditorManager::Init(GraphicsCore& graphicsCore) {
 	if (editorLayoutManager_.LoadStartupLayout(startupLayout)) {
 		ApplyEditorLayout(startupLayout, graphicsCore);
 	}
+
+	// 初回描画までにエディタのアイコンをGPUへ反映する
+	textureUploadService.WaitAll();
 
 	// シーンビューのメッシュピック処理の初期化
 	meshSubMeshPicker_ = std::make_unique<MeshSubMeshPicker>();

@@ -62,6 +62,10 @@ bool Engine::EditorIconButton::DrawImage(const char* id, ImTextureID texture, co
 	bool selected, const ImVec2& size) {
 
 	const bool result = Draw(id, "", tooltip, selected, size);
+	if (texture == ImTextureID{}) {
+		return result;
+	}
+
 	const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
 	const float side = (std::max)(1.0f, (std::min)(size.x, size.y) - 8.0f);
 	const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);

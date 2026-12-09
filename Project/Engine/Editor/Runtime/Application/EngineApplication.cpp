@@ -63,10 +63,13 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 		UpdateSceneSave();
 		// SceneViewが非表示の間も、保存済みマスクを監視通知より先に登録する
 		PublishMaterialPaintMasks(assetDatabase_, false);
+		projectFiles_.Update(assetDatabase_, sceneSystem_.GetStorage(),
+			!pendingSceneRead_.valid() && !pendingSceneSaveRequest_ && !sceneSaveController_->IsSaving() &&
+			!closeRequestPending_ && !assetWatchService_.IsRebuilding());
 	}
 
 	// アセットの外部編集を非同期検知し、変更があればtexture/modelをホットリロードする
-	assetWatchService_.Update();
+	assetWatchService_.Update(projectFiles_.IsWriting());
 
 	// システムコンテキストの更新
 	systemContext_.engineContext = &graphicsCore.GetContext();
@@ -91,11 +94,11 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 	}
 
 	// プレイモードの切り替え
-	HandlePlayToggle();
+	if (!projectFiles_.IsWriting()) HandlePlayToggle();
 	// Play中の一時停止、再開、1フレーム送りを処理する
 	HandlePlayPauseRequests();
 	// エディタから要求されたシーン操作
-	HandleEditorSceneRequests();
+	if (!projectFiles_.IsWriting()) HandleEditorSceneRequests();
 	// Play/Stopやシーン操作後のActive Worldを、このフレームの各Contextへ反映する
 	RefreshActiveWorldContext();
 	{

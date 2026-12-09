@@ -34,11 +34,13 @@ Engine::ProjectPanel::ProjectPanel(TextureUploadService& textureUploadService, c
 	: displayName_(displayName) {
 
 	ConfigureInstance("Project", instanceID, primaryInstance);
+	canBrowseEngine_ = ProjectAssetIndex::CanBrowseSource(ProjectAssetSource::Engine);
 	thumbnailCache_.Init(textureUploadService);
 	RegisterAssetActions();
 	if (primaryInstance) {
 		LoadPersistentState();
 	}
+	ValidateAssetSource();
 	dirty_ = true;
 }
 
@@ -46,6 +48,7 @@ Engine::ProjectPanel::~ProjectPanel() = default;
 
 bool Engine::ProjectPanel::RebuildIndex(const AssetDatabase& database) {
 
+	ValidateAssetSource();
 	// 共有AssetDatabaseを変更せず、このパネルの表示インデックスだけを更新する
 	if (!assetIndex_.Rebuild(database, assetSource_)) {
 		PreserveIndexAfterFailure(database);
@@ -163,6 +166,7 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 
 	// 自前のdirtyか、外部のファイル追加削除で進んだ構造リビジョンの差分でインデックスを再構築する
 	AssetDatabase& database = *context.editorContext->assetDatabase;
+	fileQueue_ = context.editorContext->projectFiles;
 	const auto revealSource = ProjectAssetIndex::ResolveAssetSource(database, revealAsset_);
 	if (revealSource && *revealSource != assetSource_) {
 		assetSource_ = *revealSource;
@@ -170,6 +174,9 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 	}
 	thumbnailCache_.SetAssetDatabase(&database);
 	const auto structureRevision = database.GetStructureRevision();
+	if (fileQueue_ && !dirty_ && !failedStructureRevision_ && structureRevision != lastSeenStructureRevision_) {
+		fileQueue_->ApplyChanges(assetIndex_, database, lastSeenStructureRevision_);
+	}
 	if (!dirty_ && !failedStructureRevision_ && structureRevision != lastSeenStructureRevision_ &&
 		assetIndex_.ApplyAdditions(database, lastSeenStructureRevision_)) {
 		lastSeenStructureRevision_ = structureRevision;
@@ -185,6 +192,11 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 		}
 	}
 	revealAsset_ = {};
+	ApplyFileOperationCompletion(context, database);
+	if (!dirty_ && !assetIndex_.FindDirectory(selectedDirectory_)) {
+		selectedDirectory_ = assetIndex_.GetRoot().virtualPath;
+		selectedAsset_ = {};
+	}
 	// 失敗した一覧は保持し、ユーザーの操作で再試行する
 	if (failedStructureRevision_) {
 		ImGui::TextUnformatted("Could not refresh the Project panel.");
@@ -195,14 +207,22 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 	}
 
 	// 外部エクスプローラーからドロップされたファイルをカレントフォルダへ取り込む
-	HandleExternalFileDrop(context, database);
+	if (!IsFileOperationBusy()) HandleExternalFileDrop(context, database);
 
 	ImGui::SetWindowFontScale(0.8f);
-	DrawSourceSelector(context, database);
-	ImGui::SameLine();
+	if (canBrowseEngine_) {
+		DrawSourceSelector(context, database);
+		ImGui::SameLine();
+	}
 	DrawSearchBar(context);
 	ImGui::SetWindowFontScale(1.0f);
 	ImGui::Separator();
+	if (IsFileOperationBusy()) ImGui::TextDisabled("Updating project files...");
+	if (!fileOperationError_.empty()) {
+		ImGui::TextWrapped("%s", fileOperationError_.c_str());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Dismiss")) fileOperationError_.clear();
+	}
 
 	// 残り領域の高さを取り、内容表示の子領域へ渡す
 	const float regionHeight = ImGui::GetContentRegionAvail().y;
@@ -311,6 +331,8 @@ void Engine::ProjectPanel::DrawPanelDropTarget(AssetDatabase& database, const Im
 
 void Engine::ProjectPanel::AcceptPrefabDrop(const std::string& directoryVirtualPath) {
 
+	if (IsFileOperationBusy()) return;
+
 	const auto* active = ImGui::GetDragDropPayload();
 	if (!active || !active->IsDataType(kHierarchyDragDropPayloadType)) return;
 	const auto path = ProjectAssetPath::ResolveVirtualDirectory(assetSource_, directoryVirtualPath);
@@ -333,10 +355,11 @@ void Engine::ProjectPanel::DrawProjectItemMoveDropTarget(
 	ImGui::EndDragDropTarget();
 }
 
-void Engine::ProjectPanel::AcceptProjectItemMoveDrop(AssetDatabase& database, const std::string& targetDirectoryVirtualPath) {
+void Engine::ProjectPanel::AcceptProjectItemMoveDrop([[maybe_unused]] AssetDatabase& database,
+	const std::string& targetDirectoryVirtualPath) {
 
 	const auto* dragged = GetProjectAssetDragPayload();
-	if (!dragged || !assetIndex_.FindDirectory(targetDirectoryVirtualPath)) return;
+	if (IsFileOperationBusy() || !dragged || !assetIndex_.FindDirectory(targetDirectoryVirtualPath)) return;
 
 	const std::string sourcePath = dragged->assetPath;
 	const size_t parentEnd = sourcePath.find_last_of("/\\");
@@ -355,9 +378,51 @@ void Engine::ProjectPanel::AcceptProjectItemMoveDrop(AssetDatabase& database, co
 
 	const auto* payload = ImGui::AcceptDragDropPayload(kProjectAssetDragDropPayloadType);
 	if (!payload || !payload->IsDelivery()) return;
-	RefreshAfterFileOperation(database, dragged->isDirectory ?
-		ProjectAssetFileUtility::MoveDirectory(assetSource_, sourcePath, targetDirectoryVirtualPath) :
-		ProjectAssetFileUtility::MoveAsset(*asset, assetSource_, targetDirectoryVirtualPath));
+	SubmitFileOperation({ProjectFileAction::Move, assetSource_, dragged->isDirectory ? sourcePath : std::string{},
+		asset ? *asset : ProjectAssetEntry{}, targetDirectoryVirtualPath});
+}
+
+bool Engine::ProjectPanel::IsFileOperationBusy() const {
+
+	return fileQueue_ && fileQueue_->IsBusy();
+}
+
+bool Engine::ProjectPanel::SubmitFileOperation(ProjectFileRequest request) {
+
+	if (!fileQueue_ || !fileQueue_->Submit(std::move(request), GetInstanceID())) return false;
+	fileOperationError_.clear();
+	return true;
+}
+
+void Engine::ProjectPanel::ApplyFileOperationCompletion(const EditorPanelContext& context, AssetDatabase& database) {
+
+	if (!fileQueue_) return;
+	const auto& completed = fileQueue_->GetCompletion();
+	if (completed.number == lastFileCompletion_) return;
+	lastFileCompletion_ = completed.number;
+	const bool origin = completed.panel == GetInstanceID();
+	if (!completed.result.success) {
+		if (origin) fileOperationError_ = completed.result.message;
+		return;
+	}
+
+	const auto& request = completed.request;
+	const auto& result = completed.result;
+	if (result.isDirectory && !request.folder.empty()) {
+		if (request.action != ProjectFileAction::Duplicate &&
+			(selectedDirectory_ == request.folder || selectedDirectory_.starts_with(request.folder + "/"))) {
+			selectedDirectory_ = request.action == ProjectFileAction::Delete ? result.assetPath :
+				result.assetPath + selectedDirectory_.substr(request.folder.size());
+		}
+	} else if (request.action == ProjectFileAction::Delete && selectedAsset_ == request.asset.assetID) {
+		selectedAsset_ = {};
+	} else if (const auto* meta = database.FindByPath(result.assetPath);
+		origin && meta && result.assetPath.substr(0, result.assetPath.find_last_of('/')) == selectedDirectory_) {
+		selectedAsset_ = meta->guid;
+	}
+	if (origin && request.action == ProjectFileAction::Rename && request.asset.type == AssetType::Scene) {
+		ProjectAssetOperations::UpdateLoadedSceneName(context, request.asset.assetID, result.fullPath);
+	}
 }
 
 void Engine::ProjectPanel::RefreshAfterFileOperation(

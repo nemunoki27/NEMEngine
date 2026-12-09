@@ -1,15 +1,15 @@
 #include "EditorTextureHelper.h"
 
 //============================================================================
-//	include
-//============================================================================
-#include <Engine/Core/Rendering/Textures/BuiltinTextureLibrary.h>
-
-//============================================================================
 //	EditorTextureHelper classMethods
 //============================================================================
 
 namespace Engine::EditorTextureHelper {
+
+	namespace {
+
+		const std::string kSearchIconKey = "searchFile.png";
+	}
 
 	std::string MakeEditorTexturePath(const std::string& category, const std::string& filename) {
 
@@ -24,30 +24,19 @@ namespace Engine::EditorTextureHelper {
 
 	ImTextureID GetImTextureID(const TextureUploadService& service, const std::string& key) {
 
-		auto tryGetValid = [&](const std::string& k) -> ImTextureID {
-			if (k.empty()) {
-				return ImTextureID{};
-			}
-			if (const auto* tex = service.GetTexture(k)) {
-				if (tex->valid) {
-					return static_cast<ImTextureID>(tex->gpuHandle.ptr);
-				}
-			}
-			return ImTextureID{};
-		};
-
-		if (ImTextureID id = tryGetValid(key); id != ImTextureID{}) {
-			return id;
+		if (const auto* texture = service.GetTexture(key); texture && texture->valid) {
+			return static_cast<ImTextureID>(texture->gpuHandle.ptr);
 		}
-		return tryGetValid(BuiltinTextureLibrary::kErrorTextureKey);
+		return ImTextureID{};
 	}
 
-	ImTextureID GetSearchIcon(TextureUploadService& service) {
+	void RequestSearchIcon(TextureUploadService& service) {
 
-		static const std::string kSearchIconKey = "searchFile.png";
-		if (service.GetState(kSearchIconKey) == TextureRequestState::None) {
-			service.RequestTextureFile(kSearchIconKey, MakeEditorTexturePath("Project", kSearchIconKey));
-		}
+		service.RequestTextureFile(kSearchIconKey, MakeEditorTexturePath("Project", kSearchIconKey));
+	}
+
+	ImTextureID GetSearchIcon(const TextureUploadService& service) {
+
 		return GetImTextureID(service, kSearchIconKey);
 	}
 }

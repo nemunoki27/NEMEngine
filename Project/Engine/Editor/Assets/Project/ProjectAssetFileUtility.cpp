@@ -169,6 +169,16 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::Create(ProjectAs
 		return result;
 	}
 	result.success = false;
+	std::string content;
+	if (!result.isDirectory) {
+		try {
+			content = ProjectAssetDocumentFactory::BuildFileContent(
+				kind, ProjectAssetPath::SplitAssetFileName(result.fullPath).first);
+		} catch (const std::exception& error) {
+			result.message = error.what();
+			return result;
+		}
+	}
 	// 公開先の親を用意してから本体を作る
 	std::error_code ec;
 	std::filesystem::create_directories(result.fullPath.parent_path(), ec);
@@ -184,9 +194,7 @@ Engine::ProjectAssetFileResult Engine::ProjectAssetFileUtility::Create(ProjectAs
 		}
 	} else {
 		// 確定したファイル名で文書とScriptの型名を作る
-		if (!ProjectAssetDocumentFactory::CreateTextFile(
-				result.fullPath, ProjectAssetDocumentFactory::BuildFileContent(
-									 kind, ProjectAssetPath::SplitAssetFileName(result.fullPath).first))) {
+		if (!ProjectAssetDocumentFactory::CreateTextFile(result.fullPath, content)) {
 			result.message = "Could not create the asset document.";
 			return result;
 		}

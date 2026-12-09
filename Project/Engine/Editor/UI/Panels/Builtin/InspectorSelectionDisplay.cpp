@@ -4,13 +4,10 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
-#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 #include <Engine/Core/Rendering/Meshes/SkeletonBuilder.h>
-#include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
 #include <Engine/Core/World/Components/Animation/JointAttachmentComponent.h>
 #include <Engine/Core/World/Systems/Animation/JointAttachmentUtility.h>
-#include <Engine/Core/World/Components/Scene/NameComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
@@ -21,47 +18,6 @@
 //============================================================================
 //	InspectorSelectionDisplay functions
 //============================================================================
-
-void Engine::InspectorSelectionDisplay::DrawSelectedSubMeshHeader(
-	const EditorPanelContext& context, ECSWorld& world, const Entity& entity) {
-
-	// サブメッシュが選択されていることを前提に、サブメッシュの情報を表示する
-	if (!context.editorState || !context.editorState->HasValidSubMeshSelection(&world)) {
-		return;
-	}
-	if (!world.HasComponent<MeshRendererComponent>(entity)) {
-		return;
-	}
-
-	const std::span<const SubMeshMaterial> subMeshes = GetMeshSubMeshes(world, entity);
-
-	// 選択されているサブメッシュのインデックスを取得
-	uint32_t subMeshIndex = 0;
-	if (!context.editorState->TryResolveSelectedSubMeshIndex(&world, subMeshIndex)) {
-		return;
-	}
-	if (subMeshes.size() <= subMeshIndex) {
-		return;
-	}
-
-	const auto& subMesh = subMeshes[subMeshIndex];
-
-	// エンティティ名とサブメッシュ名を決定
-	std::string entityName =
-		world.HasComponent<NameComponent>(entity) ? world.GetComponent<NameComponent>(entity).name : "GameObject";
-	std::string subMeshName = subMesh.name.empty() ? ("SubMesh_" + std::to_string(subMesh.sourceSubMeshIndex)) : subMesh.name;
-
-	ImGui::TextDisabled("Selection: Submesh");
-	ImGui::Text("Owner Object: %s", entityName.c_str());
-	ImGui::Text("Submesh: [%u] %s", subMeshIndex, subMeshName.c_str());
-
-	if (ImGui::Button("Back to Owner Object", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-
-		context.editorState->SelectEntity(entity);
-	}
-	ImGui::Spacing();
-	ImGui::Separator();
-}
 
 void Engine::InspectorSelectionDisplay::DrawJointInspector(const EditorPanelContext& context) {
 

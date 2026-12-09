@@ -53,6 +53,16 @@ bool Engine::AssetDatabase::Init() {
 
 bool Engine::AssetDatabase::RebuildMeta() {
 
+	return RebuildDefaultRoots(true);
+}
+
+bool Engine::AssetDatabase::PrepareWatchedRescan() {
+
+	return RebuildDefaultRoots(false);
+}
+
+bool Engine::AssetDatabase::RebuildDefaultRoots(bool recover) {
+
 	const std::filesystem::path gameAssetsRoot = RuntimePaths::GetGameAssetsRoot();
 	std::vector<std::filesystem::path> scanRoots{assetsRoot_};
 	if (gameAssetsRoot != assetsRoot_) {
@@ -61,10 +71,15 @@ bool Engine::AssetDatabase::RebuildMeta() {
 	for (const ResolvedPackage& package : RuntimePaths::GetPackages()) {
 		scanRoots.emplace_back(package.root);
 	}
-	return RebuildMeta(scanRoots);
+	return RebuildMeta(scanRoots, recover);
 }
 
 bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>& scanRoots) {
+
+	return RebuildMeta(scanRoots, true);
+}
+
+bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover) {
 
 	if (ProductContentPack::IsMounted()) {
 		AssetDatabase candidate;
@@ -85,7 +100,7 @@ bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>
 	}
 	// 指定範囲の走査でも未完了保存を先に復旧
 	std::vector<AssetDatabaseIssue> recoveryIssues;
-	const bool recovered = AssetDocumentRecovery::RecoverPending(recoveryIssues);
+	const bool recovered = !recover || AssetDocumentRecovery::RecoverPending(recoveryIssues);
 	std::erase_if(
 		issues_, [](const AssetDatabaseIssue& issue) { return issue.type == AssetDatabaseIssueType::UnfinishedAssetSave; });
 	if (!recovered) {

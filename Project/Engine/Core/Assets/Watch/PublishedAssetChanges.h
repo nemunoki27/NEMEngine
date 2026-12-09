@@ -2,6 +2,7 @@
 
 #include <Engine/Core/Assets/AssetTypes.h>
 #include <filesystem>
+#include <unordered_map>
 #include <vector>
 
 namespace Engine {
@@ -9,6 +10,17 @@ namespace Engine {
 }
 
 namespace Engine::PublishedAssetChanges {
+
+	struct FileVersion {
+		uint32_t volume = 0, indexHigh = 0, indexLow = 0;
+		int64_t changed = 0, modified = 0;
+		bool exists = false;
+		bool operator==(const FileVersion&) const = default;
+	};
+	using FileVersions = std::unordered_map<std::filesystem::path, FileVersion>;
+
+	void CaptureFileVersion(FileVersions& files, const std::filesystem::path& path);
+	void RecordFileChanges(const AssetDatabase& database, FileVersions files);
 
 	// エディターで生成したファイルとmetaを登録する
 	AssetID Import(AssetDatabase& database, const std::string& path, AssetType type);

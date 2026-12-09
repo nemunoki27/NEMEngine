@@ -16,6 +16,24 @@
           "name": "timerDisplay",
           "type": "NEMEngine.GameObject",
           "formerNames": []
+        },
+        {
+          "fieldId": "343ba431-241a-4faa-8359-1e1f75245dcc",
+          "name": "player",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "9315eebd-33a7-4b52-9b6b-4ea621492b55",
+          "name": "goalPoint",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "d9eea207-9fe0-4741-8e72-35a975cedcfc",
+          "name": "startPoint",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
         }
       ]
     }

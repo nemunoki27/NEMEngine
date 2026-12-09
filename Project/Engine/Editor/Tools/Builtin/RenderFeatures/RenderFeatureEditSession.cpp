@@ -10,6 +10,8 @@
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureProfileService.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureRuntimeOverrides.h>
 #include <Engine/Editor/Tools/Core/IEditorTool.h>
+#include <Engine/Editor/Assets/Project/ProjectAssetIndex.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
 // c++
 #include <filesystem>
@@ -94,7 +96,7 @@ void Engine::RenderFeatureEditSession::RequestProfile(AssetID assetID) {
 bool Engine::RenderFeatureEditSession::ImportProfileSettings(const EditorToolContext& context, AssetID sourceProfile) {
 
 	AssetDatabase* database = context.toolContext.assetDatabase;
-	if (!database || !observedProfile_ || !sourceProfile) {
+	if (!database || !observedProfile_ || !sourceProfile || IsReadOnly(database)) {
 		statusMessage_ = "Could not load the source profile.";
 		statusError_ = true;
 		return false;
@@ -141,8 +143,20 @@ void Engine::RenderFeatureEditSession::SelectProfile(const EditorToolContext& co
 	SetStatusMessage("", false);
 }
 
-void Engine::RenderFeatureEditSession::Save() {
+bool Engine::RenderFeatureEditSession::IsReadOnly(const AssetDatabase* database) const {
 
+	const auto* meta = database ? database->Find(observedProfile_) : nullptr;
+	return !meta ||
+		(meta->assetPath.starts_with("Engine/Assets/") && !ProjectAssetIndex::CanBrowseSource(ProjectAssetSource::Engine)) ||
+		!RuntimePaths::CanWritePath(database->ResolveFullPath(observedProfile_));
+}
+
+void Engine::RenderFeatureEditSession::Save(const AssetDatabase* database) {
+
+	if (IsReadOnly(database)) {
+		SetStatusMessage("Create a Render Passes asset in GameAssets to edit these settings.", true);
+		return;
+	}
 	RenderFeatureProfileService& service = RenderFeatureProfileService::GetInstance();
 	service.RebuildRuntime();
 	statusError_ = !service.GetRuntime().GetDiagnostic().empty() || !service.Save();
@@ -171,14 +185,15 @@ void Engine::RenderFeatureEditSession::SynchronizePreview(const EditorToolContex
 	}
 	RenderAssetLibrary& library = context.panelContext->renderPipeline->GetRenderAssetLibrary();
 	const AssetID assetID = GetProfileID();
+	const bool readOnly = assetID && IsReadOnly(context.toolContext.assetDatabase);
 	RenderFeatureProfileService& service = RenderFeatureProfileService::GetInstance();
-	if (previewAsset_ && previewAsset_ != assetID) {
+	if (previewAsset_ && (previewAsset_ != assetID || readOnly)) {
 		// 切替前の編集を別のCameraへ残さない
 		library.DiscardPreviewRenderPasses(previewAsset_);
 		previewAsset_ = {};
 		previewGeneration_ = 0;
 	}
-	if (!assetID || context.IsPlaying() ||
+	if (!assetID || readOnly || context.IsPlaying() ||
 		(previewAsset_ == assetID && previewGeneration_ == service.GetRuntimeGeneration() &&
 			library.HasPreviewRenderPasses(assetID))) {
 		return;

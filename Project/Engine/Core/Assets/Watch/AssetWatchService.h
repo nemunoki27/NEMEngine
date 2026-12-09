@@ -10,8 +10,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Engine {
@@ -50,7 +52,8 @@ namespace Engine {
 		void SetRenderAssetReloadCallback(std::function<void(AssetID)> callback) { renderAssetReloadCallback_ = std::move(callback); }
 
 		// mainスレッドから毎フレーム呼ぶ、内部で数フレームに一度だけ走査し書き込み完了を待ってから反映する
-		void Update();
+		void Update(bool projectFilesChanging = false);
+		bool IsRebuilding() const { return rebuild_.valid(); }
 	private:
 		//============================================================================
 		//	private Methods
@@ -60,6 +63,7 @@ namespace Engine {
 
 		// 安定した変更パスを種別ごとにリロードへ振り分ける、内容リロードとして処理できたらtrueを返す
 		bool DispatchReload(const std::filesystem::path& path);
+		void UpdateRebuild();
 
 		//--------- variables ----------------------------------------------------
 
@@ -75,6 +79,10 @@ namespace Engine {
 		uint32_t frameCounter_ = 0;
 		uint64_t sessionRevision_ = 0;
 		bool rebuildPending_ = false;
+		std::future<std::unique_ptr<AssetDatabase>> rebuild_;
+		uint64_t rebuildStructureRevision_ = 0;
+		uint64_t rebuildContentRevision_ = 0;
+		std::unordered_set<std::filesystem::path> importerReloads_;
 		// 変更パスごとの最後に検知した時刻でdebounceに使い、書き込み途中のファイルを読まないようにする
 		std::unordered_map<std::filesystem::path,
 			std::chrono::steady_clock::time_point> pendingChanges_;

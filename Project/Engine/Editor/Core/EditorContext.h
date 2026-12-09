@@ -21,6 +21,7 @@ namespace Engine {
 	class SceneSaveController;
 	class SceneInstanceManager;
 	class ManagedScriptBuildService;
+	class ProjectFileQueue;
 	struct SystemContext;
 
 	//============================================================================
@@ -68,6 +69,7 @@ namespace Engine {
 		ECSWorld* editWorld = nullptr;
 		// アセットデータベース
 		AssetDatabase* assetDatabase = nullptr;
+		ProjectFileQueue* projectFiles = nullptr;
 		FontCharacterUpdates* fontCharacterUpdates = nullptr;
 		// ツールの描画中だけ借用する共通の実行サービス
 		SystemContext* systemContext = nullptr;

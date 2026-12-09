@@ -128,6 +128,12 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 		ImGui::End();
 		return;
 	}
+	if (editSession_.IsReadOnly(context.toolContext.assetDatabase)) {
+		ImGui::TextWrapped("Engine Render Passes are read-only. Create a Render Passes asset in GameAssets to edit these settings.");
+		for (const auto& pass : service.GetProfile().passes) ImGui::TextUnformatted(pass.name.c_str());
+		ImGui::End();
+		return;
+	}
 	if (context.IsPlaying()) {
 		ImGui::TextDisabled("Changes made during playback are discarded when playback stops.");
 		RenderFeatureRuntimeOverrides& overrides = RenderFeatureRuntimeOverrides::GetInstance();
@@ -155,10 +161,6 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 		return;
 	}
 
-	const AssetDatabase* database = context.toolContext.assetDatabase;
-	const bool readOnly = database && !RuntimePaths::CanWritePath(database->ResolveFullPath(editSession_.GetProfileID()));
-	if (readOnly) { ImGui::TextWrapped("Copy this engine profile to GameAssets to edit it."); }
-	ImGui::BeginDisabled(readOnly);
 	AssetID importSource{};
 	AssetEditSetting importSetting{};
 	importSetting.allowDelete = false;
@@ -176,7 +178,7 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 
 	const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
 	if (ImGui::Button("Save", ImVec2(buttonWidth, 0.0f))) {
-		editSession_.Save();
+		editSession_.Save(context.toolContext.assetDatabase);
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Reload", ImVec2(buttonWidth, 0.0f))) {
@@ -202,7 +204,6 @@ void Engine::RenderFeatureProfileTool::DrawWindow(const EditorToolContext& conte
 		DrawPassDetail(context);
 	}
 	ImGui::EndChild();
-	ImGui::EndDisabled();
 	ImGui::End();
 }
 
@@ -236,7 +237,7 @@ void Engine::RenderFeatureProfileTool::DrawUnsavedChangesPopup(const EditorToolC
 		ImGui::CloseCurrentPopup();
 	};
 	if (ImGui::Button("Save")) {
-		editSession_.Save();
+		editSession_.Save(context.toolContext.assetDatabase);
 		if (!editSession_.HasError()) {
 			finish();
 		}

@@ -70,6 +70,13 @@ namespace Engine {
 		Game,
 	};
 
+	struct ProjectAssetIndexChanges {
+		std::vector<std::string> removedFiles;
+		std::vector<std::string> removedDirectories;
+		std::vector<std::string> addedDirectories;
+		std::vector<std::string> visibleAssets;
+	};
+
 	//============================================================================
 	//	ProjectAssetIndex class
 	//	プロジェクト内のアセットのインデックスを管理するクラス
@@ -84,7 +91,9 @@ namespace Engine {
 		~ProjectAssetIndex() = default;
 
 		bool ApplyAdditions(const AssetDatabase& database, uint64_t previous);
+		void ApplyFileChanges(const AssetDatabase& database, const ProjectAssetIndexChanges& changes);
 		bool Rebuild(const AssetDatabase& database, ProjectAssetSource source);
+		static bool ShouldHideInBrowser(const std::filesystem::path& fullPath);
 
 		//--------- accessor -----------------------------------------------------
 
@@ -92,6 +101,7 @@ namespace Engine {
 		ProjectAssetSource GetSource() const { return source_; }
 		const ProjectDirectoryNode* FindDirectory(const std::string& virtualPath) const;
 		const ProjectAssetEntry* FindAssetByPath(const std::string& assetPath) const;
+		static bool CanBrowseSource(ProjectAssetSource source);
 		// Projectに表示可能なアセットの所属を取得する
 		static std::optional<ProjectAssetSource> ResolveAssetSource(const AssetDatabase& database, AssetID asset);
 
@@ -113,8 +123,6 @@ namespace Engine {
 		void AddAsset(const AssetMeta& meta, const std::filesystem::path& relative, bool sorted);
 		void BuildRoot(const AssetDatabase& database, ProjectAssetSource source);
 
-		// ブラウザ上に表示しないファイルかを判定する
-		static bool ShouldHideInBrowser(const std::filesystem::path& fullPath);
 		// アセット一覧で使う表示名を作る
 		static std::string MakeDisplayName(const std::filesystem::path& fullPath);
 
@@ -122,9 +130,5 @@ namespace Engine {
 		ProjectDirectoryNode* EnsureDirectory(const std::filesystem::path& relativeDirectory);
 		// ディレクトリとアセットを表示順に並び替える
 		static void SortRecursive(ProjectDirectoryNode& node);
-		// 仮想パスに一致するディレクトリを再帰的に探す
-		static const ProjectDirectoryNode* FindRecursive(const ProjectDirectoryNode& node, const std::string& virtualPath);
-		// アセットパスに一致するアセットを再帰的に探す
-		static const ProjectAssetEntry* FindAssetRecursive(const ProjectDirectoryNode& node, const std::string& assetPath);
 	};
 } // Engine
