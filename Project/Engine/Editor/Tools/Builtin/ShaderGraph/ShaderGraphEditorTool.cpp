@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Editor/Utility/EditorSourceNavigation.h>
 
@@ -87,6 +88,13 @@ void Engine::ShaderGraphEditorTool::DrawEditorTool(const EditorToolContext& cont
 
 	// 外部から指定されたグラフへ切替を要求する
 	commandPanelFocused_ = false;
+	const auto asset = GetOpenAsset();
+	const auto* database = context.toolContext.assetDatabase;
+	if (asset && database && GitWorkspaceGuard::NeedsReload(asset) && !GitWorkspaceGuard::NeedsIndexRefresh() && !editSession_.IsDirty() &&
+		!GitWorkspaceGuard::IsWriting() && !GitWorkspaceGuard::IsConflicted(database->ResolveFullPath(asset))) {
+		if (!LoadGraph(context, asset)) LoadGraph(context, {});
+		GitWorkspaceGuard::MarkLoaded(asset);
+	}
 	if (pendingAsset_) {
 		RequestGraphSwitch(context, pendingAsset_);
 		pendingAsset_ = {};
@@ -108,6 +116,13 @@ void Engine::ShaderGraphEditorTool::DrawWindow(const EditorToolContext& context)
 		if (wasOpen && !openWindow_) {
 			HandleWindowClose();
 		}
+		return;
+	}
+
+	if (context.toolContext.assetDatabase && GitWorkspaceGuard::IsConflicted(context.toolContext.assetDatabase->ResolveFullPath(GetOpenAsset()))) {
+		GitWorkspaceGuard::MarkStale(GetOpenAsset());
+		ImGui::TextWrapped("Resolve the Git conflict before editing this Shader Graph.");
+		ImGui::End();
 		return;
 	}
 
@@ -353,6 +368,8 @@ void Engine::ShaderGraphEditorTool::CommitGraphHistory() {
 
 bool Engine::ShaderGraphEditorTool::LoadGraph(const EditorToolContext& context, AssetID assetID) {
 
+	if (assetID && context.toolContext.assetDatabase &&
+		GitWorkspaceGuard::IsConflicted(context.toolContext.assetDatabase->ResolveFullPath(assetID))) return false;
 	const bool loaded = editSession_.Load(context, assetID);
 	if (!loaded) {
 		if (!context.toolContext.assetDatabase || !assetID) {
@@ -409,6 +426,7 @@ void Engine::ShaderGraphEditorTool::ApplyPendingTransition(const EditorToolConte
 
 bool Engine::ShaderGraphEditorTool::SaveAndCompile(const EditorToolContext& context) {
 
+	if (!context.toolContext.assetDatabase || !GitWorkspaceGuard::CanSave(*context.toolContext.assetDatabase, GetOpenAsset())) return false;
 	const auto graphPath = editSession_.ResolveCompilePath(context);
 	if (graphPath.empty()) {
 		return false;
@@ -534,6 +552,7 @@ bool Engine::ShaderGraphEditorTool::RequestGraphCreation(const EditorToolContext
 
 bool Engine::ShaderGraphEditorTool::SaveGraph(const EditorToolContext& context) {
 
+	if (!context.toolContext.assetDatabase || !GitWorkspaceGuard::CanSave(*context.toolContext.assetDatabase, GetOpenAsset())) return false;
 	// Canvasの配置を保存用Graphへ取り込む
 	CaptureNodePositions();
 	return editSession_.Save(context);

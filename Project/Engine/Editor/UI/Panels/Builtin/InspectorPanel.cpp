@@ -13,6 +13,7 @@
 #include <Engine/Editor/Settings/ProjectTagSettings.h>
 #include <Engine/Editor/Tools/Core/IEditorTool.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Core/Tools/Registry/ToolRegistry.h>
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
@@ -374,6 +375,10 @@ void Engine::InspectorPanel::DrawSelectedAssetInspector(const EditorPanelContext
 		return;
 	}
 
+	if (GitWorkspaceGuard::IsConflicted(database->ResolveFullPath(meta->guid))) {
+		ImGui::TextWrapped("Resolve the Git conflict before editing this asset.");
+		return;
+	}
 	if (meta->type == AssetType::Material) {
 		assetEditSession_.TrackDrawer(nullptr, {});
 		materialSession_.DrawMaterialAssetInspector(context, *meta);

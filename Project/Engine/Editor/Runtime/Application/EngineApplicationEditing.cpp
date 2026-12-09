@@ -1,4 +1,5 @@
 #include "EngineApplication.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
 //============================================================================
 //	include
@@ -6,6 +7,7 @@
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
 #include "EditorSceneOperations.h"
 #include "EditorPlaySession.h"
+#include "SceneSaveController.h"
 #include <Engine/Core/Foundation/Build/BuildConfig.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Platform/Windows/Win32Window.h>
@@ -235,10 +237,38 @@ bool Engine::EngineApplication::OpenEditScene(AssetID sceneAsset) {
 	}
 	EditorSceneOperationContext context{ assetDatabase_, editScenes_, sceneSystem_, worldManager_, scheduler_,
 		systemContext_, editorManager_, activeScene_, activeScenePath_, requestFrameDeltaReset_ };
-	return EditorSceneOperations::OpenEditScene(context, sceneAsset);
+	if (!EditorSceneOperations::OpenEditScene(context, sceneAsset)) return false;
+	for (const auto& scene : editScenes_.GetAll()) GitWorkspaceGuard::MarkLoaded(scene.sceneAsset);
+	return true;
+}
+
+void Engine::EngineApplication::ReloadGitSceneIfNeeded() {
+
+	if (GitWorkspaceGuard::IsWriting() || GitWorkspaceGuard::HasConflicts() ||
+		(gitWorkspaceRevision_ == GitWorkspaceGuard::GetRevision() && gitAssetRevision_ == assetDatabase_.GetStructureRevision())) return;
+	if (pendingSceneRead_.valid() || sceneSaveController_->IsSaving() || assetWatchService_.HasPendingRebuild() ||
+		worldManager_.IsPlaying() || IsPrefabEditing() || editorManager_.HasDirtyScenes()) return;
+	gitWorkspaceRevision_ = GitWorkspaceGuard::GetRevision();
+	gitAssetRevision_ = assetDatabase_.GetStructureRevision();
+	if (gitStartupScenePending_) {
+		LoadActiveSceneConfig();
+		if (activeScene_) {
+			gitStartupScenePending_ = false;
+			QueueEditScene(activeScene_);
+		}
+		return;
+	}
+	for (const auto& scene : editScenes_.GetAll()) {
+		if (GitWorkspaceGuard::NeedsReload(scene.sceneAsset)) {
+			QueueEditScene(activeScene_);
+			break;
+		}
+	}
 }
 
 void Engine::EngineApplication::QueueEditScene(AssetID asset) {
+
+	if (GitWorkspaceGuard::IsWriting() || GitWorkspaceGuard::IsConflicted(assetDatabase_.ResolveFullPath(asset))) return;
 
 	if (pendingSceneRead_.valid()) {
 		// 準備中の要求は破棄せず、最新の要求へ置き換える
@@ -249,6 +279,7 @@ void Engine::EngineApplication::QueueEditScene(AssetID asset) {
 	std::unordered_map<AssetID, std::filesystem::path> paths;
 	std::unordered_map<AssetID, SceneAssetPreparation> assets;
 	for (const auto& [id, meta] : assetDatabase_.GetAssets()) {
+		if (GitWorkspaceGuard::HasConflicts() && GitWorkspaceGuard::IsConflicted(assetDatabase_.ResolveFullPath(id))) continue;
 		if (meta.type == AssetType::Scene) paths.emplace(id, assetDatabase_.ResolveFullPath(id));
 		if (meta.type == AssetType::Mesh || meta.type == AssetType::Prefab) {
 			assets.emplace(id, SceneAssetPreparation{ meta.type, assetDatabase_.ResolveFullPath(id), assetDatabase_.GetContentRevision(id) });
@@ -384,7 +415,7 @@ void Engine::EngineApplication::HandleCloseRequestResult() {
 
 bool Engine::EngineApplication::RequestClose() {
 
-	if (pendingSceneSaveRequest_) {
+	if (GitWorkspaceGuard::IsWriting() || pendingSceneSaveRequest_) {
 		return false;
 	}
 	if (shutdownAccepted_) {

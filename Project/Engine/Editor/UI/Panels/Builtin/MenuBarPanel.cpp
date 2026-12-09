@@ -116,6 +116,7 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 		ImGui::MenuItem("Inspector", nullptr, &context.layoutState->showInspector);
 		ImGui::MenuItem("Project", nullptr, &context.layoutState->showProject);
 		ImGui::MenuItem("Console", nullptr, &context.layoutState->showConsole);
+		ImGui::MenuItem("Git", nullptr, &context.layoutState->showGit);
 		ImGui::MenuItem("SceneView", nullptr, &context.layoutState->showSceneView);
 		ImGui::MenuItem("GameView", nullptr, &context.layoutState->showGameView);
 

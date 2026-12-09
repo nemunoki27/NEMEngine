@@ -1,4 +1,5 @@
 #include "EditorManager.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
 //============================================================================
 //	include
@@ -210,6 +211,7 @@ void Engine::EditorManager::BeginFrame(GraphicsCore& graphicsCore, const EditorC
 
 	// フレーム開始
 	imguiManager_.Begin();
+	for (const auto& panel : panels_) panel->UpdateBackground();
 	const bool togglePanels = imguiManager_.ConsumeHidePanelsShortcut();
 	if (!layoutState_.hidePanels && togglePanels) {
 
@@ -420,10 +422,10 @@ void Engine::EditorManager::EndFrame(GraphicsCore& graphicsCore, const EditorCon
 	DrawPanelsByPhase(panelContext, EditorPanelPhase::PostScene);
 
 	// メニューを閉じても独立ツールを描画する
-	EditorToolUI::DrawWindows(panelContext);
+	if (!GitWorkspaceGuard::IsWriting()) EditorToolUI::DrawWindows(panelContext);
 
 	// パネルとツールのフォーカスが確定してからメイン編集コマンドを処理
-	HandleGlobalShortcuts(context);
+	if (!GitWorkspaceGuard::IsWriting()) HandleGlobalShortcuts(context);
 	ApplyPendingPanelDuplicate(panelContext);
 
 	if (renderPipeline) imguiManager_.SetOutputRenderer(*renderPipeline);
@@ -521,6 +523,7 @@ void Engine::EditorManager::BuildDefaultDockLayout(ImGuiID dockSpaceID, const Im
 	dockWindow("Inspector", "Inspector:inspector.primary", inspectorDockID);
 	dockWindow("Project", "Project:project.primary", bottomDockID);
 	dockWindow("Console", "Console", consoleDockID);
+	dockWindow("Git", "Git", bottomDockID);
 	dockWindow("SceneView", "SceneView", mainDockID);
 	dockWindow("GameView", "GameView", mainDockID);
 	ImGui::DockBuilderFinish(dockSpaceID);

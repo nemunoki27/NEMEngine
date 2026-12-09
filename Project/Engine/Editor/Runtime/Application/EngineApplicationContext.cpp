@@ -61,6 +61,8 @@ void Engine::EngineApplication::RefreshActiveWorldContext() {
 	if constexpr (BuildConfig::kEditorEnabled) {
 
 		editorContext_.isPlaying = worldManager_.IsPlaying();
+		editorContext_.gitWorkspaceBusy = pendingSceneRead_.valid() || pendingSceneSaveRequest_.has_value() ||
+			assetWatchService_.IsRebuilding() || closeRequestPending_ || playSession_->IsStarting();
 		editorContext_.hasDirtyScenes = editorManager_.HasDirtyScenes();
 		editorContext_.isPlayPaused = playSession_->IsPaused();
 		editorContext_.activeScenePath = activeScenePath_;

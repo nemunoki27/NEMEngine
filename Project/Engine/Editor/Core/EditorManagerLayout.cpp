@@ -8,6 +8,8 @@
 #include <Engine/Core/Rendering/Renderer/Views/ViewportRenderService.h>
 #include <Engine/Editor/UI/Panels/Builtin/BuiltinEditorPanelRegistration.h>
 #include <Engine/Editor/UI/Panels/Builtin/ProjectPanel.h>
+#include <Engine/Editor/UI/Panels/Builtin/GitPanel.h>
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
@@ -117,7 +119,10 @@ void Engine::EditorManager::DrawPanelsByPhase(const EditorPanelContext& context,
 		if (panel->GetPhase() != phase) {
 			continue;
 		}
+		const bool blocked = GitWorkspaceGuard::IsWriting() && !dynamic_cast<const GitPanel*>(panel.get());
+		if (blocked) ImGui::BeginDisabled();
 		panel->Draw(context);
+		if (blocked) ImGui::EndDisabled();
 	}
 }
 
@@ -142,6 +147,7 @@ Engine::EditorLayoutSnapshot Engine::EditorManager::CaptureEditorLayout() const 
 	layout.visibility.showInspector = layoutState_.showInspector;
 	layout.visibility.showProject = layoutState_.showProject;
 	layout.visibility.showConsole = layoutState_.showConsole;
+	layout.visibility.showGit = layoutState_.showGit;
 	layout.visibility.showSceneView = layoutState_.showSceneView;
 	layout.visibility.showGameView = layoutState_.showGameView;
 	layout.visibility.showToolbar = layoutState_.showToolbar;
@@ -181,6 +187,7 @@ void Engine::EditorManager::ApplyEditorLayout(const EditorLayoutSnapshot& layout
 	layoutState_.showInspector = layout.visibility.showInspector;
 	layoutState_.showProject = layout.visibility.showProject;
 	layoutState_.showConsole = layout.visibility.showConsole;
+	layoutState_.showGit = layout.visibility.showGit;
 	layoutState_.showSceneView = layout.visibility.showSceneView;
 	layoutState_.showGameView = layout.visibility.showGameView;
 	layoutState_.showToolbar = layout.visibility.showToolbar;

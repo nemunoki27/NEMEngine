@@ -1,4 +1,5 @@
 #include "EngineApplication.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
 //============================================================================
 //	include
@@ -86,7 +87,9 @@ void Engine::EngineApplication::LoadActiveSceneConfig() {
 
 void Engine::EngineApplication::SaveActiveSceneConfig() const {
 
-	ApplicationSceneSettings::Save(activeScene_, false);
+	if (!gitStartupScenePending_ && !GitWorkspaceGuard::IsConflicted(RuntimePaths::GetUserSettingsPath(ConfigPaths::kActiveScene))) {
+		ApplicationSceneSettings::Save(activeScene_, false);
+	}
 }
 
 void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
@@ -97,6 +100,9 @@ void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
 
 	// アセットデータベース初期化
 	assetDatabase_.Init();
+	GitWorkspaceGuard::DiscoverConflicts(RuntimePaths::GetGameRoot());
+	GitWorkspaceGuard::ApplyConflictFilter(assetDatabase_);
+	gitConflictRevision_ = GitWorkspaceGuard::GetConflictRevision();
 	assetDatabase_.RebuildMeta();
 	LoadActiveSceneConfig();
 
@@ -115,7 +121,8 @@ void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
 	Audio::GetInstance()->Init();
 
 	// 最初のシーンを作成
-	InitFirstScene();
+	gitStartupScenePending_ = GitWorkspaceGuard::HasSceneConflicts();
+	if (!gitStartupScenePending_) InitFirstScene();
 	ApplicationPreloader::PrepareReflectionAnimations(graphicsCore, worldManager_.GetEditWorld(), assetDatabase_, skinnedAnimationManager_);
 	// C#スクリプトランタイム初期化
 	managedStarted_ = true;
@@ -149,6 +156,7 @@ void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
 		assetWatchService_.Start(&assetDatabase_, &graphicsCore.GetTextureUploadService(),
 			{ RuntimePaths::GetGameRoot() / "GameAssets", RuntimePaths::GetEngineAssetsRoot() });
 		// モデル変更時のリロードは描画バックエンドのメッシュ管理へ委譲する
+		assetWatchService_.SetPathDeferred(GitWorkspaceGuard::IsConflicted);
 		assetWatchService_.SetMeshReloadCallback([this](AssetID meshAssetID) {
 			if (renderPipeline_) {
 				renderPipeline_->ReloadMesh(meshAssetID);
@@ -199,6 +207,7 @@ void Engine::EngineApplication::Finalize() {
 
 	// アセット監視スレッドを止めてから他のリソースを解放する
 	assetWatchService_.Stop();
+	GitWorkspaceGuard::Reset();
 	if constexpr (BuildConfig::kEditorEnabled) {
 		projectFiles_.Wait(assetDatabase_, sceneSystem_.GetStorage());
 	}

@@ -11,6 +11,7 @@
 #include <Engine/Editor/UI/Panels/Builtin/HierarchyPanel.h>
 #include <Engine/Editor/UI/Panels/Builtin/InspectorPanel.h>
 #include <Engine/Editor/UI/Panels/Builtin/ConsolePanel.h>
+#include <Engine/Editor/UI/Panels/Builtin/GitPanel.h>
 #include <Engine/Editor/UI/Panels/Builtin/ProjectPanel.h>
 #include <Engine/Editor/UI/Panels/Builtin/ViewportPanel.h>
 
@@ -32,6 +33,7 @@ std::vector<std::unique_ptr<Engine::IEditorPanel>> Engine::CreateBuiltinEditorPa
 	panels.emplace_back(std::make_unique<ProjectPanel>(textureUploadService));
 	panels.emplace_back(std::make_unique<ViewportPanel>("GameView", "GameView", ViewportPanelKind::Game, textureUploadService));
 	panels.emplace_back(std::make_unique<ViewportPanel>("SceneView", "SceneView", ViewportPanelKind::Scene, textureUploadService));
+	panels.emplace_back(std::make_unique<GitPanel>());
 	return panels;
 }
 

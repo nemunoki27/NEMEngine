@@ -1,4 +1,5 @@
 #include "EditorGameBuildSession.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include "GameBuildUtility.h"
 
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
@@ -85,6 +86,10 @@ void EditorGameBuildSession::Update() {
 void EditorGameBuildSession::Start(const EditorPanelContext& context, bool confirmWarnings, bool useSavedFiles) {
 
 	if (waitingForSceneSave_) { return; }
+	if (GitWorkspaceGuard::IsWriting() || GitWorkspaceGuard::HasConflicts()) {
+		buildError_ = "Finish the Git operation and resolve conflicts before building.";
+		return;
+	}
 	if (confirmWarnings) { savedConfirmedWarnings_ = gameBuildService_.GetWarnings(); }
 	if (context.editorContext && context.editorContext->hasDirtyScenes && !useSavedFiles && !sceneSaveReady_) {
 		sceneSaveChoice_ = true;

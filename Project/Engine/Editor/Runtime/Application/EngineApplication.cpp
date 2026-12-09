@@ -1,6 +1,7 @@
 #include "EngineApplication.h"
 #include <Engine/Core/Audio/AudioSystem.h>
 #include "EditorRenderBenchmark.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Editor/Utility/ViewportImageFile.h>
 #include <Engine/Editor/UI/Inspectors/Particle/ParticleEmitterDebugDraw.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
@@ -65,11 +66,36 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 		PublishMaterialPaintMasks(assetDatabase_, false);
 		projectFiles_.Update(assetDatabase_, sceneSystem_.GetStorage(),
 			!pendingSceneRead_.valid() && !pendingSceneSaveRequest_ && !sceneSaveController_->IsSaving() &&
-			!closeRequestPending_ && !assetWatchService_.IsRebuilding());
+			!closeRequestPending_ && !assetWatchService_.IsRebuilding() && !GitWorkspaceGuard::IsWriting());
 	}
 
 	// アセットの外部編集を非同期検知し、変更があればtexture/modelをホットリロードする
-	assetWatchService_.Update(projectFiles_.IsWriting());
+	if (gitConflictRevision_ != GitWorkspaceGuard::GetConflictRevision()) {
+		gitConflictRevision_ = GitWorkspaceGuard::GetConflictRevision();
+		GitWorkspaceGuard::ApplyConflictFilter(assetDatabase_);
+		if (GitWorkspaceGuard::HasConflicts()) {
+			for (const auto& scene : editScenes_.GetAll()) {
+				if (GitWorkspaceGuard::IsConflicted(assetDatabase_.ResolveFullPath(scene.sceneAsset)))
+					GitWorkspaceGuard::MarkStale(scene.sceneAsset);
+				for (const auto dep : assetDatabase_.FindDependencies(scene.sceneAsset)) {
+					const auto* meta = assetDatabase_.Find(dep);
+					if (meta && meta->type == AssetType::Prefab && GitWorkspaceGuard::IsConflicted(assetDatabase_.ResolveFullPath(dep)))
+						GitWorkspaceGuard::MarkStale(scene.sceneAsset);
+				}
+			}
+		}
+		assetWatchService_.RequestRebuild();
+	}
+	if (GitWorkspaceGuard::NeedsIndexRefresh() && !gitRescanRequested_ && !GitWorkspaceGuard::HasConflicts()) {
+		assetWatchService_.RequestRebuild();
+		gitRescanRequested_ = true;
+	}
+	assetWatchService_.Update(projectFiles_.IsWriting() || GitWorkspaceGuard::IsWriting(), GitWorkspaceGuard::HasConflicts());
+	if (gitRescanRequested_ && !assetWatchService_.HasPendingRebuild()) {
+		GitWorkspaceGuard::MarkIndexReady();
+		gitRescanRequested_ = false;
+	}
+	ReloadGitSceneIfNeeded();
 
 	// システムコンテキストの更新
 	systemContext_.engineContext = &graphicsCore.GetContext();
@@ -84,7 +110,9 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 	if constexpr (BuildConfig::kEditorEnabled) {
 
 		// 非同期build/reload状態機械を安全なフレーム境界で進める
-		scriptBuildService_.Tick(worldManager_.IsPlaying(), GetActiveWorld(), &systemContext_);
+		if (!GitWorkspaceGuard::IsWriting() && !GitWorkspaceGuard::HasConflicts()) {
+			scriptBuildService_.Tick(worldManager_.IsPlaying(), GetActiveWorld(), &systemContext_);
+		}
 		if (scriptBuildService_.ConsumeStopPlayRequest()) {
 			StopPlayWorld();
 		}
@@ -94,11 +122,13 @@ void Engine::EngineApplication::Tick(GraphicsCore& graphicsCore, float deltaTime
 	}
 
 	// プレイモードの切り替え
-	if (!projectFiles_.IsWriting()) HandlePlayToggle();
+	if (!projectFiles_.IsWriting() && !GitWorkspaceGuard::IsWriting() &&
+		(worldManager_.IsPlaying() || !GitWorkspaceGuard::HasConflicts())) HandlePlayToggle();
+	else (void)editorManager_.ConsumePlayToggleRequest();
 	// Play中の一時停止、再開、1フレーム送りを処理する
 	HandlePlayPauseRequests();
 	// エディタから要求されたシーン操作
-	if (!projectFiles_.IsWriting()) HandleEditorSceneRequests();
+	if (!projectFiles_.IsWriting() && !GitWorkspaceGuard::IsWriting()) HandleEditorSceneRequests();
 	// Play/Stopやシーン操作後のActive Worldを、このフレームの各Contextへ反映する
 	RefreshActiveWorldContext();
 	{

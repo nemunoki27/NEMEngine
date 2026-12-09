@@ -57,6 +57,7 @@
 #include "EditorAssetWorkflowTests.h"
 #include "EditorTemplateTests.h"
 #include "ProjectGitIgnoreTests.h"
+#include "GitPanelTests.h"
 #include <Engine/Core/Foundation/Utility/Algorithm/PathUtility.h>
 #include <Engine/Core/World/Prefab/Override/PrefabOverrideUtility.h>
 #include <Engine/Core/World/Prefab/Serialization/PrefabReferenceRemapper.h>
@@ -70,6 +71,10 @@ using namespace NEMTests;
 
 // 引数で指定された検証だけを実行する
 std::optional<int> NEMTests::RunSelectedTests(int argc, char* argv[]) {
+
+	if (1 < argc && std::string_view(argv[1]) == "--git-panel") {
+		return RunTest("TestGitPanelWorkflow", TestGitPanelWorkflow) ? 0 : 1;
+	}
 
 	if (1 < argc && std::string_view(argv[1]) == "--material-preview-gpu") {
 		return RunTest("TestMaterialPreviewGPU", TestMaterialPreviewGPU) ? 0 : 1;

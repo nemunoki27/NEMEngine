@@ -34,6 +34,10 @@ bool Engine::AssetDocumentPublication::Prepare(const AssetDatabase& database, co
 		// 書込前の文書とmetaの状態を保持する
 		AssetDocumentChange next;
 		next.filePath = database.ResolveAssetPath(assetPath);
+		if (database.IsPathDeferred(next.filePath)) {
+			diagnostic = "Resolve the Git conflict before saving this asset.";
+			return false;
+		}
 		if (!RuntimePaths::CanWritePath(next.filePath)) {
 			diagnostic = "Engineのアセットは読み取り専用です GameAssetsへ複製して編集してください";
 			return false;
@@ -104,6 +108,10 @@ bool Engine::AssetDocumentPublication::Commit(AssetDatabase& database, std::span
 		std::vector<JsonFileChange> documents;
 		std::unordered_set<AssetID> identifiers;
 		for (const auto& change : changes) {
+			if (database.IsPathDeferred(change.filePath)) {
+				diagnostic = "Resolve the Git conflict before saving this asset.";
+				return false;
+			}
 			if (!RuntimePaths::CanWritePath(change.filePath)) {
 				diagnostic = "共通エンジンのアセットは保存できません GameAssetsへコピーしてください";
 				return false;

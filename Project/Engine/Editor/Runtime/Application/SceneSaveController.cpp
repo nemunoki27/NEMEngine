@@ -1,4 +1,5 @@
 #include "SceneSaveController.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
 //============================================================================
 //	include
@@ -40,6 +41,17 @@ bool Engine::SceneSaveController::SaveActiveEditScene() {
 	return activeScene && SaveEditScene(activeScene->instanceID);
 }
 
+bool Engine::SceneSaveController::SaveDirtyScenesForWorkspace() {
+
+	const auto dirty = editorManager_.GetDirtySceneAssets();
+	for (AssetID asset : dirty) {
+		const auto instances = editScenes_.FindInstanceIDs(asset);
+		// 同じアセットの複数の編集元がある場合は通常の保存元選択を使う
+		if (instances.size() != 1 || !SaveEditScene(instances.front()) || !WaitForSceneSave()) return false;
+	}
+	return !editorManager_.HasDirtyScenes();
+}
+
 bool Engine::SceneSaveController::SaveEditScene(UUID instanceID) {
 
 	const SceneInstance* scene = editScenes_.Find(instanceID);
@@ -47,6 +59,7 @@ bool Engine::SceneSaveController::SaveEditScene(UUID instanceID) {
 		return false;
 	}
 	const AssetID sceneAsset = scene->sceneAsset;
+	if (!GitWorkspaceGuard::CanSave(assetDatabase_, sceneAsset)) return false;
 	if (sceneSaveJob_) {
 
 		// 同じSceneの連打はまとめ、別Sceneの要求も保持する
@@ -123,6 +136,9 @@ Engine::SceneSaveController::ConsumePendingConflicts() {
 Engine::SceneSaveOutcome Engine::SceneSaveController::SaveAllEditScenes(
 	const std::unordered_map<AssetID, UUID>& selectedInstances) {
 
+	for (const auto& scene : editScenes_.GetAll()) {
+		if (scene.sceneAsset && !GitWorkspaceGuard::CanSave(assetDatabase_, scene.sceneAsset)) return SceneSaveOutcome::Failed;
+	}
 	if (!WaitForSceneSave()) {
 		return SceneSaveOutcome::Failed;
 	}

@@ -1,4 +1,5 @@
 #include "ProjectAssetOperations.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
 //============================================================================
 //	include
@@ -90,7 +91,7 @@ namespace {
 
 bool Engine::ProjectFileQueue::Submit(ProjectFileRequest request, const std::string& panel) {
 
-	if (IsBusy()) return false;
+	if (IsBusy() || GitWorkspaceGuard::IsWriting() || GitWorkspaceGuard::HasConflicts()) return false;
 	pending_.emplace();
 	pending_->panel = panel;
 	pending_->request = std::move(request);

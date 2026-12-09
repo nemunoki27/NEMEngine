@@ -75,11 +75,12 @@ void Engine::AssetWatchService::Stop() {
 	textureUploadService_ = nullptr;
 	meshReloadCallback_ = {};
 	renderAssetReloadCallback_ = {};
+	pathDeferred_ = {};
 	frameCounter_ = 0;
 	rebuildPending_ = false;
 }
 
-void Engine::AssetWatchService::Update(bool projectFilesChanging) {
+void Engine::AssetWatchService::Update(bool projectFilesChanging, bool deferRebuild) {
 
 	if (watchers_.empty()) {
 		return;
@@ -102,6 +103,13 @@ void Engine::AssetWatchService::Update(bool projectFilesChanging) {
 	}
 	if (projectFilesChanging) return;
 	if (rebuild_.valid()) {
+		if (deferRebuild) {
+			if (rebuild_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+				rebuild_.get();
+				rebuildPending_ = true;
+			}
+			return;
+		}
 		UpdateRebuild();
 		if (rebuild_.valid()) return;
 	}
@@ -112,7 +120,7 @@ void Engine::AssetWatchService::Update(bool projectFilesChanging) {
 	constexpr size_t kMaxNotificationsPerFrame = 32;
 	for (auto it = pendingChanges_.begin(); it != pendingChanges_.end() && ready.size() < kMaxNotificationsPerFrame;) {
 
-		if (now - it->second >= kDebounceDuration) {
+		if (now - it->second >= kDebounceDuration && (!pathDeferred_ || !pathDeferred_(it->first))) {
 
 			ready.emplace_back(it->first);
 			it = pendingChanges_.erase(it);
@@ -134,7 +142,7 @@ void Engine::AssetWatchService::Update(bool projectFilesChanging) {
 		}
 		rebuildPending_ |= !reloaded;
 	}
-	if (rebuildPending_ && frameCounter_ == 0) UpdateRebuild();
+	if (!deferRebuild && rebuildPending_ && frameCounter_ == 0) UpdateRebuild();
 }
 
 void Engine::AssetWatchService::UpdateRebuild() {

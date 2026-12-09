@@ -99,6 +99,11 @@ namespace Engine {
 		AssetDatabase assetDatabase_;
 		// アセットの外部編集を非同期監視してホットリロードを発火する
 		AssetWatchService assetWatchService_;
+		uint64_t gitConflictRevision_ = 0;
+		uint64_t gitWorkspaceRevision_ = 0;
+		uint64_t gitAssetRevision_ = 0;
+		bool gitStartupScenePending_ = false;
+		bool gitRescanRequested_ = false;
 		ProjectFileQueue projectFiles_;
 
 		// エディタとプレイのシーンインスタンス
@@ -155,6 +160,7 @@ namespace Engine {
 
 		// Sceneの文書準備を開始する
 		void QueueEditScene(AssetID asset);
+		void ReloadGitSceneIfNeeded();
 		// 最新の読込結果だけを編集Worldへ適用する
 		void CompletePendingSceneRead();
 

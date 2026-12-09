@@ -52,8 +52,11 @@ namespace Engine {
 		void SetRenderAssetReloadCallback(std::function<void(AssetID)> callback) { renderAssetReloadCallback_ = std::move(callback); }
 
 		// mainスレッドから毎フレーム呼ぶ、内部で数フレームに一度だけ走査し書き込み完了を待ってから反映する
-		void Update(bool projectFilesChanging = false);
+		void Update(bool projectFilesChanging = false, bool deferRebuild = false);
+		void SetPathDeferred(std::function<bool(const std::filesystem::path&)> callback) { pathDeferred_ = std::move(callback); }
 		bool IsRebuilding() const { return rebuild_.valid(); }
+		bool HasPendingRebuild() const { return rebuildPending_ || rebuild_.valid(); }
+		void RequestRebuild() { rebuildPending_ = true; }
 	private:
 		//============================================================================
 		//	private Methods
@@ -79,6 +82,7 @@ namespace Engine {
 		uint32_t frameCounter_ = 0;
 		uint64_t sessionRevision_ = 0;
 		bool rebuildPending_ = false;
+		std::function<bool(const std::filesystem::path&)> pathDeferred_;
 		std::future<std::unique_ptr<AssetDatabase>> rebuild_;
 		uint64_t rebuildStructureRevision_ = 0;
 		uint64_t rebuildContentRevision_ = 0;

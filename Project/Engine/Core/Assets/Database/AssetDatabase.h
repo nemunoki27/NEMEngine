@@ -8,6 +8,7 @@
 // c++
 #include <unordered_map>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,6 +33,9 @@ namespace Engine {
 		bool Init();
 		// メタデータをすべて取得
 		bool RebuildMeta();
+		using PathFilter = std::function<bool(const std::filesystem::path&)>;
+		void SetDeferredPaths(PathFilter filter) { deferredPaths_ = std::move(filter); }
+		bool IsPathDeferred(const std::filesystem::path& path) const { return deferredPaths_ && deferredPaths_(path); }
 		// 指定した走査範囲から索引全体を作り直す
 		bool RebuildMeta(const std::vector<std::filesystem::path>& scanRoots);
 		// 監視で通知を取りこぼしたとき非公開の索引を再走査する
@@ -124,6 +128,7 @@ namespace Engine {
 		std::unordered_map<AssetID, std::vector<AssetID>> referencersByGuid_;
 		// 構築時に検出した問題一覧
 		std::vector<AssetDatabaseIssue> issues_;
+		PathFilter deferredPaths_;
 		// アセット集合の構造リビジョン、RebuildMetaのたびに増える
 		uint64_t structureRevision_ = 0;
 		// 個別の更新番号と索引全体の更新番号

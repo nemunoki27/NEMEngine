@@ -1,4 +1,5 @@
 #include "PrefabEditSession.h"
+#include <Engine/Editor/Git/GitWorkspaceGuard.h>
 #include <Engine/Editor/Core/EditorContext.h>
 
 //============================================================================
@@ -49,6 +50,8 @@ Engine::PrefabEditSession::PrefabEditSession(AssetDatabase& assetDatabase,
 }
 
 void Engine::PrefabEditSession::EnterPrefabEdit(AssetID prefabAsset) {
+
+	if (GitWorkspaceGuard::IsWriting() || GitWorkspaceGuard::IsConflicted(assetDatabase_.ResolveFullPath(prefabAsset))) return;
 
 	// 保存と切替の前にSceneプレビューを戻す
 	EditorToolUI::EndScenePreviews();
@@ -292,6 +295,7 @@ bool Engine::PrefabEditSession::SaveCurrentPrefab() {
 	SyncPrefabEditedEntities();
 
 	PrefabEditStage& stage = prefabStages_.back();
+	if (!GitWorkspaceGuard::CanSave(assetDatabase_, stage.asset)) return false;
 	const AssetMeta* meta = assetDatabase_.Find(stage.asset);
 	// In-Context編集ではhostWorld、隔離編集では隔離ワールドの実体を書き戻す
 	ECSWorld* editWorld = stage.inContext ? stage.hostWorld : stage.world.get();

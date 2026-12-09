@@ -40,6 +40,7 @@ namespace Engine {
 
 		// エディタワールドのアクティブシーンを保存する
 		bool SaveActiveEditScene();
+		bool SaveDirtyScenesForWorkspace();
 		// エディタワールドで読み込み中のシーンを全て保存する
 		SceneSaveOutcome SaveAllEditScenes(
 			const std::unordered_map<AssetID, UUID>& selectedInstances = {});

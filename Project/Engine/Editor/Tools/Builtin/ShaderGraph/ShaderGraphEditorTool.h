@@ -49,6 +49,8 @@ namespace Engine {
 		EditorToolCloseResult ConsumePendingEditCloseResult() override;
 		// ProjectPanelから指定グラフを開く
 		void OpenAsset(AssetID assetID);
+		AssetID GetOpenAsset() const { return editSession_.GetAssetID(); }
+		bool SaveForWorkspace(const EditorToolContext& context) { return SaveGraph(context); }
 
 		//--------- accessor -----------------------------------------------------
 

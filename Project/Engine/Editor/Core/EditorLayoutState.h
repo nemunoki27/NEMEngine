@@ -18,6 +18,7 @@ namespace Engine {
 		bool showInspector = true;
 		bool showProject = true;
 		bool showConsole = true;
+		bool showGit = false;
 		bool showSceneView = true;
 		bool showGameView = true;
 		bool showToolbar = true;

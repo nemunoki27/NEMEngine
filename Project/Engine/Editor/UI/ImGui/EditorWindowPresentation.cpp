@@ -25,6 +25,7 @@ namespace {
 		{ "Inspector", "\xef\x87\x9e" },
 		{ "Project", "\xef\x81\xbc" },
 		{ "Console", "\xef\x84\xa0" },
+		{ "Git", "\xef\x84\xa6" },
 		{ "Toolbar", "\xef\x81\x8b" },
 		{ "engine.sceneViewCamera", "\xef\x80\xb0" },
 		{ "engine.collision_manager", "\xef\x89\x87" },

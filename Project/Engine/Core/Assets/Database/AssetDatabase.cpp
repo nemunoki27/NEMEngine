@@ -117,6 +117,7 @@ bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>
 	}
 	// 候補の走査と依存解決が完了するまで旧索引を保持する
 	AssetDatabase candidate;
+	candidate.deferredPaths_ = deferredPaths_;
 	candidate.projectRoot_ = projectRoot_;
 	candidate.assetsRoot_ = assetsRoot_;
 	try {
@@ -212,6 +213,7 @@ void Engine::AssetDatabase::RebuildIndex(const std::vector<std::filesystem::path
 			}
 
 			const std::filesystem::path fullPath = it->path();
+			if (IsPathDeferred(fullPath)) continue;
 			const std::string filename = Algorithm::PathToUTF8(fullPath.filename());
 			// .metaは索引対象外
 			if (Algorithm::EndsWith(filename, ".meta") || filename.find(".meta.") != std::string::npos) {
@@ -244,6 +246,8 @@ Engine::AssetID Engine::AssetDatabase::RegisterAssetFile(const std::filesystem::
 }
 
 Engine::AssetID Engine::AssetDatabase::ImportOrGet(const std::string& assetPath, AssetType guessedType) {
+
+	if (deferredPaths_ && IsPathDeferred(ResolveAssetPath(assetPath))) return {};
 
 	const std::string lookupKey = NormalizeLookupKey(assetPath);
 
