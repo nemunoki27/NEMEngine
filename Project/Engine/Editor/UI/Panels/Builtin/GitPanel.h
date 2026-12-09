@@ -41,6 +41,11 @@ namespace Engine {
 		void DrawDetails();
 		void DrawTextLines(const std::string& content, const std::vector<size_t>& lines,
 			const std::function<void(size_t)>& drawAction = {});
+		void DrawToolbar();
+		void DrawRepository();
+		static bool IconButton(const char* glyph, const char* fallback, const char* title);
+		std::string FilePaths(bool staged, bool all) const;
+		Job StageFiles(bool staged, bool all) const;
 		void DrawChanges();
 		void DrawFiles(bool staged);
 		void SelectFile(const GitFileChange& change, bool staged, bool extend);
@@ -73,12 +78,16 @@ namespace Engine {
 		Tab tab_ = Tab::Changes, detailsTab_ = Tab::Changes;
 		std::string operation_, message_, details_, commit_, branchName_, branchSearch_, branchRef_;
 		std::string stashMessage_, stashRef_, remoteName_, remoteURL_, upstream_;
-		std::vector<std::pair<std::string, std::string>> history_;
+		struct CommitRow { std::string graph, id, shortID, author, date, message; };
+		std::vector<CommitRow> history_;
+		std::string selectedCommit_;
 		std::vector<size_t> detailLines_;
 		std::set<std::string> selection_;
 		bool stagedSelection_ = false, amend_ = false, includeUntracked_ = true;
 		bool guarded_ = false, refreshPending_ = true, wasOpen_ = false, focused_ = false;
 		bool openConfirm_ = false;
+		bool showRepository_ = false, focusRepository_ = false;
+		std::string historyRef_;
 		size_t historyLimit_ = 75;
 		std::string historyKey_;
 		double lastRefresh_ = 0, lastFileEvent_ = 0;

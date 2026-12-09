@@ -1,4 +1,5 @@
 #include "GitPanel.h"
+#include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 #include <Engine/Editor/Git/GitWorkspaceGuard.h>
 
@@ -24,9 +25,61 @@ void GitPanel::SelectFile(const GitFileChange& change, bool staged, bool extend)
 		}, "Reading diff");
 }
 
+std::string GitPanel::FilePaths(bool staged, bool all) const {
+	std::set<std::string> result;
+	for (const auto& file : repo_.changes) {
+		if (file.conflict || (staged ? file.index : file.worktree) == '.' || (!all && !selection_.contains(file.path))) continue;
+		result.insert(file.path);
+		if ((staged ? file.index : file.worktree) == 'R') result.insert(file.previousPath);
+	}
+	std::string input;
+	for (const auto& path : result) { input += path; input.push_back('\0'); }
+	return input;
+}
+
+GitPanel::Job GitPanel::StageFiles(bool staged, bool all) const {
+	auto input = FilePaths(staged, all);
+	std::vector<std::string> args{"--literal-pathspecs"};
+	if (staged && repo_.head == "(initial)") args.insert(args.end(), {"rm", "--cached", "-f"});
+	else if (staged) args.insert(args.end(), {"restore", "--staged"});
+	else args.insert(args.end(), {"add", "-A"});
+	args.insert(args.end(), {"--pathspec-from-file=-", "--pathspec-file-nul"});
+	return [root = repo_.root, args, input = std::move(input)] {
+		if (input.empty()) return GitResult{-1, {}, "No matching changes to stage or unstage."};
+		auto unmerged = GitCommand::Run(root, {"diff", "--name-only", "--diff-filter=U", "-z", "--"});
+		if (unmerged.exitCode != 0) return unmerged;
+		if (!unmerged.output.empty()) {
+			std::set<std::string> conflicts;
+			std::istringstream unresolved(std::move(unmerged.output)), selected(input);
+			std::string path;
+			while (std::getline(unresolved, path, '\0')) conflicts.insert(path);
+			while (std::getline(selected, path, '\0')) {
+				if (conflicts.contains(path)) return GitResult{-1, {}, "A selected file has an unresolved conflict. Review it in Changes."};
+			}
+		}
+		return GitCommand::Run(root, args, input);
+	};
+}
+
 void GitPanel::DrawFiles(bool staged) {
-	if (!ImGui::CollapsingHeader(staged ? "Staged Changes" : "Changes", ImGuiTreeNodeFlags_DefaultOpen)) return;
+	const auto& groups = staged ? repo_.stagedGroups : repo_.workingGroups;
 	ImGui::PushID(staged);
+	bool open = false;
+	if (ImGui::BeginTable("Header", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX)) {
+		ImGui::TableSetupColumn("Section", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+		ImGui::TableNextRow();
+		ImGui::TableSetColumnIndex(0);
+		const auto title = std::string(staged ? "Staged Changes (" : "Changes (") + std::to_string(groups.size()) + ")###Files";
+		open = MyGUI::CollapsingHeader(title.c_str(), true);
+		ImGui::TableSetColumnIndex(1);
+		ImGui::BeginDisabled(groups.empty());
+		if (IconButton(staged ? "\xef\x81\xa8" : "\xef\x81\xa7", staged ? "-" : "+", staged ? "Unstage All" : "Stage All"))
+			Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, true)});
+		ImGui::EndDisabled();
+		ImGui::EndTable();
+	}
+	if (!open) { ImGui::PopID(); return; }
 	auto& list = staged ? stagedFiles_ : workingFiles_;
 	if (list.dirty) {
 		list.dirty = false;
@@ -43,7 +96,7 @@ void GitPanel::DrawFiles(bool staged) {
 		}
 	}
 	ImGuiListClipper clipper;
-	clipper.Begin(static_cast<int>(list.rows.size()));
+	clipper.Begin(static_cast<int>(list.rows.size()), ImGui::GetFrameHeightWithSpacing());
 	while (clipper.Step()) {
 		for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
 			const auto [index, kind] = list.rows[row];
@@ -52,81 +105,55 @@ void GitPanel::DrawFiles(bool staged) {
 			const bool child = kind == FileList::RowKind::Asset || kind == FileList::RowKind::Meta;
 			ImGui::PushID(row);
 			if (group) {
-				const bool open = list.expanded.contains(file.path);
-				if (ImGui::SmallButton(open ? "-" : "+")) {
-					if (open) list.expanded.erase(file.path); else list.expanded.insert(file.path);
+				const bool expanded = list.expanded.contains(file.path);
+				if (ImGui::SmallButton(expanded ? "-" : "+")) {
+					if (expanded) list.expanded.erase(file.path); else list.expanded.insert(file.path);
 					list.dirty = true;
 				}
 				ImGui::SameLine();
 			}
 			if (child) ImGui::Indent();
 			const auto code = staged ? file.index : file.worktree;
-			const std::string name = kind == FileList::RowKind::Asset ? "Asset only" :
-				kind == FileList::RowKind::Meta ? ".meta" : file.path;
-			std::string label = std::string(1, code) + "  " + name;
-			if (!file.previousPath.empty()) label += "  (from " + file.previousPath + ")";
-			if (ImGui::Selectable(label.c_str(), stagedSelection_ == staged && selection_.contains(file.path))) {
-				SelectFile(file, staged, ImGui::GetIO().KeyCtrl);
+			const auto slash = file.path.rfind('/');
+			std::string name = kind == FileList::RowKind::Asset ? "Asset only" :
+				kind == FileList::RowKind::Meta ? ".meta" : file.path.substr(slash + 1);
+			if (!child && slash != std::string::npos) name += "   " + file.path.substr(0, slash);
+			const float size = ImGui::GetFrameHeight();
+			const float width = (std::max)(1.0f, ImGui::GetContentRegionAvail().x - size * 2 - ImGui::GetStyle().ItemSpacing.x * 2);
+			const bool selected = stagedSelection_ == staged && selection_.contains(file.path);
+			auto select = [&](bool extend) {
+				SelectFile(file, staged, extend);
 				if (group) {
 					if (selection_.contains(file.path)) selection_.insert(file.path + ".meta");
 					else selection_.erase(file.path + ".meta");
 				}
+			};
+			if (ImGui::Selectable(name.c_str(), selected, 0, {width, size})) select(ImGui::GetIO().KeyCtrl);
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", file.path.c_str());
+			ImGui::SameLine();
+			ImGui::TextDisabled("%c", code);
+			ImGui::SameLine();
+			if (IconButton(staged ? "\xef\x81\xa8" : "\xef\x81\xa7", staged ? "-" : "+", staged ? "Unstage" : "Stage")) {
+				if (!selected) {
+					selection_ = {file.path};
+					stagedSelection_ = staged;
+					if (group) selection_.insert(file.path + ".meta");
+				}
+				Submit({staged ? "Unstage files" : "Stage files", StageFiles(staged, false)});
 			}
 			if (child) ImGui::Unindent();
 			ImGui::PopID();
 		}
 	}
 	const bool canAct = staged == stagedSelection_ && !selection_.empty();
-	auto pathsFor = [&](bool all) {
-		std::set<std::string> result;
-		for (const auto& file : repo_.changes) {
-			if (file.conflict || (staged ? file.index : file.worktree) == '.' || (!all && !selection_.contains(file.path))) continue;
-			result.insert(file.path);
-			if ((staged ? file.index : file.worktree) == 'R') result.insert(file.previousPath);
-		}
-		std::string input;
-		for (const auto& path : result) { input += path; input.push_back('\0'); }
-		return input;
-	};
-	auto stage = [&](bool all) {
-		auto input = pathsFor(all);
-		if (input.empty()) return;
-		std::vector<std::string> args{"--literal-pathspecs"};
-		if (staged && repo_.head == "(initial)") args.insert(args.end(), {"rm", "--cached", "-f"});
-		else if (staged) args.insert(args.end(), {"restore", "--staged"});
-		else args.insert(args.end(), {"add", "-A"});
-		args.insert(args.end(), {"--pathspec-from-file=-", "--pathspec-file-nul"});
-		Submit({staged ? "Unstage files" : "Stage files", [root = repo_.root, args, input = std::move(input)] {
-			auto unmerged = GitCommand::Run(root, {"diff", "--name-only", "--diff-filter=U", "-z", "--"});
-			if (unmerged.exitCode != 0) return unmerged;
-			if (!unmerged.output.empty()) {
-				std::set<std::string> conflicts;
-				std::istringstream unresolved(std::move(unmerged.output)), selected(input);
-				std::string path;
-				while (std::getline(unresolved, path, '\0')) conflicts.insert(path);
-				while (std::getline(selected, path, '\0')) {
-					if (conflicts.contains(path)) return GitResult{-1, {}, "A selected file has an unresolved conflict. Review it in Changes."};
-				}
-			}
-			return GitCommand::Run(root, args, input);
-		}});
-	};
-	ImGui::BeginDisabled(!canAct);
-	if (ImGui::Button(staged ? "Unstage Selected" : "Stage Selected")) stage(false);
-	ImGui::EndDisabled();
-	ImGui::SameLine();
-	ImGui::BeginDisabled(list.rows.empty());
-	if (ImGui::Button(staged ? "Unstage All" : "Stage All")) stage(true);
-	ImGui::EndDisabled();
-	if (!staged) {
-		ImGui::SameLine();
-		const bool tracked = canAct && std::ranges::none_of(repo_.changes, [&](const auto& file) {
+	if (!staged && canAct) {
+		const bool tracked = std::ranges::none_of(repo_.changes, [&](const auto& file) {
 			return file.worktree == '?' && selection_.contains(file.path);
 		});
 		ImGui::BeginDisabled(!tracked);
 		if (ImGui::Button("Discard Changes")) {
-			auto input = pathsFor(false);
-			Submit({"Discard working changes in " + std::to_string(selection_.size()) + " selected file(s)",
+			auto input = FilePaths(false, false);
+			if (!input.empty()) Submit({"Discard working changes in " + std::to_string(selection_.size()) + " selected file(s)",
 				[root = repo_.root, input] {
 					return GitCommand::Run(root, {"--literal-pathspecs", "restore", "--worktree",
 						"--pathspec-from-file=-", "--pathspec-file-nul"}, input);
@@ -139,17 +166,31 @@ void GitPanel::DrawFiles(bool staged) {
 
 void GitPanel::DrawChanges() {
 	ImGui::InputTextMultiline("##Message", &commit_, ImVec2(-1, ImGui::GetTextLineHeightWithSpacing() * 3));
-	ImGui::Checkbox("Amend last commit", &amend_);
-	ImGui::SameLine();
-	ImGui::BeginDisabled(commit_.find_first_not_of(" \n\t\r") == commit_.npos || !repo_.conflicts.empty() || !repo_.operation.empty());
-	if (ImGui::Button("Commit")) {
+	if (commit_.empty() && !ImGui::IsItemActive()) {
+		const ImVec2 pos = ImGui::GetItemRectMin();
+		const ImVec2 padding = ImGui::GetStyle().FramePadding;
+		ImGui::GetWindowDrawList()->PushClipRect(pos, ImGui::GetItemRectMax(), true);
+		ImGui::GetWindowDrawList()->AddText({pos.x + padding.x, pos.y + padding.y}, ImGui::GetColorU32(ImGuiCol_TextDisabled), "Enter a message");
+		ImGui::GetWindowDrawList()->PopClipRect();
+	}
+	const bool hasStaged = !repo_.stagedGroups.empty();
+	const bool all = !hasStaged && !amend_ && !repo_.workingGroups.empty();
+	ImGui::BeginDisabled(commit_.find_first_not_of(" \n\t\r") == commit_.npos || !repo_.conflicts.empty() ||
+		!repo_.operation.empty() || (!all && !hasStaged && !amend_));
+	if (ImGui::Button(amend_ ? "Amend Commit" : all ? "Commit All" : "Commit Staged")) {
 		std::vector<std::string> args{"commit", "--file=-"};
 		if (amend_) args.emplace_back("--amend");
-		Submit({"Commit", [root = repo_.root, args, message = commit_] {
+		Submit({"Commit", [root = repo_.root, args, stage = all ? StageFiles(false, true) : Job{}, message = commit_] {
+			if (stage) {
+				auto result = stage();
+				if (result.exitCode) return result;
+			}
 			return GitCommand::Run(root, args, message);
 		}}, amend_);
 	}
 	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::Checkbox("Amend", &amend_);
 	const bool writable = !context_->IsPlaying();
 	auto submit = [this](Job job) { Submit({"Update worktree", std::move(job), true}); };
 	if (!repo_.operation.empty()) conflicts_.DrawOperation(repo_.root, repo_.operation, writable, submit);
@@ -158,8 +199,13 @@ void GitPanel::DrawChanges() {
 		for (const auto& path : repo_.conflicts) if (ImGui::Selectable(path.c_str())) conflicts_.Open(repo_.root, path);
 		conflicts_.Draw(repo_.root, writable, submit);
 	}
-	DrawFiles(false);
 	DrawFiles(true);
+	DrawFiles(false);
+	if (MyGUI::CollapsingHeader("Stashes", false)) {
+		tab_ = Tab::Stashes;
+		DrawStashes();
+		tab_ = Tab::Changes;
+	}
 	if (!diff_) return;
 	ImGui::SeparatorText(diff_->staged ? "Staged Diff" : "Working Diff");
 	ImGui::TextWrapped("%s", diff_->path.c_str());

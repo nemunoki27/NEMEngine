@@ -1,4 +1,5 @@
 #include "GitConflictEditor.h"
+#include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 #include <chrono>
 #include <memory>
@@ -18,7 +19,7 @@ namespace {
 	}
 
 	void DrawStages(GitConflictDocument& doc) {
-		if (!ImGui::TreeNode("File versions")) return;
+		if (!MyGUI::CollapsingHeader("File versions", false)) return;
 		const char* names[] = { "Base", "Current", "Incoming" };
 		if (ImGui::BeginTabBar("##ConflictVersions")) {
 			for (size_t i = 0; i < doc.stages.size(); ++i) {
@@ -31,40 +32,36 @@ namespace {
 			}
 			ImGui::EndTabBar();
 		}
-		ImGui::TreePop();
 	}
 
 	bool DrawRegion(GitConflictRegion& region, size_t index) {
 		bool changed = false;
 		ImGui::PushID(static_cast<int>(index));
-		ImGui::SetNextItemOpen(index == 0, ImGuiCond_Once);
-		if (ImGui::TreeNode("region", "Conflict %zu%s", index + 1, region.resolved ? " (resolved)" : "")) {
-			if (region.hasAncestor && ImGui::TreeNode("Base")) {
+		const auto label = "Conflict " + std::to_string(index + 1) + (region.resolved ? " (resolved)" : "") + "###region";
+		if (MyGUI::CollapsingHeader(label.c_str(), index == 0)) {
+			if (region.hasAncestor && MyGUI::CollapsingHeader("Base", false)) {
 				PreviewText("##ancestor", region.ancestor);
-				ImGui::TreePop();
 			}
-			ImGui::TextUnformatted("Current");
-			PreviewText("##ours", region.current);
-			ImGui::TextUnformatted("Incoming");
-			PreviewText("##theirs", region.incoming);
-			if (ImGui::Button("Use Current")) {
-				region.result = region.current;
-				changed = true;
-				region.resolved = true;
+			const bool columns = ImGui::GetContentRegionAvail().x >= 28 * ImGui::GetFontSize();
+			const bool split = columns && ImGui::BeginTable("Sides", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable);
+			for (bool incoming : {true, false}) {
+				if (split) ImGui::TableNextColumn();
+				const auto& content = incoming ? region.incoming : region.current;
+				ImGui::TextUnformatted(incoming ? "Incoming" : "Current");
+				PreviewText(incoming ? "##theirs" : "##ours", content);
+				if (ImGui::Button(incoming ? "Use Incoming" : "Use Current")) {
+					region.result = content;
+					changed = true;
+					region.resolved = true;
+				}
 			}
-			ImGui::SameLine();
-			if (ImGui::Button("Use Incoming")) {
-				region.result = region.incoming;
-				changed = true;
-				region.resolved = true;
-			}
+			if (split) ImGui::EndTable();
 			ImGui::TextUnformatted("Result");
 			if (ImGui::InputTextMultiline("##result", &region.result, ImVec2(-1, ImGui::GetTextLineHeightWithSpacing() * 5),
 				ImGuiInputTextFlags_AllowTabInput)) {
 				changed = true;
 				region.resolved = true;
 			}
-			ImGui::TreePop();
 		}
 		ImGui::PopID();
 		return changed;

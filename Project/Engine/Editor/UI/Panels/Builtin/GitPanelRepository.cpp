@@ -1,4 +1,5 @@
 #include "GitPanel.h"
+#include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 
 #include <algorithm>
 #include <sstream>
@@ -7,6 +8,33 @@
 using namespace Engine;
 
 namespace {
+
+	void DrawGraph(const std::string& graph) {
+		const float rowHeight = ImGui::GetTextLineHeight();
+		const float step = rowHeight * 0.55f;
+		const auto origin = ImGui::GetCursorScreenPos();
+		const float middle = origin.y + rowHeight * 0.5f;
+		const float top = origin.y - ImGui::GetStyle().CellPadding.y;
+		const float bottom = origin.y + rowHeight + ImGui::GetStyle().CellPadding.y + 1.0f;
+		const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+		auto* draw = ImGui::GetWindowDrawList();
+		for (size_t i = 0; i < graph.size(); ++i) {
+			const float x = origin.x + step * (static_cast<float>(i) + 0.5f);
+			switch (graph[i]) {
+			case '*':
+				draw->AddLine({x, top}, {x, bottom}, color);
+				draw->AddCircleFilled({x, middle}, step * 0.48f, color);
+				break;
+			case '|': draw->AddLine({x, top}, {x, bottom}, color); break;
+			case '/': draw->AddLine({x + step, top}, {x - step, bottom}, color); break;
+			case '\\': draw->AddLine({x - step, top}, {x + step, bottom}, color); break;
+			case '_': draw->AddLine({x - step, bottom}, {x + step, bottom}, color); break;
+			case '-': draw->AddLine({x - step, middle}, {x + step, middle}, color); break;
+			case '.': draw->AddLine({x - step, middle}, {x, middle}, color); draw->AddLine({x, middle}, {x, bottom}, color); break;
+			}
+		}
+		ImGui::Dummy({step * static_cast<float>(graph.size()), rowHeight});
+	}
 
 	bool ValidArgument(const std::string& text) {
 		return !text.empty() && text.front() != '-' && text.find_first_of("\r\n") == text.npos;
@@ -46,52 +74,87 @@ void GitPanel::SwitchBranch(const GitBranch& branch) {
 	Command("Switch from " + repo_.branch + " to " + branch.name, std::move(args), true);
 }
 
-void GitPanel::DrawBranches() {
-	ImGui::InputTextWithHint("##BranchSearch", "Search branches...", &branchSearch_);
-	ImGui::BeginChild("##Branches", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 10), ImGuiChildFlags_Borders);
-	for (const auto& branch : repo_.branches) {
-		if (branch.name.find(branchSearch_) == branch.name.npos) continue;
-		const auto ref = (branch.remote ? "refs/remotes/" : "refs/heads/") + branch.name;
-		const std::string label = (branch.name == repo_.branch && !branch.remote ? "* " : "") + branch.name;
-		ImGui::PushID(ref.c_str());
-		if (ImGui::Selectable(label.c_str(), branchRef_ == ref)) { branchRef_ = ref; details_.clear(); }
-		ImGui::PopID();
+void GitPanel::DrawRepository() {
+	const bool split = ImGui::GetContentRegionAvail().x >= ImGui::GetFontSize() * 36;
+	if (split && !ImGui::BeginTable("Repository", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV)) return;
+	if (split) {
+		ImGui::TableSetupColumn("Branches", ImGuiTableColumnFlags_WidthStretch, 0.32f);
+		ImGui::TableSetupColumn("History", ImGuiTableColumnFlags_WidthStretch, 0.68f);
+		ImGui::TableNextRow();
+		ImGui::TableSetColumnIndex(0);
 	}
-	ImGui::EndChild();
-	const bool local = branchRef_.starts_with("refs/heads/");
-	const auto selected = branchRef_.substr(local ? 11 : branchRef_.starts_with("refs/remotes/") ? 13 : 0);
-	const bool isCurrent = local && selected == repo_.branch;
-	const bool exists = std::ranges::any_of(repo_.branches, [&](const GitBranch& branch) {
-		return branch.name == selected && branch.remote != local;
-	});
-	ImGui::InputTextWithHint("##NewBranch", "New branch name...", &branchName_);
-	ImGui::BeginDisabled(!ValidArgument(branchName_));
-	if (ImGui::Button("Create Branch")) {
-		Command("Create branch " + branchName_, {"branch", "--", branchName_, exists ? branchRef_ : "HEAD"});
-	}
-	ImGui::EndDisabled();
-	ImGui::SameLine();
-	ImGui::BeginDisabled(!exists || !local || !ValidArgument(branchName_));
-	if (ImGui::Button("Rename")) Command("Rename " + selected + " to " + branchName_,
-		{"branch", "-m", "--", selected, branchName_}, false, true);
-	ImGui::EndDisabled();
-	ImGui::SameLine();
-	ImGui::BeginDisabled(!exists || !local || isCurrent);
-	if (ImGui::Button("Delete Branch")) Command("Delete branch " + selected, {"branch", "-d", "--", selected}, false, true);
-	ImGui::EndDisabled();
-	ImGui::BeginDisabled(!exists || isCurrent);
-	if (ImGui::Button("Switch")) SwitchBranch({selected, !local});
-	ImGui::SameLine();
-	if (ImGui::Button("Compare")) ReadText("Compare with " + selected, {"diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch", "HEAD", branchRef_, "--"});
-	ImGui::SameLine();
-	if (ImGui::Button("Merge")) Command("Merge " + selected + " into " + repo_.branch,
-		{"merge", "--no-edit", branchRef_}, true, true);
-	ImGui::SameLine();
-	if (ImGui::Button("Rebase")) Command("Rebase " + repo_.branch + " onto " + selected,
-		{"rebase", branchRef_}, true, true);
-	ImGui::EndDisabled();
+	tab_ = Tab::Branches;
+	DrawBranches();
+	if (split) ImGui::TableSetColumnIndex(1);
+	tab_ = Tab::History;
+	ImGui::TextUnformatted(historyRef_.empty() ? "All Branches" : historyRef_ == "HEAD" ? repo_.branch.c_str() :
+		historyRef_.c_str() + (historyRef_.starts_with("refs/heads/") ? 11 : 13));
+	DrawHistory();
+	if (detailsTab_ == Tab::Branches) { tab_ = Tab::Branches; DrawDetails(); }
+	if (split) ImGui::EndTable();
+}
 
-	if (ImGui::CollapsingHeader("Remotes and Upstream")) {
+void GitPanel::DrawBranches() {
+	ImGui::SetNextItemWidth(-1);
+	ImGui::InputTextWithHint("##BranchSearch", "Search branches...", &branchSearch_);
+	if (ImGui::Selectable("All Branches", historyRef_.empty())) {
+		historyRef_.clear();
+		branchRef_.clear();
+		details_.clear();
+	}
+	bool create = false, rename = false;
+	if (ImGui::SmallButton("New Branch...")) { create = true; branchName_.clear(); }
+	for (bool remote : {false, true}) {
+		if (!MyGUI::CollapsingHeader(remote ? "Remotes" : "Local Branches", !remote)) continue;
+		for (const auto& branch : repo_.branches) {
+			if (remote != branch.remote || branch.name.find(branchSearch_) == branch.name.npos) continue;
+			const auto ref = (remote ? "refs/remotes/" : "refs/heads/") + branch.name;
+			const bool current = !remote && branch.name == repo_.branch;
+			const auto label = (current ? "* " : "") + branch.name;
+			ImGui::PushID(ref.c_str());
+			if (ImGui::Selectable(label.c_str(), branchRef_ == ref, ImGuiSelectableFlags_AllowDoubleClick)) {
+				branchRef_ = historyRef_ = ref;
+				details_.clear();
+				if (ImGui::IsMouseDoubleClicked(0)) SwitchBranch(branch);
+			}
+			if (ImGui::BeginPopupContextItem()) {
+				branchRef_ = ref;
+				if (ImGui::MenuItem("Checkout", nullptr, false, !current)) SwitchBranch(branch);
+				if (ImGui::MenuItem("New Branch From...")) { create = true; branchName_.clear(); }
+				if (ImGui::MenuItem("Compare with Current Branch", nullptr, false, !current))
+					ReadText("Compare with " + branch.name, {"diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch", "HEAD", ref, "--"});
+				if (ImGui::MenuItem("Merge into Current Branch", nullptr, false, !current))
+					Command("Merge " + branch.name + " into " + repo_.branch, {"merge", "--no-edit", ref}, true, true);
+				if (ImGui::MenuItem("Rebase Current Branch onto...", nullptr, false, !current))
+					Command("Rebase " + repo_.branch + " onto " + branch.name, {"rebase", ref}, true, true);
+				ImGui::Separator();
+				if (ImGui::MenuItem("Rename...", nullptr, false, !remote)) { rename = true; branchName_ = branch.name; }
+				if (ImGui::MenuItem("Delete", nullptr, false, !remote && !current))
+					Command("Delete branch " + branch.name, {"branch", "-d", "--", branch.name}, false, true);
+				ImGui::EndPopup();
+			}
+			ImGui::PopID();
+		}
+	}
+	if (create) ImGui::OpenPopup("New Branch");
+	if (rename) ImGui::OpenPopup("Rename Branch");
+	for (bool edit : {false, true}) {
+		if (!ImGui::BeginPopupModal(edit ? "Rename Branch" : "New Branch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) continue;
+		ImGui::TextUnformatted(branchRef_.empty() ? "HEAD" : branchRef_.c_str());
+		ImGui::InputText("Branch name", &branchName_);
+		ImGui::BeginDisabled(!ValidArgument(branchName_) || (edit && !branchRef_.starts_with("refs/heads/")));
+		if (ImGui::Button(edit ? "Rename" : "Create")) {
+			if (edit) Command("Rename branch to " + branchName_, {"branch", "-m", "--", branchRef_.substr(11), branchName_}, false, true);
+			else Command("Create branch " + branchName_, {"branch", "--", branchName_, branchRef_.empty() ? "HEAD" : branchRef_});
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+
+	if (MyGUI::CollapsingHeader("Remote Settings", false)) {
 		for (const auto& remote : repo_.remotes) if (ImGui::Selectable(remote.c_str(), remote == remoteName_)) remoteName_ = remote;
 		ImGui::InputText("Remote Name", &remoteName_);
 		ImGui::InputText("Remote URL", &remoteURL_);
@@ -110,53 +173,75 @@ void GitPanel::DrawBranches() {
 		if (ImGui::Button("Set Upstream")) Command("Set upstream for " + repo_.branch, {"branch", "--set-upstream-to=" + upstream_, "--", repo_.branch});
 		ImGui::EndDisabled();
 	}
-	DrawDetails();
 }
 
 void GitPanel::ReadHistory() {
-	const auto key = repo_.head + "/" + std::to_string(repo_.refRevision) + "/" + std::to_string(historyLimit_);
+	const auto key = historyRef_ + "/" + repo_.head + "/" + std::to_string(repo_.refRevision) + "/" + std::to_string(historyLimit_);
 	if (job_.valid() || guarded_ || pending_.job || historyKey_ == key) return;
 	historyKey_ = key;
-	Start([root = repo_.root, limit = historyLimit_] {
-		return GitCommand::Run(root, {"log", "--all", "--graph", "--date=short", "--no-color",
-			"--format=%x1f%H%x1f%h %ad %s%d", "--max-count=" + std::to_string(limit)});
+	Start([root = repo_.root, limit = historyLimit_, ref = historyRef_] {
+		return GitCommand::Run(root, {"log", ref.empty() ? "--all" : ref, "--graph", "--date=short", "--no-color",
+			"--format=%x1f%H%x1f%h%x1f%an%x1f%ad%x1f%s%d", "--max-count=" + std::to_string(limit), "--"});
 	}, [this](GitResult result) {
 		history_.clear();
 		if (result.exitCode != 0) { message_ = result.error; return; }
 		std::istringstream lines(result.output);
 		std::string line;
 		while (std::getline(lines, line)) {
-			const auto first = line.find('\x1f');
-			const auto last = first == line.npos ? line.npos : line.find('\x1f', first + 1);
-			if (last == line.npos) history_.emplace_back("", line);
-			else history_.emplace_back(line.substr(first + 1, last - first - 1), line.substr(0, first) + line.substr(last + 1));
+			std::istringstream fields(std::move(line));
+			CommitRow row;
+			std::getline(fields, row.graph, '\x1f');
+			std::getline(fields, row.id, '\x1f');
+			std::getline(fields, row.shortID, '\x1f');
+			std::getline(fields, row.author, '\x1f');
+			std::getline(fields, row.date, '\x1f');
+			std::getline(fields, row.message);
+			history_.push_back(std::move(row));
 		}
 	}, "Reading history");
 }
 
 void GitPanel::DrawHistory() {
 	ReadHistory();
-	ImGui::BeginChild("##History", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 15), ImGuiChildFlags_Borders,
-		ImGuiWindowFlags_HorizontalScrollbar);
-	ImGuiListClipper clipper;
-	clipper.Begin(static_cast<int>(history_.size()));
-	while (clipper.Step()) {
-		for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
-			const auto& [id, label] = history_[i];
-			if (id.empty()) { ImGui::TextUnformatted(label.c_str()); continue; }
-			ImGui::PushID(id.c_str());
-			if (ImGui::Selectable(label.c_str(), false)) {
-				ReadText("Commit details", {"show", "--no-ext-diff", "--no-textconv", "--stat", "--patch", id, "--"});
+	const auto flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY |
+		ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
+	if (ImGui::BeginTable("History", 5, flags, {0, ImGui::GetTextLineHeightWithSpacing() * 16})) {
+		const float em = ImGui::GetFontSize();
+		ImGui::TableSetupScrollFreeze(0, 1);
+		ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthFixed, 4 * em);
+		ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthFixed, (std::max)(12 * em, ImGui::GetContentRegionAvail().x - 29 * em));
+		ImGui::TableSetupColumn("Author", ImGuiTableColumnFlags_WidthFixed, 9 * em);
+		ImGui::TableSetupColumn("Date", ImGuiTableColumnFlags_WidthFixed, 7 * em);
+		ImGui::TableSetupColumn("Commit", ImGuiTableColumnFlags_WidthFixed, 6 * em);
+		ImGui::TableHeadersRow();
+		ImGuiListClipper clipper;
+		clipper.Begin(static_cast<int>(history_.size()));
+		while (clipper.Step()) {
+			for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+				const auto& row = history_[i];
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				DrawGraph(row.graph);
+				if (row.id.empty()) continue;
+				ImGui::TableSetColumnIndex(1);
+				ImGui::PushID(row.id.c_str());
+				if (ImGui::Selectable(row.message.c_str(), row.id == selectedCommit_, ImGuiSelectableFlags_SpanAllColumns)) {
+					selectedCommit_ = row.id;
+					ReadText("Commit details", {"show", "--no-ext-diff", "--no-textconv", "--stat", "--patch", row.id, "--"});
+				}
+				if (ImGui::BeginPopupContextItem()) {
+					if (ImGui::MenuItem("Cherry-pick")) Command("Cherry-pick " + row.shortID + " onto " + repo_.branch, {"cherry-pick", row.id}, true, true);
+					if (ImGui::MenuItem("Revert")) Command("Revert " + row.shortID + " on " + repo_.branch, {"revert", "--no-edit", row.id}, true, true);
+					ImGui::EndPopup();
+				}
+				ImGui::PopID();
+				ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(row.author.c_str());
+				ImGui::TableSetColumnIndex(3); ImGui::TextUnformatted(row.date.c_str());
+				ImGui::TableSetColumnIndex(4); ImGui::TextUnformatted(row.shortID.c_str());
 			}
-			if (ImGui::BeginPopupContextItem()) {
-				if (ImGui::MenuItem("Cherry-pick")) Command("Cherry-pick " + id.substr(0, 8) + " onto " + repo_.branch, {"cherry-pick", id}, true, true);
-				if (ImGui::MenuItem("Revert")) Command("Revert " + id.substr(0, 8) + " on " + repo_.branch, {"revert", "--no-edit", id}, true, true);
-				ImGui::EndPopup();
-			}
-			ImGui::PopID();
 		}
+		ImGui::EndTable();
 	}
-	ImGui::EndChild();
 	if (ImGui::Button("Load More")) historyLimit_ += 75;
 	DrawDetails();
 }
@@ -171,30 +256,28 @@ void GitPanel::DrawStashes() {
 		Command("Stash working changes", std::move(args), true, true);
 	}
 	for (const auto& stash : repo_.stashes) {
-		const auto text = stash.ref + "  " + stash.description;
-		if (ImGui::Selectable(text.c_str(), stashRef_ == stash.id)) {
+		const auto label = stash.ref + "  " + stash.description;
+		ImGui::PushID(stash.id.c_str());
+		if (ImGui::Selectable(label.c_str(), stashRef_ == stash.id)) {
 			stashRef_ = stash.id;
 			ReadText("Stash contents", {"stash", "show", "--include-untracked", "--stat", "--patch", stash.id});
 		}
+		if (ImGui::BeginPopupContextItem()) {
+			for (const char* verb : {"apply", "pop", "drop"}) {
+				const bool worktree = std::string_view(verb) != "drop";
+				if (!ImGui::MenuItem(verb[0] == 'a' ? "Apply" : worktree ? "Pop" : "Drop")) continue;
+				Submit({std::string(verb) + " " + stash.ref, [root = repo_.root, stash, verb] {
+					auto current = GitCommand::Run(root, {"rev-parse", "--verify", stash.ref});
+					if (current.exitCode != 0) return current;
+					current.output.erase(current.output.find_last_not_of("\r\n") + 1);
+					if (current.output != stash.id) return GitResult{-1, {}, "The stash list changed. Select the stash again."};
+					return GitCommand::Run(root, {"stash", verb, stash.ref});
+				}, worktree}, true);
+			}
+			ImGui::EndPopup();
+		}
+		ImGui::PopID();
 	}
-	const auto selected = std::ranges::find(repo_.stashes, stashRef_, &GitRepository::Stash::id);
-	auto submit = [&](const char* verb, bool worktree) {
-		const auto stash = *selected;
-		Submit({std::string(verb) + " " + stash.ref, [root = repo_.root, stash, verb] {
-			auto current = GitCommand::Run(root, {"rev-parse", "--verify", stash.ref});
-			if (current.exitCode != 0) return current;
-			current.output.erase(current.output.find_last_not_of("\r\n") + 1);
-			if (current.output != stash.id) return GitResult{-1, {}, "The stash list changed. Select the stash again."};
-			return GitCommand::Run(root, {"stash", verb, stash.ref});
-		}, worktree}, true);
-	};
-	ImGui::BeginDisabled(selected == repo_.stashes.end());
-	if (ImGui::Button("Apply")) submit("apply", true);
-	ImGui::SameLine();
-	if (ImGui::Button("Pop")) submit("pop", true);
-	ImGui::SameLine();
-	if (ImGui::Button("Drop")) submit("drop", false);
-	ImGui::EndDisabled();
 	DrawDetails();
 }
 

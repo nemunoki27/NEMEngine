@@ -69,16 +69,12 @@ namespace {
 	}
 }
 
-void Engine::GitProjectSetup::Draw(const std::filesystem::path& projectRoot, bool hasRepository,
+void Engine::GitProjectSetup::Draw(const std::filesystem::path& projectRoot, Dialog dialog,
 	const std::function<void(std::function<GitResult()>)>& submit) {
 
-	if (!hasRepository && ImGui::Button("Initialize Repository")) ImGui::OpenPopup("Initialize Git");
-	if (!hasRepository) ImGui::SameLine();
-	if (ImGui::Button("Clone...")) ImGui::OpenPopup("Clone Repository");
-	if (hasRepository) {
-		ImGui::SameLine();
-		if (ImGui::SmallButton("Commit Identity...")) ImGui::OpenPopup("Repository Commit Identity");
-	}
+	if (dialog == Dialog::Initialize) ImGui::OpenPopup("Initialize Git");
+	if (dialog == Dialog::Clone) ImGui::OpenPopup("Clone Repository");
+	if (dialog == Dialog::Identity) ImGui::OpenPopup("Repository Commit Identity");
 	if (ImGui::BeginPopupModal("Repository Commit Identity", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		ImGui::TextUnformatted("Set the author for commits in this repository.");
 		ImGui::InputText("Name", &author_);

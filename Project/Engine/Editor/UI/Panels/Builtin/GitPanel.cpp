@@ -84,6 +84,7 @@ void GitPanel::PollRepository() {
 			diff_.reset();
 			details_.clear();
 			branchRef_.clear();
+			historyRef_.clear();
 			stashRef_.clear();
 			historyKey_.clear();
 		}
@@ -224,6 +225,83 @@ void GitPanel::UpdateBackground() {
 	if (!job_.valid() && !refreshJob_.valid() && !pending_.job && refreshPending_ && ready) Refresh();
 }
 
+bool GitPanel::IconButton(const char* glyph, const char* fallback, const char* title) {
+	ImGui::PushID(title);
+	ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+	const float size = ImGui::GetFrameHeight();
+	const bool pressed = ImGui::Button(EditorWindowPresentation::HasIconFont() ? glyph : fallback, {size, size});
+	ImGui::PopStyleColor();
+	ImGui::SetItemTooltip("%s", title);
+	ImGui::PopID();
+	return pressed;
+}
+
+void GitPanel::DrawToolbar() {
+	auto dialog = GitProjectSetup::Dialog::None;
+	if (repo_.root.empty()) {
+		if (ImGui::Button("Initialize Repository")) dialog = GitProjectSetup::Dialog::Initialize;
+		ImGui::SameLine();
+		if (ImGui::Button("Clone Repository...")) dialog = GitProjectSetup::Dialog::Clone;
+	} else {
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted(Algorithm::PathToUTF8(repo_.root.filename()).c_str());
+		ImGui::SetItemTooltip("%s", Algorithm::PathToUTF8(repo_.root).c_str());
+		ImGui::SameLine();
+		if (IconButton("\xef\x80\xa1", "R", "Refresh")) refreshPending_ = true;
+
+		const float toolsWidth = 5 * (ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
+		const float width = ImGui::GetContentRegionAvail().x;
+		const bool sameRow = width >= toolsWidth + ImGui::GetFontSize() * 6;
+		ImGui::SetNextItemWidth(sameRow ? width - toolsWidth : -1.0f);
+		const std::string label = EditorWindowPresentation::HasIconFont() ? "\xef\x84\xa6  " + repo_.branch : repo_.branch;
+		if (ImGui::BeginCombo("##Branch", label.c_str())) {
+			ImGui::SetNextItemWidth(-1);
+			ImGui::InputTextWithHint("##SwitchSearch", "Search branches...", &branchSearch_);
+			for (const auto& branch : repo_.branches) {
+				if (branch.name.find(branchSearch_) == branch.name.npos) continue;
+				ImGui::PushID(branch.remote);
+				if (ImGui::Selectable(branch.name.c_str(), !branch.remote && branch.name == repo_.branch)) {
+					SwitchBranch(branch);
+					branchSearch_.clear();
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
+		if (sameRow) ImGui::SameLine();
+		ImGui::BeginDisabled(repo_.remotes.empty());
+		if (IconButton("\xef\x80\x99", "F", "Fetch")) Command("Fetch", {"fetch", "--all"});
+		ImGui::SameLine();
+		if (IconButton("\xef\x81\xa3", "v", "Pull")) Command("Pull", {"pull", "--no-edit"}, true);
+		ImGui::SameLine();
+		if (IconButton("\xef\x81\xa2", "^", "Push")) Command("Push", {"push"});
+		ImGui::SameLine();
+		if (IconButton("\xef\x8d\xa2", "S", "Sync (Pull then Push)")) {
+			Submit({"Sync (Pull then Push)", [root = repo_.root] {
+				auto pull = GitCommand::Run(root, {"pull", "--no-edit"});
+				if (pull.exitCode) return pull;
+				return GitCommand::Run(root, {"push"});
+			}, true});
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (IconButton("\xef\x85\x81", "...", "More actions")) ImGui::OpenPopup("Git actions");
+		if (ImGui::BeginPopup("Git actions")) {
+			if (ImGui::MenuItem("Refresh")) refreshPending_ = true;
+			if (ImGui::MenuItem("Manage Branches")) focusRepository_ = true;
+			ImGui::Separator();
+			if (ImGui::MenuItem("Clone Repository...")) dialog = GitProjectSetup::Dialog::Clone;
+			if (ImGui::MenuItem("Commit Identity...")) dialog = GitProjectSetup::Dialog::Identity;
+			ImGui::EndPopup();
+		}
+		if (!repo_.upstream.empty()) {
+			const auto counts = std::to_string(repo_.ahead) + " outgoing / " + std::to_string(repo_.behind) + " incoming";
+			if (ImGui::TextLink(counts.c_str())) { historyRef_ = "HEAD"; focusRepository_ = true; }
+		}
+	}
+	setup_.Draw(project_, dialog, [this](Job job) { Submit({"Project setup", std::move(job)}); });
+}
+
 void GitPanel::Draw(const EditorPanelContext& context) {
 	if (!context.layoutState || !context.layoutState->showGit) { wasOpen_ = focused_ = false; return; }
 	const bool visible = EditorWindowPresentation::Begin(MakeWindowName("Git").c_str(), &context.layoutState->showGit);
@@ -237,51 +315,37 @@ void GitPanel::Draw(const EditorPanelContext& context) {
 	wasOpen_ = true;
 	assetRevision_ = revision;
 	if (ImGui::GetTime() - lastRefresh_ > 15) refreshPending_ = true;
-	if (!operation_.empty()) ImGui::TextDisabled("%s...", operation_.c_str());
-	if (!message_.empty()) {
-		ImGui::TextWrapped("%s", message_.c_str());
-		if (ImGui::SmallButton("Dismiss")) message_.clear();
-	}
-	ImGui::BeginDisabled(job_.valid() || pending_.job || guarded_ || (refreshJob_.valid() && repo_.root.empty()));
-	if (!repo_.root.empty()) {
-		ImGui::TextUnformatted(Algorithm::PathToUTF8(repo_.root.filename()).c_str());
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Algorithm::PathToUTF8(repo_.root).c_str());
-		ImGui::SameLine();
-		if (ImGui::Button(repo_.branch.c_str())) ImGui::OpenPopup("Switch Git Branch");
-		if (ImGui::BeginPopup("Switch Git Branch")) {
-			ImGui::InputTextWithHint("##SwitchSearch", "Search branches...", &branchSearch_);
-			for (const auto& branch : repo_.branches) {
-				if (branch.name.find(branchSearch_) == branch.name.npos) continue;
-				ImGui::PushID(branch.remote);
-				if (ImGui::Selectable(branch.name.c_str(), branch.name == repo_.branch)) {
-					SwitchBranch(branch);
-					branchSearch_.clear();
-				}
-				ImGui::PopID();
-			}
-			ImGui::EndPopup();
+	ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.7f);
+	if (ImGui::BeginChild("##GitContent", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()))) {
+		const bool busy = job_.valid() || pending_.job || guarded_ || (refreshJob_.valid() && repo_.root.empty());
+		ImGui::BeginDisabled(busy);
+		DrawToolbar();
+		ImGui::EndDisabled();
+		if (!operation_.empty()) ImGui::TextDisabled("%s...", operation_.c_str());
+		if (!message_.empty()) {
+			ImGui::TextWrapped("%s", message_.c_str());
+			if (ImGui::SmallButton("Dismiss")) message_.clear();
 		}
-		ImGui::SameLine();
-		ImGui::TextDisabled("Ahead %d  Behind %d", repo_.ahead, repo_.behind);
-		if (ImGui::Button("Fetch")) Command("Fetch", {"fetch", "--all"});
-		ImGui::SameLine();
-		if (ImGui::Button("Pull")) Command("Pull", {"pull", "--no-edit"}, true);
-		ImGui::SameLine();
-		if (ImGui::Button("Push")) Command("Push", {"push"});
-		ImGui::SameLine();
-		if (ImGui::Button("Refresh")) refreshPending_ = true;
+		if (!repo_.root.empty()) {
+			ImGui::Separator();
+			ImGui::BeginDisabled(busy);
+			if (showRepository_) DrawRepository();
+			else { tab_ = Tab::Changes; DrawChanges(); }
+			ImGui::EndDisabled();
+		}
 	}
-	setup_.Draw(project_, !repo_.root.empty(), [this](Job job) { Submit({"Project setup", std::move(job)}); });
-	if (!repo_.root.empty() && ImGui::BeginTabBar("GitTabs")) {
-		if (ImGui::BeginTabItem("Changes")) { tab_ = Tab::Changes; DrawChanges(); ImGui::EndTabItem(); }
-		if (ImGui::BeginTabItem("Branches")) { tab_ = Tab::Branches; DrawBranches(); ImGui::EndTabItem(); }
-		if (ImGui::BeginTabItem("History")) { tab_ = Tab::History; DrawHistory(); ImGui::EndTabItem(); }
-		if (ImGui::BeginTabItem("Stashes")) { tab_ = Tab::Stashes; DrawStashes(); ImGui::EndTabItem(); }
+	ImGui::EndChild();
+	if (ImGui::BeginTabBar("GitWindows")) {
+		if (ImGui::BeginTabItem("Git Changes")) { showRepository_ = false; ImGui::EndTabItem(); }
+		if (ImGui::BeginTabItem("Git Repository", nullptr, focusRepository_ ? ImGuiTabItemFlags_SetSelected : 0)) {
+			showRepository_ = true;
+			ImGui::EndTabItem();
+		}
 		ImGui::EndTabBar();
+		focusRepository_ = false;
 	}
-	ImGui::EndDisabled();
 	DrawPending();
+	ImGui::PopFont();
 	ImGui::End();
 	context_ = nullptr;
 }
-

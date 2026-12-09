@@ -23,7 +23,9 @@ namespace Engine {
 		//	public Methods
 		//========================================================================
 
-		void Draw(const std::filesystem::path& projectRoot, bool hasRepository,
+		enum class Dialog { None, Initialize, Clone, Identity };
+
+		void Draw(const std::filesystem::path& projectRoot, Dialog dialog,
 			const std::function<void(std::function<GitResult()>)>& submit);
 
 	private:
