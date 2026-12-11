@@ -9,6 +9,8 @@
 
 namespace Engine {
 
+	struct MeshIndirectArgsConstants;
+
 	//============================================================================
 	//	VertexMeshDrawPath class
 	//	頂点シェーダー描画パス
@@ -42,12 +44,17 @@ namespace Engine {
 
 		// BuildIndexedIndirectArgs用Computeバインドのキャッシュ
 		PipelineBindingCache indirectArgsBindCache_;
+		PipelineBindingCache::SlotID diagnosticsUAVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID indirectArgsCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID iaViewCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID iaDrawCBVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID iaMeshInstSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID iaSubMeshSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID occlusionDepthSRVSlot_ = PipelineBindingCache::kInvalidSlot;
+		PipelineBindingCache::SlotID previousDepthSRVSlot_ = PipelineBindingCache::kInvalidSlot;
+		PipelineBindingCache::SlotID clusterDescSlot_ = PipelineBindingCache::kInvalidSlot;
+		PipelineBindingCache::SlotID clusterBoundsSlot_ = PipelineBindingCache::kInvalidSlot;
+		PipelineBindingCache::SlotID orderedBoundsSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID visibleInstUAVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID idxIndirectArgsUAVSlot_ = PipelineBindingCache::kInvalidSlot;
 
@@ -59,7 +66,7 @@ namespace Engine {
 
 		void EnsureCommandSignature(ID3D12Device* device);
 		// カリング結果を反映したDrawIndexedIndirect引数をGPU上で作成する
-		bool BuildIndexedIndirectArgs(const MeshPathDrawContext& context);
+		bool BuildIndexedIndirectArgs(const MeshPathDrawContext& context, const MeshIndirectArgsConstants& constants);
 	};
 } // Engine
 

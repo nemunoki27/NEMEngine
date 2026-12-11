@@ -558,6 +558,7 @@ static bool RunGPURetirement(bool hardware, bool compatibleHardware) {
 	valid &= NEMTests::RunTest("CheckMaskCompositeResampling", [&] { return NEMTests::CheckMaskCompositeResampling(device.Get(), queue.Get()); });
 	valid &= NEMTests::RunTest("CheckMeshIndirectArguments", [&] { return NEMTests::CheckMeshIndirectArguments(device.Get(), queue.Get()); });
 	valid &= NEMTests::RunTest("CheckHiZSampleBounds", [&] { return NEMTests::CheckHiZSampleBounds(device.Get(), queue.Get()); });
+	valid &= NEMTests::RunTest("CheckDepthPyramidMips", [&] { return NEMTests::CheckDepthPyramidMips(device.Get(), queue.Get()); });
 	valid &= NEMTests::RunTest("CheckViewVertexCounts", [&] { return CheckViewVertexCounts(device.Get(), queue.Get()); });
 	const bool graphicsValid = NEMTests::RunTest("CheckGraphicsFenceRetirement", [&] { return CheckGraphicsFenceRetirement(device.Get(), queue.Get()); });
 	if (!graphicsValid) std::cerr << "Graphics owner retirement failed\n";

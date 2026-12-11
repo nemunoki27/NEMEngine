@@ -107,6 +107,8 @@ namespace Engine {
 		MultiRenderTarget* PrepareSceneColorOpaque(const RenderTargetCreationContext& context);
 		// 遮蔽カリングで使用するViewだけHi-Zを用意する
 		DepthPyramidTexture& PrepareDepthPyramid(GraphicsCore& graphicsCore);
+		void BeginOcclusionFrame(GraphicsCore& graphicsCore, uint64_t frameSerial);
+		const DepthPyramidTexture& GetPreviousDepthPyramid() const { return previousDepthPyramid_; }
 		DepthPyramidTexture& PrepareDepthPyramid(const RenderTargetCreationContext& context);
 		// Outlineの要求があるViewだけ中間描画先を用意する
 		ScreenSpaceOutlineViewResources& PrepareScreenSpaceOutline(GraphicsCore& graphicsCore, bool editorSelection);
@@ -188,6 +190,8 @@ namespace Engine {
 		// SceneFinalと同形式の透明Surface用読み取りコピー
 		std::unique_ptr<MultiRenderTarget> sceneColorOpaque_;
 		DepthPyramidTexture depthPyramid_{};
+		DepthPyramidTexture previousDepthPyramid_{};
+		uint64_t occlusionFrame_ = UINT64_MAX;
 		ParticleOpaqueDepthSnapshot particleOpaqueDepth_;
 		DepthTextureSnapshot renderFeatureSelectionDepth_;
 		DepthTextureSnapshot outlineDepth_;

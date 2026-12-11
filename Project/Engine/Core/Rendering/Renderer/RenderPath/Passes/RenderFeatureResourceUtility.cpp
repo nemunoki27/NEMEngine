@@ -155,7 +155,21 @@ namespace Engine::RenderFeatureResourceUtility {
 			}
 		}
 		if (!context.cullingResources || !context.cullingResources->IsValid()) return;
-		if (sceneInputs || graphicsCore.GetDXObject().GetFeatureController().ShouldUseOcclusionCulling()) {
+		const bool useOcclusion = graphicsCore.GetDXObject().GetFeatureController().ShouldUseOcclusionCulling();
+		if (useOcclusion && !context.disableMeshCulling && !context.useViewportRect &&
+			!passBuckets.Get(RenderPhase::Opaque).IsEmpty() && context.cullingResources == context.resources &&
+			context.view->FindCamera(RenderCameraDomain::Perspective)) {
+			const auto frame = GraphicsFrameState::GetFrameSerial();
+			context.resources->BeginOcclusionFrame(graphicsCore, frame);
+			const auto& previous = context.resources->GetPreviousDepthPyramid();
+			const auto* camera = context.cullingView ? context.cullingView->FindCamera(RenderCameraDomain::Perspective) : nullptr;
+			if (frame && camera && previous.IsValid() && previous.IsBuiltForFrame(frame - 1) &&
+				previous.GetProjection() == camera->matrices.unjitteredProjectionMatrix) {
+				context.previousOcclusionViewProjection = &previous.GetViewProjection();
+				context.bufferRegistry.Register({.alias = "gPreviousOcclusionDepthPyramid", .resource = previous.GetResource(),
+					.srvGPUHandle = previous.GetSRVGPUHandle(), .elementCount = previous.GetMipCount()});
+			}
+		} else if (sceneInputs || (context.cullingResources != context.resources && useOcclusion)) {
 			context.cullingResources->PrepareDepthPyramid(graphicsCore);
 		}
 		const auto& pyramid = context.cullingResources->GetDepthPyramid();

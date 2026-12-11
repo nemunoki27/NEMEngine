@@ -66,9 +66,12 @@ namespace Engine {
 		uint32_t meshIndexOffset = 0;
 		uint32_t meshletOffset = 0;
 		uint32_t preserveInstanceOrder = 0;
-		uint32_t padding = 0;
+		uint32_t deformedBoundsStride = 0;
+		uint32_t occlusionDiagnosticCount = 0;
+		uint32_t _pad[3]{};
+		Matrix4x4 previousOcclusionViewProjection{};
 	};
-	static_assert(sizeof(MeshDrawConstants) == 96);
+	static_assert(sizeof(MeshDrawConstants) == 176);
 
 	// 背面法アウトラインのGPUデータ
 	struct MeshOutlineGPUData {

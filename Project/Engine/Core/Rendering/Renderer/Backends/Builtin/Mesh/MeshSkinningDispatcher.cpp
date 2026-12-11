@@ -6,6 +6,7 @@
 #include "MeshRenderBackendTypes.h"
 #include "MeshBatchResources.h"
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
+#include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxCommand.h>
 #include <Engine/Core/Rendering/Pipelines/PipelineState.h>
 #include <Engine/Core/Rendering/Pipelines/PipelineStateCache.h>
@@ -16,12 +17,21 @@
 #include <Engine/Core/Foundation/Time/FrameProfiler.h>
 
 // c++
+#include <algorithm>
 #include <cstdint>
 
 //============================================================================
 //	MeshSkinningDispatcher classMethods
 //============================================================================
 Engine::MeshSkinningDispatcher::MeshSkinningDispatcher() {
+
+	boundsConstants_ = boundsBindings_.AddSlot("BoundsConstants", ShaderBindingKind::CBV);
+	boundsDraws_ = boundsBindings_.AddSlot("gMeshlets", ShaderBindingKind::SRV);
+	boundsIndices_ = boundsBindings_.AddSlot("gMeshletVertexIndices", ShaderBindingKind::SRV);
+	boundsInstances_ = boundsBindings_.AddSlot("gMeshInstances", ShaderBindingKind::SRV);
+	boundsVertices_ = boundsBindings_.AddSlot("gDeformedVertices", ShaderBindingKind::SRV);
+	boundsStatic_ = boundsBindings_.AddSlot("gStaticBounds", ShaderBindingKind::SRV);
+	boundsOutput_ = boundsBindings_.AddSlot("gDeformedBounds", ShaderBindingKind::UAV);
 
 	skinConstCBVSlot_     = skinningBindCache_.AddSlot("SkinningConstants",      ShaderBindingKind::CBV);
 	inputVtxSRVSlot_      = skinningBindCache_.AddSlot("gInputVertices",         ShaderBindingKind::SRV);
@@ -138,5 +148,67 @@ bool Engine::MeshSkinningDispatcher::Dispatch(const RenderDrawContext& context, 
 	prepared.resources->SetSkinnedVertexState(readState);
 	prepared.resources->SetSkinnedPackedVertexState(readState);
 	prepared.resources->MarkSkinningDispatched(pipelineState->GetUniqueID());
+	return true;
+}
+
+bool Engine::MeshSkinningDispatcher::UpdateDeformedBounds(const RenderDrawContext& context, const MeshPreparedBatch& prepared) {
+
+	auto& resources = *prepared.resources;
+	const auto& mesh = *prepared.gpuMesh;
+	if (!prepared.clothVertices && !resources.IsSkinningDispatched()) return false;
+	const uint64_t count = static_cast<uint64_t>(mesh.meshletCount) * prepared.instanceCount;
+	if (!count || count > UINT32_MAX || prepared.instanceCount > D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION ||
+		!mesh.meshletDrawSRV.buffer || !mesh.meshletVertexIndexSRV.buffer || !mesh.meshletBoundsSRV.buffer) return false;
+
+	auto& graphics = context.graphicsCore->GetDXObject();
+	const auto* pipeline = context.pipelineCache->GetORCreate(graphics, *context.assetLibrary,
+		BuiltinAssets::Pipelines::DeformedMeshletBounds, PipelineVariantKind::Compute, {}, DXGI_FORMAT_UNKNOWN);
+	if (!pipeline || !pipeline->GetComputePipeline()) return false;
+	auto* source = prepared.clothVertices ? prepared.clothVertices : resources.GetSkinnedVerticesResource();
+	const auto revision = prepared.clothVertices ? prepared.clothRevision : resources.GetSkinningResultGeneration();
+	if (resources.deformedSource_ == source && resources.deformedRevision_ == revision &&
+		resources.deformedPipeline_ == pipeline->GetUniqueID()) return true;
+
+	boundsBindings_.Sync(*pipeline);
+	for (const auto slot : {boundsConstants_, boundsDraws_, boundsIndices_, boundsInstances_, boundsVertices_, boundsStatic_, boundsOutput_}) {
+		if (!boundsBindings_.Has(slot)) return false;
+	}
+	const uint64_t serial = GraphicsFrameState::GetFrameSerial();
+	if (boundsFrame_ != serial) {
+		boundsAllocator_.BeginFrame();
+		boundsFrame_ = serial;
+	}
+	struct Constants { uint32_t meshletCount, groupWidth, pad0, pad1; };
+	// 大きなモデルではMeshlet番号をXとZに分ける
+	const uint32_t width = (std::min)(mesh.meshletCount, static_cast<uint32_t>(D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION));
+	const uint32_t depth = 1 + (mesh.meshletCount - 1) / width;
+	if (depth > D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION) return false;
+	const auto constants = boundsAllocator_.AllocateAndUpload(graphics.GetResourceRetirement(), graphics.GetDevice(),
+		Constants{mesh.meshletCount, width, 0, 0});
+	auto* dxCommand = graphics.GetDxCommand();
+	auto* command = dxCommand->GetCommandList();
+	auto& output = resources.deformedBounds_;
+	output.EnsureCapacity(static_cast<uint32_t>(count));
+	output.Transition(*dxCommand, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	command->SetComputeRootSignature(pipeline->GetRootSignature());
+	command->SetPipelineState(pipeline->GetComputePipeline());
+	RootBindingCommand::SetComputeCBV(command, boundsBindings_.Get(boundsConstants_), constants.gpuAddress);
+	const auto bind = [&](auto slot, const auto& handle) {
+		RootBindingCommand::SetComputeSRV(command, boundsBindings_.Get(slot), handle.buffer->GetResource()->GetGPUVirtualAddress(), handle.srvGPUHandle);
+	};
+	bind(boundsDraws_, mesh.meshletDrawSRV);
+	bind(boundsIndices_, mesh.meshletVertexIndexSRV);
+	bind(boundsStatic_, mesh.meshletBoundsSRV);
+	RootBindingCommand::SetComputeSRV(command, boundsBindings_.Get(boundsInstances_),
+		resources.meshData_.GetGPUAddress(), resources.meshData_.GetGPUHandle());
+	const auto sourceHandle = prepared.clothVertices ?
+		context.graphicsCore->GetSRVDescriptor().GetGPUHandle(prepared.clothVertexDescriptor) : resources.GetSkinnedVerticesSRVHandle();
+	RootBindingCommand::SetComputeSRV(command, boundsBindings_.Get(boundsVertices_), source->GetGPUVirtualAddress(), sourceHandle);
+	RootBindingCommand::SetComputeUAV(command, boundsBindings_.Get(boundsOutput_), output.GetGPUAddress(), output.GetUAVGPUHandle());
+	command->Dispatch(width, prepared.instanceCount, depth);
+	output.Transition(*dxCommand, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	resources.deformedSource_ = source;
+	resources.deformedRevision_ = revision;
+	resources.deformedPipeline_ = pipeline->GetUniqueID();
 	return true;
 }

@@ -40,6 +40,7 @@
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
 // c++
+#include <cmath>
 #include <cstdint>
 #include <unordered_set>
 
@@ -262,32 +263,6 @@ bool Engine::MeshRenderBackend::PrepareBatchResources(const RenderDrawContext& c
 		return false;
 	}
 
-	if (firstPayload->foliageLayer != UINT32_MAX && context.runtimeFeatures.useFrustumCulling &&
-		context.cullingView && context.cullingView->valid && context.assetDatabase && firstItem->world) {
-		const auto* camera = context.cullingView->FindCamera(RenderCameraDomain::Perspective);
-		const auto* foliage = std::as_const(*firstItem->world).TryGetComponent<FoliageRendererComponent>(firstItem->entity);
-		const auto* profile = foliageAssets_.Find(*context.assetDatabase, firstItem->foliageProfile);
-		if (camera && profile && foliage && firstPayload->foliageLayer < foliage->layers.size()) {
-			const auto& mesh = *outPrepared.gpuMesh;
-			const float extent = mesh.maxHeight - mesh.minHeight;
-			const float wind = std::abs(profile->windStrength) * extent;
-			const float contact = foliage->layers[firstPayload->foliageLayer].maxContactOffset;
-			const float radius = firstPayload->chunkRadius + firstPayload->maxScale * (mesh.boundsRadius + mesh.boundsCenter.Length()) +
-				(wind + contact) / (std::max)(profile->stiffness, 0.01f) + std::abs(profile->flutterStrength) * extent;
-			const auto& v = camera->matrices.viewProjectionMatrix.m;
-			const auto& center = firstPayload->chunkCenter;
-			for (int axis = 0; axis < 3; ++axis) {
-				for (int side : {-1, 1}) {
-					const float w = axis == 2 && side == 1 ? 0.0f : 1.0f;
-					const Vector3 normal(v[0][3] * w + side * v[0][axis], v[1][3] * w + side * v[1][axis],
-						v[2][3] * w + side * v[2][axis]);
-					const float distance = Vector3::Dot(normal, center) + v[3][3] * w + side * v[3][axis];
-					if (distance < -radius * normal.Length()) return false;
-				}
-			}
-		}
-	}
-
 	MeshBatchResources* resources = nullptr;
 	bool containsBillboard = false;
 	for (const RenderItem* item : outPrepared.items) {
@@ -436,10 +411,12 @@ bool Engine::MeshRenderBackend::PrepareBatch(const RenderDrawContext& context,
 			return item->world && (item->world->HasComponent<MaterialPaintComponent>(item->entity) ||
 				HasMaterialPaintPreview(*item->world, item->entity));
 		});
+		outPrepared.preservePrimitiveOrder = forceVertex;
 		SkinnedVertexSource clothSource{};
 		if (ResolveClothVertices(*context.graphicsCore, front->world, front->entity, *outPrepared.gpuMesh, clothSource)) {
 			outPrepared.clothVertices = clothSource.resource;
 			outPrepared.clothVertexDescriptor = clothSource.srvIndex;
+			outPrepared.clothRevision = clothSource.poseGeneration;
 			forceVertex = true;
 		}
 	}
@@ -490,6 +467,46 @@ bool Engine::MeshRenderBackend::PrepareBatch(const RenderDrawContext& context,
 			outPrepared.material = sourceMaterial;
 		}
 	}
+	const auto pipeline = resolvedPass.pass->pipeline;
+	const bool builtinGeometry = pipeline == BuiltinAssets::Pipelines::DefaultMesh || pipeline == BuiltinAssets::Pipelines::DefaultMeshMasked ||
+		pipeline == BuiltinAssets::Pipelines::DefaultMeshTransparent || pipeline == BuiltinAssets::Pipelines::DefaultMeshPBRDepth ||
+		pipeline == BuiltinAssets::Pipelines::DefaultMeshZPrepass;
+	outPrepared.boundsKnown = !outPrepared.resources->HasUnboundedFoliageBend() &&
+		(outPrepared.material->graphPreservesMeshPosition || (builtinGeometry && !resolvedPass.pass->shaderOverride && !outPrepared.material->shaderGraph));
+	outPrepared.maxDisplacement = outPrepared.resources->ResolveMaxDisplacement(outPrepared.material, context);
+	if (!std::isfinite(outPrepared.maxDisplacement)) {
+		outPrepared.boundsKnown = false;
+		outPrepared.maxDisplacement = 0.0f;
+	}
+
+	const auto* firstPayload = context.batch->GetPayload<MeshRenderPayload>(*front);
+	if (firstPayload->foliageLayer != UINT32_MAX && outPrepared.boundsKnown && !outPrepared.gpuMesh->isSkinned &&
+		!outPrepared.resources->HasFoliageLocalTransform() && context.runtimeFeatures.useFrustumCulling &&
+		context.cullingView && context.cullingView->valid && context.assetDatabase && front->world) {
+		const auto* camera = context.cullingView->FindCamera(RenderCameraDomain::Perspective);
+		const auto* foliage = std::as_const(*front->world).TryGetComponent<FoliageRendererComponent>(front->entity);
+		const auto* profile = foliageAssets_.Find(*context.assetDatabase, front->foliageProfile);
+		if (camera && profile && foliage && firstPayload->foliageLayer < foliage->layers.size()) {
+			const auto& mesh = *outPrepared.gpuMesh;
+			const float extent = mesh.maxHeight - mesh.minHeight;
+			const float wind = std::abs(profile->windStrength) * extent;
+			const float contact = foliage->layers[firstPayload->foliageLayer].maxContactOffset;
+			const float radius = firstPayload->chunkRadius + firstPayload->maxScale * (mesh.boundsRadius + mesh.boundsCenter.Length() + outPrepared.maxDisplacement) +
+				(wind + contact) / (std::max)(profile->stiffness, 0.01f) + std::abs(profile->flutterStrength) * extent;
+			const auto& v = camera->matrices.viewProjectionMatrix.m;
+			const auto& center = firstPayload->chunkCenter;
+			for (int axis = 0; axis < 3; ++axis) {
+				for (int side : {-1, 1}) {
+					const float w = axis == 2 && side == 1 ? 0.0f : 1.0f;
+					const Vector3 normal(v[0][3] * w + side * v[0][axis], v[1][3] * w + side * v[1][axis],
+						v[2][3] * w + side * v[2][axis]);
+					const float distance = Vector3::Dot(normal, center) + v[3][3] * w + side * v[3][axis];
+					if (distance < -radius * normal.Length()) return false;
+				}
+			}
+		}
+	}
+
 	// 両面描画やShader差替えに元の背面判定を流用しない
 	outPrepared.normalConeAllowed = outPrepared.variant->rasterizer.CullMode == D3D12_CULL_MODE_BACK &&
 		!outPrepared.variant->rasterizer.FrontCounterClockwise && !resolvedPass.pass->shaderOverride;

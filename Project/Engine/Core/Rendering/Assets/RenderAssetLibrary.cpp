@@ -164,6 +164,7 @@ bool Engine::RenderAssetLibrary::ApplyMaterialShader(MaterialAsset& asset) {
 
 void Engine::RenderAssetLibrary::ApplyMaterialDefinition(MaterialAsset& asset, const MaterialAsset& definition) {
 
+	asset.graphPreservesMeshPosition = definition.graphPreservesMeshPosition;
 	asset.domain = definition.domain;
 	asset.usage = definition.usage;
 	asset.passes = definition.passes;

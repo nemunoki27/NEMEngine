@@ -171,6 +171,9 @@ Engine::MeshGPUResource Engine::MeshGPUBuilder::Create(const ImportedMeshAsset& 
 
 	// メッシュレットSRVリソース
 	if (!imported.meshlets.empty()) {
+		if (upload.useIndex16) mesh.clusterIndexBuffer.Create(device, *uploadService, std::span(upload.clusterIndices16));
+		else mesh.clusterIndexBuffer.Create(device, *uploadService, std::span(upload.clusterIndices32));
+		CreateImmutableSRV(device, *uploadService, *srvDescriptor, mesh.orderedClusterSRV, upload.orderedClusters, L"OrderedClusterBounds");
 		// MSが使う範囲情報だけを分離して読み込み量を減らす
 		const auto& drawDescs = upload.meshletDraws;
 		CreateImmutableSRV(device, *uploadService, *srvDescriptor,
@@ -214,6 +217,7 @@ void Engine::MeshGPUBuilder::Release(MeshGPUResource& mesh) {
 	mesh.vertexSubMeshIndexSRV.Release();
 	mesh.primitiveSubMeshIndexSRV.Release();
 	mesh.meshletDrawSRV.Release();
+	mesh.orderedClusterSRV.Release();
 	mesh.meshletBoundsSRV.Release();
 	mesh.meshletVertexIndexSRV.Release();
 	mesh.packedMeshletVertexIndexSRV.Release();

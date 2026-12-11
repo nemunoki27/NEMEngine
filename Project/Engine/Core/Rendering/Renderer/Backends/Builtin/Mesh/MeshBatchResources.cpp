@@ -24,6 +24,7 @@
 // c++
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <unordered_map>
 #include <variant>
 
@@ -73,6 +74,7 @@ void Engine::MeshBatchResources::Init(GraphicsCore& graphicsCore) {
 	meshData_.Init(device, srvDescriptor, uploadService);
 	// カリング後に残すインスタンスを書き込むRWバッファ
 	visibleMeshData_.Init(device, srvDescriptor);
+	deformedBounds_.Init(device, srvDescriptor);
 	subMeshData_.Init(device, srvDescriptor, uploadService);
 	// 背面法アウトラインのインスタンス別GPUデータ
 	outlineData_.Init(device, srvDescriptor, uploadService);
@@ -97,6 +99,8 @@ void Engine::MeshBatchResources::Finalize() {
 	}
 	meshData_.Release();
 	visibleMeshData_.Release();
+	deformedBounds_.Release();
+	deformedSource_ = nullptr;
 	subMeshData_.Release();
 	outlineData_.Release();
 	// SkinningのBufferとDescriptorを回収
@@ -155,13 +159,16 @@ bool Engine::MeshBatchResources::HasUnclippedDepth(const MaterialAsset& material
 	return hasUnclippedDepth_;
 }
 
-float Engine::MeshBatchResources::ResolveMaxDisplacement(const MaterialAsset* material) {
+float Engine::MeshBatchResources::ResolveMaxDisplacement(const MaterialAsset* material, const RenderDrawContext& context) {
 
 	if (!material) {
 		return 0.0f;
 	}
 
-	const uint64_t materialHash = material->parameters.GetContentHash();
+	uint64_t materialHash = material->parameters.GetContentHash();
+	Algorithm::HashCombine(materialHash, parameterGeneration_);
+	Algorithm::HashCombine(materialHash, BackendDrawCommon::GetMaterialTextureRevision(context));
+	Algorithm::HashCombine(materialHash, std::hash<AssetID>{}(RuntimeTextureResolver::GetWritingRenderTexture()));
 	if (displacementMetricMaterial_ == material &&
 		displacementMetricMaterialHash_ == materialHash) {
 
@@ -196,8 +203,14 @@ float Engine::MeshBatchResources::ResolveMaxDisplacement(const MaterialAsset* ma
 			MaterialParameterIDs::DisplacementScale, 0.0f);
 		const float midpoint = resolveFloat(overrides,
 			MaterialParameterIDs::DisplacementMidpoint, 0.5f);
-		const float heightRange = (std::max)(std::abs(midpoint), std::abs(1.0f - midpoint));
-		return std::abs(scale) * heightRange;
+		if (std::abs(scale) <= 0.000001f) return 0.0f;
+		const auto* source = RuntimeTextureResolver::Resolve(*context.graphicsCore, context.assetDatabase, *textureID, TextureColorSpace::Linear);
+		if (!source || !source->resource) return std::numeric_limits<float>::infinity();
+		const auto type = DirectX::FormatDataType(source->resource->GetDesc().Format);
+		// 浮動小数テクスチャの高さは0～1に限定されない
+		if (type != DirectX::FORMAT_TYPE_UNORM && type != DirectX::FORMAT_TYPE_SNORM) return std::numeric_limits<float>::infinity();
+		const float minHeight = type == DirectX::FORMAT_TYPE_SNORM ? -1.0f : 0.0f;
+		return std::abs(scale) * (std::max)(std::abs(minHeight - midpoint), std::abs(1.0f - midpoint));
 	};
 
 	cachedMaxDisplacement_ = 0.0f;
@@ -217,15 +230,25 @@ float Engine::MeshBatchResources::ResolveMaxDisplacement(const MaterialAsset* ma
 
 void Engine::MeshBatchResources::UpdateDrawConstants(const RenderDrawContext& drawContext,
 	const MeshGPUResource& gpuMesh, uint32_t subMeshIndex,
-	uint32_t subMeshGroupIndex, const MaterialAsset* material, bool normalConeAllowed) {
+	uint32_t subMeshGroupIndex, float maxDisplacement, bool normalConeAllowed, bool useDeformedBounds) {
 
 	viewResources_.UpdateDrawConstants(drawContext, gpuMesh, subMeshIndex, subMeshGroupIndex,
-		device_, instanceCount_, outlineMetrics_, ResolveMaxDisplacement(material), normalConeAllowed);
+		device_, instanceCount_, outlineMetrics_, maxDisplacement, normalConeAllowed, useDeformedBounds);
 }
 
-void Engine::MeshBatchResources::UpdateIndexedIndirectArgsConstants(uint32_t indexCount) {
+void Engine::MeshBatchResources::UpdateIndexedIndirectArgsConstants(const MeshIndirectArgsConstants& constants) {
 
-	viewResources_.UpdateIndexedIndirectArgsConstants(indexCount, device_);
+	viewResources_.UpdateIndexedIndirectArgsConstants(constants, device_);
+}
+
+void Engine::MeshBatchResources::EnsureIndexedIndirectCapacity(uint32_t bytes) {
+
+	if (indexedIndirectArgs_->GetDesc().Width >= bytes) return;
+	ComPtr<ID3D12Resource> buffer;
+	DxUtils::CreateUavBufferResource(device_, buffer, bytes);
+	srvDescriptor_->GetRetirementQueue().Retire(std::move(indexedIndirectArgs_));
+	indexedIndirectArgs_ = std::move(buffer);
+	indexedIndirectArgsState_ = D3D12_RESOURCE_STATE_COMMON;
 }
 
 void Engine::MeshBatchResources::EnsureSkinningResources(GraphicsCore& graphicsCore) {
@@ -272,6 +295,7 @@ void Engine::MeshBatchResources::UpdateView(const ResolvedRenderView& view,
 void Engine::MeshBatchResources::UploadBatchData(const RenderDrawContext& drawContext,
 	const RenderSceneBatch& batch, std::span<const RenderItem* const> items, const MeshGPUResource& gpuMesh) {
 
+	deformedSource_ = nullptr;
 	BuildBatchData(drawContext, batch, items, gpuMesh);
 	UploadCachedBatchData();
 }

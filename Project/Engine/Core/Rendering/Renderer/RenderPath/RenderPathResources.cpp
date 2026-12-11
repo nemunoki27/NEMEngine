@@ -108,6 +108,8 @@ void Engine::RenderPathResources::Swap(RenderPathResources& other) noexcept {
 	sceneFinal_.swap(other.sceneFinal_);
 	sceneColorOpaque_.swap(other.sceneColorOpaque_);
 	depthPyramid_.Swap(other.depthPyramid_);
+	previousDepthPyramid_.Swap(other.previousDepthPyramid_);
+	std::swap(occlusionFrame_, other.occlusionFrame_);
 	particleOpaqueDepth_.Swap(other.particleOpaqueDepth_);
 	renderFeatureSelectionDepth_.Swap(other.renderFeatureSelectionDepth_);
 	outlineDepth_.Swap(other.outlineDepth_);
@@ -150,6 +152,14 @@ Engine::MultiRenderTarget* Engine::RenderPathResources::PrepareSceneColorOpaque(
 		BuildSceneColorOpaqueDesc(currentWidth_, currentHeight_));
 	sceneColorOpaque_.swap(candidate);
 	return sceneColorOpaque_.get();
+}
+
+void Engine::RenderPathResources::BeginOcclusionFrame(GraphicsCore& graphicsCore, uint64_t frameSerial) {
+
+	if (occlusionFrame_ == frameSerial) return;
+	occlusionFrame_ = frameSerial;
+	depthPyramid_.Swap(previousDepthPyramid_);
+	PrepareDepthPyramid(graphicsCore);
 }
 
 Engine::DepthPyramidTexture& Engine::RenderPathResources::PrepareDepthPyramid(GraphicsCore& graphicsCore) {
@@ -217,6 +227,8 @@ void Engine::RenderPathResources::Destroy() {
 		sceneColorOpaque_.reset();
 	}
 	depthPyramid_.Destroy();
+	previousDepthPyramid_.Destroy();
+	occlusionFrame_ = UINT64_MAX;
 	particleOpaqueDepth_.Destroy();
 	renderFeatureSelectionDepth_.Destroy();
 	outlineDepth_.Destroy();

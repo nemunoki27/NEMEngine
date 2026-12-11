@@ -40,7 +40,7 @@ GBufferOutput main(VSOutput input, uint primitive : SV_PrimitiveID) {
 	if (HasMaterialPaint(instance.flags)) {
 		float2 uv = mul(float4(input.uv,0,1),GetInstanceSubMesh(input.instanceID,input.subMeshIndex).uvMatrix).xy;
 		PaintFootprint f = {ddx(input.worldPos),ddy(input.worldPos),0};
-		ApplyMaterialPaint(uint2(instance.entityIndex,instance.entityGeneration),primitive,meshIndexOffset/3,
+		ApplyMaterialPaint(uint2(instance.entityIndex,instance.entityGeneration),ResolveRasterPrimitive(primitive),meshIndexOffset/3,
 			input.worldPos,input.normal,uv,ddx(uv),ddy(uv),f,gSampler,m.baseColor.rgb,m.N,m.roughness,m.metallic,m.ao,m.emissive);
 	}
 	return EncodeMeshPBRGBuffer(input, m);

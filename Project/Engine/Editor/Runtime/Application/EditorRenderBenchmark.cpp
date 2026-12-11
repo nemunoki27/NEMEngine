@@ -6,6 +6,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
+#include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureProfileService.h>
 #include <Engine/Core/Rendering/Renderer/RenderPath/Passes/CameraSurfacePipeline.h>
@@ -70,6 +71,10 @@ void Engine::EditorRenderBenchmark::Init(GraphicsCore& graphicsCore) {
 			static_cast<int32_t>(std::clamp(std::wcstoul(height, nullptr, 10), 1ul, 8192ul))));
 	}
 	application_->Init(graphicsCore);
+	wchar_t captureOcclusion[2]{};
+	if (GetEnvironmentVariableW(L"NEM_RENDER_BENCHMARK_OCCLUSION", captureOcclusion, 2) == 1 && captureOcclusion[0] == L'1') {
+		GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics().Configure(true, RenderViewKind::Game, 1u);
+	}
 	// 固定解像度の比較も通常Editorと同じ描画経路で行う
 	wchar_t fixedResolution[2]{};
 	application_->editorManager_.SetFitViewportResolution(
@@ -444,6 +449,13 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 		{ "passes", nlohmann::json::array() } };
 	// 描画時間とGPUメモリの圧迫を対応付ける
 	if (sampleFrameCount_) sample["gpuFrameID"] = profiler.GetGPUFrameID();
+	const auto& occlusion = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics();
+	if (occlusion.IsEnabled()) {
+		const auto& snapshot = occlusion.GetSnapshot();
+		if (snapshot.serial != UINT64_MAX) {
+			sample["occlusion"] = {{"frameID", snapshot.serial}, {"clusters", snapshot.counts}, {"triangles", snapshot.triangles}};
+		}
+	}
 	auto& platform = graphicsCore.GetDXObject();
 	Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter;
 	DXGI_QUERY_VIDEO_MEMORY_INFO memory{};

@@ -1,0 +1,10 @@
+{
+  "name": "DeformedMeshletBoundsPipeline",
+  "variants": [
+    {
+      "kind": "Compute",
+      "pipelineType": "Compute",
+      "shader": "4e454d415353455464626f756e640002"
+    }
+  ]
+}

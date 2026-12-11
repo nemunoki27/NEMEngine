@@ -205,74 +205,56 @@ bool ResolveHiZSampleBounds(uint2 baseSize, uint mipCount, float2 uvMin, float2 
 	if (any(baseSize == 0u) || mipCount == 0u) {
 		return false;
 	}
-	const float2 rectangleSize = (uvMax - uvMin) * float2(baseSize);
-	const float maxExtent = max(rectangleSize.x, rectangleSize.y);
-	// 切り上げにより各軸の範囲を最大2texelへ収める
-	mipIndex = min((uint)max(0.0f, ceil(log2(max(maxExtent, 1.0f)))), min(mipCount - 1u, 31u));
-	const uint2 mipSize = max(baseSize >> mipIndex, uint2(1u, 1u));
-	const uint2 maxPixel = mipSize - 1u;
-	// 奇数サイズでも2倍縮小時の元pixel境界へ合わせる
-	const float scale = exp2((float)mipIndex);
-	pixelMin = min((uint2)(uvMin * float2(baseSize) / scale), maxPixel);
-	pixelMax = min((uint2)(uvMax * float2(baseSize) / scale), maxPixel);
+	const uint2 baseMin = min((uint2)(uvMin * float2(baseSize)), baseSize - 1u);
+	const uint2 baseMax = min((uint2)(uvMax * float2(baseSize)), baseSize - 1u);
+	const uint2 span = baseMax - baseMin;
+	const uint last = min(mipCount - 1u, 31u);
+	mipIndex = min((uint)firstbithigh(max(1u, max(span.x, span.y))), last);
+	uint2 limit = max(baseSize >> mipIndex, 1u) - 1u;
+	pixelMin = min(baseMin >> mipIndex, limit);
+	pixelMax = min(baseMax >> mipIndex, limit);
+	if (any(pixelMax > pixelMin + 1u) && mipIndex < last) {
+		++mipIndex;
+		limit = max(baseSize >> mipIndex, 1u) - 1u;
+		pixelMin = min(pixelMin >> 1u, limit);
+		pixelMax = min(pixelMax >> 1u, limit);
+	}
 	// Mip不足や丸め誤差で覆い切れない場合は遮蔽しない
 	return all(pixelMax <= pixelMin + 1u);
 }
 
+// 透視除算の分母が最小になる場合まで含めて投影範囲を求める
+bool ProjectOcclusionBox(float3 center, float3 extent, float4x4 world, float expansion,
+	float4x4 viewProjection, out float2 uvMin, out float2 uvMax, out float nearest) {
+	uvMin = uvMax = 0;
+	nearest = 0;
+	float4 origin = mul(mul(float4(center, 1), world), viewProjection);
+	float4 dx = mul(world[0], viewProjection) * extent.x;
+	float4 dy = mul(world[1], viewProjection) * extent.y;
+	float4 dz = mul(world[2], viewProjection) * extent.z;
+	float minW = origin.w - abs(dx.w) - abs(dy.w) - abs(dz.w) -
+		expansion * (abs(viewProjection[0].w) + abs(viewProjection[1].w) + abs(viewProjection[2].w));
+	if (!(minW > 0) || !all(isfinite(origin))) return false;
+
+	float3 ndc = origin.xyz / origin.w;
+	float3 projected = abs(dx.xyz - ndc * dx.w) + abs(dy.xyz - ndc * dy.w) + abs(dz.xyz - ndc * dz.w);
+	if (expansion > 0) {
+		projected += expansion * (abs(viewProjection[0].xyz - ndc * viewProjection[0].w) +
+			abs(viewProjection[1].xyz - ndc * viewProjection[1].w) + abs(viewProjection[2].xyz - ndc * viewProjection[2].w));
+	}
+	projected /= minW;
+	nearest = ndc.z + projected.z;
+	float2 uv = ndc.xy * float2(0.5f, -0.5f) + 0.5f;
+	uvMin = uv - projected.xy * 0.5f;
+	uvMax = uv + projected.xy * 0.5f;
+	return all(isfinite(projected)) && nearest > 0 && nearest < 1 && all(uvMax >= 0) && all(uvMin <= 1);
+}
+
 #ifdef NEM_OCCLUSION_DEPTH_PYRAMID
-// 球の投影矩形を覆うHi-Z Mipから遮蔽を判定する
-bool IsSphereOccludedHiZ(
-	float4x4 cullingViewProj,
-	float4x4 cullingView,
-	float cullingNearClip,
-	float2 cullingProjectionScale,
-	float2 cullingViewSize,
-	float3 cullingCameraForward,
-	float3 center,
-	float radius) {
-
-	float2 uvMin;
-	float2 uvMax;
-	float nearestDepth;
-	if (!CalcSphereOcclusionProjection(
-		cullingViewProj, cullingView,
-		cullingNearClip, cullingProjectionScale,
-		cullingViewSize, cullingCameraForward,
-		center, radius, uvMin, uvMax,
-		nearestDepth)) {
-		return false;
-	}
-
-	uint width;
-	uint height;
-	uint mipCount;
-	NEM_OCCLUSION_DEPTH_PYRAMID.GetDimensions(
-		0, width, height, mipCount);
-	uint mipIndex;
-	uint2 pixelMin;
-	uint2 pixelMax;
-	if (!ResolveHiZSampleBounds(uint2(width, height), mipCount, uvMin, uvMax,
-		mipIndex, pixelMin, pixelMax)) {
-		return false;
-	}
-
-	float farthestDepth =
-		NEM_OCCLUSION_DEPTH_PYRAMID.Load(
-			int3(pixelMin, mipIndex));
-	farthestDepth = min(farthestDepth,
-		NEM_OCCLUSION_DEPTH_PYRAMID.Load(
-			int3(uint2(pixelMax.x, pixelMin.y),
-				mipIndex)));
-	farthestDepth = min(farthestDepth,
-		NEM_OCCLUSION_DEPTH_PYRAMID.Load(
-			int3(uint2(pixelMin.x, pixelMax.y),
-				mipIndex)));
-	farthestDepth = min(farthestDepth,
-		NEM_OCCLUSION_DEPTH_PYRAMID.Load(
-			int3(pixelMax, mipIndex)));
-	// 未生成Mipや無効値を遮蔽面として扱わない
-	return farthestDepth > kSceneFarDepth &&
-		nearestDepth < farthestDepth - 0.0005f;
+bool IsBehindHiZ(float nearest, float farthest) {
+	// D32の丸めと投影誤差の余裕を深度値の大きさに合わせる
+	float bias = max(max(nearest, farthest) * 0.000001f, 1.0e-9f);
+	return isfinite(farthest) && farthest > kSceneFarDepth && nearest < farthest - bias;
 }
 #endif
 

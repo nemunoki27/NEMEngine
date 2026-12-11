@@ -9,6 +9,9 @@
 #include <Engine/Core/Rendering/DxObject/Buffers/FrameConstantBufferAllocator.h>
 #include <Engine/Core/Assets/AssetTypes.h>
 
+// c++
+#include <array>
+
 namespace Engine {
 
 	//============================================================================
@@ -30,7 +33,9 @@ namespace Engine {
 
 		//--------- accessor -----------------------------------------------------
 
+		bool HasDrawItems() const { return !itemScratch_.empty(); }
 		RenderPathPassKind GetKind() const override { return RenderPathPassKind::DepthPrepass; }
+		void BuildDepthPyramid(GraphicsCore& graphicsCore, SceneExecutionContext& context);
 	private:
 		//============================================================================
 		//	private Methods
@@ -48,15 +53,12 @@ namespace Engine {
 			PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID sourceDepthSRVSlot_ =
 			PipelineBindingCache::kInvalidSlot;
-		PipelineBindingCache::SlotID outputDepthUAVSlot_ =
-			PipelineBindingCache::kInvalidSlot;
+		std::array<PipelineBindingCache::SlotID, 4> outputDepthUAVSlots_{};
 
 		//--------- functions ----------------------------------------------------
 
 		// 深度プリパス対象アイテムを収集する
 		void CollectItems(const SceneExecutionContext& context, const RenderPassPhaseBuckets& passBuckets);
-		// 現在Viewの深度から同一フレーム用Hi-Zを生成する
-		void BuildDepthPyramid(GraphicsCore& graphicsCore,
-			SceneExecutionContext& context);
+
 	};
 } // Engine

@@ -228,7 +228,9 @@ namespace {
 		resources.PrepareScreenSpaceOutline(context, true);
 		const auto original = CaptureResources(resources);
 		auto* pyramid = &resources.GetDepthPyramid();
-		resources.GetDepthPyramid().MarkBuilt(37);
+		auto viewProjection = Engine::Matrix4x4::Identity();
+		viewProjection.m[3][1] = 2.0f;
+		resources.GetDepthPyramid().MarkBuilt(37, viewProjection, Engine::Matrix4x4::Identity());
 		valid &= resources.IsValid();
 		{
 			// 最後のEditor Outlineまで生成してから不足させる
@@ -240,7 +242,8 @@ namespace {
 				rejected = true;
 			}
 			valid &= rejected && CaptureResources(resources) == original && resources.IsValid() &&
-				resources.GetSceneMain()->GetWidth() == 4 && resources.GetDepthPyramid().IsBuiltForFrame(37);
+				resources.GetSceneMain()->GetWidth() == 4 && resources.GetDepthPyramid().IsBuiltForFrame(37) &&
+				resources.GetDepthPyramid().GetViewProjection() == viewProjection;
 		}
 		fixture.Drain();
 		// サイズも旧値のままなら同じ指定で再生成しない

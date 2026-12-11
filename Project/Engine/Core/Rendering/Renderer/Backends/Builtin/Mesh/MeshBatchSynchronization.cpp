@@ -168,6 +168,14 @@ void Engine::MeshBatchResources::RefreshBatchTransforms(std::span<const RenderIt
 		instance.previousWorldMatrix = item.previousWorldMatrix;
 		instance.motionFrameSerial = item.motionFrameSerial;
 		const auto normal = BuildSafeMeshNormalMatrix(instance.worldMatrix);
+		if (instance.foliageInvHeight > 0.0f) {
+			if (instance.flags & kMeshInstanceFlagSingularFoliage) --singularFoliageInstances_;
+			instance.flags &= ~kMeshInstanceFlagSingularFoliage;
+			if (normal.usedFallback) {
+				instance.flags |= kMeshInstanceFlagSingularFoliage;
+				++singularFoliageInstances_;
+			}
+		}
 		instance.normalMatrix = normal.matrix;
 		instance.orientationSign = normal.orientationSign;
 		meshData_.MarkDirtyRange(static_cast<uint32_t>(i), 1);

@@ -22,6 +22,7 @@
 
 namespace Engine {
 
+	class DepthPrepass;
 	// front
 	class GraphicsCore;
 	struct SceneExecutionContext;
@@ -90,6 +91,7 @@ namespace Engine {
 
 		//--------- variables ----------------------------------------------------
 
+		DepthPrepass* depthPrepass_ = nullptr;
 		RenderPipelineDeps deps_{};
 		std::vector<std::unique_ptr<IRenderPass>> passes_{};
 	};

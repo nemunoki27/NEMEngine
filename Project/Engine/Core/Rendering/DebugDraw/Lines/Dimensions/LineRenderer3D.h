@@ -9,6 +9,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Line/LineShapeBuilder.h>
 
 // c++
+#include <array>
 #include <type_traits>
 
 namespace Engine {
@@ -52,6 +53,7 @@ namespace Engine {
 			const Color4& color, uint32_t division = 8, float thickness = 1.0f);
 		// AABB
 		void DrawAABB(const Vector3& min, const Vector3& max, const Color4& color, float thickness = 1.0f);
+		void DrawOverlayBox(const std::array<Vector3, 8>& corners, const Color4& color);
 		// OBB
 		template <typename T>
 		void DrawOBB(const Vector3& center, const Vector3& size, const T& rotation, const Color4& color, float thickness = 1.0f);

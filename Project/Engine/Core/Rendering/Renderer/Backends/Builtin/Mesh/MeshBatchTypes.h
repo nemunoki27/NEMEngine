@@ -58,7 +58,11 @@ namespace Engine {
 
 		// 間接描画に渡すIndex数
 		uint32_t indexCount = 0;
-		uint32_t _pad[3] = { 0, 0, 0 };
+		uint32_t clusterMode = 0;
+		uint32_t firstCandidate = 0;
+		uint32_t candidateCount = 0;
+		Vector3 subMeshBoundsCenter{};
+		float subMeshBoundsRadius = -1.0f;
 	};
 	static_assert(sizeof(MeshIndirectArgsConstants) % 16 == 0);
 
@@ -115,4 +119,5 @@ namespace Engine {
 	static constexpr uint32_t kMeshInstanceFlagReceiveReflection = 1u << 4;
 	static constexpr uint32_t kMeshInstanceFlagCloth = 1u << 5;
 	static constexpr uint32_t kMeshInstanceFlagReceiveDecal = 1u << 6;
+	static constexpr uint32_t kMeshInstanceFlagSingularFoliage = 1u << 7;
 }

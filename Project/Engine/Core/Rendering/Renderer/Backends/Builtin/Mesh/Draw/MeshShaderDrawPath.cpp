@@ -1,5 +1,6 @@
 #include "MeshShaderDrawPath.h"
 #include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
+#include <Engine/Core/Rendering/Core/RenderingCore.h>
 
 //============================================================================
 //	include
@@ -21,6 +22,7 @@
 //	MeshShaderDrawPath classMethods
 //============================================================================
 Engine::MeshShaderDrawPath::MeshShaderDrawPath() {
+	diagnosticsUAVSlot_ = meshletBindCache_.AddSlot("gOcclusionDiagnostics", ShaderBindingKind::UAV);
 
 	// メッシュレット関連SRVスロットを初期化時に登録する
 	indicesSRVSlot_         = meshletBindCache_.AddSlot("gIndices",                    ShaderBindingKind::SRV);
@@ -42,6 +44,12 @@ void Engine::MeshShaderDrawPath::Setup(const MeshPathSetupContext& context) {
 
 	// パイプラインが変わった時だけスロットを再解決する
 	meshletBindCache_.Sync(*prepared.pipelineState);
+	if (meshletBindCache_.Has(diagnosticsUAVSlot_)) {
+		auto address = context.drawContext->occlusionDiagnosticAddress;
+		if (!address) address = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics().GetIdleAddress(
+			context.drawContext->graphicsCore->GetDXObject().GetDevice());
+		context.commandList->SetGraphicsRootUnorderedAccessView(meshletBindCache_.Get(diagnosticsUAVSlot_)->rootParameterIndex, address);
+	}
 
 	// IndexBufferでindexSRV.bufferは常に存在する前提
 	if (meshletBindCache_.Has(indicesSRVSlot_) && prepared.gpuMesh->indexSRV.buffer) {
@@ -56,7 +64,10 @@ void Engine::MeshShaderDrawPath::Setup(const MeshPathSetupContext& context) {
 			prepared.gpuMesh->meshletDrawSRV.buffer ? prepared.gpuMesh->meshletDrawSRV.buffer->GetResource()->GetGPUVirtualAddress() : 0,
 			prepared.gpuMesh->meshletDrawSRV.srvGPUHandle);
 	}
-	if (meshletBindCache_.Has(meshletBoundsSRVSlot_) &&
+	if (meshletBindCache_.Has(meshletBoundsSRVSlot_) && prepared.useDeformedBounds) {
+		RootBindingCommand::SetGraphicsSRV(context.commandList, meshletBindCache_.Get(meshletBoundsSRVSlot_),
+			prepared.resources->GetDeformedBoundsResource()->GetGPUVirtualAddress(), prepared.resources->GetDeformedBoundsSRVHandle());
+	} else if (meshletBindCache_.Has(meshletBoundsSRVSlot_) &&
 		(prepared.gpuMesh->meshletBoundsSRV.buffer || prepared.gpuMesh->meshletBoundsSRV.srvGPUHandle.ptr != 0)) {
 		RootBindingCommand::SetGraphicsSRV(context.commandList, meshletBindCache_.Get(meshletBoundsSRVSlot_),
 			prepared.gpuMesh->meshletBoundsSRV.buffer ? prepared.gpuMesh->meshletBoundsSRV.buffer->GetResource()->GetGPUVirtualAddress() : 0,
@@ -94,7 +105,7 @@ void Engine::MeshShaderDrawPath::Draw(const MeshPathDrawContext& context) {
 		return;
 	}
 
-	Assert::Call(meshletCount <= 65535, "Meshlet数が現在の上限65535を超えています");
+	Assert::Call(meshletCount <= 65535u * 32u, "MeshletのDispatch数が現在の上限65535を超えています");
 	Assert::Call(prepared.instanceCount <= 65535u, "Instance数が現在の描画上限を超えています");
 
 	// X方向は32メッシュレット単位、Y方向はインスタンス単位でASを起動する

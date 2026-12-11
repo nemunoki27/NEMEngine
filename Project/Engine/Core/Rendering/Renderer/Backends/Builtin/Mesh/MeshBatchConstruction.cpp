@@ -100,6 +100,9 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 	// データクリア
 	meshScratch_.clear();
 	containsFoliage_ = false;
+	hasFoliageLocalTransform_ = false;
+	singularFoliageLocal_ = false;
+	singularFoliageInstances_ = 0;
 	meshInstanceIndexMap_.clear();
 	subMeshScratch_.clear();
 	subMeshParamScratch_.clear();
@@ -216,6 +219,10 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			instance.normalMatrix = instanceNormal.matrix;
 			if (profile && gpuMesh.maxHeight > gpuMesh.minHeight) {
 				SetFoliageShape(instance, *profile, gpuMesh);
+				if (instanceNormal.usedFallback) {
+					instance.flags |= kMeshInstanceFlagSingularFoliage;
+					++singularFoliageInstances_;
+				}
 				RefreshFoliageBend(instance, *item);
 				instance.previousFoliageWind = instance.foliageWind;
 				instance.previousFoliageContact = instance.foliageContact;
@@ -361,6 +368,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 				data.localMatrix = MeshSubMeshRuntime::BuildRenderLocalMatrix(authoring);
 				// サブメッシュの法線変換を構築
 				const MeshNormalMatrixResult localNormal = BuildSafeMeshNormalMatrix(data.localMatrix);
+				singularFoliageLocal_ |= profile && localNormal.usedFallback;
 				data.localNormalMatrix = localNormal.matrix;
 				data.localOrientationSign = localNormal.orientationSign;
 				// 輪郭を膨張する基準点を設定
@@ -398,6 +406,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 				// 設定がなくてもSubMeshの要素数を揃える
 				subMeshParamScratch_.emplace_back(usesSharedMaterial ? renderer->propertyBlock : MaterialParameterSet{});
 			}
+			if (sharedPlacement && data.localMatrix != Matrix4x4::Identity()) hasFoliageLocalTransform_ = true;
 			subMeshScratch_.emplace_back(data);
 		}
 	}

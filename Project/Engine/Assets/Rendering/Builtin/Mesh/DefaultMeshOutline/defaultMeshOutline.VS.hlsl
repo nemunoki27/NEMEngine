@@ -8,6 +8,7 @@
 //	main
 //============================================================================
 OutlineVertexOutput main(uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID) {
+	instanceID += indexedInstanceBase;
 
 	MeshVertex vertex = LoadMeshVertex(instanceID, vertexID);
 	uint localSubMeshIndex = gVertexSubMeshIndices[vertexID];

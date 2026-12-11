@@ -8,48 +8,112 @@
                 },
                 "MeshFilter": {
                     "procedural": false,
+                    "shape": {
+                        "crossPlane": {
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5
+                            },
+                            "planeCount": 2,
+                            "size": {
+                                "x": 1.0,
+                                "y": 1.0
+                            }
+                        },
+                        "cube": {
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5,
+                                "z": 0.5
+                            },
+                            "size": {
+                                "x": 1.0,
+                                "y": 1.0,
+                                "z": 1.0
+                            }
+                        },
+                        "cylinder": {
+                            "bottomColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "bottomRadius": 1.0,
+                            "bottomRadiusWeight": 0.0,
+                            "cap": "Both",
+                            "centerColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "centerRadius": 1.0,
+                            "height": 2.0,
+                            "heightDivide": 8,
+                            "maxAngleDegrees": 360.0,
+                            "radialDivide": 16,
+                            "topColor": {
+                                "a": 1.0,
+                                "b": 1.0,
+                                "g": 1.0,
+                                "r": 1.0
+                            },
+                            "topRadius": 1.0,
+                            "topRadiusWeight": 0.0,
+                            "uvMode": "None"
+                        },
+                        "hemisphere": {
+                            "bottomCap": true,
+                            "latitudeDivide": 8,
+                            "longitudeDivide": 24,
+                            "radius": 1.0
+                        },
+                        "plane": {
+                            "axis": "XY",
+                            "divideX": 1,
+                            "divideY": 1,
+                            "pivot": {
+                                "x": 0.5,
+                                "y": 0.5
+                            },
+                            "size": {
+                                "x": 1.0,
+                                "y": 1.0
+                            }
+                        },
+                        "ring": {
+                            "divide": 16,
+                            "endAngle": 360.0,
+                            "innerRadius": 0.5,
+                            "outerRadius": 1.0,
+                            "startAngle": 0.0
+                        },
+                        "sphere": {
+                            "latitudeDivide": 16,
+                            "longitudeDivide": 24,
+                            "radius": 1.0
+                        },
+                        "type": "Plane"
+                    },
                     "sharedMesh": "eff225ca4cb01746398fc73878d1b4fd"
                 },
                 "MeshRenderer": {
-                    "blendMode": "Normal",
                     "castReflection": true,
                     "castShadow": true,
-                    "enableZPrepass": true,
+                    "enableSharedMaterial": false,
+                    "enableSubMeshViewSelection": false,
                     "layer": 0,
                     "lighting": true,
                     "material": "",
+                    "mesh": "",
                     "order": 0,
-                    "queue": "Opaque",
                     "receiveDecals": true,
                     "receiveIBL": true,
                     "receiveReflection": true,
                     "receiveShadow": true,
-                    "renderSettings": {
-                        "backFace": {
-                            "comparison": "ALWAYS",
-                            "depthFail": "KEEP",
-                            "fail": "KEEP",
-                            "pass": "KEEP"
-                        },
-                        "cullMode": "BACK",
-                        "depthComparison": "LESS_EQUAL",
-                        "depthTest": true,
-                        "depthWrite": true,
-                        "fillMode": "Solid",
-                        "frontFace": {
-                            "comparison": "ALWAYS",
-                            "depthFail": "KEEP",
-                            "fail": "KEEP",
-                            "pass": "KEEP"
-                        },
-                        "inheritMaterial": true,
-                        "separateBackFace": false,
-                        "stencilEnabled": false,
-                        "stencilReadMask": 255,
-                        "stencilReference": 1,
-                        "stencilWriteMask": 255
-                    },
                     "renderingLayerMask": 1,
+                    "sharedMaterial": "",
                     "subMeshes": [
                         {
                             "alphaCutoff": 0.5,
@@ -139022,9 +139086,9 @@
                 },
                 "SceneObject": {
                     "activeSelf": true,
+                    "layer": 0,
                     "localFileId": "127335a177096227",
-                    "tag": "Untagged",
-                    "visibilityLayerMask": 4294967295
+                    "tag": "Untagged"
                 },
                 "Transform": {
                     "dimension": 1,
@@ -139135,27 +139199,27 @@
                 },
                 "SceneObject": {
                     "activeSelf": true,
+                    "layer": 0,
                     "localFileId": "1712cc4eae436d5d",
-                    "tag": "Untagged",
-                    "visibilityLayerMask": 4294967295
+                    "tag": "Untagged"
                 },
                 "Transform": {
                     "dimension": 1,
                     "localPos": {
-                        "x": 0.0,
-                        "y": 2.0,
-                        "z": -10.0
+                        "x": 16.29770851135254,
+                        "y": 5.153094291687012,
+                        "z": -1.6700855493545532
                     },
                     "localRotation": {
-                        "w": 1.0,
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
+                        "w": -0.7434242367744446,
+                        "x": -0.04677227884531021,
+                        "y": 0.6658661961555481,
+                        "z": -0.041892752051353455
                     },
                     "localScale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
+                        "x": 1.0000001192092896,
+                        "y": 0.9999960064888,
+                        "z": 1.0000001192092896
                     }
                 }
             },
@@ -139195,9 +139259,58 @@
                 },
                 "SceneObject": {
                     "activeSelf": true,
+                    "layer": 0,
                     "localFileId": "22bf626846f425ed",
-                    "tag": "Untagged",
-                    "visibilityLayerMask": 4294967295
+                    "tag": "Untagged"
+                },
+                "SkyAtmosphere": {
+                    "aerialPerspectiveDistance": 32000.0,
+                    "aerialPerspectiveStrength": 1.0,
+                    "atmosphereHeightKm": 100.0,
+                    "enabled": true,
+                    "groundAlbedo": {
+                        "b": 0.30000001192092896,
+                        "g": 0.30000001192092896,
+                        "r": 0.30000001192092896
+                    },
+                    "iblIntensity": 1.0,
+                    "mieAbsorption": 0.0004440000047907233,
+                    "mieAnisotropy": 0.800000011920929,
+                    "mieScaleHeightKm": 1.2000000476837158,
+                    "mieScattering": 0.003996000159531832,
+                    "moonAngularRadius": 0.2840000092983246,
+                    "moonDiskBrightness": 1.0,
+                    "moonDiskColor": {
+                        "b": 1.0,
+                        "g": 1.0,
+                        "r": 1.0
+                    },
+                    "moonDiskEnabled": true,
+                    "moonEntity": {
+                        "kind": "Scene",
+                        "localFileId": "",
+                        "sourceAsset": ""
+                    },
+                    "ozoneAbsorption": {
+                        "b": 8.499999967170879e-05,
+                        "g": 0.0018810000037774444,
+                        "r": 0.0006500000017695129
+                    },
+                    "ozoneCenterHeightKm": 25.0,
+                    "ozoneWidthKm": 30.0,
+                    "planetRadiusKm": 6360.0,
+                    "rayleighScaleHeightKm": 8.0,
+                    "rayleighScattering": {
+                        "b": 0.03310000151395798,
+                        "g": 0.013558000326156616,
+                        "r": 0.005801999941468239
+                    },
+                    "renderingLayerMask": 1,
+                    "sunEntity": {
+                        "kind": "Scene",
+                        "localFileId": "",
+                        "sourceAsset": ""
+                    }
                 },
                 "Transform": {
                     "dimension": 1,

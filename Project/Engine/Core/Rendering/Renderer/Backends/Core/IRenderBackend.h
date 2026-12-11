@@ -36,6 +36,8 @@ namespace Engine {
 		bool wireframe = false;
 
 		ViewVertexCounter* vertexCounter = nullptr;
+		D3D12_GPU_VIRTUAL_ADDRESS occlusionDiagnosticAddress = 0;
+		uint32_t occlusionDiagnosticCount = 0;
 
 		GraphicsCore* graphicsCore = nullptr;
 		// 実際に描画するビュー
@@ -59,6 +61,8 @@ namespace Engine {
 		GraphicsRuntimeFeatures runtimeFeatures{};
 		// カリング対象ViewのHi-Zが現在フレーム分まで生成済みか
 		bool occlusionDepthPyramidReady = false;
+		uint32_t occlusionPhase = 0;
+		const Matrix4x4* previousOcclusionViewProjection = nullptr;
 		// ツールプレビューではMeshShader/RayQueryを避け、Vertex版のGraphics Variantを優先する
 		bool forceVertexMeshVariant = false;
 		bool useThumbnailTextures = false;

@@ -407,6 +407,9 @@ std::optional<int> NEMTests::RunSelectedTests(int argc, char* argv[]) {
 		return RunTest("TestFoliage", TestFoliage) && RunTest("TestFoliageManaged", TestFoliageManaged) &&
 			RunTest("TestRendererLayerCulling", TestRendererLayerCulling) ? 0 : 1;
 	}
+	if (1 < argc && std::string_view(argv[1]) == "--deformed-meshlet-bounds") {
+		return RunTest("TestDeformedMeshletBounds", TestDeformedMeshletBounds) ? 0 : 1;
+	}
 	if (1 < argc && std::string_view(argv[1]) == "--cloth") {
 		return RunTest("TestCloth", TestCloth) && RunTest("TestClothManaged", TestClothManaged) ? 0 : 27;
 	}

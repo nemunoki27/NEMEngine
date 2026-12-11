@@ -6,6 +6,7 @@
 #include <Engine/Core/Rendering/DxObject/Common/ComPtr.h>
 
 // c++
+#include <Engine/Core/Foundation/Math/Matrix4x4.h>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -50,7 +51,13 @@ namespace Engine {
 		uint32_t GetWidth() const { return width_; }
 		uint32_t GetHeight() const { return height_; }
 		uint32_t GetMipCount() const { return mipCount_; }
-		void MarkBuilt(uint64_t frameSerial) { lastBuiltFrameSerial_ = frameSerial; }
+		void MarkBuilt(uint64_t frameSerial, const Matrix4x4& viewProjection, const Matrix4x4& projection) {
+			lastBuiltFrameSerial_ = frameSerial;
+			viewProjection_ = viewProjection;
+			projection_ = projection;
+		}
+		const Matrix4x4& GetViewProjection() const { return viewProjection_; }
+		const Matrix4x4& GetProjection() const { return projection_; }
 		bool IsBuiltForFrame(uint64_t frameSerial) const { return lastBuiltFrameSerial_ == frameSerial; }
 		const D3D12_GPU_DESCRIPTOR_HANDLE& GetSRVGPUHandle() const { return srvGPUHandle_; }
 		const D3D12_GPU_DESCRIPTOR_HANDLE& GetMipSRVGPUHandle( uint32_t mipIndex) const { return mipSRVGPUHandles_[mipIndex]; }
@@ -70,7 +77,8 @@ namespace Engine {
 		uint32_t width_ = 0;
 		uint32_t height_ = 0;
 		uint32_t mipCount_ = 0;
-		uint64_t lastBuiltFrameSerial_ = 0;
+		uint64_t lastBuiltFrameSerial_ = UINT64_MAX;
+		Matrix4x4 viewProjection_{}, projection_{};
 
 		uint32_t srvIndex_ = UINT32_MAX;
 		D3D12_GPU_DESCRIPTOR_HANDLE srvGPUHandle_{};

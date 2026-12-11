@@ -99,6 +99,7 @@ namespace Engine::BuiltinAssets {
 		inline constexpr AssetID BuildIndexedIndirectArgs{ 0x4e454d4153534554ull, 0xe0400afbd444f5d6ull };
 		inline constexpr AssetID InclusiveScan{ 0x4e454d4153534554ull, 0x7363616e00000003ull };
 		inline constexpr AssetID BuildDepthPyramid{ 0x4e454d4153534554ull, 0xd9a171e5f80901a3ull };
+		inline constexpr AssetID DeformedMeshletBounds{ 0x4e454d4153534554ull, 0x64626f756e640003ull };
 		// パーティクルの形状アニメ用MSパイプラインとトレイル用パイプライン
 		inline constexpr AssetID DefaultParticle{ 0x4e454d4153534554ull, 0xeff0000000000005ull };
 		inline constexpr AssetID ParticleRingMS{ 0x4e454d4153534554ull, 0xeff000000000000bull };
@@ -210,7 +211,7 @@ namespace Engine::BuiltinAssets {
 			Materials::DefaultParticle, Materials::DefaultParticle2D, Materials::DefaultTrail, Materials::DefaultBeam,
 			Pipelines::AutoExposure, Pipelines::Skinning, Pipelines::ClothSolve, Pipelines::FoliageDeform, Pipelines::BuildIndexedIndirectArgs,
 			Pipelines::DefaultMeshZPrepass,
-			Pipelines::BuildDepthPyramid, Pipelines::ParticleRingMS, Pipelines::ParticleCylinderMS,
+			Pipelines::BuildDepthPyramid, Pipelines::DeformedMeshletBounds, Pipelines::ParticleRingMS, Pipelines::ParticleCylinderMS,
 			Pipelines::ParticleGPUExtendedSimulate, Pipelines::ParticleGPUEventPrepare, Pipelines::ParticleGPUPaint, Pipelines::ParticleGPUImpactDecal,
 			Pipelines::ParticleMeshSampling, Pipelines::ParticleGPUCurlSimulate, Pipelines::InclusiveScan, Pipelines::ParticleTrail, Pipelines::ParticleTrail2D, Pipelines::ParticleGPUSimulate, Pipelines::ParticleGPUView,
 			Pipelines::ParticleGPUDraw, Pipelines::ParticleGPUDraw2D,

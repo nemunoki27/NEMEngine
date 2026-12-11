@@ -14,6 +14,7 @@ namespace NEMTests {
 
 	bool CheckMeshIndirectArguments(ID3D12Device* device, ID3D12CommandQueue* queue);
 	bool CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* queue);
+	bool CheckDepthPyramidMips(ID3D12Device* device, ID3D12CommandQueue* queue);
 
 	// 消失時の待機中止と保持解除を確認する
 	bool CheckFenceWaitAndRemoval();

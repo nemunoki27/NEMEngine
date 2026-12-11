@@ -90,6 +90,7 @@ namespace NEMTests {
 	bool TestClothGeometryGPU();
 	bool TestClothSimulationGPU();
 	bool TestClothEnvironmentGPU();
+	bool TestDeformedMeshletBounds();
 	bool TestMaterialReflectionCache();
 	bool TestMaterialResolverIndexChanges();
 	bool TestAssetDocumentRecovery();

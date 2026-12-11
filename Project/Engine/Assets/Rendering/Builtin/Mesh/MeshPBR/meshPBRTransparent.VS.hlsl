@@ -8,6 +8,7 @@
 //	main
 //============================================================================
 VSOutput main(uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID) {
+	instanceID += indexedInstanceBase;
 
 	return BuildMeshSurfaceVertex(vertexID, instanceID);
 }

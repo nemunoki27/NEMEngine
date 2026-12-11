@@ -1,5 +1,8 @@
 #include "GPUPipelineRetirementTests.h"
+#include "GPUFilterTestFixture.h"
 #include "TestFixtures.h"
+#include "ParticleGPUFixture.h"
+#include "TestContracts.h"
 
 //============================================================================
 //	include
@@ -10,13 +13,163 @@
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Rendering/Raytracing/RaytracingSceneGeometryUtility.h>
 #include <Externals/DirectX12/d3dx12.h>
+#include <Engine/Core/Rendering/Meshes/GPUResource/MeshResourceTypes.h>
+#include <Engine/Core/Rendering/ShaderGraph/ShaderGraphMaterialBuilder.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshBatchTypes.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Common/StructuredInstanceBuffer.h>
+#include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
 
 // c++
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <limits>
+
+bool NEMTests::TestDeformedMeshletBounds() {
+
+	using namespace Engine;
+	// 頂点位置を書き換えないGraphだけがCook後も元のBoundsを使える
+	auto graph = CreateDefaultSurfaceShaderGraph("Meshlet bounds");
+	graph.vertexOutputNode = Engine::UUID::New();
+	ShaderGraphNode vertexOutput{};
+	vertexOutput.id = graph.vertexOutputNode;
+	vertexOutput.kind = ShaderGraphNodeKind::VertexOutput;
+	graph.nodes.push_back(vertexOutput);
+	ShaderGraphLink link{};
+	link.id = Engine::UUID::New();
+	link.outputNode = graph.nodes.front().id;
+	link.inputNode = graph.vertexOutputNode;
+	link.inputSlot = 1;
+	graph.links.push_back(link);
+	const AssetID graphID{1, 1};
+	auto material = ShaderGraphMaterialBuilder::CreateMaterial(graph, graphID);
+	material.shaderGraph = {};
+	MaterialAsset loaded;
+	if (!FromJson(ToJson(material), loaded) || !loaded.graphPreservesMeshPosition) return false;
+	graph.links.back().inputSlot = 0;
+	material = ShaderGraphMaterialBuilder::CreateMaterial(graph, graphID);
+	material.shaderGraph = {};
+	if (!FromJson(ToJson(material), loaded) || loaded.graphPreservesMeshPosition) return false;
+
+	ParticleGPUFixture fixture;
+	auto pipeline = fixture.MakePipeline("../../Mesh/Culling/deformedMeshletBounds.CS.hlsl");
+	if (!pipeline) return false;
+	auto* command = fixture.commands.GetCommandList();
+	command->SetComputeRootSignature(pipeline->GetRootSignature());
+	command->SetPipelineState(pipeline->GetComputePipeline());
+
+	// 同じMeshの通常・Cloth・Skinningを別のInstanceに割り当てる
+	std::array<MeshletBounds, 2> staticBounds{};
+	staticBounds[0].center = Vector3(120, 11, -50);
+	staticBounds[1].radius = 23.0f;
+	std::array<MeshInstanceData, 3> instances{};
+	instances[1].flags = kMeshInstanceFlagCloth;
+	instances[2].flags = kMeshInstanceFlagSkinned;
+	instances[2].skinnedVertexOffset = 3;
+	std::array<MeshVertex, 6> vertices{};
+	vertices[0].position = {-3, 0, -12, 1};
+	vertices[1].position = {5, 4, -2, 1};
+	vertices[2].position = {0, 5, 0, 1};
+	vertices[3].position = {54, -4, 31, 1};
+	vertices[4].position = {50, -8, 31, 1};
+	vertices[5].position = {(std::numeric_limits<float>::quiet_NaN)(), 0, 0, 1};
+	const std::array<MeshletDrawDesc, 2> draws{{{0, 2}, {2, 1}}};
+	const std::array<uint32_t, 3> indices{1, 0, 2};
+	const std::array<uint32_t, 4> constants{2, 1};
+	const auto allocation = fixture.constants.AllocateAndUpload(fixture.retirement, fixture.device.Get(), constants);
+	RootBindingCommand::SetComputeCBV(command, pipeline->FindBindingByName("BoundsConstants", ShaderBindingKind::CBV), allocation.gpuAddress);
+	const auto bind = [&](const char* name, auto& buffer, const auto& values) {
+		buffer.Init(fixture.device.Get(), &fixture.descriptors);
+		buffer.Upload(std::span(values));
+		RootBindingCommand::SetComputeSRV(command, pipeline->FindBindingByName(name, ShaderBindingKind::SRV),
+			buffer.GetGPUAddress(), buffer.GetGPUHandle());
+	};
+	StructuredInstanceBuffer<MeshletDrawDesc> meshlets;
+	StructuredInstanceBuffer<uint32_t> indexBuffer;
+	StructuredInstanceBuffer<MeshInstanceData> instanceBuffer;
+	StructuredInstanceBuffer<MeshVertex> vertexBuffer;
+	StructuredInstanceBuffer<MeshletBounds> boundsBuffer;
+	bind("gMeshlets", meshlets, draws);
+	bind("gMeshletVertexIndices", indexBuffer, indices);
+	bind("gMeshInstances", instanceBuffer, instances);
+	bind("gDeformedVertices", vertexBuffer, vertices);
+	bind("gStaticBounds", boundsBuffer, staticBounds);
+
+	std::array<MeshletBounds, 6> result{};
+	StructuredRWBuffer<MeshletBounds> output;
+	output.Init(fixture.device.Get(), &fixture.descriptors);
+	output.EnsureCapacity(static_cast<uint32_t>(result.size()));
+	output.Transition(fixture.commands, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	RootBindingCommand::SetComputeUAV(command, pipeline->FindBindingByName("gDeformedBounds", ShaderBindingKind::UAV),
+		output.GetGPUAddress(), output.GetUAVGPUHandle());
+	command->Dispatch(1, 3, 2);
+	output.Transition(fixture.commands, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	const auto bytes = fixture.ReadResource(output.GetResource(), sizeof(result));
+	std::memcpy(result.data(), bytes.data(), sizeof(result));
+	return std::memcmp(result.data(), staticBounds.data(), sizeof(staticBounds)) == 0 &&
+		result[2].center == Vector3(1, 2, -7) && result[2].extents == Vector3(4, 2, 5) &&
+		result[3].center == Vector3(0, 5, 0) && result[3].radius == 0.0f &&
+		result[4].center == Vector3(52, -6, 31) && result[4].extents == Vector3(2, 2, 0) &&
+		result[2].coneCutoff < 0.0f && result[4].coneCutoff < 0.0f && result[5].radius < 0.0f &&
+		fixture.CheckMessages();
+}
+
+bool NEMTests::CheckDepthPyramidMips(ID3D12Device* device, ID3D12CommandQueue* queue) {
+
+	const auto path = Engine::RuntimePaths::GetEngineAssetsRoot() / "Rendering/Builtin/Mesh/Culling/buildDepthPyramid.CS.hlsl";
+	const auto reduce = [](const FilterTestTexture& source) {
+		FilterTestTexture mip{(std::max)(1u, source.width / 2), (std::max)(1u, source.height / 2), DXGI_FORMAT_R32_FLOAT};
+		mip.pixels.resize(size_t(mip.width) * mip.height, 1.0f);
+		for (uint32_t y = 0; y < source.height; ++y) {
+			for (uint32_t x = 0; x < source.width; ++x) {
+				const auto dest = (std::min)(y / 2, mip.height - 1) * mip.width + (std::min)(x / 2, mip.width - 1);
+				mip.pixels[dest] = (std::min)(mip.pixels[dest], source.pixels[y * source.width + x]);
+			}
+		}
+		return mip;
+	};
+	constexpr std::array<uint32_t, 1> slots{0};
+	const FilterTestLayout layout{.inputSlots = slots, .constantRegister = 0, .mipOutputs = true};
+	FilterShaderCache cache;
+	constexpr uint32_t sizes[][2]{{8, 8}, {35, 17}, {64, 32}, {1, 33}, {34, 1}, {1, 1}};
+	for (const auto& size : sizes) {
+		FilterTestTexture source{size[0], size[1], DXGI_FORMAT_R32_FLOAT};
+		for (uint32_t y = 0; y < source.height; ++y) {
+			for (uint32_t x = 0; x < source.width; ++x) {
+				source.pixels.push_back(float(1u + ((x * 67u + y * 97u) % 251u)) / 256.0f);
+			}
+		}
+		source.pixels.back() = 0.0f;
+		bool copy = true;
+		for (;;) {
+			std::vector<FilterTestTexture> expected{copy ? source : reduce(source)};
+			while (expected.size() < 4) {
+				const auto& mip = expected.back();
+				if ((mip.width == 1 && mip.height == 1) || (mip.width > 1 && (mip.width & 1)) || (mip.height > 1 && (mip.height & 1))) break;
+				expected.push_back(reduce(mip));
+			}
+			const auto& first = expected.front();
+			const std::array<uint32_t, 8> integers{source.width, source.height, first.width, first.height,
+				uint32_t(copy), static_cast<uint32_t>(expected.size())};
+			const auto constants = std::bit_cast<std::array<float, 8>>(integers);
+			const std::vector<DXGI_FORMAT> formats(expected.size(), DXGI_FORMAT_R32_FLOAT);
+			auto result = RunFilterShader(device, queue, path, first.width, first.height, std::span(&source, 1), formats, constants, nullptr, &layout, &cache);
+			for (size_t i = 0; i < expected.size(); ++i) {
+				if (result[i].pixels != expected[i].pixels) {
+					std::cerr << "Hi-Z reduction mismatch " << source.width << 'x' << source.height << " mip " << i << '\n';
+					return false;
+				}
+			}
+			source = std::move(result.back());
+			if (source.width == 1 && source.height == 1) break;
+			copy = false;
+		}
+	}
+	return true;
+}
 
 bool NEMTests::CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* queue) {
 
@@ -37,8 +190,9 @@ bool NEMTests::CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* qu
 		float scale;
 		uint32_t coneVisible;
 		uint32_t projectionCovered;
+		uint32_t boxCovered;
 	};
-	static_assert(sizeof(Output) == 36);
+	static_assert(sizeof(Output) == 40);
 	// 元pixelで範囲を指定し、ShaderにはUVで渡す
 	std::array<Input, 5> inputs{{
 		{ { 1.8f, 1.8f, 4.2f, 4.2f }, 64, 64, 7 },
@@ -102,7 +256,7 @@ bool NEMTests::CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* qu
 			"[numthreads(1,1,1)] void main(uint3 id : SV_DispatchThreadID) {\n"
 			" Input value = gInput[id.x]; uint mip; uint2 lo, hi;\n"
 			" bool covered = ResolveHiZSampleBounds(value.size, value.mipCount, value.rectangle.xy, value.rectangle.zw, mip, lo, hi);\n"
-			" uint offset = id.x * 9; gOutput[offset] = lo.x; gOutput[offset + 1] = lo.y;\n"
+			" uint offset = id.x * 10; gOutput[offset] = lo.x; gOutput[offset + 1] = lo.y;\n"
 			" gOutput[offset + 2] = hi.x; gOutput[offset + 3] = hi.y;\n"
 			" gOutput[offset + 4] = mip; gOutput[offset + 5] = covered ? 1 : 0;\n"
 			" gOutput[offset + 6] = asuint(GetMatrixMaxScale(value.transform));\n"
@@ -123,7 +277,18 @@ bool NEMTests::CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* qu
 			" float4 clip = mul(float4(pointValueWorld,1), projection);\n"
 			" float2 uv = saturate(clip.xy / clip.w * float2(0.5,-0.5) + 0.5);\n"
 			" projectionCovered = projectionCovered && all(uv >= uvMin - 0.00001) && all(uv <= uvMax + 0.00001) && clip.z / clip.w <= depth + 0.00001; }\n"
-			" gOutput[offset + 8] = projectionCovered ? 1 : 0; }\n";
+			" gOutput[offset + 8] = projectionCovered ? 1 : 0;\n"
+			" float4x4 world = value.transform; world[3] = float4(center, 1);\n"
+			" if (id.x == 4) { projection = view; projection[0][0] = projection[1][1] = 0.05; projection[2][2] = 0.02; }\n"
+			" float3 extents = float3(0.7, 0.3, 0.5); float expansion = 0.15;\n"
+			" bool boxCovered = ProjectOcclusionBox(0, extents, world, expansion, projection, uvMin, uvMax, depth);\n"
+			" for (uint corner = 0; corner < 64; ++corner) {\n"
+			" float3 local = float3((corner & 1) != 0, (corner & 2) != 0, (corner & 4) != 0) * 2 - 1;\n"
+			" float3 pad = float3((corner & 8) != 0, (corner & 16) != 0, (corner & 32) != 0) * 2 - 1;\n"
+			" float3 cornerWorld = mul(float4(local * extents, 1), world).xyz + pad * expansion;\n"
+			" float4 clip = mul(float4(cornerWorld, 1), projection); float2 uv = clip.xy / clip.w * float2(0.5,-0.5) + 0.5;\n"
+			" boxCovered = boxCovered && all(uv >= uvMin - 0.00001) && all(uv <= uvMax + 0.00001) && clip.z / clip.w <= depth + 0.00001; }\n"
+			" gOutput[offset + 9] = boxCovered ? 1 : 0; }\n";
 		if (!source) return false;
 	}
 	DxShaderCompiler compiler;
@@ -187,7 +352,7 @@ bool NEMTests::CheckHiZSampleBounds(ID3D12Device* device, ID3D12CommandQueue* qu
 	bool valid = true;
 	for (size_t index = 0; index < results.size(); ++index) {
 		const bool itemValid = results[index].bounds == expected[index] && results[index].coneVisible == coneVisible[index] &&
-			results[index].projectionCovered == 1 && std::isfinite(results[index].scale) &&
+			results[index].projectionCovered == 1 && results[index].boxCovered == 1 && std::isfinite(results[index].scale) &&
 			std::abs(results[index].scale - scales[index]) <= 0.00001f;
 		if (!itemValid) {
 			std::cerr << "Culling mismatch index=" << index << " bounds=";

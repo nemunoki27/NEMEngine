@@ -13,6 +13,7 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Core/GraphicsFeatureSelection.h>
 #include <Engine/Core/Foundation/Time/FrameRateSettings.h>
+#include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
@@ -190,7 +191,38 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 			if (ImGui::Checkbox("Occlusion Culling", &allowOcclusionCulling)) {
 				featureController.SetAllowOcclusionCulling(allowOcclusionCulling);
 			}
-			DrawGraphicsTooltip("Uses the depth pyramid to skip occluded instances and meshlets.");
+			DrawGraphicsTooltip("Tests meshlets and indexed mesh clusters against the depth pyramid.");
+
+			auto& diagnostics = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics();
+			bool visualize = diagnostics.IsEnabled();
+			if (ImGui::Checkbox("Visualize Occlusion", &visualize)) {
+				diagnostics.Configure(visualize, diagnostics.GetView(), diagnostics.GetPass());
+			}
+			if (visualize) {
+				bool frozen = diagnostics.IsFrozen();
+				if (ImGui::Checkbox("Freeze Culling", &frozen)) diagnostics.SetFrozen(frozen);
+				DrawGraphicsTooltip("Freeze the captured camera and GPU decisions while navigating the Scene View.");
+				int view = static_cast<int>(diagnostics.GetView());
+				int pass = static_cast<int>(diagnostics.GetPass());
+				const char* viewNames[] = {"Game View", "Scene View"};
+				const char* passNames[] = {"Z Prepass", "Opaque", "Masked", "Transparent"};
+				if (ImGui::Combo("Capture View", &view, viewNames, IM_ARRAYSIZE(viewNames))) {
+					diagnostics.Configure(true, static_cast<RenderViewKind>(view), diagnostics.GetPass());
+				}
+				if (ImGui::Combo("Capture Pass", &pass, passNames, IM_ARRAYSIZE(passNames))) {
+					diagnostics.Configure(true, diagnostics.GetView(), static_cast<uint32_t>(pass));
+				}
+				const auto& snapshot = diagnostics.GetSnapshot();
+				if (snapshot.serial == UINT64_MAX) ImGui::TextDisabled("Waiting for GPU capture...");
+				else {
+					const char* states[] = {"Early (green)", "Recovered (yellow)", "Occluded (red)", "Bypassed (gray)"};
+					ImGui::TextDisabled("Frame %llu", static_cast<unsigned long long>(snapshot.serial));
+					for (size_t i = 0; i < snapshot.counts.size(); ++i) {
+						ImGui::Text("%s: %u / %u triangles", states[i], snapshot.counts[i], snapshot.triangles[i]);
+						if (snapshot.bounds[i].size() < snapshot.counts[i]) ImGui::TextDisabled("  Showing %zu bounds", snapshot.bounds[i].size());
+					}
+				}
+			}
 
 			bool allowContributionCulling = preferences.allowContributionCulling;
 			if (ImGui::Checkbox("Small Object Culling", &allowContributionCulling)) {
@@ -199,18 +231,16 @@ void Engine::EditorGraphicsMenu::Draw(const EditorPanelContext& context) {
 			DrawGraphicsTooltip("Skips meshes with a very small screen footprint.");
 
 			bool allowNormalConeCulling = preferences.allowNormalConeCulling;
-			ImGui::BeginDisabled(!runtime.useMeshShader);
 			if (ImGui::Checkbox("Normal Cone Culling", &allowNormalConeCulling)) {
 				featureController.SetAllowNormalConeCulling(allowNormalConeCulling);
 			}
-			DrawGraphicsTooltip("Skips back-facing meshlets in the mesh shader path.");
-			ImGui::EndDisabled();
+			DrawGraphicsTooltip("Skips clusters whose triangles all face away from the culling camera.");
 
 			bool useGameViewCameraForSceneCulling = preferences.useGameViewCameraForSceneCulling;
 			if (ImGui::Checkbox("Use Game View Camera for Scene View Culling", &useGameViewCameraForSceneCulling)) {
 				featureController.SetUseGameViewCameraForSceneCulling(useGameViewCameraForSceneCulling);
 			}
-			DrawGraphicsTooltip("When disabled, culling uses the Scene View camera.");
+			DrawGraphicsTooltip("Inspect geometry visible to the Game View camera. Turn off to cull from the Scene View camera.");
 
 			ImGui::EndMenu();
 		}

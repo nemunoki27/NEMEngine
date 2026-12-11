@@ -130,6 +130,8 @@ namespace Engine {
 		// カリングカメラに対応するHi-Zを持つViewリソース
 		RenderPathResources* cullingResources = nullptr;
 		bool occlusionDepthPyramidReady = false;
+		uint32_t occlusionPhase = 0;
+		const Matrix4x4* previousOcclusionViewProjection = nullptr;
 		bool particleCameraCaptureRequired = false;
 		// ビルボードの計算基準にするビュー
 		const ResolvedRenderView* billboardView = nullptr;

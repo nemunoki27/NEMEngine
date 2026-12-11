@@ -20,4 +20,7 @@ uint meshletCount;
 	uint meshIndexOffset;
 	uint meshletOffset;
 	uint preserveInstanceOrder;
-	uint padding;
+	uint deformedBoundsStride;
+	uint occlusionDiagnosticCount;
+
+	float4x4 previousOcclusionViewProjection;

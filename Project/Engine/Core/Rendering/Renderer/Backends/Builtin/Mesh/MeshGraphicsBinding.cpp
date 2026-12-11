@@ -39,12 +39,14 @@ Engine::MeshGraphicsBinding::MeshGraphicsBinding() {
 
 	viewCBVSlot_         = sharedBindCache_.AddSlot("ViewConstants",          ShaderBindingKind::CBV);
 	drawCBVSlot_         = sharedBindCache_.AddSlot("MeshDrawConstants",      ShaderBindingKind::CBV);
+	clusterDrawSlot_     = sharedBindCache_.AddSlot("IndexedClusterDraw",     ShaderBindingKind::CBV);
 	packedVtxSRVSlot_    = sharedBindCache_.AddSlot("gPackedVertices",        ShaderBindingKind::SRV);
 	vtxSubMeshSRVSlot_   = sharedBindCache_.AddSlot("gVertexSubMeshIndices",  ShaderBindingKind::SRV);
 	skinnedVtxSRVSlot_   = sharedBindCache_.AddSlot("gSkinnedVertices",       ShaderBindingKind::SRV);
 	skinnedPkdVtxSRVSlot_= sharedBindCache_.AddSlot("gSkinnedPackedVertices", ShaderBindingKind::SRV);
 	meshInstSRVSlot_     = sharedBindCache_.AddSlot("gMeshInstances",         ShaderBindingKind::SRV);
 	subMeshSRVSlot_      = sharedBindCache_.AddSlot("gSubMeshes",             ShaderBindingKind::SRV);
+	previousOcclusionDepthSRVSlot_ = sharedBindCache_.AddSlot("gPreviousOcclusionDepthPyramid", ShaderBindingKind::SRV);
 	occlusionDepthSRVSlot_ = sharedBindCache_.AddSlot("gOcclusionDepthPyramid", ShaderBindingKind::SRV);
 	outlineSRVSlot_      = sharedBindCache_.AddSlot("gMeshOutlines",          ShaderBindingKind::SRV);
 	screenSpaceOutlineMaskCBVSlot_ = sharedBindCache_.AddSlotByRegister(ShaderBindingKind::CBV,
@@ -74,6 +76,11 @@ void Engine::MeshGraphicsBinding::Bind(const RenderDrawContext& context,
 
 	// メッシュ固有バインドのスロット解決を更新
 	sharedBindCache_.Sync(*prepared.pipelineState);
+	if (const auto* cluster = sharedBindCache_.Get(clusterDrawSlot_);
+		cluster && cluster->parameterType == D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS) {
+		const uint32_t base[2]{};
+		commandList->SetGraphicsRoot32BitConstants(cluster->rootParameterIndex, 2, base, 0);
+	}
 
 	if (sharedBindCache_.Has(viewCBVSlot_)) {
 		RootBindingCommand::SetGraphicsCBV(commandList, sharedBindCache_.Get(viewCBVSlot_),
@@ -164,33 +171,18 @@ void Engine::MeshGraphicsBinding::Bind(const RenderDrawContext& context,
 		RootBindingCommand::SetGraphicsSRV(commandList, sharedBindCache_.Get(subMeshSRVSlot_),
 			prepared.resources->GetSubMeshGPUAddress(), {});
 	}
-	if (sharedBindCache_.Has(occlusionDepthSRVSlot_)) {
-
-		D3D12_GPU_DESCRIPTOR_HANDLE depthHandle{};
-		if (context.bufferRegistry) {
-			const RegisteredRenderBuffer* depthPyramid =
-				context.bufferRegistry->Find(
-					"gOcclusionDepthPyramid");
-			if (depthPyramid) {
-				depthHandle = depthPyramid->srvGPUHandle;
-			}
+	auto bindPyramid = [&](PipelineBindingCache::SlotID slot, const char* name) {
+		if (!sharedBindCache_.Has(slot)) return;
+		const auto* entry = context.bufferRegistry ? context.bufferRegistry->Find(name) : nullptr;
+		auto handle = entry ? entry->srvGPUHandle : D3D12_GPU_DESCRIPTOR_HANDLE{};
+		if (!handle.ptr) {
+			const auto* fallback = context.graphicsCore->GetBuiltinTextureLibrary().GetWhiteTexture();
+			if (fallback) handle = fallback->gpuHandle;
 		}
-		if (depthHandle.ptr == 0) {
-			const GPUTextureResource* fallback =
-				context.graphicsCore->GetBuiltinTextureLibrary()
-				.GetWhiteTexture();
-			if (fallback) {
-				depthHandle = fallback->gpuHandle;
-			}
-		}
-		if (depthHandle.ptr != 0) {
-			RootBindingCommand::SetGraphicsSRV(
-				commandList,
-				sharedBindCache_.Get(
-					occlusionDepthSRVSlot_),
-				0, depthHandle);
-		}
-	}
+		if (handle.ptr) RootBindingCommand::SetGraphicsSRV(commandList, sharedBindCache_.Get(slot), 0, handle);
+	};
+	bindPyramid(occlusionDepthSRVSlot_, "gOcclusionDepthPyramid");
+	bindPyramid(previousOcclusionDepthSRVSlot_, "gPreviousOcclusionDepthPyramid");
 	// 背面法アウトライン用のインスタンス別GPUデータでOutline系パイプラインだけが参照する
 	if (sharedBindCache_.Has(outlineSRVSlot_) && prepared.resources->GetOutlineGPUAddress() != 0) {
 		RootBindingCommand::SetGraphicsSRV(commandList, sharedBindCache_.Get(outlineSRVSlot_),

@@ -28,6 +28,7 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 			.value_or(MaterialDomain::Surface);
 		loaded.usage = EnumAdapter<MaterialUsage>::FromString(data.value("usage", "Generic"))
 			.value_or(MaterialUsage::Generic);
+		loaded.graphPreservesMeshPosition = data.value("graphPreservesMeshPosition", false);
 		loaded.parent = ParseAssetID(data, "parent");
 		loaded.shader = ParseAssetReference(data, "shader", nullptr, AssetType::Unknown);
 		if (const auto source = data.find("shader"); source != data.end() && source->is_object() &&
@@ -127,6 +128,7 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 
 	data["name"] = asset.name;
 	if (asset.renderState.renderQueue != -1) data["renderQueue"] = asset.renderState.renderQueue;
+	if (asset.graphPreservesMeshPosition && !asset.shaderGraph && !asset.shader) data["graphPreservesMeshPosition"] = true;
 	if (asset.parent) {
 		data["parent"] = ToAssetReferenceJson(asset.parent);
 		data["parameters"] = WriteMaterialInstance(asset.parameters);

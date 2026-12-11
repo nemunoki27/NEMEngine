@@ -133,6 +133,8 @@ namespace {
 	// ルート引数の種類を決定する
 	D3D12_ROOT_PARAMETER_TYPE DecideRootParameterType(const RootBindingLocation& binding) {
 
+		if (binding.kind == ShaderBindingKind::CBV && binding.name == "IndexedClusterDraw" && binding.space == 30)
+			return D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
 		// ルートディスクリプタを使用できない場合はテーブル
 		if (!CanUseRootDescriptor(binding)) {
 			return D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;

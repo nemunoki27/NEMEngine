@@ -194,6 +194,9 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 		device->CreateShaderResourceView(inPlace ? nullptr : sources[index].resource.Get(), &srv,
 			CD3DX12_CPU_DESCRIPTOR_HANDLE(heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), stride));
 	}
+	const auto outputSize = [&](uint32_t size, size_t index) {
+		return layout && layout->mipOutputs ? (std::max)(1u, size >> index) : size;
+	};
 	for (size_t index = 0; index < 4; ++index) {
 		const bool structured = layout && layout->structuredOutput && index == 0;
 		D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};
@@ -208,7 +211,9 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 			destination.footprint = source.footprint;
 			destination.bytes = source.bytes;
 			DxUtils::CreateReadbackBufferResource(device, destination.transfer, source.bytes);
-		} else if (index < outputFormats.size()) destinations[index] = CreateTexture(device, width, height, uav.Format, true, structured);
+		} else if (index < outputFormats.size()) {
+			destinations[index] = CreateTexture(device, outputSize(width, index), outputSize(height, index), uav.Format, true, structured);
+		}
 		if (structured && index < outputFormats.size()) {
 			uav.Format = DXGI_FORMAT_UNKNOWN;
 			uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
@@ -284,13 +289,13 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 	std::vector<FilterTestTexture> result;
 	for (size_t index = 0; index < outputFormats.size(); ++index) {
 		auto& target = destinations[index];
-		FilterTestTexture output{ width, height, outputFormats[index] };
-		const size_t rowValues = width * ComponentCount(output.format);
-		output.pixels.resize(rowValues * height);
+		FilterTestTexture output{ outputSize(width, index), outputSize(height, index), outputFormats[index] };
+		const size_t rowValues = output.width * ComponentCount(output.format);
+		output.pixels.resize(rowValues * output.height);
 		const D3D12_RANGE range{ 0, static_cast<SIZE_T>(target.bytes) };
 		void* mapped = nullptr;
 		Require(target.transfer->Map(0, &range, &mapped));
-		for (uint32_t row = 0; row < height; ++row) {
+		for (uint32_t row = 0; row < output.height; ++row) {
 			std::memcpy(output.pixels.data() + row * rowValues,
 				static_cast<const std::byte*>(mapped) + row * target.footprint.Footprint.RowPitch, rowValues * sizeof(float));
 		}

@@ -4,7 +4,10 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
+#include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
+#include <Engine/Core/Rendering/DxObject/Core/DxCommand.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/BackendDrawCommon.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshRenderBackend.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewResolver.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Renderer/RenderPath/RenderPathResources.h>
@@ -19,7 +22,12 @@ void Engine::RenderItemBatchDispatcher::Dispatch(GraphicsCore& graphicsCore, con
 
 	// 描画コンテキストの構築
 	RenderDrawContext drawContext{};
-	drawContext.vertexCounter = sceneContext.countDrawVertices ? sceneContext.viewVertexCounter : nullptr;
+	drawContext.vertexCounter = sceneContext.countDrawVertices && sceneContext.occlusionPhase < 3u ? sceneContext.viewVertexCounter : nullptr;
+	if (sceneContext.countDrawVertices || passKind == MaterialPassKind::ZPrepass) {
+		auto& platform = graphicsCore.GetDXObject();
+		drawContext.occlusionDiagnosticAddress = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics().Prepare(
+			platform.GetDevice(), platform.GetDxCommand()->GetCommandList(), sceneContext.view, passKind, drawContext.occlusionDiagnosticCount);
+	}
 	drawContext.graphicsCore = &graphicsCore;
 	drawContext.view = sceneContext.view;
 	// SceneView描画時でもGameViewカメラでカリングできるように別ポインタで渡す
@@ -51,8 +59,9 @@ void Engine::RenderItemBatchDispatcher::Dispatch(GraphicsCore& graphicsCore, con
 
 	// プレビューではTLASを作らないため、RayQueryを要求するVariantだけ外して解決する
 	drawContext.runtimeFeatures = graphicsCore.GetDXObject().GetFeatureController().GetRuntimeFeatures();
-	drawContext.occlusionDepthPyramidReady =
-		sceneContext.occlusionDepthPyramidReady;
+	drawContext.occlusionPhase = sceneContext.occlusionPhase;
+	drawContext.previousOcclusionViewProjection = sceneContext.previousOcclusionViewProjection;
+	drawContext.occlusionDepthPyramidReady = sceneContext.occlusionDepthPyramidReady;
 	if (drawContext.wireframe) {
 		drawContext.runtimeFeatures.useOcclusionCulling = false;
 		drawContext.runtimeFeatures.useContributionCulling = false;
@@ -102,7 +111,7 @@ void Engine::RenderItemBatchDispatcher::Dispatch(GraphicsCore& graphicsCore, con
 	while (begin < items.size()) {
 
 		const RenderItem* first = items[begin];
-		if (!first) {
+		if (!first || (sceneContext.occlusionPhase >= 3u && first->backendID != RenderBackendID::Mesh)) {
 			++begin;
 			continue;
 		}

@@ -36,6 +36,7 @@ namespace Engine {
 
 		// メッシュレット関連SRVのパイプライン解決キャッシュ
 		PipelineBindingCache meshletBindCache_;
+		PipelineBindingCache::SlotID diagnosticsUAVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID indicesSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID meshletsSRVSlot_ = PipelineBindingCache::kInvalidSlot;
 		PipelineBindingCache::SlotID meshletBoundsSRVSlot_ = PipelineBindingCache::kInvalidSlot;

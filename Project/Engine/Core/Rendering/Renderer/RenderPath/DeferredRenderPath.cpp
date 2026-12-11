@@ -33,6 +33,7 @@
 
 // c++
 #include <array>
+#include <algorithm>
 
 //============================================================================
 //	DeferredRenderPath classMethods
@@ -51,7 +52,9 @@ void Engine::DeferredRenderPath::Initialize(const RenderPipelineDeps& deps, bool
 	std::vector<std::unique_ptr<IRenderPass>> fixedPasses;
 	fixedPasses.reserve(13);
 	fixedPasses.emplace_back(std::make_unique<ClearRenderTargetsPass>(deps_));
-	fixedPasses.emplace_back(std::make_unique<DepthPrepass>(deps_));
+	auto depth = std::make_unique<DepthPrepass>(deps_);
+	depthPrepass_ = depth.get();
+	fixedPasses.emplace_back(std::move(depth));
 	fixedPasses.emplace_back(std::make_unique<QueueRenderPass>(deps_, QueueRenderPass::Desc{
 		.kind = RenderPathPassKind::Opaque,
 		.phase = RenderPhase::Opaque,
@@ -141,6 +144,7 @@ void Engine::DeferredRenderPath::Finalize() {
 		pass.reset();
 	}
 	passes_.clear();
+	depthPrepass_ = nullptr;
 	deps_ = {};
 }
 
@@ -152,6 +156,21 @@ void Engine::DeferredRenderPath::Execute(GraphicsCore& graphicsCore,
 		return;
 	}
 	RenderFeatureResourceUtility::PrepareSceneInputs(graphicsCore, context, passBuckets, deps_);
+	const auto& opaque = passBuckets.Get(RenderPhase::Opaque);
+	const bool buildHiZ = !opaque.IsEmpty() && !context.disableMeshCulling && !context.useViewportRect &&
+		context.resources && context.cullingResources == context.resources &&
+		graphicsCore.GetDXObject().GetFeatureController().ShouldUseOcclusionCulling();
+	// 深度やステンシルに順序依存のある描画を二段階に並べ替えない
+	const bool temporal = buildHiZ && context.previousOcclusionViewProjection &&
+		std::ranges::all_of(opaque.items, [](const RenderItem* item) {
+			if (!item) return true;
+			const auto& raster = item->renderSettings;
+			return item->cameraDomain == RenderCameraDomain::Perspective &&
+				!item->orderedUI && item->blendMode == BlendMode::Normal &&
+				(raster.inheritMaterial || (raster.depthTest && raster.depthWrite && !raster.stencilEnabled &&
+					(raster.depthComparison == RendererDepthComparison::LESS_EQUAL || raster.depthComparison == RendererDepthComparison::LESS)));
+		});
+	bool depthSeeded = false;
 	auto* dxCommand = graphicsCore.GetDXObject().GetDxCommand();
 	for (auto& pass : passes_) {
 
@@ -172,8 +191,35 @@ void Engine::DeferredRenderPath::Execute(GraphicsCore& graphicsCore,
 				commandList, eventPassName);
 		}
 
-		// パス実行
+		// 前フレームの深度は先行描画の選別だけに使う
+		const bool opaquePass = pass->GetKind() == RenderPathPassKind::Opaque;
+		const bool depthPass = pass->GetKind() == RenderPathPassKind::DepthPrepass;
+		const bool early = temporal && (depthPass || (opaquePass && !depthSeeded));
+		// GameViewの確定深度を使うSceneViewではZとGBufferを同じ可視集合にする
+		const bool sharedDepth = context.cullingResources != context.resources && context.occlusionDepthPyramidReady;
+		const bool currentDepth = (opaquePass && depthSeeded) || (sharedDepth && (depthPass || opaquePass));
+		context.occlusionPhase = early ? 2u : (currentDepth ? 1u : 0u);
 		pass->Execute(graphicsCore, passBuckets, context);
+		if (temporal && depthPass && depthPrepass_->HasDrawItems()) {
+			// 深度プリパスを使うシーンは、この深度で全候補を判定してGBufferを一度で描く
+			context.occlusionDepthPyramidReady = false;
+			depthPrepass_->BuildDepthPyramid(graphicsCore, context);
+			depthSeeded = context.occlusionDepthPyramidReady;
+		}
+		if (opaquePass && buildHiZ && !depthSeeded) {
+			if (temporal) {
+				context.occlusionDepthPyramidReady = false;
+				depthPrepass_->BuildDepthPyramid(graphicsCore, context);
+				context.occlusionPhase = context.occlusionDepthPyramidReady ? 3u : 5u;
+				depthPrepass_->Execute(graphicsCore, passBuckets, context);
+				pass->Execute(graphicsCore, passBuckets, context);
+			}
+			// 救済描画で追加された遮蔽物は次の先行描画で取り込む
+			if (!temporal || !context.occlusionDepthPyramidReady) {
+				depthPrepass_->BuildDepthPyramid(graphicsCore, context);
+			}
+		}
+		context.occlusionPhase = 0u;
 
 		if (profileWholePass) {
 			GPUFrameProfiler::GetInstance().EndPass(commandList);

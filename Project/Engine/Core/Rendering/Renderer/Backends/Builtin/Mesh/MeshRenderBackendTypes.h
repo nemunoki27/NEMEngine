@@ -37,6 +37,11 @@ namespace Engine {
 		const MeshGPUResource* gpuMesh = nullptr;
 		ID3D12Resource* clothVertices = nullptr;
 		uint32_t clothVertexDescriptor = UINT32_MAX;
+		uint64_t clothRevision = 0;
+		bool useDeformedBounds = false;
+		bool preservePrimitiveOrder = false;
+		bool boundsKnown = true;
+		float maxDisplacement = 0.0f;
 
 		const PipelineVariantDesc* variant = nullptr;
 		const PipelineState* pipelineState = nullptr;

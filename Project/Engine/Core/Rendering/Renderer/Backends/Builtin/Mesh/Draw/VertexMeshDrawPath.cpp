@@ -19,6 +19,7 @@
 //	VertexMeshDrawPath classMethods
 //============================================================================
 Engine::VertexMeshDrawPath::VertexMeshDrawPath() {
+	diagnosticsUAVSlot_ = indirectArgsBindCache_.AddSlot("gOcclusionDiagnostics", ShaderBindingKind::UAV);
 
 	// IndirectArgs生成Compute用スロットを初期化時に登録する
 	indirectArgsCBVSlot_     = indirectArgsBindCache_.AddSlot("IndirectArgsConstants",  ShaderBindingKind::CBV);
@@ -27,6 +28,10 @@ Engine::VertexMeshDrawPath::VertexMeshDrawPath() {
 	iaMeshInstSRVSlot_       = indirectArgsBindCache_.AddSlot("gMeshInstances",          ShaderBindingKind::SRV);
 	iaSubMeshSRVSlot_        = indirectArgsBindCache_.AddSlot("gSubMeshes",              ShaderBindingKind::SRV);
 	occlusionDepthSRVSlot_   = indirectArgsBindCache_.AddSlot("gOcclusionDepthPyramid", ShaderBindingKind::SRV);
+	previousDepthSRVSlot_    = indirectArgsBindCache_.AddSlot("gPreviousOcclusionDepthPyramid", ShaderBindingKind::SRV);
+	clusterDescSlot_         = indirectArgsBindCache_.AddSlot("gMeshlets", ShaderBindingKind::SRV);
+	clusterBoundsSlot_       = indirectArgsBindCache_.AddSlot("gMeshletBounds", ShaderBindingKind::SRV);
+	orderedBoundsSlot_       = indirectArgsBindCache_.AddSlot("gOrderedClusters", ShaderBindingKind::SRV);
 	visibleInstUAVSlot_      = indirectArgsBindCache_.AddSlot("gVisibleMeshInstances",   ShaderBindingKind::UAV);
 	idxIndirectArgsUAVSlot_  = indirectArgsBindCache_.AddSlot("gIndexedIndirectArgs",    ShaderBindingKind::UAV);
 
@@ -95,8 +100,49 @@ void Engine::VertexMeshDrawPath::Draw(const MeshPathDrawContext& context) {
 		prepared.subMeshIndex != kAllMeshSubMeshes ?
 		prepared.gpuMesh->subMeshes[prepared.subMeshIndex].indexCount :
 		prepared.gpuMesh->indexCount;
-	prepared.resources->UpdateIndexedIndirectArgsConstants(indexCount);
-	if (!BuildIndexedIndirectArgs(context)) {
+	const bool single = prepared.subMeshIndex != kAllMeshSubMeshes;
+	const auto& mesh = *prepared.gpuMesh;
+	const uint32_t clusters = single ? mesh.subMeshes[prepared.subMeshIndex].meshletCount : mesh.meshletCount;
+	const uint64_t total = uint64_t(clusters) * prepared.instanceCount;
+	const auto pass = context.drawContext->passKind;
+	const bool hasDepth = context.drawContext->occlusionPhase != 0 ||
+		(pass != MaterialPassKind::ZPrepass && context.drawContext->occlusionDepthPyramidReady);
+	const auto& features = context.drawContext->runtimeFeatures;
+	const bool cullClusters = features.useFrustumCulling || features.useContributionCulling || features.useNormalConeCulling ||
+		(features.useOcclusionCulling && (hasDepth || context.drawContext->occlusionDiagnosticCount));
+	const bool eligible = (pass == MaterialPassKind::ZPrepass || pass == MaterialPassKind::Masked ||
+		pass == MaterialPassKind::Draw || pass == MaterialPassKind::Transparent) &&
+		cullClusters && clusters && total <= UINT32_MAX &&
+		mesh.clusterIndexBuffer.IsCreatedResource() && prepared.variant->kind == PipelineVariantKind::GraphicsVertex;
+	auto* clusterSignature = eligible ? prepared.pipelineState->GetIndexedClusterSignature(context.graphicsCore->GetDXObject().GetDevice()) : nullptr;
+	if (clusterSignature) {
+		const bool ordered = pass == MaterialPassKind::Transparent || prepared.preservePrimitiveOrder;
+		const auto& indices = ordered ? mesh.indexBuffer : mesh.clusterIndexBuffer;
+		context.commandList->IASetIndexBuffer(&indices.GetIndexBufferView());
+		// 大量のInstanceも同じ引数領域を使い回す
+		constexpr uint32_t kChunkSize = 65536;
+		const uint32_t capacity = (std::min)(static_cast<uint32_t>(total), kChunkSize);
+		prepared.resources->EnsureIndexedIndirectCapacity(4 + capacity * PipelineState::kIndexedClusterStride);
+		for (uint64_t first = 0; first < total; first += kChunkSize) {
+			const auto count = static_cast<uint32_t>((std::min)(total - first, uint64_t(kChunkSize)));
+			const MeshIndirectArgsConstants constants{indexCount, ordered ? 3u : 2u, static_cast<uint32_t>(first), count};
+			if (!BuildIndexedIndirectArgs(context, constants)) return;
+			context.commandList->SetPipelineState(graphicsPipeline);
+			auto* buffer = prepared.resources->GetIndexedIndirectArgsResource();
+			context.commandList->ExecuteIndirect(clusterSignature, count, buffer, 4, ordered ? nullptr : buffer, 0);
+		}
+		if (auto* counter = context.drawContext->vertexCounter)
+			counter->Add(prepared.resources->CountDrawVertices(mesh, prepared.subMeshIndex, prepared.subMeshGroupIndex));
+		return;
+	}
+	MeshIndirectArgsConstants fallback{indexCount};
+	if (single) {
+		const auto& sub = mesh.subMeshes[prepared.subMeshIndex];
+		fallback.firstCandidate = prepared.subMeshIndex;
+		fallback.subMeshBoundsCenter = sub.boundsCenter;
+		fallback.subMeshBoundsRadius = sub.boundsRadius;
+	}
+	if (!BuildIndexedIndirectArgs(context, fallback)) {
 		return;
 	}
 
@@ -129,7 +175,7 @@ void Engine::VertexMeshDrawPath::Draw(const MeshPathDrawContext& context) {
 	}
 }
 
-bool Engine::VertexMeshDrawPath::BuildIndexedIndirectArgs(const MeshPathDrawContext& context) {
+bool Engine::VertexMeshDrawPath::BuildIndexedIndirectArgs(const MeshPathDrawContext& context, const MeshIndirectArgsConstants& constants) {
 
 	const RenderDrawContext& drawContext = *context.drawContext;
 	const MeshPreparedBatch& prepared = *context.prepared;
@@ -166,6 +212,13 @@ bool Engine::VertexMeshDrawPath::BuildIndexedIndirectArgs(const MeshPathDrawCont
 
 	// 固定Draw情報、ビュー、カリング設定、入力インスタンスをComputeへ渡す
 	indirectArgsBindCache_.Sync(*pipelineState);
+	prepared.resources->UpdateIndexedIndirectArgsConstants(constants);
+	if (indirectArgsBindCache_.Has(diagnosticsUAVSlot_)) {
+		auto address = drawContext.occlusionDiagnosticAddress;
+		if (!address) address = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics().GetIdleAddress(
+			context.graphicsCore->GetDXObject().GetDevice());
+		RootBindingCommand::SetComputeUAV(context.commandList, indirectArgsBindCache_.Get(diagnosticsUAVSlot_), address, {});
+	}
 	if (indirectArgsBindCache_.Has(indirectArgsCBVSlot_)) {
 		RootBindingCommand::SetComputeCBV(context.commandList, indirectArgsBindCache_.Get(indirectArgsCBVSlot_),
 			prepared.resources->GetIndirectArgsConstantsGPUAddress());
@@ -185,6 +238,27 @@ bool Engine::VertexMeshDrawPath::BuildIndexedIndirectArgs(const MeshPathDrawCont
 	if (indirectArgsBindCache_.Has(iaSubMeshSRVSlot_) && prepared.resources->GetSubMeshGPUAddress() != 0) {
 		RootBindingCommand::SetComputeSRV(context.commandList, indirectArgsBindCache_.Get(iaSubMeshSRVSlot_),
 			prepared.resources->GetSubMeshGPUAddress(), {});
+	}
+	const auto& mesh = *prepared.gpuMesh;
+	const auto bindMeshBuffer = [&](auto slot, const auto& handle) {
+		if (indirectArgsBindCache_.Has(slot)) {
+			auto address = handle.buffer ? handle.buffer->GetResource()->GetGPUVirtualAddress() : prepared.resources->GetInstanceMeshGPUAddress();
+			RootBindingCommand::SetComputeSRV(context.commandList, indirectArgsBindCache_.Get(slot), address, handle.srvGPUHandle);
+		}
+	};
+	bindMeshBuffer(clusterDescSlot_, mesh.meshletDrawSRV);
+	bindMeshBuffer(orderedBoundsSlot_, mesh.orderedClusterSRV);
+	if (prepared.useDeformedBounds && indirectArgsBindCache_.Has(clusterBoundsSlot_)) {
+		RootBindingCommand::SetComputeSRV(context.commandList, indirectArgsBindCache_.Get(clusterBoundsSlot_),
+			prepared.resources->GetDeformedBoundsResource()->GetGPUVirtualAddress(), prepared.resources->GetDeformedBoundsSRVHandle());
+	} else bindMeshBuffer(clusterBoundsSlot_, mesh.meshletBoundsSRV);
+	if (indirectArgsBindCache_.Has(previousDepthSRVSlot_)) {
+		const auto* history = drawContext.bufferRegistry ? drawContext.bufferRegistry->Find("gPreviousOcclusionDepthPyramid") : nullptr;
+		const auto* fallback = context.graphicsCore->GetBuiltinTextureLibrary().GetWhiteTexture();
+		const auto handle = history && history->srvGPUHandle.ptr ? history->srvGPUHandle :
+			(fallback ? fallback->gpuHandle : D3D12_GPU_DESCRIPTOR_HANDLE{});
+		if (!handle.ptr) return false;
+		RootBindingCommand::SetComputeSRV(context.commandList, indirectArgsBindCache_.Get(previousDepthSRVSlot_), 0, handle);
 	}
 	if (indirectArgsBindCache_.Has(occlusionDepthSRVSlot_) &&
 		drawContext.bufferRegistry) {
@@ -233,15 +307,26 @@ bool Engine::VertexMeshDrawPath::BuildIndexedIndirectArgs(const MeshPathDrawCont
 		RootBindingCommand::SetComputeUAV(context.commandList, indirectArgsBindCache_.Get(idxIndirectArgsUAVSlot_),
 			prepared.resources->GetIndexedIndirectArgsGPUAddress(), {});
 	}
-	// 1バッチ分のIndirectArgsを1グループで生成する
-	context.commandList->Dispatch(1, 1, 1);
+	if (constants.clusterMode == 2 && constants.candidateCount > 256) {
+		MeshIndirectArgsConstants reset = constants;
+		reset.clusterMode = 1;
+		const auto address = prepared.resources->GetIndirectArgsConstantsGPUAddress();
+		prepared.resources->UpdateIndexedIndirectArgsConstants(reset);
+		RootBindingCommand::SetComputeCBV(context.commandList, indirectArgsBindCache_.Get(indirectArgsCBVSlot_),
+			prepared.resources->GetIndirectArgsConstantsGPUAddress());
+		context.commandList->Dispatch(1, 1, 1);
+		dxCommand->UAVBarrier(indirectArgs);
+		RootBindingCommand::SetComputeCBV(context.commandList, indirectArgsBindCache_.Get(indirectArgsCBVSlot_), address);
+	}
+	context.commandList->Dispatch(constants.clusterMode ? DxUtils::RoundUp(constants.candidateCount, 256) : 1, 1, 1);
 
 	// 書き込み完了後、IndirectArgsはExecuteIndirect用、可視インスタンスはSRV用へ戻す
 	dxCommand->UAVBarrier(indirectArgs);
-	dxCommand->UAVBarrier(visibleInstances);
 	dxCommand->TransitionBarriers(indirectArgs, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
 		D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
 	prepared.resources->SetIndexedIndirectArgsState(D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
+	if (constants.clusterMode) return true;
+	dxCommand->UAVBarrier(visibleInstances);
 	D3D12_RESOURCE_STATES visibleReadState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
 		D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	dxCommand->TransitionBarriers(visibleInstances, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, visibleReadState);

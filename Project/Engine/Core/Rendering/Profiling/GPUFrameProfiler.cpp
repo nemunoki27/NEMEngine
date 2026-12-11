@@ -134,10 +134,12 @@ void Engine::GPUFrameProfiler::BeginFrame(ID3D12Device* device, ID3D12CommandQue
 	retirement_ = &retirement;
 	frameRegistration_.Bind(retirement.GetFrameResources(), this, [](void* owner, uint32_t count) {
 		auto& profiler = *static_cast<GPUFrameProfiler*>(owner);
+		profiler.occlusionDiagnostics_.ReleaseInactive(count);
 		for (uint32_t index = count; index < kGraphicsFrameContextCount; ++index) {
 			profiler.frameStates_[index] = {};
 		}
 	});
+	occlusionDiagnostics_.BeginFrame();
 	if (!FrameProfiler::GetInstance().IsEnabled()) { return; }
 
 	if (!EnsureInitialized(device, commandQueue)) {
@@ -240,6 +242,7 @@ void Engine::GPUFrameProfiler::SetViewID(std::string viewID) {
 }
 
 void Engine::GPUFrameProfiler::Resolve(ID3D12GraphicsCommandList* commandList) {
+	if (commandList) occlusionDiagnostics_.Resolve(commandList);
 
 	FrameQueryState& state =
 		frameStates_[GraphicsFrameState::GetCurrentIndex()];
@@ -305,6 +308,7 @@ void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 }
 
 void Engine::GPUFrameProfiler::Finalize() {
+	occlusionDiagnostics_.Finalize(retirement_);
 
 	// GPU完了までQueryと読戻し先を保持する
 	for (FrameQueryState& state : frameStates_) {

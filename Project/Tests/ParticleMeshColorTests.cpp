@@ -11,6 +11,7 @@
 // c++
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 
 namespace {
@@ -49,6 +50,16 @@ bool NEMTests::TestParticleMeshVertexColors() {
 	const auto plain = MeshFileImporter::ImportFile({}, plainPath);
 	if (plain.vertices.size() != 6 || !plain.vertexColors.empty()) return false;
 	const auto upload = MeshUploadPreparation::Build(plain);
+	if (upload.meshletBounds.size() != plain.meshlets.size() || upload.meshletBounds.empty()) return false;
+	for (size_t i = 0; i < plain.meshlets.size(); ++i) {
+		const auto& meshlet = plain.meshlets[i];
+		const auto& bounds = upload.meshletBounds[i];
+		for (uint32_t v = 0; v < meshlet.vertexCount; ++v) {
+			const auto& p = plain.vertices[plain.meshletVertexIndices[meshlet.vertexOffset + v]].position;
+			if (std::abs(p.x - bounds.center.x) > bounds.extents.x ||
+				std::abs(p.y - bounds.center.y) > bounds.extents.y || std::abs(p.z - bounds.center.z) > bounds.extents.z) return false;
+		}
+	}
 	if (upload.hasVertexColors || upload.vertexColors.size() != 1 || upload.vertexColors[0] != Vector4(1, 1, 1, 1)) return false;
 	const auto colored = MeshFileImporter::ImportFile({}, coloredPath);
 	if (colored.vertexColors.size() != colored.vertices.size()) return false;

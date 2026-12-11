@@ -203,7 +203,10 @@ namespace Engine {
 		float radius = 0.0f;
 		Vector3 coneAxis = Vector3(0.0f, 0.0f, 1.0f);
 		float coneCutoff = -1.0f;
+		Vector3 extents = Vector3::AnyInit(0.0f);
+		float padding = 0.0f;
 	};
+	static_assert(sizeof(MeshletBounds) == 48);
 
 	// サブメッシュの情報
 	struct SubMeshDesc {
@@ -237,6 +240,14 @@ namespace Engine {
 		uint32_t vertexCount = 0;
 	};
 	// workerで構築した描画用配列
+	struct OrderedClusterBounds {
+		Vector3 center;
+		uint32_t firstIndex;
+		Vector3 extents;
+		uint32_t padding;
+	};
+	static_assert(sizeof(OrderedClusterBounds) == 32);
+
 	struct MeshUploadData {
 
 		std::shared_ptr<const MeshSurfaceGeometry> probeSurface;
@@ -250,6 +261,9 @@ namespace Engine {
 		std::vector<Vector4> vertexColors;
 		bool hasVertexColors = false;
 		std::vector<uint16_t> indices16;
+		std::vector<uint16_t> clusterIndices16;
+		std::vector<uint32_t> clusterIndices32;
+		std::vector<OrderedClusterBounds> orderedClusters;
 		std::vector<uint32_t> primitiveSubMeshIndices;
 		std::vector<MeshletDrawDesc> meshletDraws;
 		std::vector<MeshletBounds> meshletBounds;
@@ -396,6 +410,8 @@ namespace Engine {
 		MeshStructuredHandle<VertexInfluence> skinInfluenceSRV;
 
 		ImmutableIndexBuffer indexBuffer;
+		ImmutableIndexBuffer clusterIndexBuffer;
+		MeshStructuredHandle<OrderedClusterBounds> orderedClusterSRV;
 
 		uint32_t vertexCount = 0;
 		bool hasVertexColors = false;

@@ -25,7 +25,8 @@ namespace {
 		uint32_t destinationWidth = 0;
 		uint32_t destinationHeight = 0;
 		uint32_t copySource = 0;
-		uint32_t _pad0[3] = { 0, 0, 0 };
+		uint32_t outputMipCount = 0;
+		uint32_t _pad0[2]{};
 	};
 	static_assert(sizeof(DepthPyramidConstants) % 16 == 0);
 }
@@ -43,9 +44,10 @@ Engine::DepthPrepass::DepthPrepass(
 	sourceDepthSRVSlot_ =
 		bindCache_.AddSlot("gSourceDepth",
 			ShaderBindingKind::SRV);
-	outputDepthUAVSlot_ =
-		bindCache_.AddSlot("gOutputDepth",
-			ShaderBindingKind::UAV);
+	constexpr std::array names{"gOutputDepth", "gOutputDepth1", "gOutputDepth2", "gOutputDepth3"};
+	for (size_t i = 0; i < names.size(); ++i) {
+		outputDepthUAVSlots_[i] = bindCache_.AddSlot(names[i], ShaderBindingKind::UAV);
+	}
 }
 
 void Engine::DepthPrepass::Execute(GraphicsCore& graphicsCore,
@@ -62,7 +64,7 @@ void Engine::DepthPrepass::Execute(GraphicsCore& graphicsCore,
 		context.resources->GetSceneMain(), MaterialPassKind::ZPrepass, false, true);
 
 	// カリング対象View自身の深度だけを生成し、SceneViewのGame基準時はGame側を再利用する
-	if (!itemScratch_.empty() && context.cullingResources == context.resources &&
+	if (context.occlusionPhase == 0u && !context.disableMeshCulling && !context.useViewportRect && !itemScratch_.empty() && context.cullingResources == context.resources &&
 		graphicsCore.GetDXObject().GetFeatureController()
 			.ShouldUseOcclusionCulling()) {
 		BuildDepthPyramid(graphicsCore, context);
@@ -86,7 +88,7 @@ void Engine::DepthPrepass::CollectItems(const SceneExecutionContext& context, co
 	itemScratch_.reserve(list.items.size());
 	for (const RenderItem* item : list.items) {
 
-		if (!item) {
+		if (!item || (context.renderPassesRuntime && context.renderPassesRuntime->IsItemIsolated(*item, context.kind))) {
 			continue;
 		}
 		const auto& settings = item->renderSettings;
@@ -118,7 +120,8 @@ void Engine::DepthPrepass::CollectItems(const SceneExecutionContext& context, co
 void Engine::DepthPrepass::BuildDepthPyramid(
 	GraphicsCore& graphicsCore, SceneExecutionContext& context) {
 
-	if (!context.resources || !deps_.pipelineCache ||
+	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
+	if (!camera || !context.resources || !deps_.pipelineCache ||
 		!deps_.assetLibrary) {
 		return;
 	}
@@ -159,6 +162,8 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 	commandList->SetPipelineState(
 		pipelineState->GetComputePipeline());
 	bindCache_.Sync(*pipelineState);
+	if (!bindCache_.Has(constantsCBVSlot_) || !bindCache_.Has(sourceDepthSRVSlot_) ||
+		!std::ranges::all_of(outputDepthUAVSlots_, [&](auto slot) { return bindCache_.Has(slot); })) return;
 
 	const uint64_t frameSerial =
 		GraphicsFrameState::GetFrameSerial();
@@ -172,8 +177,7 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 		D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	uint32_t sourceWidth = sourceDepth->GetWidth();
 	uint32_t sourceHeight = sourceDepth->GetHeight();
-	for (uint32_t mipIndex = 0;
-		mipIndex < pyramid.GetMipCount(); ++mipIndex) {
+	for (uint32_t mipIndex = 0; mipIndex < pyramid.GetMipCount();) {
 
 		const uint32_t destinationWidth =
 			(mipIndex == 0) ? sourceWidth :
@@ -182,54 +186,47 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 			(mipIndex == 0) ? sourceHeight :
 			(std::max)(1u, sourceHeight / 2u);
 
+		// 奇数端の3テクセルを含む縮小は次のDispatchで元Mipから読む
+		uint32_t lastWidth = destinationWidth;
+		uint32_t lastHeight = destinationHeight;
+		uint32_t levels = 1;
+		while (levels < outputDepthUAVSlots_.size() && mipIndex + levels < pyramid.GetMipCount() &&
+			(lastWidth == 1 || lastWidth % 2 == 0) && (lastHeight == 1 || lastHeight % 2 == 0)) {
+			lastWidth = (std::max)(1u, lastWidth / 2);
+			lastHeight = (std::max)(1u, lastHeight / 2);
+			++levels;
+		}
 		DepthPyramidConstants constants{};
 		constants.sourceWidth = sourceWidth;
 		constants.sourceHeight = sourceHeight;
 		constants.destinationWidth = destinationWidth;
 		constants.destinationHeight = destinationHeight;
 		constants.copySource = (mipIndex == 0) ? 1u : 0u;
+		constants.outputMipCount = levels;
 		const auto allocation =
 			constantAllocator_.AllocateAndUpload(graphicsCore.GetDXObject().GetResourceRetirement(),
 			graphicsCore.GetDXObject().GetDevice(),
 				constants);
 
-		pyramid.TransitionMip(
-			*dxCommand, mipIndex,
-			D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-		if (bindCache_.Has(constantsCBVSlot_)) {
-			RootBindingCommand::SetComputeCBV(
-				commandList,
-				bindCache_.Get(constantsCBVSlot_),
-				allocation.gpuAddress);
+		for (uint32_t i = 0; i < levels; ++i) {
+			pyramid.TransitionMip(*dxCommand, mipIndex + i, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 		}
-		if (bindCache_.Has(sourceDepthSRVSlot_)) {
-			const D3D12_GPU_DESCRIPTOR_HANDLE sourceHandle =
-				(mipIndex == 0) ?
-				sourceDepth->GetSRVGPUHandle() :
-				pyramid.GetMipSRVGPUHandle(mipIndex - 1);
-			RootBindingCommand::SetComputeSRV(
-				commandList,
-				bindCache_.Get(sourceDepthSRVSlot_),
-				0, sourceHandle);
+		RootBindingCommand::SetComputeCBV(commandList, bindCache_.Get(constantsCBVSlot_), allocation.gpuAddress);
+		const auto source = (mipIndex == 0) ? sourceDepth->GetSRVGPUHandle() : pyramid.GetMipSRVGPUHandle(mipIndex - 1);
+		RootBindingCommand::SetComputeSRV(commandList, bindCache_.Get(sourceDepthSRVSlot_), 0, source);
+		for (uint32_t i = 0; i < outputDepthUAVSlots_.size(); ++i) {
+			RootBindingCommand::SetComputeUAV(commandList, bindCache_.Get(outputDepthUAVSlots_[i]), 0,
+				pyramid.GetMipUAVGPUHandle(mipIndex + (std::min)(levels - 1u, i)));
 		}
-		if (bindCache_.Has(outputDepthUAVSlot_)) {
-			RootBindingCommand::SetComputeUAV(
-				commandList,
-				bindCache_.Get(outputDepthUAVSlot_),
-				0,
-				pyramid.GetMipUAVGPUHandle(mipIndex));
+		commandList->Dispatch(DxUtils::RoundUp(destinationWidth, 8), DxUtils::RoundUp(destinationHeight, 8), 1);
+		for (uint32_t i = 0; i < levels; ++i) {
+			pyramid.TransitionMip(*dxCommand, mipIndex + i, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		}
 
-		commandList->Dispatch(
-			DxUtils::RoundUp(destinationWidth, 8),
-			DxUtils::RoundUp(destinationHeight, 8), 1);
-		pyramid.TransitionMip(
-			*dxCommand, mipIndex,
-			D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-		sourceWidth = destinationWidth;
-		sourceHeight = destinationHeight;
+		sourceWidth = lastWidth;
+		sourceHeight = lastHeight;
+		mipIndex += levels;
 	}
-	pyramid.MarkBuilt(frameSerial);
+	pyramid.MarkBuilt(frameSerial, camera->matrices.viewProjectionMatrix, camera->matrices.unjitteredProjectionMatrix);
 	context.occlusionDepthPyramidReady = true;
 }

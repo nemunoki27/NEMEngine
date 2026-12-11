@@ -87,9 +87,16 @@ namespace Engine {
 		// 描画ごとにPassの定数を更新
 		void UpdateDrawConstants(const RenderDrawContext& drawContext,
 			const MeshGPUResource& gpuMesh, uint32_t subMeshIndex,
-			uint32_t subMeshGroupIndex, const MaterialAsset* material, bool normalConeAllowed);
+			uint32_t subMeshGroupIndex, float maxDisplacement, bool normalConeAllowed, bool useDeformedBounds);
+		// マテリアルとサブメッシュ上書きから最大頂点変位量を求める
+		float ResolveMaxDisplacement(const MaterialAsset* material, const RenderDrawContext& context);
+		bool HasFoliageLocalTransform() const { return hasFoliageLocalTransform_; }
+		bool HasUnboundedFoliageBend() const { return singularFoliageLocal_ || singularFoliageInstances_ != 0; }
+		ID3D12Resource* GetDeformedBoundsResource() const { return deformedBounds_.GetResource(); }
+		D3D12_GPU_DESCRIPTOR_HANDLE GetDeformedBoundsSRVHandle() const { return deformedBounds_.GetSRVGPUHandle(); }
 		// 間接描画のIndex数を更新
-		void UpdateIndexedIndirectArgsConstants(uint32_t indexCount);
+		void UpdateIndexedIndirectArgsConstants(const MeshIndirectArgsConstants& constants);
+		void EnsureIndexedIndirectCapacity(uint32_t bytes);
 
 		// Shaderの配置に合わせてサブメッシュのMaterial値を転送
 		void UploadSubMeshMaterialParams(const MaterialAsset* material,
@@ -207,6 +214,11 @@ namespace Engine {
 
 		//--------- variables ----------------------------------------------------
 
+		friend class MeshSkinningDispatcher;
+		StructuredRWBuffer<MeshletBounds> deformedBounds_{ "gDeformedMeshletBounds" };
+		ID3D12Resource* deformedSource_ = nullptr;
+		uint64_t deformedRevision_ = 0, deformedPipeline_ = 0;
+
 		// ビューバッファ
 		MeshBatchViewResources viewResources_{};
 		// バッファ
@@ -248,6 +260,9 @@ namespace Engine {
 		// 毎バッチ再利用するデータ
 		static bool RefreshFoliageBend(MeshInstanceData& instance, const RenderItem& item);
 		bool containsFoliage_ = false;
+		bool hasFoliageLocalTransform_ = false;
+		bool singularFoliageLocal_ = false;
+		uint32_t singularFoliageInstances_ = 0;
 		std::vector<MeshInstanceData> meshScratch_{};
 		std::unordered_multimap<MeshEntityLookupKey, uint32_t,
 			MeshEntityLookupKeyHash> meshInstanceIndexMap_{};
@@ -291,7 +306,5 @@ namespace Engine {
 		void BuildBatchData(const RenderDrawContext& drawContext, const RenderSceneBatch& batch,
 			std::span<const RenderItem* const> items, const MeshGPUResource& gpuMesh);
 
-		// マテリアルとサブメッシュ上書きから最大頂点変位量を求める
-		float ResolveMaxDisplacement(const MaterialAsset* material);
 	};
 }

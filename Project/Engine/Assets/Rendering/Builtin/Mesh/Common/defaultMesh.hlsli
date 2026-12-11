@@ -58,6 +58,15 @@ struct MeshDispatchPayload {
 	uint instanceIndices[32];
 };
 
+cbuffer IndexedClusterDraw : register(b0, space30) {
+	uint indexedInstanceBase;
+	uint indexedPrimitiveBase;
+};
+
+uint ResolveRasterPrimitive(uint primitive) {
+	return primitive + indexedPrimitiveBase;
+}
+
 StructuredBuffer<MeshPackedVertex> gPackedVertices : register(t0);
 StructuredBuffer<uint> gIndices : register(t1);
 StructuredBuffer<uint> gVertexSubMeshIndices : register(t9);
@@ -71,6 +80,7 @@ StructuredBuffer<SubMeshShaderData> gSubMeshes : register(t3, space1);
 StructuredBuffer<MeshletBounds> gMeshletBounds : register(t4, space1);
 StructuredBuffer<uint> gPackedMeshletVertexIndices : register(t5, space1);
 Texture2D<float> gOcclusionDepthPyramid : register(t7, space1);
+Texture2D<float> gPreviousOcclusionDepthPyramid : register(t0, space30);
 
 // グラフのマテリアル構造体は生成シェーダー側で宣言する
 #if !defined(NEM_SHADER_GRAPH_MATERIAL)
@@ -79,6 +89,9 @@ Texture2D<float> gOcclusionDepthPyramid : register(t7, space1);
 
 #define NEM_OCCLUSION_DEPTH_PYRAMID gOcclusionDepthPyramid
 #include "../../Common/CullingHelpers.hlsli"
+#define NEM_PREVIOUS_OCCLUSION_DEPTH_PYRAMID gPreviousOcclusionDepthPyramid
+#include "../../Common/OcclusionCandidate.hlsli"
+#include "../../Common/occlusionDiagnostics.hlsli"
 
 //============================================================================
 //	functions
@@ -311,19 +324,6 @@ bool IsNormalConeVisible(MeshletBounds bounds, float3 center, float3x3 worldMatr
 		cullingCameraPos - center, bounds.radius, worldMatrix);
 }
 
-bool IsSphereOccluded(float3 center, float radius) {
-
-	if (occlusionCullingEnabled == 0u) {
-		return false;
-	}
-
-	return IsSphereOccludedHiZ(
-		cullingViewProjection, cullingView,
-		cullingNearClip, cullingProjectionScale,
-		cullingViewSize, cullingCameraForward,
-		center, radius);
-}
-
 bool IsMeshletVisible(uint meshletIndex, uint instanceIndex) {
 
 	MeshletDrawDesc meshlet = gMeshlets[meshletIndex];
@@ -331,12 +331,16 @@ bool IsMeshletVisible(uint meshletIndex, uint instanceIndex) {
 		instanceIndex, meshlet.subMeshIndex)) {
 		return false;
 	}
-	if (cullingEnabled == 0u) {
-		return true;
-	}
+	if (cullingEnabled == 0u && occlusionDiagnosticCount == 0u) return true;
 
 	float4x4 worldMatrix = GetInstanceSubMeshWorldMatrix(instanceIndex, meshlet.subMeshIndex);
-	MeshletBounds bounds = gMeshletBounds[meshletIndex];
+	MeshletBounds bounds = gMeshletBounds[meshletIndex + instanceIndex * deformedBoundsStride];
+	if (bounds.radius < 0.0f) {
+		if (occlusionCullingEnabled >= 3u && occlusionCullingEnabled <= 5u) return false;
+		if (occlusionDiagnosticCount != 0u)
+			RecordOcclusionCandidate(meshletIndex, worldMatrix[3].xyz, 0, 3u, meshlet.primitiveCount);
+		return true;
+	}
 	float3 center = mul(float4(bounds.center, 1.0f), worldMatrix).xyz;
 	// 背面法アウトラインは元形状より外へ膨張するため、Boundsを安全側へ広げる
 	float localRadius = bounds.radius + maxDisplacement;
@@ -358,10 +362,15 @@ bool IsMeshletVisible(uint meshletIndex, uint instanceIndex) {
 	if (instance.foliageInvHeight == 0.0f && !IsNormalConeVisible(bounds, center, (float3x3)worldMatrix)) {
 		return false;
 	}
-	if (IsSphereOccluded(center, radius)) {
-		return false;
+	float3 extent = bounds.extents + maxDisplacement + (invertedHullOutlinePass ? outlineMaxModelExpansion : 0.0f);
+	float extra = GetFoliageWorldExpansion(instance) + (invertedHullOutlinePass ? outlineMaxAbsCameraZOffset : 0.0f);
+	uint status = ClassifyOcclusionCandidate(bounds.center, extent, worldMatrix, extra);
+	if (occlusionDiagnosticCount != 0u) {
+		float3 worldExtent = abs(worldMatrix[0].xyz) * extent.x + abs(worldMatrix[1].xyz) * extent.y +
+			abs(worldMatrix[2].xyz) * extent.z + extra;
+		RecordOcclusionCandidate(meshletIndex, center, worldExtent, status, meshlet.primitiveCount);
 	}
-	return true;
+	return IsOcclusionCandidateDrawn(status);
 }
 
 // 担当外のSubMeshをfar面の外へ送る

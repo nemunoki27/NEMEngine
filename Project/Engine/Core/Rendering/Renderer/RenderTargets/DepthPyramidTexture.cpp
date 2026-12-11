@@ -122,7 +122,7 @@ void Engine::DepthPyramidTexture::Destroy() {
 	width_ = 0;
 	height_ = 0;
 	mipCount_ = 0;
-	lastBuiltFrameSerial_ = 0;
+	lastBuiltFrameSerial_ = UINT64_MAX;
 	srvIndex_ = UINT32_MAX;
 	srvGPUHandle_ = {};
 	mipSRVIndices_.clear();
@@ -172,6 +172,8 @@ void Engine::DepthPyramidTexture::Swap(DepthPyramidTexture& other) noexcept {
 	std::swap(height_, other.height_);
 	std::swap(mipCount_, other.mipCount_);
 	std::swap(lastBuiltFrameSerial_, other.lastBuiltFrameSerial_);
+	std::swap(viewProjection_, other.viewProjection_);
+	std::swap(projection_, other.projection_);
 	std::swap(srvIndex_, other.srvIndex_);
 	std::swap(srvGPUHandle_, other.srvGPUHandle_);
 	std::swap(mipSRVIndices_, other.mipSRVIndices_);

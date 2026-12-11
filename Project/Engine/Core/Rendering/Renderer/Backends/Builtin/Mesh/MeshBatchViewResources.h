@@ -44,9 +44,9 @@ namespace Engine {
 		// Draw用の定数を確定する
 		void UpdateDrawConstants(const RenderDrawContext& drawContext, const MeshGPUResource& gpuMesh,
 			uint32_t subMeshIndex, uint32_t subMeshGroupIndex, ID3D12Device* device, uint32_t instanceCount,
-			const OutlineBatchMetrics& outlineMetrics, float maxDisplacement, bool normalConeAllowed);
+			const OutlineBatchMetrics& outlineMetrics, float maxDisplacement, bool normalConeAllowed, bool useDeformedBounds);
 		// 間接描画用の定数を更新する
-		void UpdateIndexedIndirectArgsConstants(uint32_t indexCount, ID3D12Device* device);
+		void UpdateIndexedIndirectArgsConstants(const MeshIndirectArgsConstants& constants, ID3D12Device* device);
 
 		//--------- accessor -----------------------------------------------------
 

@@ -6,6 +6,9 @@
 //============================================================================
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 
+// c++
+#include <algorithm>
+
 namespace Engine::ShaderGraphMaterialBuilder {
 
 	void ApplySurfaceBlend(MaterialAsset& material) {
@@ -129,6 +132,9 @@ namespace Engine::ShaderGraphMaterialBuilder {
 
 		// Graphの描画設定をMaterialへ引き継ぐ
 		material.shaderGraph = graphID;
+		material.graphPreservesMeshPosition = !graph.vertexOutputNode || std::none_of(graph.links.begin(), graph.links.end(), [&](const auto& link) {
+			return link.inputNode == graph.vertexOutputNode && link.inputSlot == 0u;
+		});
 		if (graph.domain == ShaderGraphDomain::Surface && graph.target != ShaderGraphTarget::Decal) {
 			if (IsShaderGraph3DTarget(graph.target) && !FindPass(material, MaterialPassKind::RayTracing)) {
 

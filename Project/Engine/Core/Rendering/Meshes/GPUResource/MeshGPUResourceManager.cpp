@@ -249,7 +249,11 @@ void Engine::MeshGPUResourceManager::CollectUnusedMeshes() {
 		releasedBytes += allocation(mesh.vertexSRV) + allocation(mesh.packedVertexSRV) + allocation(mesh.vertexColorSRV) + allocation(mesh.indexSRV) +
 			allocation(mesh.vertexSubMeshIndexSRV) + allocation(mesh.primitiveSubMeshIndexSRV) + allocation(mesh.meshletDrawSRV) +
 			allocation(mesh.meshletBoundsSRV) + allocation(mesh.meshletVertexIndexSRV) + allocation(mesh.packedMeshletVertexIndexSRV) +
-			allocation(mesh.meshletPrimitiveIndexSRV) + allocation(mesh.skinInfluenceSRV);
+			allocation(mesh.meshletPrimitiveIndexSRV) + allocation(mesh.skinInfluenceSRV) + allocation(mesh.orderedClusterSRV);
+		if (mesh.clusterIndexBuffer.GetResource()) {
+			const auto desc = mesh.clusterIndexBuffer.GetResource()->GetDesc();
+			releasedBytes += device_->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
+		}
 		if (mesh.indexBuffer.GetResource() && (!mesh.indexSRV.buffer ||
 			mesh.indexBuffer.GetResource() != mesh.indexSRV.buffer->GetResource())) {
 

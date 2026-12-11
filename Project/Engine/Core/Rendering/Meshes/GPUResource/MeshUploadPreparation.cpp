@@ -12,6 +12,33 @@
 #include <stdexcept>
 
 namespace {
+	template<class T>
+	void BuildClusterIndices(const Engine::ImportedMeshAsset& mesh, std::vector<T>& indices,
+		std::vector<Engine::OrderedClusterBounds>& ordered) {
+
+		indices.resize(mesh.meshletPrimitiveIndices.size() * 3);
+		ordered.resize(mesh.meshlets.size());
+		for (size_t i = 0; i < mesh.meshlets.size(); ++i) {
+			const auto& cluster = mesh.meshlets[i];
+			const auto& sub = mesh.subMeshes.at(cluster.subMeshIndex);
+			const uint32_t first = sub.indexOffset + 3 * (cluster.primitiveOffset - mesh.meshlets.at(sub.meshletOffset).primitiveOffset);
+			Engine::Vector3 lo{}, hi{};
+			for (uint32_t t = 0; t < cluster.primitiveCount; ++t) {
+				const uint32_t primitive = cluster.primitiveOffset + t;
+				const uint32_t packed = mesh.meshletPrimitiveIndices.at(primitive);
+				for (uint32_t k = 0; k < 3; ++k) {
+					const uint32_t local = (packed >> (10 * k)) & 1023u;
+					indices.at(primitive * 3 + k) = static_cast<T>(mesh.meshletVertexIndices.at(cluster.vertexOffset + local));
+					const auto& p = mesh.vertices.at(mesh.indices.at(first + t * 3 + k)).position;
+					if (t == 0 && k == 0) lo = hi = {p.x, p.y, p.z};
+					lo = {(std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z)};
+					hi = {(std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z)};
+				}
+			}
+			ordered[i] = {(hi + lo) * 0.5f, first, (hi - lo) * 0.5f, 0};
+		}
+	}
+
 	// BLASのPrimitiveIndex()と一致する並びでサブメッシュインデックスを並べる
 	std::vector<uint32_t> BuildPrimitiveSubMeshTable(const std::vector<Engine::SubMeshDesc>& subMeshes,
 		uint32_t indexCount) {
@@ -142,15 +169,21 @@ namespace {
 		return result;
 	}
 
-	std::vector<Engine::MeshletBounds> BuildMeshletBounds(const std::vector<Engine::MeshletDesc>& meshlets) {
+	std::vector<Engine::MeshletBounds> BuildMeshletBounds(const Engine::ImportedMeshAsset& mesh) {
 
 		// ASのメッシュレット単位カリングで使うBoundsだけを分離する
 		std::vector<Engine::MeshletBounds> result{};
-		result.reserve(meshlets.size());
-		for (const Engine::MeshletDesc& meshlet : meshlets) {
-
-			result.emplace_back(Engine::MeshletBounds{ meshlet.boundsCenter, meshlet.boundsRadius,
-				meshlet.coneAxis, meshlet.coneCutoff });
+		result.reserve(mesh.meshlets.size());
+		for (const auto& meshlet : mesh.meshlets) {
+			auto& bounds = result.emplace_back(Engine::MeshletBounds{meshlet.boundsCenter, meshlet.boundsRadius,
+				meshlet.coneAxis, meshlet.coneCutoff});
+			for (uint32_t i = 0; i < meshlet.vertexCount; ++i) {
+				const size_t offset = static_cast<size_t>(meshlet.vertexOffset) + i;
+				const auto& pos = mesh.vertices.at(mesh.meshletVertexIndices.at(offset)).position;
+				bounds.extents.x = (std::max)(bounds.extents.x, std::abs(pos.x - bounds.center.x));
+				bounds.extents.y = (std::max)(bounds.extents.y, std::abs(pos.y - bounds.center.y));
+				bounds.extents.z = (std::max)(bounds.extents.z, std::abs(pos.z - bounds.center.z));
+			}
 		}
 		return result;
 	}
@@ -189,10 +222,12 @@ Engine::MeshUploadData Engine::MeshUploadPreparation::Build(const ImportedMeshAs
 		}
 	}
 	data.useIndex16 = CanPackMeshletVertexIndices(imported.indices);
+	if (data.useIndex16) BuildClusterIndices(imported, data.clusterIndices16, data.orderedClusters);
+	else BuildClusterIndices(imported, data.clusterIndices32, data.orderedClusters);
 	if (data.useIndex16) { data.indices16 = BuildIndex16(imported.indices); }
 	data.primitiveSubMeshIndices = BuildPrimitiveSubMeshTable(imported.subMeshes, static_cast<uint32_t>(imported.indices.size()));
 	data.meshletDraws = BuildMeshletDrawDescs(imported.meshlets);
-	data.meshletBounds = BuildMeshletBounds(imported.meshlets);
+	data.meshletBounds = BuildMeshletBounds(imported);
 	data.usePackedMeshletIndices = CanPackMeshletVertexIndices(imported.meshletVertexIndices);
 	if (data.usePackedMeshletIndices) {
 		data.packedMeshletIndices = BuildPackedMeshletVertexIndices(imported.meshletVertexIndices);

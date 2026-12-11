@@ -38,11 +38,29 @@ uint64_t Engine::PipelineState::NextUniqueID() {
 
 void Engine::PipelineState::RetireGPUObjects(GraphicsResourceRetirement& retirement) const {
 
+	retirement.Retire(indexedClusterSignature_);
 	retirement.Retire(rootSignature_);
 	for (const auto& pipeline : graphicsPipelines_) {
 		retirement.Retire(pipeline);
 	}
 	retirement.Retire(computePipeline_);
+}
+
+ID3D12CommandSignature* Engine::PipelineState::GetIndexedClusterSignature(ID3D12Device* device) const {
+
+	if (indexedClusterSignature_) return indexedClusterSignature_.Get();
+	const auto* binding = FindBindingByName("IndexedClusterDraw", ShaderBindingKind::CBV);
+	if (!binding || binding->parameterType != D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS ||
+		!(static_cast<uint32_t>(binding->stageMask) & static_cast<uint32_t>(ShaderStage::VS))) return nullptr;
+	if (!(static_cast<uint32_t>(binding->stageMask) & static_cast<uint32_t>(ShaderStage::PS)) &&
+		FindBindingByName("gMaterialPaintAtlas", ShaderBindingKind::SRV)) return nullptr;
+	D3D12_INDIRECT_ARGUMENT_DESC args[2]{};
+	args[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
+	args[0].Constant = {binding->rootParameterIndex, 0, 2};
+	args[1].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
+	const D3D12_COMMAND_SIGNATURE_DESC desc{kIndexedClusterStride, 2, args, 0};
+	if (FAILED(device->CreateCommandSignature(&desc, rootSignature_.Get(), IID_PPV_ARGS(&indexedClusterSignature_)))) return nullptr;
+	return indexedClusterSignature_.Get();
 }
 
 const RootBindingLocation* PipelineState::FindBinding(

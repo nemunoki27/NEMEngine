@@ -13,6 +13,7 @@
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/DxObject/Common/DxUtils.h>
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
+#include <Engine/Core/Rendering/Materials/MaterialRenderPolicy.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLayout.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/BackendDrawCommon.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/RenderBillboardUtility.h>
@@ -256,22 +257,39 @@ void Engine::MeshRenderBackend::DrawBatch(const RenderDrawContext& context,
 		return;
 	}
 
+	// 独自のASが先行描画を完了した場合は再送しない
+	if (context.occlusionPhase >= 3u && prepared.variant->kind == PipelineVariantKind::GraphicsMesh &&
+		!prepared.pipelineState->FindBinding(ShaderBindingKind::SRV, 0, 30)) return;
+
 	// スキニング更新フォロースルー
 	prepared.resources->SetSkinningAvailable(skinningDispatcher_.Dispatch(context, prepared));
 	RegisterSkinnedSources(prepared.batchMesh, *prepared.resources, prepared.items);
-	// 変形前のバウンドでは布をカリングしない
-	std::optional<RenderDrawContext> clothContext;
-	if (prepared.clothVertices) {
-		clothContext = context;
-		clothContext->runtimeFeatures.useFrustumCulling = false;
-		clothContext->runtimeFeatures.useContributionCulling = false;
-		clothContext->runtimeFeatures.useNormalConeCulling = false;
-		clothContext->runtimeFeatures.useOcclusionCulling = false;
+	const bool needsBounds = context.runtimeFeatures.useOcclusionCulling || context.runtimeFeatures.useFrustumCulling ||
+		context.runtimeFeatures.useContributionCulling;
+	if (prepared.boundsKnown && needsBounds && context.passKind != MaterialPassKind::EditorPicking)
+		prepared.useDeformedBounds = skinningDispatcher_.UpdateDeformedBounds(context, prepared);
+	std::optional<RenderDrawContext> uncullableContext;
+	if (!prepared.boundsKnown || (prepared.clothVertices && !prepared.useDeformedBounds)) {
+		uncullableContext = context;
+		uncullableContext->runtimeFeatures.useFrustumCulling = false;
+		uncullableContext->runtimeFeatures.useContributionCulling = false;
+		uncullableContext->runtimeFeatures.useNormalConeCulling = false;
+		uncullableContext->runtimeFeatures.useOcclusionCulling = false;
 	}
-	const RenderDrawContext& drawContext = clothContext ? *clothContext : context;
+	const auto& depth = prepared.variant->depthStencil;
+	const bool inheritedDepth = !context.renderSettings || context.renderSettings->inheritMaterial;
+	const bool unsupportedDepth = inheritedDepth && (!depth.DepthEnable || depth.StencilEnable ||
+		(depth.DepthFunc != D3D12_COMPARISON_FUNC_LESS && depth.DepthFunc != D3D12_COMPARISON_FUNC_LESS_EQUAL));
+	const bool customPrepass = context.occlusionPhase == 2u && context.passKind == MaterialPassKind::ZPrepass &&
+		!MaterialRenderPolicy::IsStandardSurface(*prepared.material);
+	if (context.runtimeFeatures.useOcclusionCulling && (unsupportedDepth || customPrepass)) {
+		if (!uncullableContext) uncullableContext = context;
+		uncullableContext->runtimeFeatures.useOcclusionCulling = false;
+	}
+	const RenderDrawContext& drawContext = uncullableContext ? *uncullableContext : context;
 	// スキニング履歴の確定後にパスごとの描画定数を転送する
 	prepared.resources->UpdateDrawConstants(drawContext, *prepared.gpuMesh, prepared.subMeshIndex,
-		prepared.subMeshGroupIndex, prepared.material, prepared.normalConeAllowed);
+		prepared.subMeshGroupIndex, prepared.maxDisplacement, prepared.normalConeAllowed, prepared.useDeformedBounds);
 
 	// パイプラインを設定
 	ID3D12GraphicsCommandList6* commandList = BackendDrawCommon::SetupGraphicsPipeline(

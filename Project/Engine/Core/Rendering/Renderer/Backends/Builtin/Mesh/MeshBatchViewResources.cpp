@@ -13,16 +13,6 @@
 
 namespace {
 
-	// 静的Boundsでカリングできるか
-	bool CanCullView(const Engine::RenderDrawContext& drawContext, const Engine::MeshGPUResource& gpuMesh) {
-
-		// Skinningは静的Boundsによる省略を避ける
-		return drawContext.view &&
-			drawContext.cullingView &&
-			drawContext.cullingView->valid &&
-			!gpuMesh.isSkinned;
-	}
-
 	// 背面Outlineの膨張描画か
 	bool IsHullOutlinePass(Engine::MaterialPassKind passKind) {
 
@@ -44,10 +34,11 @@ void Engine::MeshBatchViewResources::BeginDynamicConstantsFrame() {
 void Engine::MeshBatchViewResources::UpdateDrawConstants(const RenderDrawContext& drawContext,
 	const MeshGPUResource& gpuMesh, uint32_t subMeshIndex,
 	uint32_t subMeshGroupIndex, ID3D12Device* device, uint32_t instanceCount,
-	const OutlineBatchMetrics& outlineMetrics, float maxDisplacement, bool normalConeAllowed) {
+	const OutlineBatchMetrics& outlineMetrics, float maxDisplacement, bool normalConeAllowed, bool useDeformedBounds) {
 
 	const bool hullOutline = IsHullOutlinePass(drawContext.passKind);
-	bool canCull = CanCullView(drawContext, gpuMesh);
+	bool canCull = drawContext.view && drawContext.cullingView && drawContext.cullingView->valid &&
+		(!gpuMesh.isSkinned || useDeformedBounds);
 	if (canCull) {
 		// カリング用カメラが取れない場合は全描画に倒す
 		const ResolvedCameraView* cullingCamera = drawContext.cullingView->FindCamera(RenderCameraDomain::Perspective);
@@ -75,14 +66,14 @@ void Engine::MeshBatchViewResources::UpdateDrawConstants(const RenderDrawContext
 		!hullOutline && canCull && !stencilEnabled &&
 		drawContext.runtimeFeatures.useContributionCulling;
 	const bool normalConeCullingEnabled =
-		!hullOutline && canCull && normalConeAllowed && normalConeCompatible && maxDisplacement == 0.0f &&
+		!hullOutline && canCull && !useDeformedBounds && normalConeAllowed && normalConeCompatible && maxDisplacement == 0.0f &&
 		drawContext.runtimeFeatures.useNormalConeCulling;
 	const bool occlusionCullingEnabled =
 		!hullOutline && canCull && occlusionCompatible &&
-		drawContext.passKind != MaterialPassKind::ZPrepass &&
+		(drawContext.passKind != MaterialPassKind::ZPrepass || drawContext.occlusionPhase != 0u) &&
 		drawContext.passKind != MaterialPassKind::EditorPicking &&
 		drawContext.runtimeFeatures.useOcclusionCulling &&
-		drawContext.occlusionDepthPyramidReady;
+		(drawContext.occlusionDepthPyramidReady || drawContext.occlusionPhase != 0u);
 	const bool cullingEnabled =
 		frustumCullingEnabled ||
 		contributionCullingEnabled ||
@@ -92,7 +83,7 @@ void Engine::MeshBatchViewResources::UpdateDrawConstants(const RenderDrawContext
 	drawConstants.meshletCount = 0;
 	drawConstants.subMeshCount = static_cast<uint32_t>(gpuMesh.subMeshes.size());
 	drawConstants.instanceCount = instanceCount;
-	drawConstants.cullingEnabled = cullingEnabled ? 1u : 0u;
+	drawConstants.cullingEnabled = (cullingEnabled || drawContext.occlusionPhase >= 3u) ? 1u : 0u;
 	drawConstants.packedMeshletVertexIndices = gpuMesh.usePackedMeshletVertexIndices ? 1u : 0u;
 	drawConstants.frustumCullingEnabled =
 		frustumCullingEnabled ? 1u : 0u;
@@ -103,9 +94,18 @@ void Engine::MeshBatchViewResources::UpdateDrawConstants(const RenderDrawContext
 	drawConstants.normalConeCullingEnabled =
 		normalConeCullingEnabled ? 1u : 0u;
 	drawConstants.occlusionCullingEnabled =
-		occlusionCullingEnabled ? 1u : 0u;
+		occlusionCullingEnabled ? (drawContext.occlusionPhase == 0u ? 1u : drawContext.occlusionPhase) :
+		(drawContext.occlusionPhase >= 3u ? 4u : 0u);
+	if (drawContext.previousOcclusionViewProjection) {
+		drawConstants.previousOcclusionViewProjection = *drawContext.previousOcclusionViewProjection;
+		if (drawContext.occlusionPhase == 1u && occlusionCullingEnabled && drawContext.occlusionDiagnosticCount != 0u) {
+			drawConstants.occlusionCullingEnabled = 6u;
+		}
+	}
 	drawConstants.subMeshGroupIndex = subMeshGroupIndex;
+	drawConstants.occlusionDiagnosticCount = drawContext.occlusionDiagnosticCount;
 
+	drawConstants.deformedBoundsStride = useDeformedBounds ? gpuMesh.meshletCount : 0u;
 	drawConstants.meshBoundsCenter = gpuMesh.boundsCenter;
 	drawConstants.meshBoundsRadius = gpuMesh.boundsRadius + maxDisplacement;
 	drawConstants.maxDisplacement = maxDisplacement;
@@ -144,11 +144,9 @@ void Engine::MeshBatchViewResources::UpdateDrawConstants(const RenderDrawContext
 	}
 }
 
-void Engine::MeshBatchViewResources::UpdateIndexedIndirectArgsConstants(uint32_t indexCount, ID3D12Device* device) {
+void Engine::MeshBatchViewResources::UpdateIndexedIndirectArgsConstants(const MeshIndirectArgsConstants& constants, ID3D12Device* device) {
 
 	// 間接描画のIndex数を転送
-	MeshIndirectArgsConstants constants{};
-	constants.indexCount = indexCount;
 	BeginDynamicConstantsFrame();
 	indirectArgsGPUAddress_ =
 		dynamicConstantAllocator_.AllocateAndUpload(*retirement_, device, constants).gpuAddress;

@@ -1,4 +1,5 @@
 #include "LineRenderer3D.h"
+#include <Engine/Core/Foundation/Utility/ScopedValue.h>
 
 //============================================================================
 //	LineRenderer3D classMethods
@@ -89,6 +90,15 @@ void Engine::LineRenderer3D::DrawAABB(const Vector3& min, const Vector3& max, co
 		[&](const Vector3& start, const Vector3& end) {
 			DrawLine(start, end, color, thickness);
 		});
+}
+
+void Engine::LineRenderer3D::DrawOverlayBox(const std::array<Vector3, 8>& corners, const Color4& color) {
+	ScopedValue overlay(occludedMode_, false);
+	for (size_t i = 0; i < corners.size(); ++i) {
+		for (size_t axis : {1u, 2u, 4u}) {
+			if ((i & axis) == 0) DrawLine(corners[i], corners[i | axis], color);
+		}
+	}
 }
 
 void Engine::LineRenderer3D::DrawSkeleton(const Matrix4x4& worldMatrix, const Skeleton& skeleton, const Color4& color) {

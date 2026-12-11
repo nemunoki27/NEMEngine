@@ -79,7 +79,7 @@ namespace Engine::ShaderGraphStageSource {
 					  "\tif (HasMaterialPaint(instance.flags)) {\n"
 					  "\t\tfloat2 paintUV=mul(float4(input.uv,0,1),GetInstanceSubMesh(input.instanceID,input.subMeshIndex).uvMatrix).xy;\n"
 					  "\t\tPaintFootprint footprint={ddx(input.worldPos),ddy(input.worldPos),0};\n"
-					  "\t\tApplyMaterialPaint(uint2(instance.entityIndex,instance.entityGeneration),primitive,meshIndexOffset/3,input.worldPos,input.normal,\n"
+					  "\t\tApplyMaterialPaint(uint2(instance.entityIndex,instance.entityGeneration),ResolveRasterPrimitive(primitive),meshIndexOffset/3,input.worldPos,input.normal,\n"
 					  "\t\t\tpaintUV,ddx(paintUV),ddy(paintUV),footprint,gSampler,surface.albedo,surface.normal,surface.roughness,surface.metallic,surface.occlusion,surface.emissive);\n"
 					  "\t}\n"
 					  "\treturn EncodeGBuffer(surface);\n"
@@ -252,6 +252,7 @@ namespace Engine::ShaderGraphStageSource {
 		// 共通の頂点評価を通常の頂点経路へ接続する
 		std::string source = BuildMeshVertexCommonSource(graph, surfaceIncludeFile, context);
 		source += "VSOutput main(uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID) {\n\n"
+				  "\tinstanceID += indexedInstanceBase;\n"
 				  "\tMeshVertex vertex = LoadMeshVertex(instanceID, vertexID);\n"
 				  "\tuint localSubMeshIndex = gVertexSubMeshIndices[vertexID];\n"
 				  "\tfloat4x4 worldMatrix = GetInstanceSubMeshWorldMatrix(instanceID, localSubMeshIndex);\n"

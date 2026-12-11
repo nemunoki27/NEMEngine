@@ -9,6 +9,17 @@
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ([Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $OutputEncoding = [Console]::OutputEncoding
+    $env:NO_COLOR = '1'
+    $env:DOTNET_CLI_FORCE_UTF8_ENCODING = '1'
+    if (Get-Variable PSStyle -ErrorAction SilentlyContinue) { $PSStyle.OutputRendering = 'PlainText' }
+}
+trap {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
 $engineRepository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $buildRoot = Join-Path $engineRepository 'Generated'
 if ($IsolatedBuild) {
@@ -20,11 +31,35 @@ if ($IsolatedBuild) {
 if ($Version -notmatch '^\d+\.\d+\.\d+$' -or ([version]$Version).ToString(3) -ne $Version) { throw '版番号は0.1.0の形式で指定してください' }
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $engineRepository 'Generated/Distribution' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
-if (!$ToolchainRoot) { $ToolchainRoot = Split-Path -Parent (Get-Command dotnet).Source }
-$ToolchainRoot = [IO.Path]::GetFullPath($ToolchainRoot)
+function Find-PackageSdk([string[]]$roots) {
+    foreach ($root in $roots | Where-Object { $_ } | Select-Object -Unique) {
+        if (!(Test-Path -LiteralPath (Join-Path $root 'dotnet.exe') -PathType Leaf)) { continue }
+        $versions = Get-ChildItem -LiteralPath (Join-Path $root 'sdk') -Directory -ErrorAction SilentlyContinue |
+            Where-Object Name -match '^10\.0\.\d+$' | Sort-Object { [version]$_.Name } -Descending
+        foreach ($sdk in $versions) {
+            if ((Get-Content -LiteralPath (Join-Path $sdk.FullName '.version') -ErrorAction SilentlyContinue) -contains 'win-x64') { return $sdk }
+        }
+    }
+}
+
+if ($ToolchainRoot) {
+    $sdk = Find-PackageSdk @([IO.Path]::GetFullPath($ToolchainRoot))
+    if (!$sdk) { throw "指定先に配布用の .NET 10 SDK (x64) がありません: $ToolchainRoot" }
+} else {
+    $roots = @(Get-Command dotnet.exe -All -ErrorAction SilentlyContinue | ForEach-Object { Split-Path -Parent $_.Source })
+    $sdk = Find-PackageSdk ($roots + @($env:DOTNET_ROOT_X64, $env:DOTNET_ROOT))
+    if (!$sdk) {
+        $statePath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'NEMEngine/Launcher/state.json'
+        if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+            $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $sdk = Find-PackageSdk @($state.engines | ForEach-Object { $_.toolchainRoot })
+        }
+    }
+    if (!$sdk) { throw '配布用の .NET 10 SDK (x64) が見つかりません。.NET 10 SDKをインストールするか、-ToolchainRoot で場所を指定してください' }
+}
+$sdkVersion = $sdk.Name
+$ToolchainRoot = $sdk.Parent.Parent.FullName
 $dotnet = Join-Path $ToolchainRoot 'dotnet.exe'
-$sdkVersion = (& $dotnet --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\.0\.\d+$') { throw '.NET 10 SDKを指定してください' }
 if ($BaseUrl -and ([uri]$BaseUrl).Scheme -ne 'https') { throw '配布URLはHTTPSで指定してください' }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $stage = Join-Path $OutputDirectory ('.package-' + [guid]::NewGuid().ToString('N'))
@@ -77,7 +112,15 @@ function New-PackageInfo([string]$directory, [string]$id, [string]$key, [bool]$c
 }
 
 $buildLock = $null
+Push-Location -LiteralPath $stage
 try {
+    # ビルドと配布物で同じSDKを使用する
+    Write-Utf8Json (Join-Path $stage 'global.json') @{ sdk = @{ version = $sdkVersion; rollForward = 'disable' } }
+    $env:DOTNET_ROOT = $ToolchainRoot
+    $env:PATH = "$ToolchainRoot;$env:PATH"
+    $actualVersion = & $dotnet --version
+    if ($LASTEXITCODE -ne 0 -or $actualVersion -ne $sdkVersion) { throw "配布用の .NET SDK $sdkVersion を起動できません: $dotnet" }
+    Write-Host "配布用 .NET SDK $sdkVersion を使用します: $ToolchainRoot"
     if ($IsolatedBuild) {
         [IO.Directory]::CreateDirectory($buildRoot) | Out-Null
         try {
@@ -212,6 +255,7 @@ try {
     Move-Item -LiteralPath $archiveRoot -Destination $releaseDirectory
     Write-Host "配布物を作成しました: $releaseDirectory"
 } finally {
+    Pop-Location
     if ($null -ne $buildLock) { $buildLock.Dispose() }
     $checked = [IO.Path]::GetFullPath($stage)
     if ([IO.Path]::GetDirectoryName($checked) -ne $OutputDirectory -or ![IO.Path]::GetFileName($checked).StartsWith('.package-')) { throw '作業先の削除範囲が不正です' }

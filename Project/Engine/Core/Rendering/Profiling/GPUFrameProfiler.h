@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/Rendering/DxObject/Common/ComPtr.h>
 #include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
+#include <Engine/Core/Rendering/Profiling/GPUOcclusionDiagnostics.h>
 
 // c++
 #include <array>
@@ -69,6 +70,7 @@ namespace Engine {
 		void RequestVertexCounts();
 		ViewVertexCounter* GetVertexCounter(RenderViewKind kind);
 		std::optional<uint64_t> GetVertexCount(RenderViewKind kind) const;
+		GPUOcclusionDiagnostics& GetOcclusionDiagnostics() { return occlusionDiagnostics_; }
 
 		// 終了処理
 		void Finalize();
@@ -129,6 +131,7 @@ namespace Engine {
 		std::string viewID_{};
 		uint64_t vertexRequestFrame_ = UINT64_MAX;
 		std::array<std::optional<uint64_t>, 2> vertexCounts_{};
+		GPUOcclusionDiagnostics occlusionDiagnostics_;
 
 		//--------- functions ----------------------------------------------------
 

@@ -59,6 +59,10 @@ Engine::RootSignatureBuildResult Engine::AutoRootSignatureBuilder::Build(ID3D12D
 
 		// ルート引数の種類に応じて構築
 		switch (binding.parameterType) {
+		case D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS:
+			param.ParameterType = binding.parameterType;
+			param.Constants = {binding.bindPoint, binding.space, 2};
+			break;
 		case D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE: {
 
 			auto& range = ranges[tableIndex++];

@@ -39,6 +39,8 @@ struct MeshletBounds {
 	float radius;
 	float3 coneAxis;
 	float coneCutoff;
+	float3 extents;
+	float padding;
 };
 
 struct SubMeshShaderData {
@@ -143,7 +145,7 @@ void ApplyFoliageBend(inout MeshVertex vertex, MeshInstance instance, SubMeshSha
 float GetFoliageWorldExpansion(MeshInstance instance) {
 	return instance.foliageInvHeight > 0.0f ?
 		(length(instance.foliageContact.xyz) + abs(instance.foliageShape.x * instance.foliageShape.w)) *
-		instance.foliageShape.z + abs(instance.foliageShape.y * instance.foliageShape.w) : 0.0f;
+		abs(instance.foliageShape.z) + abs(instance.foliageShape.y * instance.foliageShape.w) : 0.0f;
 }
 
 static const uint MESH_INSTANCE_FLAG_SKINNED = 1u;

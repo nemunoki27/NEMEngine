@@ -388,7 +388,10 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 			particleCameraDepth_.Capture(graphicsCore, context);
 			context.wireframe = true;
 		}
+		auto& occlusionDiagnostics = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics();
+		occlusionDiagnostics.BeginView(view, context.cullingView);
 		renderPath_.Execute(graphicsCore, passBuckets_, context);
+		occlusionDiagnostics.EndView();
 		if (!context.wireframe) particleCameraDepth_.Capture(graphicsCore, context);
 
 		// 終了後に全ターゲットをシェーダーリード状態へ遷移

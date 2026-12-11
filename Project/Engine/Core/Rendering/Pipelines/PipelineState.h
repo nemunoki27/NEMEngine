@@ -147,6 +147,8 @@ namespace Engine {
 
 		// ルートシグネイチャとパイプラインステートオブジェクトの取得
 		ID3D12RootSignature* GetRootSignature() const { return rootSignature_.Get(); }
+		ID3D12CommandSignature* GetIndexedClusterSignature(ID3D12Device* device) const;
+		static constexpr uint32_t kIndexedClusterStride = 2 * sizeof(uint32_t) + sizeof(D3D12_DRAW_INDEXED_ARGUMENTS);
 		ID3D12PipelineState* GetGraphicsPipeline(BlendMode blendMode) const;
 		ID3D12PipelineState* GetComputePipeline() const { return computePipeline_.Get(); }
 
@@ -189,6 +191,7 @@ namespace Engine {
 
 		// ルートシグネイチャ
 		ComPtr<ID3D12RootSignature> rootSignature_;
+		mutable ComPtr<ID3D12CommandSignature> indexedClusterSignature_;
 		// パイプラインステートオブジェクト
 		std::array<ComPtr<ID3D12PipelineState>, kBlendModeCount> graphicsPipelines_;
 		ComPtr<ID3D12PipelineState> computePipeline_;
