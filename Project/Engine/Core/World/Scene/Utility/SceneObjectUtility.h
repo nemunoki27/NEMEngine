@@ -11,6 +11,31 @@ namespace Engine {
 
 	class ECSWorld;
 	struct SceneObjectComponent;
+	class SceneInstanceManager;
+
+	// 所属は変えずに通常シーンと常駐シーンを同じ描画対象として扱う
+	struct SceneVisibility {
+
+		UUID active{};
+		UUID persistent{};
+
+		static SceneVisibility Resolve(const SceneInstanceManager* scenes, UUID requested = {});
+		static SceneVisibility Resolve(const ECSWorld& world);
+
+		bool Contains(UUID id) const {
+			return !active || id == active || (persistent && id == persistent);
+		}
+
+		// 空や霧が重なる場合は現在のシーンを優先する
+		int Priority(UUID id) const {
+			if (!active || id == active) return 2;
+			return persistent && id == persistent ? 1 : 0;
+		}
+
+		SceneVisibility ForScene(UUID id) const {
+			return id == active ? *this : SceneVisibility{ id };
+		}
+	};
 
 	namespace SceneObjectUtility {
 

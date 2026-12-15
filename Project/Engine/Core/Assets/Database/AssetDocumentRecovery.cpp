@@ -41,7 +41,7 @@ Engine::JsonFileJournal::Scope Engine::AssetDocumentRecovery::MakeScope(AssetDoc
 	case AssetDocumentSaveKind::GeneratedRender: folder = "GeneratedRenderAssetRecovery"; break;
 	case AssetDocumentSaveKind::ShaderGraph: break;
 	}
-	return {RuntimePaths::GetSavedRoot() / folder,
+	return {RuntimePaths::GetRecoveryRoot() / folder,
 		[gameRoot, engineRoot, paintRoot](const std::filesystem::path& path) {
 			return RuntimePaths::CanWritePath(path) && (StorageFileUtility::IsInside(path, gameRoot) ||
 				StorageFileUtility::IsInside(path, engineRoot) || (!paintRoot.empty() && StorageFileUtility::IsInside(path, paintRoot)));

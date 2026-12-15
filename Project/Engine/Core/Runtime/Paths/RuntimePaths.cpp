@@ -140,6 +140,24 @@ std::filesystem::path Engine::RuntimePaths::GetSavedRoot() {
 	return GetSnapshot()->savedRoot;
 }
 
+std::filesystem::path Engine::RuntimePaths::GetRecoveryRoot() {
+
+	const auto state = GetSnapshot();
+	return state->layoutVersion == 2 ? state->projectSettingsRoot / "Recovery" : state->savedRoot;
+}
+
+std::filesystem::path Engine::RuntimePaths::GetManagedRoot() {
+
+	const auto state = GetSnapshot();
+	return (state->layoutVersion == 2 ? state->savedRoot : state->gameRoot) / "Managed";
+}
+
+std::filesystem::path Engine::RuntimePaths::GetScriptProjectPath() {
+
+	const auto state = GetSnapshot();
+	return (state->layoutVersion == 2 ? state->projectSettingsRoot : state->gameRoot) / "Scripts/GameScripts.csproj";
+}
+
 bool Engine::RuntimePaths::IsProductBuild() {
 
 	std::error_code ec;

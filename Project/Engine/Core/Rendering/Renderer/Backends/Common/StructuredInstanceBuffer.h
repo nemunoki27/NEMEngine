@@ -40,6 +40,17 @@ namespace Engine {
 		// データ転送
 		void Upload(const std::vector<T>& data);
 		void Upload(const std::span<const T>& data);
+		// 前回の内容を保持しているフレームスロットだけ部分更新する
+		void UploadChanges(std::span<const T> data, size_t first, size_t end) {
+			auto& frame = frames_[GraphicsFrameState::GetCurrentIndex()];
+			if (frame.slots.empty() || frame.serial == GraphicsFrameState::GetFrameSerial() ||
+				frame.slots[frame.current].capacity < data.size() || end > data.size()) {
+				Upload(data);
+				return;
+			}
+			RetainCurrentForFrame();
+			if (first < end) frame.slots[frame.current].buffer->TransferData(data.data() + first, end - first, first);
+		}
 
 		// バッファの容量を必要な要素数に合わせて増やす
 		void EnsureCapacity(uint32_t requiredCount);

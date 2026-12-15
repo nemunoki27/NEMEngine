@@ -6,8 +6,13 @@
 #include <Engine/Editor/UI/Panels/Core/IEditorPanel.h>
 #include <Engine/Editor/UI/Common/TextSearchFilter.h>
 
+// c++
+#include <memory>
+#include <unordered_map>
+
 namespace Engine {
 
+	class ECSWorldLifetime;
 	class TextureUploadService;
 
 	//============================================================================
@@ -26,11 +31,11 @@ namespace Engine {
 		// 検索欄と表示アイコンを準備する
 		void DrawSearch();
 		// 行の高さと表示順を初期化する
-		void BeginFrame();
+		void BeginFrame(ECSWorld& world);
 		// Entityと子階層を表示する
 		void DrawEntityNode(const EditorPanelContext& context, ECSWorld& world, const Entity& entity, bool forceVisible);
 		// Entityか子孫が検索条件に一致するか
-		bool ShouldDrawEntityNode(ECSWorld& world, const Entity& entity) const;
+		bool ShouldDrawEntityNode(ECSWorld& world, const Entity& entity);
 
 	private:
 		//========================================================================
@@ -48,6 +53,12 @@ namespace Engine {
 		float entityNodeFontScale_ = 1.0f;
 		// Entity名の検索条件
 		TextSearchFilter searchFilter_;
+		std::shared_ptr<const ECSWorldLifetime> searchWorld_;
+		uint64_t searchRevision_ = 0;
+		std::unordered_map<uint32_t, bool> searchMatches_;
+		bool clipLeafRows_ = false;
+		ImTextureID activeTexture_{};
+		ImTextureID inactiveTexture_{};
 
 		//--------- functions ----------------------------------------------------
 

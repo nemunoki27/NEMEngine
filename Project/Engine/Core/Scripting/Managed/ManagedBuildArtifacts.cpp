@@ -5,6 +5,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Scripting/Managed/ManagedScriptRuntime.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
@@ -210,12 +211,8 @@ bool Engine::ManagedBuildArtifacts::RestoreLastKnownGoodOnStartup() {
 
 std::filesystem::path Engine::ManagedBuildArtifacts::ManagedRoot() const {
 
-	// GameRootのManagedをcsprojパスから導出する、Scripts/GameScripts.csprojからGameRoot/Managedを得る
-	const std::filesystem::path projectPath = runtime_ ? runtime_->GameScriptProjectPath() : std::filesystem::path{};
-	if (projectPath.empty()) {
-		return {};
-	}
-	return projectPath.parent_path().parent_path() / "Managed";
+	if (!runtime_ || runtime_->GameScriptProjectPath().empty()) return {};
+	return RuntimePaths::GetManagedRoot();
 }
 
 std::filesystem::path Engine::ManagedBuildArtifacts::StagingRoot() const {

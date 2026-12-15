@@ -45,6 +45,12 @@ internal static class NativeBindingEmitter {
         sb.Append("namespace Engine::GeneratedComponentBindings {\n\n");
 
         sb.Append("\tnamespace {\n\n");
+        foreach (var type in enumByName.Values) {
+            foreach (var member in type.Members) {
+                sb.Append($"\t\tstatic_assert(static_cast<int64_t>({type.NativeType}::{member.Name}) == {member.Value}LL);\n");
+            }
+        }
+        sb.Append("\n");
         sb.Append("\t\tint32_t BindingIndexOf(int32_t typeID) {\n");
         sb.Append("\t\t\tswitch (typeID) {\n");
         for (int i = 0; i < components.Count; ++i) {
@@ -74,6 +80,9 @@ internal static class NativeBindingEmitter {
     internal static void EmitCppComponentHandlers(StringBuilder sb, ComponentModel comp, Dictionary<string, EnumModel> enumByName) {
 
         string nt = comp.NativeType;
+        string resolve = string.IsNullOrEmpty(comp.RecordAccessor)
+            ? $"\t\t\t{nt}* c = world.TryGetComponentForBinding<{nt}>(entity);\n"
+            : $"\t\t\tauto* c = {comp.RecordAccessor}(world, entity);\n";
 
         // 対象のない処理は未使用引数を明示して不正引数を返す
         var podGet = new List<int>();
@@ -99,7 +108,7 @@ internal static class NativeBindingEmitter {
         if (podGet.Count == 0) {
             sb.Append("\t\t\treturn ManagedStatus::InvalidArgument;\n\t\t}\n\n");
         } else {
-            sb.Append($"\t\t\t{nt}* c = world.TryGetComponentForBinding<{nt}>(entity);\n");
+            sb.Append(resolve);
             sb.Append("\t\t\tif (!c) { return ManagedStatus::InvalidArgument; }\n");
             sb.Append("\t\t\tswitch (propertyID) {\n");
             foreach (int p in podGet) {
@@ -118,12 +127,13 @@ internal static class NativeBindingEmitter {
         if (podSet.Count == 0) {
             sb.Append("\t\t\treturn ManagedStatus::InvalidArgument;\n\t\t}\n\n");
         } else {
-            sb.Append($"\t\t\t{nt}* c = world.TryGetComponentForBinding<{nt}>(entity);\n");
+            sb.Append(resolve);
             sb.Append("\t\t\tif (!c) { return ManagedStatus::InvalidArgument; }\n");
+            if (comp.TrackSettings) sb.Append("\t\t\tconst auto previous = c->GetSettingsState();\n");
             sb.Append("\t\t\tswitch (propertyID) {\n");
             foreach (int p in podSet) {
                 sb.Append($"\t\t\tcase {comp.Properties[p].ID}: {{\n");
-                EmitCppSet(sb, comp.Properties[p], enumByName, nt);
+                EmitCppSet(sb, comp.Properties[p], enumByName, nt, comp.TrackSettings);
                 sb.Append("\t\t\t}\n");
             }
             sb.Append("\t\t\tdefault: return ManagedStatus::InvalidArgument;\n");
@@ -137,7 +147,7 @@ internal static class NativeBindingEmitter {
         if (strGet.Count == 0) {
             sb.Append("\t\t\treturn ManagedStatus::InvalidArgument;\n\t\t}\n\n");
         } else {
-            sb.Append($"\t\t\t{nt}* c = world.TryGetComponentForBinding<{nt}>(entity);\n");
+            sb.Append(resolve);
             sb.Append("\t\t\tif (!c) { return ManagedStatus::InvalidArgument; }\n");
             sb.Append("\t\t\tswitch (propertyID) {\n");
             foreach (int p in strGet) {
@@ -161,7 +171,7 @@ internal static class NativeBindingEmitter {
         if (strSet.Count == 0) {
             sb.Append("\t\t\treturn ManagedStatus::InvalidArgument;\n\t\t}\n\n");
         } else {
-            sb.Append($"\t\t\t{nt}* c = world.TryGetComponentForBinding<{nt}>(entity);\n");
+            sb.Append(resolve);
             sb.Append("\t\t\tif (!c) { return ManagedStatus::InvalidArgument; }\n");
             sb.Append("\t\t\tswitch (propertyID) {\n");
             foreach (int p in strSet) {
@@ -217,7 +227,7 @@ internal static class NativeBindingEmitter {
 
     // 型に応じた値の設定を生成する
     internal static void EmitCppSet(StringBuilder sb, PropertyModel prop,
-        Dictionary<string, EnumModel> enumByName, string nativeType) {
+        Dictionary<string, EnumModel> enumByName, string nativeType, bool trackSettings = false) {
         string m = prop.NativeMember;
         switch (prop.Kind) {
             case "Bool":
@@ -271,10 +281,15 @@ internal static class NativeBindingEmitter {
                     sb.Append("\t\t\t\t\tfloat number; std::memcpy(&number, static_cast<const char*>(value) + index * sizeof(float), sizeof(float));\n");
                     sb.Append($"\t\t\t\t\tif (!std::isfinite(number){permit}) return ManagedStatus::InvalidArgument;\n\t\t\t\t}}\n");
                 }
+                if (prop.Kind == "Double") {
+                    sb.Append("\t\t\t\tdouble number; std::memcpy(&number, value, sizeof(number));\n");
+                    sb.Append("\t\t\t\tif (!std::isfinite(number)) return ManagedStatus::InvalidArgument;\n");
+                }
                 sb.Append($"\t\t\t\tstd::memcpy(&(c->{m}), value, {podSize});\n");
                 break;
             }
         }
+        if (trackSettings) sb.Append("\t\t\t\tc->OnSettingsChanged(previous);\n");
         sb.Append($"\t\t\t\tworld.MarkComponentModified<{nativeType}>(entity);\n");
         sb.Append("\t\t\t\treturn ManagedStatus::Ok;\n");
     }

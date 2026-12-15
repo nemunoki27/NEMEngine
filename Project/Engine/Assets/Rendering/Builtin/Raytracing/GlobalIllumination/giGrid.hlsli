@@ -158,17 +158,29 @@ struct GIProbeNeighborhood {
 	uint4 upper;
 };
 
-// 同じブリックにある候補点は検索表を一度だけ引く
-bool LoadProbeNeighborhood(int3 first,int3 last,uint n,bool previous,uint level,out GIProbeNeighborhood neighborhood) {
+GIProbeNeighborhood EmptyProbeNeighborhood(int3 first) {
+	GIProbeNeighborhood neighborhood;
 	neighborhood.firstBrick=first>>2;
 	neighborhood.lower=0xffffffffu;
 	neighborhood.upper=0xffffffffu;
-	uint3 span=uint3((last>>2)-neighborhood.firstBrick);
-	uint activeAxes=span.x|(span.y<<1u)|(span.z<<2u);
+	return neighborhood;
+}
+
+// 2×2×2のブリックのうち、候補点を含むものだけ調べる
+uint ProbeBrickMask(int3 first,int3 last,int3 firstBrick) {
+	uint3 lo=uint3((first>>2)-firstBrick),hi=uint3((last>>2)-firstBrick);
+	uint mask=lo.x==hi.x ? 0x55u<<lo.x : 0xffu;
+	if(lo.y==hi.y) mask&=0x33u<<(2u*lo.y);
+	if(lo.z==hi.z) mask&=0x0fu<<(4u*lo.z);
+	return mask;
+}
+
+bool LoadProbeBricks(uint mask,uint n,bool previous,uint level,inout GIProbeNeighborhood neighborhood) {
 	bool found=false;
 	[loop]
-	for(uint i=0;i<=activeAxes;++i) {
-		if((i&activeAxes)!=i) continue;
+	while(mask!=0u) {
+		uint i=firstbitlow(mask);
+		mask&=mask-1u;
 		int3 brick=neighborhood.firstBrick+int3(i&1u,(i>>1u)&1u,i>>2u);
 		uint base;
 		if(!FindGIProbe(brick*4,n,previous,level,base)) continue;
@@ -195,8 +207,9 @@ float4 CachedLevelIrradiance(Texture2D<float4> cache,Texture2D<float2> moments,f
 	float3 grid = position / spacing - 0.5f;
 	int3 first = int3(floor(grid));
 	float3 fraction = frac(grid);
-	GIProbeNeighborhood neighborhood;
-	if(!LoadProbeNeighborhood(first,first+1,n,previous,level,neighborhood)) return 0;
+	GIProbeNeighborhood neighborhood=EmptyProbeNeighborhood(first);
+	uint mask=ProbeBrickMask(first,first+1,neighborhood.firstBrick);
+	if(!LoadProbeBricks(mask,n,previous,level,neighborhood)) return 0;
 	float4 result = 0;
 	[loop]
 	for (uint i = 0; i < 8u; ++i) {

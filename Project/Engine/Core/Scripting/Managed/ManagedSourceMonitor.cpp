@@ -5,6 +5,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Scripting/Managed/ManagedScriptRuntime.h>
+#include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/Algorithm.h>
 
@@ -69,8 +70,8 @@ bool Engine::ManagedSourceMonitor::Poll(const std::filesystem::path& projectPath
 		return false;
 	}
 
-	// Scriptsルートと兄弟のGameAssetsを含む共通の親を監視する
-	const std::filesystem::path watchRoot = projectPath.parent_path().parent_path();
+	// 設定とゲーム側のソースをまとめて監視する
+	const std::filesystem::path watchRoot = RuntimePaths::GetGameRoot();
 	if (watchRoot != watchedRoot_) {
 
 		watcher_.Start(watchRoot);
@@ -104,7 +105,7 @@ bool Engine::ManagedSourceMonitor::Poll(const std::filesystem::path& projectPath
 	}
 
 	const std::filesystem::path scriptsRoot = projectPath.parent_path();
-	const std::filesystem::path gameAssetsRoot = scriptsRoot.parent_path() / "GameAssets";
+	const std::filesystem::path gameAssetsRoot = RuntimePaths::GetGameAssetsRoot();
 	for (const std::filesystem::path& root : { scriptsRoot, gameAssetsRoot }) {
 
 		std::error_code rootExists{};

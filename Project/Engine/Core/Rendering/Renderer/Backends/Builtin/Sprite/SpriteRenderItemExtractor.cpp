@@ -45,7 +45,7 @@ void Engine::SpriteRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatc
 		payload.pivot = renderer.pivot;
 		payload.uvMatrix = uvMatrix;
 		// Renderer固有Material Instanceを描画時に既定値へ重ねる
-		payload.materialInstance = &renderer.materialInstance.Get();
+		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance);
 		// 描画アイテムの構築
 		RenderItem item{};
 		const UIElementRuntime* uiRuntime = UIRuntimeService::GetInstance().Find(world, entity);
@@ -53,7 +53,7 @@ void Engine::SpriteRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatc
 		RenderItemExtract::FillCommonFields(item, world, entity, renderer, worldMatrix);
 		item.backendID = RenderBackendID::Sprite;
 		item.material = renderer.material;
-		item.batchKey = ResolveBatchKey(renderer.materialInstance);
+		item.batchKey = ResolveBatchKey(*payload.materialInstance);
 		if (uiRuntime) {
 			// シーンに保存されない内部UIはアクティブシーンの描画へ含める
 			if (!item.sceneInstanceID) {

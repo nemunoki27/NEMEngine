@@ -18,7 +18,7 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 		contentRevisions_.emplace_back(extractor->GetContentRevision());
 	}
 	if (batch.MatchesExtractors(GetRevision()) && batch.MatchesExtractorContents(contentRevisions_) &&
-		batch.MatchesStructure(&world, renderRevision)) {
+		batch.MatchesStructure(&world, renderRevision) && batch.RefreshUI(world)) {
 		batch.SetMaterialSource(world.GetMeshMaterialRevision());
 
 		if (batch.MatchesTransforms(transformRevision)) {
@@ -47,7 +47,8 @@ void Engine::RenderExtractorRegistry::BuildBatch(ECSWorld& world, RenderSceneBat
 		extractor->Extract(world, batch);
 	}
 	// 描画アイテムをソートする
-	batch.Sort();
+	// Entity索引はSetSourceで一度だけ構築する
+	batch.Sort(false);
 	batch.SetSource(&world, renderRevision, transformRevision, GetRevision(), contentRevisions_);
 	batch.SetMaterialSource(world.GetMeshMaterialRevision());
 }

@@ -94,30 +94,13 @@ namespace Engine::AssetMaintenance {
 		}
 	}
 
-	void DetectOrphanMeta(const std::vector<std::filesystem::path>& scanRoots, std::vector<AssetDatabaseIssue>& issues) {
+	void DetectOrphanMeta(const std::filesystem::path& metaPath, std::vector<AssetDatabaseIssue>& issues) {
 
-		for (const auto& root : scanRoots) {
-			for (auto it = std::filesystem::recursive_directory_iterator(root);
-				it != std::filesystem::recursive_directory_iterator{}; ++it) {
-				if (it->is_directory()) {
-					if (AssetFileUtility::IsExternalActorsDirectory(it->path()) ||
-						AssetFileUtility::IsAssetCopyStagingDirectory(it->path())) {
-						it.disable_recursion_pending();
-					}
-					continue;
-				}
-				const auto metaPath = it->path();
-				const auto name = Algorithm::PathToUTF8(metaPath.filename());
-				if (!it->is_regular_file() || !Algorithm::EndsWith(name, ".meta") || name.find(".meta.") != std::string::npos) {
-					continue;
-				}
-				auto assetPath = metaPath;
-				assetPath.replace_extension();
-				if (!std::filesystem::exists(assetPath)) {
-					issues.push_back({ AssetDatabaseIssueType::OrphanMeta, {}, {}, AssetType::Unknown, AssetType::Unknown,
-						Algorithm::PathToUTF8(assetPath), Algorithm::PathToUTF8(metaPath), "元Assetが見つかりません" });
-				}
-			}
+		auto assetPath = metaPath;
+		assetPath.replace_extension();
+		if (!std::filesystem::exists(assetPath)) {
+			issues.push_back({ AssetDatabaseIssueType::OrphanMeta, {}, {}, AssetType::Unknown, AssetType::Unknown,
+				Algorithm::PathToUTF8(assetPath), Algorithm::PathToUTF8(metaPath), "元Assetが見つかりません" });
 		}
 	}
 

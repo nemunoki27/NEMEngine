@@ -77,6 +77,8 @@ namespace Engine {
 		std::vector<uint32_t> scenePickRecordOffsets_{};
 
 		uint32_t commonLayers_ = 0;
+		uint32_t aoLayers_ = UINT32_MAX;
+		uint64_t probeRevision_ = 0;
 		bool probeReceiversCovered_ = false;
 		std::array<uint64_t, kGraphicsFrameContextCount>
 			sceneUploadFrameSerials_ = {};

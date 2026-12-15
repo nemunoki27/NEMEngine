@@ -15,7 +15,7 @@ namespace Engine {
 	//	Managed ABI定数
 	//============================================================================
 	// NativeとManagedを同じ版で接続する
-	inline constexpr uint32_t kManagedABIVersion = 75;
+	inline constexpr uint32_t kManagedABIVersion = 76;
 
 	// Nativeが提供する機能bit
 	enum class ManagedCapability : uint64_t {
@@ -499,6 +499,16 @@ namespace Engine {
 		using WriteBeamEndpointCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, ManagedVector3, ManagedNativeEntity);
 		using EditBeamWaypointsCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, int32_t);
 		using GetBeamHitCallback = int32_t(__cdecl*)(ManagedNativeEntity, ManagedRaycastHit*, int32_t*);
+		using SetTextAnimationSourceCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, ManagedNativeEntity, ManagedAssetGUID);
+		using GetTextAnimationSourceCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, ManagedNativeEntity*, ManagedAssetGUID*);
+		using ConsumeMotionAnimationEventsCallback = int32_t(__cdecl*)(ManagedNativeEntity, uint64_t*, int32_t, uint64_t*, uint64_t*);
+		using FoliageInstanceCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, int32_t, ManagedVector3*, ManagedQuaternion*, float*);
+		using FoliageLayerCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, ManagedAssetGUID*);
+		using MotionAnimationCommandCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, double);
+		using GetScreenSizeCallback = int32_t(__cdecl*)(int32_t*, int32_t*);
+		using SiblingIndexCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t);
+		using TransformDimensionCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t);
+		using ReadComponentMatrixCallback = int32_t(__cdecl*)(ManagedNativeEntity, int32_t, int32_t, float*);
 		using GetTimelineBindingCallback = ManagedNativeEntity(__cdecl*)(ManagedNativeEntity, const char*);
 		using SetTimelineBindingCallback = int32_t(__cdecl*)(ManagedNativeEntity, const char*, ManagedNativeEntity);
 		using GetTimelineParameterCallback = int32_t(__cdecl*)(ManagedNativeEntity, const char*, ManagedTimelineValue*);

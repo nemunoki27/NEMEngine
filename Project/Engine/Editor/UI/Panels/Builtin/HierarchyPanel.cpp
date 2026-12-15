@@ -1,5 +1,4 @@
 #include "HierarchyPanel.h"
-#include "HierarchyEntityOperations.h"
 #include "HierarchyDropTargets.h"
 #include <Engine/Editor/UI/Common/EntityCreationMenu.h>
 
@@ -17,29 +16,38 @@
 
 // c++
 #include <algorithm>
-#include <optional>
 #include <vector>
 
-using namespace Engine::HierarchyEntityOperations;
 using namespace Engine::EntityCreationMenu;
 
 //============================================================================
 //	HierarchyPanel classMethods
 //============================================================================
-namespace {
-
-	// 兄弟の表示順を取得
-	int32_t GetHierarchySiblingOrder(Engine::ECSWorld& world, const Engine::Entity& entity) {
-
-		if (!world.IsAlive(entity) || !world.HasComponent<Engine::HierarchyComponent>(entity)) {
-			return 0;
-		}
-		return world.GetComponent<Engine::HierarchyComponent>(entity).siblingOrder;
-	}
-
+Engine::HierarchyPanel::HierarchyPanel(TextureUploadService& textureUploadService) : entityTree_(textureUploadService) {
 }
 
-Engine::HierarchyPanel::HierarchyPanel(TextureUploadService& textureUploadService) : entityTree_(textureUploadService) {
+void Engine::HierarchyPanel::RefreshRoots(ECSWorld& world, bool grouped) {
+
+	if (lifetime_ == world.GetLifetime() && revision_ == world.GetDataRevision() && grouped_ == grouped) return;
+
+	for (auto& [scene, roots] : roots_) roots.clear();
+	world.ForEach<SceneObjectComponent>([&](Entity entity, const SceneObjectComponent& scene) {
+		const auto* hierarchy = world.TryGetComponent<HierarchyComponent>(entity);
+		if (hierarchy && world.IsAlive(hierarchy->parent)) return;
+		auto& roots = roots_[grouped ? scene.sceneInstanceID : UUID{}];
+		roots.push_back({entity, hierarchy ? hierarchy->siblingOrder : 0, world.HasComponent<JointAttachmentComponent>(entity)});
+	});
+	std::erase_if(roots_, [](const auto& pair) { return pair.second.empty(); });
+	// 同順位は従来のEntity列挙順を維持する
+	const auto earlier = [](const RootEntry& lhs, const RootEntry& rhs) {
+		return lhs.order == rhs.order ? lhs.entity.index < rhs.entity.index : lhs.order < rhs.order;
+	};
+	for (auto& [scene, roots] : roots_) {
+		if (!std::is_sorted(roots.begin(), roots.end(), earlier)) std::sort(roots.begin(), roots.end(), earlier);
+	}
+	lifetime_ = world.GetLifetime();
+	revision_ = world.GetDataRevision();
+	grouped_ = grouped;
 }
 
 void Engine::HierarchyPanel::Draw(const EditorPanelContext& context) {
@@ -97,70 +105,52 @@ void Engine::HierarchyPanel::Draw(const EditorPanelContext& context) {
 	const std::vector<Entity>* environmentEntities =
 		context.editorContext ? context.editorContext->prefabEnvironmentEntities : nullptr;
 
-	std::vector<Entity> rootEntities;
-	rootEntities.reserve(world->GetRecordCount());
-	world->ForEachAliveEntity([&](Entity entity) {
-		// シーン編集対象でない内部Entityは表示しない
-		if (!world->HasComponent<SceneObjectComponent>(entity)) {
-			return;
-		}
-		// ルートエンティティでない場合はスキップ
-		if (!IsRootEntity(*world, entity)) {
-			return;
-		}
-		// 解決できるジョイント接続はルート一覧に出さず、ジョイント直下に表示する
-		if (world->HasComponent<JointAttachmentComponent>(entity)) {
-
-			Entity skinned = Entity::Null();
-			Matrix4x4 jointSkeletonSpace{};
-			if (JointAttachmentUtility::ResolveAttachedJoint(*world, entity, skinned, jointSkeletonSpace)) {
-				return;
-			}
-		}
-		// In-Context編集は描画だけ元シーンを残し、ヒエラルキーは編集中インスタンスのルートだけに絞る
-		if (prefabEditing && inContext) {
-
-			if (!world->HasComponent<PrefabLinkComponent>(entity) ||
-				world->GetComponent<PrefabLinkComponent>(entity).prefabInstanceID != inContextInstanceID) {
-				return;
-			}
-		} else if (prefabEditing && environmentEntities) {
-
-			if (std::find(environmentEntities->begin(), environmentEntities->end(), entity) != environmentEntities->end()) {
-				return;
-			}
-		}
-
-		rootEntities.emplace_back(entity);
-	});
-	std::stable_sort(rootEntities.begin(), rootEntities.end(), [&](const Entity& lhs, const Entity& rhs) {
-		return GetHierarchySiblingOrder(*world, lhs) < GetHierarchySiblingOrder(*world, rhs);
-	});
-
+	SceneInstanceManager* sceneInstances = context.editorContext ? context.editorContext->sceneInstances : nullptr;
+	const bool grouped = sceneInstances && !prefabEditing && !sceneInstances->GetAll().empty();
 	bool hasVisibleEntity = false;
+	bool hasRoots = false;
 	bool entitySectionOpen = true;
-	entityTree_.BeginFrame();
+	bool prepared = false;
 	auto drawSceneRoots = [&](UUID sceneInstanceID) {
-		Entity lastVisibleRoot = Entity::Null();
-		for (const Entity& entity : rootEntities) {
+		if (!prepared) {
+			RefreshRoots(*world, grouped);
+			entityTree_.BeginFrame(*world);
+			prepared = true;
+		}
+		const auto it = roots_.find(sceneInstanceID);
+		if (it == roots_.end()) return;
 
-			if (world->GetComponent<SceneObjectComponent>(entity).sceneInstanceID != sceneInstanceID ||
-				!entityTree_.ShouldDrawEntityNode(*world, entity)) {
+		Entity lastVisibleRoot = Entity::Null();
+		for (const auto& root : it->second) {
+
+			const Entity entity = root.entity;
+			if (!world->IsAlive(entity)) continue;
+			// 非同期で骨格を読み込んだ後も解決済みの接続はジョイント側だけに表示する
+			if (root.joint) {
+				Entity skinned = Entity::Null();
+				Matrix4x4 jointSkeletonSpace{};
+				if (JointAttachmentUtility::ResolveAttachedJoint(*world, entity, skinned, jointSkeletonSpace)) continue;
+			}
+			if (prefabEditing && inContext) {
+				const auto* link = world->TryGetComponent<PrefabLinkComponent>(entity);
+				if (!link || link->prefabInstanceID != inContextInstanceID) continue;
+			} else if (prefabEditing && environmentEntities &&
+				std::find(environmentEntities->begin(), environmentEntities->end(), entity) != environmentEntities->end()) {
 				continue;
 			}
-
+			hasRoots = true;
+			if (!entityTree_.ShouldDrawEntityNode(*world, entity)) continue;
 			HierarchyDropTargets::DrawSiblingDropTarget(context, *world, entity, false);
 			entityTree_.DrawEntityNode(context, *world, entity, false);
 			hasVisibleEntity = true;
 			lastVisibleRoot = entity;
 		}
-		if (world->IsAlive(lastVisibleRoot)) {
+		if (grouped && world->IsAlive(lastVisibleRoot)) {
 			HierarchyDropTargets::DrawSiblingDropTarget(context, *world, lastVisibleRoot, true);
 		}
 	};
 
-	SceneInstanceManager* sceneInstances = context.editorContext ? context.editorContext->sceneInstances : nullptr;
-	if (sceneInstances && !prefabEditing && !sceneInstances->GetAll().empty()) {
+	if (grouped) {
 
 		entitySectionOpen = false;
 		for (const SceneInstance& scene : sceneInstances->GetAll()) {
@@ -177,17 +167,10 @@ void Engine::HierarchyPanel::Draw(const EditorPanelContext& context) {
 			ImGui::PopID();
 		}
 	} else {
-		for (const Entity& entity : rootEntities) {
-			if (!entityTree_.ShouldDrawEntityNode(*world, entity)) {
-				continue;
-			}
-			HierarchyDropTargets::DrawSiblingDropTarget(context, *world, entity, false);
-			entityTree_.DrawEntityNode(context, *world, entity, false);
-			hasVisibleEntity = true;
-		}
+		drawSceneRoots({});
 	}
 	if (entitySectionOpen) {
-		if (rootEntities.empty()) {
+		if (!hasRoots) {
 			ImGui::TextDisabled("No objects");
 		} else if (!hasVisibleEntity) {
 			ImGui::TextDisabled("No matches");

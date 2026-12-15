@@ -5,8 +5,7 @@
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Animation/Clips/AnimationClipAsset.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
-#include <Engine/Core/World/Components/Physics/CollisionComponent.h>
-
+#include <Engine/Core/World/Systems/Hierarchy/HierarchySystem.h>
 #include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
 #include <Engine/Core/World/Components/Physics/CollisionComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
@@ -112,6 +111,12 @@ bool NEMTests::TestBeamRendererManaged() {
 	return RunManagedComponentProbe("BeamRenderer", "NEMTests.Scripts.BeamAPIProbe",
 		"06480fab-cb1d-4a63-9951-749fcd294058", "475d100d-755d-45b0-b4b0-b05421caf70f",
 		[](Engine::ECSWorld& world) {
+			const auto parent = Engine::SceneAuthoring::CreateGameObject(world, "MatrixParent");
+			const auto child = Engine::SceneAuthoring::CreateGameObject(world, "MatrixChild");
+			const auto sibling = Engine::SceneAuthoring::CreateGameObject(world, "Sibling");
+			Engine::HierarchySystem hierarchy;
+			hierarchy.SetParent(world, child, parent);
+			hierarchy.SetParent(world, sibling, parent);
 			const auto target = Engine::SceneAuthoring::CreateGameObject(world, "RuntimeTarget");
 			world.GetComponent<Engine::SceneObjectComponent>(target).localFileID = {};
 			world.AddComponent<Engine::BeamRendererComponent>(target);

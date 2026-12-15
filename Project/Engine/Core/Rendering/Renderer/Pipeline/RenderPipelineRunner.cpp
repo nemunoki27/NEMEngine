@@ -203,7 +203,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 	// ワールドがない場合は描画できないので処理しない
 	if (!request.world) {
 		pickingState_.lastRenderRequest_ = {};
-		pickingState_.lastActiveScene_ = nullptr;
+		pickingState_.lastActiveSceneID_ = {};
 		return;
 	}
 
@@ -259,7 +259,8 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		}
 	}
 	pickingState_.lastRenderRequest_ = request;
-	pickingState_.lastActiveScene_ = activeScene;
+	pickingState_.lastActiveSceneID_ = activeScene ? activeScene->instanceID : UUID{};
+	pickingState_.sceneRevision_ = request.sceneInstances ? request.sceneInstances->GetRevision() : 0;
 
 	// メッシュ描画クラスの取得(Initでキャッシュ済み)
 	MeshRenderBackend* meshBackend = meshBackend_;
@@ -338,7 +339,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		if (!view.targetTexture) viewportRenderService_->SetDisplayOutput(kind, context.displayOutput);
 		// 描画対象をPassごとのbucketへ振り分ける
 		RenderPassItemCollector::BuildBucketsForViewAndScene(
-			scenePreparation_.renderBatch_, view, context.sceneInstance->instanceID, passBuckets_);
+			scenePreparation_.renderBatch_, view, context.sceneInstance->instanceID, viewState.passBuckets);
 
 		ID3D12GraphicsCommandList6* commandList = graphicsCore.GetDXObject().GetDxCommand()->GetCommandList();
 		const std::string viewName = std::string(EnumAdapter<RenderViewKind>::ToStringView(kind));
@@ -372,6 +373,7 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		viewState.lightBuffers.Upload(viewState.lightSet, context.raytracing.tlasResource ? &raytracingSceneBuilder_ : nullptr);
 		viewState.lightBuffers.RegisterTo(context.bufferRegistry);
 		context.maxWorldCellLights = worldLightIndex_.Publish(graphicsCore, viewState.lightSet, context.bufferRegistry);
+		context.localLightChanges = &viewState.lightBuffers.GetLocalLightChanges();
 		context.lightShadowFilterRevision = viewState.lightBuffers.GetShadowFilterRevision();
 
 		if (particleBackend_ && particleBackend_->GetFeedbackRevision() != 0) {
@@ -384,13 +386,13 @@ void RenderPipelineRunner::Render(GraphicsCore& graphicsCore, const RenderFrameR
 		// 固定RenderPathを実行
 		if (context.wireframe && context.particleCameraCaptureRequired) {
 			context.wireframe = false;
-			renderPath_.Execute(graphicsCore, passBuckets_, context);
+			renderPath_.Execute(graphicsCore, viewState.passBuckets, context);
 			particleCameraDepth_.Capture(graphicsCore, context);
 			context.wireframe = true;
 		}
 		auto& occlusionDiagnostics = GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics();
 		occlusionDiagnostics.BeginView(view, context.cullingView);
-		renderPath_.Execute(graphicsCore, passBuckets_, context);
+		renderPath_.Execute(graphicsCore, viewState.passBuckets, context);
 		occlusionDiagnostics.EndView();
 		if (!context.wireframe) particleCameraDepth_.Capture(graphicsCore, context);
 

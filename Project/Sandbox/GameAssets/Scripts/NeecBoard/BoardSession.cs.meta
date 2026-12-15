@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "guid": "c1d3b557ffd74555bed23ecf3e7f507f",
+  "type": "Script",
+  "importer": "ScriptImporter",
+  "importerVersion": 1,
+  "settings": {},
+  "scripts": [
+    {
+      "fullTypeName": "NeecSample.BoardSession",
+      "scriptTypeId": "bd1b8601-4081-4bf0-9d93-df22bb26d779",
+      "formerNames": [],
+      "fields": [
+        {
+          "fieldId": "6f91fd85-b869-4705-92c8-d857a06b7bb3",
+          "name": "fadeOutSeconds",
+          "type": "float",
+          "formerNames": []
+        },
+        {
+          "fieldId": "a78a34f6-1c26-4d5a-8aff-bcea5fd0352f",
+          "name": "fadeInSeconds",
+          "type": "float",
+          "formerNames": []
+        }
+      ]
+    }
+  ]
+}

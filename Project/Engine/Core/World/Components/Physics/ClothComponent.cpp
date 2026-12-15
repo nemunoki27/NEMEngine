@@ -35,29 +35,34 @@ namespace {
 
 	void ApplySettings(ClothRecord& record, ClothSettings next) {
 
-		const auto& previous = record.settings;
-		next.fasteners = std::clamp(next.fasteners, 2, kMaxPrimitiveDivide + 1);
-		const ClothSettings defaults;
-		auto bounded = [](float value, float fallback, float lo, float hi) {
-			return std::isfinite(value) ? std::clamp(value, lo, hi) : fallback;
-		};
-		next.foldDepth = bounded(next.foldDepth, defaults.foldDepth, 0.0f, 1000.0f);
-		next.stretchCompliance = bounded(next.stretchCompliance, defaults.stretchCompliance, 0.0f, 1.0f);
-		next.shearCompliance = bounded(next.shearCompliance, defaults.shearCompliance, 0.0f, 1.0f);
-		next.bendCompliance = bounded(next.bendCompliance, defaults.bendCompliance, 0.0f, 1.0f);
-		next.damping = bounded(next.damping, defaults.damping, 0.0f, 100.0f);
-		next.gravityScale = bounded(next.gravityScale, defaults.gravityScale, -100.0f, 100.0f);
-		next.windStrength = bounded(next.windStrength, defaults.windStrength, 0.0f, 100.0f);
-		next.gustStrength = bounded(next.gustStrength, defaults.gustStrength, 0.0f, 100.0f);
-		next.gustFrequency = bounded(next.gustFrequency, defaults.gustFrequency, 0.0f, 100.0f);
-		next.thickness = bounded(next.thickness, defaults.thickness, 0.0f, 10.0f);
-		if (!std::isfinite(next.windDirection.x) || !std::isfinite(next.windDirection.y) ||
-			!std::isfinite(next.windDirection.z)) next.windDirection = defaults.windDirection;
-		if (previous.pinMode != next.pinMode || previous.edge != next.edge || previous.foldDepth != next.foldDepth ||
-			previous.fasteners != next.fasteners || previous.enabled != next.enabled ||
-			previous.playInEditMode != next.playInEditMode) ClearSimulation(record.runtime);
+		const auto previous = record.GetSettingsState();
 		record.settings = std::move(next);
+		record.OnSettingsChanged(previous);
 	}
+}
+
+void ClothRecord::OnSettingsChanged(const ClothSettings& previous) {
+
+	settings.fasteners = std::clamp(settings.fasteners, 2, kMaxPrimitiveDivide + 1);
+	const ClothSettings defaults;
+	auto bounded = [](float value, float fallback, float lo, float hi) {
+		return std::isfinite(value) ? std::clamp(value, lo, hi) : fallback;
+	};
+	settings.foldDepth = bounded(settings.foldDepth, defaults.foldDepth, 0.0f, 1000.0f);
+	settings.stretchCompliance = bounded(settings.stretchCompliance, defaults.stretchCompliance, 0.0f, 1.0f);
+	settings.shearCompliance = bounded(settings.shearCompliance, defaults.shearCompliance, 0.0f, 1.0f);
+	settings.bendCompliance = bounded(settings.bendCompliance, defaults.bendCompliance, 0.0f, 1.0f);
+	settings.damping = bounded(settings.damping, defaults.damping, 0.0f, 100.0f);
+	settings.gravityScale = bounded(settings.gravityScale, defaults.gravityScale, -100.0f, 100.0f);
+	settings.windStrength = bounded(settings.windStrength, defaults.windStrength, 0.0f, 100.0f);
+	settings.gustStrength = bounded(settings.gustStrength, defaults.gustStrength, 0.0f, 100.0f);
+	settings.gustFrequency = bounded(settings.gustFrequency, defaults.gustFrequency, 0.0f, 100.0f);
+	settings.thickness = bounded(settings.thickness, defaults.thickness, 0.0f, 10.0f);
+	if (!std::isfinite(settings.windDirection.x) || !std::isfinite(settings.windDirection.y) ||
+		!std::isfinite(settings.windDirection.z)) settings.windDirection = defaults.windDirection;
+	if (previous.pinMode != settings.pinMode || previous.edge != settings.edge || previous.foldDepth != settings.foldDepth ||
+		previous.fasteners != settings.fasteners || previous.enabled != settings.enabled ||
+		previous.playInEditMode != settings.playInEditMode) ClearSimulation(runtime);
 }
 
 bool Engine::IsClothPlane(const PrimitiveRendererComponent* renderer) {

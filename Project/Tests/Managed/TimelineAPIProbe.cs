@@ -41,6 +41,17 @@ public sealed class TimelineAPIProbe : MonoBehaviour {
                 player.SetBinding("Target", GameObject.Find("TimelineTarget"));
                 player.SetFloat("Power", 3);
                 player.SetString("Label", "play");
+                var settings = player.GetSettings();
+                var timeline = player.Timeline;
+                player.StartDelay = 0.1234567890123;
+                player.Speed = 1.25f;
+                if (player.StartDelay != 0.1234567890123 || player.Speed != 1.25f)
+                    throw new InvalidOperationException("開始待ち時間または速度が一致しません");
+                player.SetSettings(settings);
+                if (player.Speed != settings.Speed || player.StartDelay != settings.StartDelay || player.Timeline != timeline ||
+                    player.GetBinding("Target") != GameObject.Find("TimelineTarget") || player.GetFloat("Power") != 3 ||
+                    player.GetString("Label") != "play")
+                    throw new InvalidOperationException("再生設定の反映後に割り当てまたはパラメーターが変化しました");
                 player.Play();
                 break;
             case 2: player.Pause(); break;

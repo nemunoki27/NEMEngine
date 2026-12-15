@@ -47,13 +47,14 @@ namespace {
 	// 空間配置と再投影の境界を同じ入力で比較する
 	bool CompareAO(NEMTests::FilterShaderCache& shaderCache, ID3D12Device* device, ID3D12CommandQueue* queue,
 		const std::filesystem::path& reference,
-		uint32_t width, uint32_t height, uint32_t scale, bool performance = false) {
+		uint32_t width, uint32_t height, uint32_t scale, bool performance = false, bool isolatedOccluder = false) {
 
 		using namespace NEMTests;
 		const uint32_t sourceWidth = width * scale + 1, sourceHeight = height * scale + 1;
 		const std::array inputs{
-			MakeTexture(width, height, DXGI_FORMAT_R32G32B32A32_FLOAT, [](uint32_t x, uint32_t y) {
-				const float value = 0.1f + 0.8f * float((x + y * 7) % 23) / 22.0f;
+			MakeTexture(width, height, DXGI_FORMAT_R32G32B32A32_FLOAT, [isolatedOccluder](uint32_t x, uint32_t y) {
+				const float value = isolatedOccluder ? (x == 9u && y == 9u ? 0.0f : 1.0f) :
+					0.1f + 0.8f * float((x + y * 7) % 23) / 22.0f;
 				return std::array<float, 4>{ value, value, value, 1.0f };
 			}),
 			MakeTexture(sourceWidth, sourceHeight, DXGI_FORMAT_R32G32B32A32_FLOAT, Position),
@@ -92,7 +93,7 @@ namespace {
 				const size_t expectedIndex = image == 0 ? index * 4 : index;
 				if (!std::isfinite(actual[image].pixels[index]) ||
 					std::abs(actual[image].pixels[index] - expected[image].pixels[expectedIndex]) > 0.00002f) {
-					std::cerr << "AO Filter mismatch " << width << 'x' << height << " scale=" << scale <<
+					std::cerr << "AO Filter mismatch " << width << 'x' << height << " scale=" << scale << " isolated=" << isolatedOccluder <<
 						" output=" << image << " index=" << index << '\n';
 					return false;
 				}
@@ -159,10 +160,24 @@ namespace {
 		const std::array slots{1u, 2u, 3u, 20u, 21u, 22u, 23u, 24u, 25u};
 		const std::array structured{20u, 21u, 22u};
 		FilterTestLayout layout{slots, structured, 3, true, temporal ? L"temporal" : L"spatial"};
+		// 2灯目で無効なタイルと有効画素が一つだけ残るタイルを比較する
+		if (packedReference && temporal && !performance) {
+			layout.layers = 2;
+			for (size_t index : {3u, 4u, 5u}) {
+				auto& input = inputs[index];
+				input.height *= layout.layers;
+				const size_t offset = input.pixels.size();
+				input.pixels.resize(offset * layout.layers);
+				std::copy_n(input.pixels.begin(), offset, input.pixels.begin() + offset);
+				if (index != 4u) continue;
+				for (size_t i = offset + 1; i < input.pixels.size(); i += 2) input.pixels[i] = 0.0f;
+				if (pattern % 2u == 0u) input.pixels.back() = 1.0f;
+			}
+		}
 		std::array<float, 44> constants{};
 		constants[0] = std::bit_cast<float>(width);
 		constants[1] = std::bit_cast<float>(height);
-		constants[2] = std::bit_cast<float>(1u);
+		constants[2] = std::bit_cast<float>(layout.layers);
 		constants[4] = std::bit_cast<float>(4u);
 		constants[5] = std::bit_cast<float>(temporal && pattern == 5u ? 1u : 0u);
 		constants[6] = std::bit_cast<float>(step);
@@ -620,6 +635,10 @@ bool NEMTests::TestGPUFilterEquivalence() {
 			for (uint32_t scale : { 1u, 2u }) {
 				if (!CompareAO(shaderCache, device.Get(), queue.Get(), reference, size[0], size[1], scale)) return false;
 			}
+		}
+		// 遮蔽のないタイルと、周囲二画素の隅だけに遮蔽のあるタイルを比較する
+		for (uint32_t scale : { 1u, 2u }) {
+			if (!CompareAO(shaderCache, device.Get(), queue.Get(), reference, 33u, 17u, scale, false, true)) return false;
 		}
 		std::cout << "[GPUFilter] AO complete" << std::endl;
 		for (const auto size : sizes) {

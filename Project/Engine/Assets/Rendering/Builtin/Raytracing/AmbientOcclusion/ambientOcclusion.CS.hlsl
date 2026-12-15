@@ -65,12 +65,16 @@ uint HashAO(uint value) {
 bool AcceptAOHit(inout RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query) {
 
 	RaytracingInstanceShaderData instance = gRaytracingSceneInstances[query.CandidateInstanceID()];
-	if (((instance.renderFlags >> 8u) & cullingMask) == 0u) return false;
+	if (opaqueGeometryAllowed == 0u && ((instance.renderFlags >> 8u) & cullingMask) == 0u) return false;
 	RaytracingGeometryShaderData geometry = gRaytracingGeometries[instance.geometryDataOffset + query.CandidateGeometryIndex()];
 	SubMeshShaderData material = gRaytracingSubMeshes[geometry.subMeshDataIndex];
 	uint mode = material._materialPad >> 16;
 	if (mode == 3u) return false;
 	if (mode != 2u) return true;
+	float alpha = material.importedBaseColor.a * material.color.a;
+	float threshold = float(material._materialPad & 65535u) / 65535.0f;
+	if (material.baseColorTextureIndex == 0xffffffffu && material.opacityTextureIndex == 0xffffffffu)
+		return alpha >= threshold;
 	StructuredBuffer<uint> indices = ResourceDescriptorHeap[NonUniformResourceIndex(instance.indexDescriptorIndex)];
 	StructuredBuffer<MeshVertex> vertices = ResourceDescriptorHeap[NonUniformResourceIndex(instance.vertexDescriptorIndex)];
 	uint triangleOffset = geometry.indexOffset + query.CandidatePrimitiveIndex() * 3u;
@@ -80,7 +84,6 @@ bool AcceptAOHit(inout RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query) {
 		vertices[instance.vertexOffset + indices[triangleOffset + 2u]].uv * bary.y;
 	uv = mul(float4(uv, 0.0f, 1.0f), material.uvMatrix).xy;
 	HexTilingData hex = BuildHexTiling(uv, material.hexTiling);
-	float alpha = material.importedBaseColor.a * material.color.a;
 	if (material.baseColorTextureIndex != 0xffffffffu) {
 		Texture2D<float4> color = ResourceDescriptorHeap[NonUniformResourceIndex(material.baseColorTextureIndex)];
 		alpha *= SampleHexLevel(color, gSampler, hex, 0.0f, false).a;
@@ -90,7 +93,7 @@ bool AcceptAOHit(inout RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query) {
 		alpha *= SampleHexLevel(opacity, gSampler, hex, 0.0f, false).r;
 	}
 	// 切り抜き部分を遮蔽物として扱わない
-	return alpha >= float(material._materialPad & 65535u) / 65535.0f;
+	return alpha >= threshold;
 }
 
 [numthreads(8, 8, 1)]
@@ -128,8 +131,9 @@ void main(uint3 dispatchID : SV_DispatchThreadID) {
 		ray.Direction = r * (rotatedTangent * kSampleAzimuth[index].x + rotatedBitangent * kSampleAzimuth[index].y) +
 			normal * sqrt(1.0f - r * r);
 		RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query;
-		// 常時判定マスクで影と反射の設定から独立させる
-		query.TraceRayInline(gSceneTLAS, opaqueGeometryAllowed != 0u ? 0u : RAY_FLAG_FORCE_NON_OPAQUE, 4u, ray);
+		// TLAS作成時と同じカメラマスクなら対象外のInstanceを探索から外す
+		uint instanceMask = opaqueGeometryAllowed == 2u ? 8u : 4u;
+		query.TraceRayInline(gSceneTLAS, opaqueGeometryAllowed != 0u ? 0u : RAY_FLAG_FORCE_NON_OPAQUE, instanceMask, ray);
 		while (query.Proceed()) {
 			if (query.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && AcceptAOHit(query)) {
 				query.CommitNonOpaqueTriangleHit();

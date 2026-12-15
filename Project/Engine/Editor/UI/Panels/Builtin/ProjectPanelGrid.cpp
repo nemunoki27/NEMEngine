@@ -135,35 +135,82 @@ namespace {
 
 using namespace Engine::ProjectPanelUI;
 
-void Engine::ProjectPanel::DrawDirectoryContents(
+void Engine::ProjectPanel::CollectGridItems(const ProjectDirectoryNode& node, bool search) {
+
+	for (const auto& child : node.GetChildren()) {
+
+		if (!search || fileSearchFilter_.Matches(child.name)) gridFolders_.emplace_back(&child);
+		if (search) CollectGridItems(child, true);
+	}
+	for (const auto& asset : node.assets) {
+
+		if (!search || fileSearchFilter_.Matches(asset.displayName)) gridAssets_.emplace_back(&asset);
+	}
+}
+
+void Engine::ProjectPanel::DrawGrid(
 	const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node) {
 
-	float iconSize = 64.0f;
+	const bool search = fileSearchFilter_.IsActive();
+	if (gridDirectory_ != &node || gridFilter_ != fileSearchFilter_.GetText()) {
 
-	int32_t columnCount = CalcGridColumnCount(ImGui::GetContentRegionAvail().x, iconSize + 8.0f);
+		gridFolders_.clear();
+		gridAssets_.clear();
+		CollectGridItems(node, search);
+		gridFilter_ = fileSearchFilter_.GetText();
+		gridDirectory_ = &node;
+	}
 
-	if (!ImGui::BeginTable("##ProjectGrid", columnCount, ImGuiTableFlags_SizingFixedFit)) {
-		DrawDirectoryContextMenu(context, database, node);
+	const int folderCount = static_cast<int>(gridFolders_.size());
+	const int count = folderCount + static_cast<int>(gridAssets_.size());
+	if (count == 0) {
+
+		if (search) ImGui::TextDisabled("No matching files");
 		return;
 	}
 
-	// フォルダ
-	for (const auto& child : node.GetChildren()) {
+	constexpr float kIconSize = 64.0f;
+	const int columns = CalcGridColumnCount(ImGui::GetContentRegionAvail().x, kIconSize + 8.0f);
+	if (!ImGui::BeginTable(search ? "##ProjectSearchGrid" : "##ProjectGrid", columns, ImGuiTableFlags_SizingFixedFit)) return;
 
-		ImGui::TableNextColumn();
-		DrawFolderGridItem(context, database, child, iconSize);
+	const auto& style = ImGui::GetStyle();
+	const int rows = (count + columns - 1) / columns;
+	// 長い名前でもスクロール位置がずれないように2行分の高さを確保する
+	const float rowHeight = std::ceil(kIconSize + 2.0f * (style.FramePadding.y + style.CellPadding.y) +
+		style.ItemSpacing.y + 2.0f * std::ceil(ImGui::GetTextLineHeight() * 0.8f));
+	ImGuiListClipper clipper;
+	clipper.Begin(rows, rowHeight);
+	// ドラッグ元や表示中のメニューのIDを維持する
+	if (ImGui::GetDragDropPayload() || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+		clipper.IncludeItemsByIndex(0, rows);
 	}
+	if (scrollToAsset_) {
 
-	// アセット
-	for (const auto& asset : node.assets) {
-
-		ImGui::TableNextColumn();
-		DrawAssetGridItem(context, database, asset, iconSize);
+		const auto it = std::find_if(gridAssets_.begin(), gridAssets_.end(),
+			[&](const ProjectAssetEntry* asset) { return asset->assetID == scrollToAsset_; });
+		if (it != gridAssets_.end()) {
+			clipper.IncludeItemByIndex((folderCount + static_cast<int>(it - gridAssets_.begin())) / columns);
+		} else {
+			scrollToAsset_ = {};
+		}
 	}
+	while (clipper.Step()) {
+		for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
 
+			ImGui::TableNextRow(ImGuiTableRowFlags_None, rowHeight);
+			const int end = (std::min)(count, (row + 1) * columns);
+			for (int index = row * columns; index < end; ++index) {
+
+				ImGui::TableNextColumn();
+				if (index < folderCount) {
+					DrawFolderGridItem(context, database, *gridFolders_[index], kIconSize);
+				} else {
+					DrawAssetGridItem(context, database, *gridAssets_[index - folderCount], kIconSize);
+				}
+			}
+		}
+	}
 	ImGui::EndTable();
-
-	DrawDirectoryContextMenu(context, database, node);
 }
 
 void Engine::ProjectPanel::DrawFolderGridItem(
@@ -335,56 +382,4 @@ void Engine::ProjectPanel::DrawAssetGridItem(
 	DrawPrefabCreateDropTarget(selectedDirectory_);
 	DrawAssetContextMenu(context, database, asset);
 	ImGui::PopID();
-}
-
-void Engine::ProjectPanel::CollectSearchMatches(const ProjectDirectoryNode& node,
-	std::vector<const ProjectDirectoryNode*>& outFolders, std::vector<const ProjectAssetEntry*>& outAssets) const {
-
-	// 子フォルダは名前で、アセットは表示名で一致判定しながらツリー全体を辿る
-	for (const auto& child : node.GetChildren()) {
-
-		if (fileSearchFilter_.Matches(child.name)) {
-			outFolders.emplace_back(&child);
-		}
-		CollectSearchMatches(child, outFolders, outAssets);
-	}
-	for (const ProjectAssetEntry& asset : node.assets) {
-
-		if (fileSearchFilter_.Matches(asset.displayName)) {
-			outAssets.emplace_back(&asset);
-		}
-	}
-}
-
-void Engine::ProjectPanel::DrawSearchResults(const EditorPanelContext& context, AssetDatabase& database) {
-
-	// 検索は現在のソース全体(Engine/またはGame/)を対象にツリーのルートから集める
-	std::vector<const ProjectDirectoryNode*> folders;
-	std::vector<const ProjectAssetEntry*> assets;
-	CollectSearchMatches(assetIndex_.GetRoot(), folders, assets);
-
-	if (folders.empty() && assets.empty()) {
-
-		ImGui::TextDisabled("No matching files");
-		return;
-	}
-
-	const float iconSize = 64.0f;
-	const int32_t columnCount = CalcGridColumnCount(ImGui::GetContentRegionAvail().x, iconSize + 8.0f);
-	if (!ImGui::BeginTable("##ProjectSearchGrid", columnCount, ImGuiTableFlags_SizingFixedFit)) {
-		return;
-	}
-
-	for (const ProjectDirectoryNode* folder : folders) {
-
-		ImGui::TableNextColumn();
-		DrawFolderGridItem(context, database, *folder, iconSize);
-	}
-	for (const ProjectAssetEntry* asset : assets) {
-
-		ImGui::TableNextColumn();
-		DrawAssetGridItem(context, database, *asset, iconSize);
-	}
-
-	ImGui::EndTable();
 }

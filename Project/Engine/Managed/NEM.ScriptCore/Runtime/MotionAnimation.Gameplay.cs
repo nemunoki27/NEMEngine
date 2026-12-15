@@ -3,32 +3,28 @@ using System.Text.Json.Nodes;
 
 namespace NEMEngine;
 
-public sealed partial class MotionAnimation {
-    public MotionAnimationSettings GetSettings() => ComponentSettingsTransfer.Read(native, 72)
+public sealed unsafe partial class MotionAnimation {
+
+    public MotionAnimationSettings GetSettings() => ComponentSettingsTransfer.Read(native, componentTypeID)
         .Deserialize<MotionAnimationSettings>(MotionAnimationTransfer.Options)!;
 
     public void SetSettings(MotionAnimationSettings settings) {
         ArgumentNullException.ThrowIfNull(settings);
-        ComponentSettingsTransfer.Apply(native, 72,
+        ComponentSettingsTransfer.Apply(native, componentTypeID,
             JsonSerializer.SerializeToNode(settings, MotionAnimationTransfer.Options)!.AsObject());
     }
 
     public TimeSourceSettings TimeSource {
-        get => ComponentTimeSource.Read(native, 72);
-        set => ComponentTimeSource.Apply(native, 72, value);
+        get => ComponentTimeSource.Read(native, componentTypeID);
+        set => ComponentTimeSource.Apply(native, componentTypeID, value);
     }
 
-    // 複数の現在値が必要な場合は、このSnapshotを一度取得して使う。
-    public MotionAnimationState GetState() => ComponentSettingsTransfer.Read(native, 72)["runtime"]!
-        .Deserialize<MotionAnimationState>(MotionAnimationTransfer.Options)!;
-    public Vector3 CurrentPosition => GetState().Position;
-    public Quaternion CurrentRotation => GetState().Rotation;
-    public Vector3 DeltaPosition => GetState().DeltaPosition;
-    public Quaternion DeltaRotation => GetState().DeltaRotation;
-    public bool IsPlaying => GetState().IsPlaying;
-    public bool IsPaused => GetState().IsPaused;
-    public bool IsFinished => GetState().IsFinished;
-    public double CurrentTime => GetState().Time;
+    public MotionAnimationState GetState() => new() {
+        Time = CurrentTime, Position = CurrentPosition, Rotation = CurrentRotation,
+        DeltaPosition = DeltaPosition, DeltaRotation = DeltaRotation,
+        IsPlaying = IsPlaying, IsPaused = IsPaused, IsFinished = IsFinished,
+        Cycles = Cycles, Diagnostic = Diagnostic
+    };
 
     public void Play() => Command(1);
     public void Pause() => Command(2);
@@ -43,18 +39,32 @@ public sealed partial class MotionAnimation {
     public void FreezeTarget() => Command(8);
     public void CaptureTarget() => Command(9);
 
-    public void SetTarget(GameObject? target, bool capture = true) => ComponentSettingsTransfer.Apply(native, 72,
+    public void SetTarget(GameObject? target, bool capture = true) => ComponentSettingsTransfer.Apply(native, componentTypeID,
         new JsonObject { ["targetNative"] = JsonSerializer.SerializeToNode(GameObject.RawNative(target), MotionAnimationTransfer.Options), ["capture"] = capture });
-    public void SetSpline(GameObject? spline) => ComponentSettingsTransfer.Apply(native, 72,
+    public void SetSpline(GameObject? spline) => ComponentSettingsTransfer.Apply(native, componentTypeID,
         new JsonObject { ["splineNative"] = JsonSerializer.SerializeToNode(GameObject.RawNative(spline), MotionAnimationTransfer.Options) });
 
-    // Seekでは通知を追加しない。取得した通知はこの呼び出しで消費する。
+    // 通知を格納できたときだけ消費する
     public MotionAnimationEvents ConsumeEvents() {
-        var events = ComponentSettingsTransfer.Read(native, 72)["events"]!.Deserialize<MotionAnimationEvents>(MotionAnimationTransfer.Options)!;
-        Command(10);
-        return events;
+        if (NativeAPI.ConsumeMotionAnimationEvents == null) throw new NotSupportedException("MotionAnimation APIが接続されていません");
+        ulong[] segments = [];
+        while (true) {
+            ulong cycles, completions;
+            int count;
+            fixed (ulong* data = segments) {
+                count = NativeAPI.ConsumeMotionAnimationEvents(native, data, segments.Length, &cycles, &completions);
+            }
+            if (count < 0) throw new InvalidOperationException("MotionAnimationの通知を取得できません");
+            if (count <= segments.Length) {
+                if (count != segments.Length) Array.Resize(ref segments, count);
+                return new MotionAnimationEvents { Segments = segments, Cycles = cycles, Completions = completions };
+            }
+            segments = new ulong[count];
+        }
     }
 
-    private void Command(int command, double time = 0) => ComponentSettingsTransfer.Apply(native, 72,
-        new JsonObject { ["command"] = command, ["time"] = time });
+    private void Command(int command, double time = 0) {
+        if (NativeAPI.MotionAnimationCommand == null || NativeAPI.MotionAnimationCommand(native, command, time) == 0)
+            throw new InvalidOperationException("MotionAnimationを操作できません");
+    }
 }

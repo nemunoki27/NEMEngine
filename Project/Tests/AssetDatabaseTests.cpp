@@ -8,7 +8,11 @@
 #include <Engine/Core/Assets/Database/AssetMetaStorage.h>
 #include <Engine/Core/Assets/Database/AssetFileUtility.h>
 #include <Engine/Core/Assets/Database/AssetDependencyScanner.h>
+#include <Engine/Core/Assets/Database/AssetDependencyResolver.h>
 #include <Engine/Core/Assets/Watch/AssetChangeWatcher.h>
+#include <Engine/Core/Assets/Package/ProductContentPack.h>
+#include <Engine/Core/Assets/Package/ProductBinary.h>
+#include <Engine/Core/Foundation/Serialization/ContentHash.h>
 #include <Engine/Core/Scripting/Managed/ManagedSourceWatcher.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
@@ -16,11 +20,63 @@
 
 // c++
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <fstream>
 #include <chrono>
 #include <thread>
 
 namespace {
+
+	bool CheckDependencyCache() {
+
+		using namespace Engine;
+		NEMTests::TestDirectory assets("AssetCache", RuntimePaths::GetGameAssetsRoot());
+		NEMTests::TestDirectory cacheRoot("ReferenceCache");
+		const auto cachePath = cacheRoot.GetPath() / "references.bin";
+		const auto texture = assets.GetPath() / "source.png";
+		const auto prefab = assets.GetPath() / "sample.prefab";
+		std::ofstream(texture) << "fixture";
+		AssetDatabase database;
+		database.Init();
+		const auto id = database.ImportOrGet(RuntimePaths::ToAssetPath(texture), AssetType::Texture);
+		if (!id || !JsonFile::Save(prefab, nlohmann::json{{"texture", ToString(id)}})) return false;
+		const auto prefabID = database.ImportOrGet(RuntimePaths::ToAssetPath(prefab), AssetType::Prefab);
+		if (!prefabID) return false;
+		const auto scan = [&](AssetID expected, size_t hits, bool missing) {
+			AssetDependencyResolver::ScanCache cache(cachePath);
+			std::vector<AssetDatabaseIssue> issues;
+			const auto dependencies = AssetDependencyResolver::ExtractDependencies(database, *database.Find(prefabID), issues, &cache);
+			return dependencies == std::vector<AssetID>{expected} && cache.GetHitCount() == hits &&
+				(missing ? issues.size() == 1 && issues[0].type == AssetDatabaseIssueType::MissingReference : issues.empty()) &&
+				cache.Save();
+		};
+		if (!scan(id, 0, false) || !scan(id, 1, false)) return false;
+		const auto time = std::filesystem::last_write_time(prefab);
+		const auto other = AssetGUID::New();
+		if (!JsonFile::Save(prefab, nlohmann::json{{"texture", ToString(other)}})) return false;
+		std::filesystem::last_write_time(prefab, time);
+		if (!scan(other, 0, true) || !scan(other, 1, true)) return false;
+		std::ofstream(cachePath, std::ios::trunc) << "broken";
+		if (!scan(other, 0, true)) return false;
+
+		// 非公開の索引と編集側がそれぞれ変更されても旧世代の結果は公開しない
+		AssetDatabase prepared = database;
+		const auto structure = database.GetStructureRevision();
+		const auto content = database.GetContentRevision();
+		if (&prepared.GetAssets() != &database.GetAssets() ||
+			!prepared.PrepareFileChanges({RuntimePaths::ToAssetPath(texture)}, {}) || prepared.Find(id) || !database.Find(id)) return false;
+		if (!database.RefreshDependencies(prefabID) || database.PublishFileChanges(prepared, structure, content) ||
+			database.FindDependencies(prefabID) != std::vector<AssetID>{other}) return false;
+
+		AssetDatabase snapshot = database;
+		const auto* before = snapshot.Find(id);
+		const auto updated = database.GetContentRevision();
+		if (!before || !database.UpdateImporterSettings(id, before->importerSettings, before->importerVersion + 1) ||
+			database.Find(id)->importerVersion != before->importerVersion + 1 || snapshot.Find(id) != before) return false;
+		database.NotifyContentChanged(id);
+		return !snapshot.GetContentRevision(id) && !database.PublishFileChanges(snapshot, structure, updated) && database.Find(id);
+	}
 
 	bool CheckEXRRegistration() {
 
@@ -113,6 +169,68 @@ namespace {
 
 namespace NEMTests {
 
+	bool TestProductPackRead() {
+
+		using namespace Engine;
+		TestDirectory directory("ProductPack");
+		const auto pack = directory.GetPath() / "test.pak";
+		ProductContentPack::Header header{};
+		header.magic = ProductContentPack::kCompressedMagic;
+		std::vector<uint8_t> data(sizeof(header));
+		nlohmann::json files = nlohmann::json::array();
+		const auto append = [&](const char* name, const std::vector<uint8_t>& bytes, bool text) {
+			auto packed = ProductBinary::CompressSmaller(bytes);
+			nlohmann::json entry{{"path", name}, {"offset", data.size()}, {"size", bytes.size()},
+				{"hash", ContentHash::SHA256(bytes)}, {"text", text}};
+			if (!packed.empty()) entry["lzmsSize"] = packed.size();
+			files.push_back(entry);
+			const auto& stored = packed.empty() ? bytes : packed;
+			data.insert(data.end(), stored.begin(), stored.end());
+		};
+		const std::vector<uint8_t> payload(32768, 37);
+		append("packages/packages-lock.json", {'{', '}'}, true);
+		append("projectsettings/runtime/game.json", nlohmann::json::to_cbor(nlohmann::json{{"value", 17}}), false);
+		append("projectsettings/runtime/startupscene.json", {'[', ']'}, true);
+		append("gameassets/data.bin", payload, false);
+		if (!files.back().contains("lzmsSize")) return false;
+		const std::string guid = ToString(AssetGUID::New());
+		const auto index = nlohmann::json::to_cbor(nlohmann::json{{"projectGuid", guid}, {"files", files}});
+		header.indexOffset = data.size();
+		const auto hash = ContentHash::SHA256(index);
+		if (hash.size() != header.indexHash.size()) return false;
+		std::copy(hash.begin(), hash.end(), header.indexHash.begin());
+		std::memcpy(data.data(), &header, sizeof(header));
+		data.insert(data.end(), index.begin(), index.end());
+		const auto write = [&]() {
+			std::ofstream file(pack, std::ios::binary | std::ios::trunc);
+			file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+			file.close();
+			return !file.fail();
+		};
+		std::string error;
+		if (!write() || !ProductContentPack::Verify(pack, error, guid)) return false;
+		// 壊れた1件だけを拒否し、同じ読み込み位置を次のAssetへ引き継がない
+		data[sizeof(header)] ^= 1u;
+		if (!write() || ProductContentPack::Verify(pack, error, guid) || !ProductContentPack::Mount(pack, error)) return false;
+		std::array<bool, 4> passed{};
+		std::vector<std::jthread> workers;
+		for (size_t worker = 0; worker < passed.size(); ++worker) {
+			workers.emplace_back([&, worker]() {
+				std::vector<uint8_t> bytes{7u};
+				if (ProductContentPack::Read("packages/packages-lock.json", bytes) || bytes != std::vector<uint8_t>{7u}) return;
+				for (int iteration = 0; iteration < 8; ++iteration) {
+					nlohmann::json json;
+					if (!ProductContentPack::ReadJson("projectsettings/runtime/game.json", json) || json["value"] != 17 ||
+						!ProductContentPack::Read("gameassets/data.bin", bytes) || bytes != payload ||
+						!ProductContentPack::ReadJson("projectsettings/runtime/startupscene.json", json) || !json.is_array()) return;
+				}
+				passed[worker] = true;
+			});
+		}
+		workers.clear();
+		return std::all_of(passed.begin(), passed.end(), [](bool result) { return result; });
+	}
+
 	bool TestAssetWatcherLifetime() {
 
 		Engine::AssetChangeWatcher assetWatcher;
@@ -131,7 +249,7 @@ namespace NEMTests {
 
 	bool TestAssetDatabaseTransactions() {
 
-		if (!CheckEXRRegistration()) return false;
+		if (!CheckEXRRegistration() || !CheckDependencyCache()) return false;
 
 		using namespace Engine;
 		TestDirectory directory("AssetDatabase", RuntimePaths::GetGameAssetsRoot());

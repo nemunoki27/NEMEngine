@@ -270,8 +270,8 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			MaterialParameterSet filtered;
 			const bool usesSharedMaterial = src.renderer && src.renderer->HasSharedMaterial();
 			if (hasMesh) filtered = ResolveMeshMaterialParameters(src.renderer, subMeshes[subMeshIndex]);
-			else if (usesSharedMaterial) filtered = src.renderer->propertyBlock;
-			const auto* overrides = hasMesh || usesSharedMaterial ? &filtered : nullptr;
+			else if (src.renderer) filtered = src.renderer->propertyBlock;
+			const auto* overrides = hasMesh || src.renderer ? &filtered : nullptr;
 			const bool usesFoliageMaterial = hasMesh && MeshDrawPathCommon::UsesFoliageMaterial(profile, src.renderer, subMeshes[subMeshIndex]);
 			if (usesFoliageMaterial) {
 				if (src.renderer) {

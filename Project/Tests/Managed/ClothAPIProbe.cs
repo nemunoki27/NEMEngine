@@ -15,6 +15,9 @@ public sealed class ClothAPIProbe : MonoBehaviour {
 			cloth.Enabled = false;
 			cloth.PinMode = ClothPinMode.Fasteners;
 			cloth.Edge = ClothEdge.Top;
+			cloth.Fasteners = 0;
+			cloth.Damping = -1;
+			if (cloth.Fasteners != 2 || cloth.Damping != 0) throw new InvalidOperationException("Clothの範囲制限が無効です");
 			cloth.Fasteners = 7;
 			cloth.CollisionMask = 0x80000004u;
 			cloth.WindDirection = new Vector3(0.25f, 0, 1);

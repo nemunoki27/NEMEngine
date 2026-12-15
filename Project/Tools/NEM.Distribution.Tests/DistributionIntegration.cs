@@ -19,6 +19,7 @@ internal static class DistributionIntegration {
         var engine = await new EngineInstallService(store, client).InstallAsync(release, false, null, default);
         var service = new ProjectService(store);
         var project = service.Create("確認ゲーム", Path.Combine(root, "Projects"), release.Version, "3D");
+        var layout = ProjectLayout.Read(project.Descriptor);
         var project2D = service.Create("Game2D", Path.Combine(root, "Projects"), release.Version, "2D");
         string game = Path.GetDirectoryName(project.Descriptor)!;
         string sdk = Path.Combine(engine.ToolchainRoot, "dotnet.exe");
@@ -55,17 +56,17 @@ internal static class DistributionIntegration {
             ["NEMENGINE_USER_SETTINGS_ROOT"] = Path.Combine(root, "UserSettings"),
             ["PATH"] = Environment.GetFolderPath(Environment.SpecialFolder.System)
         };
-        await RunAsync(sdk, ["build", Path.Combine(game, "Scripts/GameScripts.csproj"), "-c", "Develop", "-v:minimal", "-m:1", "-nodeReuse:false"], game, environment, Path.Combine(reports, "CSharp.Build.log"));
-        check(File.Exists(Path.Combine(game, "Managed/Develop/GameScripts.dll")), "同梱SDKでC#をコンパイルできません");
-        check(File.Exists(Path.Combine(game, "Managed/Develop/GameScripts.pdb")), "C#のPDBがありません");
+        await RunAsync(sdk, ["build", layout.ScriptProject, "-c", "Develop", "-v:minimal", "-m:1", "-nodeReuse:false"], layout.Output, environment, Path.Combine(reports, "CSharp.Build.log"));
+        check(File.Exists(Path.Combine(layout.Output, "Managed/Develop/GameScripts.dll")), "同梱SDKでC#をコンパイルできません");
+        check(File.Exists(Path.Combine(layout.Output, "Managed/Develop/GameScripts.pdb")), "C#のPDBがありません");
         // VisualStudioのDebugビルド後にPlay用の出力先を切り替える
-        await RunAsync(sdk, ["build", Path.Combine(game, "Scripts/GameScripts.csproj"), "-c", "Debug", "-v:minimal"], game, environment, Path.Combine(reports, "CSharp.Debug.Build.log"));
+        await RunAsync(sdk, ["build", layout.ScriptProject, "-c", "Debug", "-v:minimal"], layout.Output, environment, Path.Combine(reports, "CSharp.Debug.Build.log"));
         for (int cycle = 1; cycle <= 2; ++cycle) {
-            string staging = Path.Combine(game, "Managed/Staging/Develop", cycle.ToString());
-            await RunAsync(sdk, ["build", Path.Combine(game, "Scripts/GameScripts.csproj"), "-c", "Develop", "--no-dependencies", "--no-incremental",
+            string staging = Path.Combine(layout.Output, "Managed/Staging/Develop", cycle.ToString());
+            await RunAsync(sdk, ["build", layout.ScriptProject, "-c", "Develop", "--no-dependencies", "--no-incremental",
                 "-p:NEMScriptIntermediateOutput=" + Path.Combine(staging, "obj").Replace('\\', '/') + "/",
                 "-p:NEMScriptStagingOutput=" + staging, "-p:NEMSkipMetadataSync=true", "-p:Optimize=false", "-p:DebugType=portable", "-p:DebugSymbols=true"],
-                game, environment, Path.Combine(reports, "CSharp.Play" + cycle + ".Build.log"));
+                layout.Output, environment, Path.Combine(reports, "CSharp.Play" + cycle + ".Build.log"));
             check(File.Exists(Path.Combine(staging, "GameScripts.dll")) && File.Exists(Path.Combine(staging, "GameScripts.pdb")),
                 "通常ビルド後のPlayビルドでDLLとPDBを生成できません");
         }
@@ -141,11 +142,13 @@ internal static class DistributionIntegration {
             files.Add(new { source = entry.Value, destination = entry.Key, size, sha256 = hash });
             signature.Append(entry.Key).Append('\0').Append(hash).Append('\0').Append(size).Append('\n');
         }
-        string path = Path.Combine(game, "Library/IntegrationBuild.json");
+        var buildLayout = ProjectLayout.Read(project.Descriptor);
+        string path = Path.Combine(buildLayout.Library, "IntegrationBuild.json");
         var descriptor = JsonNode.Parse(File.ReadAllText(project.Descriptor))!;
         var startup = JsonNode.Parse(File.ReadAllText(Path.Combine(game, "ProjectSettings/Runtime/StartupScene.json")))!;
         DistributionStorage.Write(path, new {
             schemaVersion = 2, prebuiltRuntime = true, projectPath = project.Descriptor, gameRoot = game,
+            gameScriptsProject = buildLayout.ScriptProject, managedBuildOutput = Path.Combine(buildLayout.Output, "Managed/Release"),
             sourceRuntime = Path.Combine(engine.Root, "Runtime/Release"), runtimeExecutable = "NEMPlayer.exe",
             buildToolProject = "", buildToolExecutable = Path.Combine(engine.Root, "Tools/NEMBuildTool/NEMBuildTool.exe"),
             toolchainRoot = engine.ToolchainRoot, outputRoot = output, productName = "LauncherSmoke", executableName = "LauncherSmoke.exe",

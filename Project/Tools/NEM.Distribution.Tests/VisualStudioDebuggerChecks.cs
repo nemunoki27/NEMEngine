@@ -9,7 +9,9 @@ using NEMEngine.ProjectTool;
 internal static class VisualStudioDebuggerChecks {
     public static void CloseGeneratedSessions(string repository) => RunSTA(() => {
         foreach (string directory in Directory.EnumerateDirectories(Path.Combine(repository, "LocalWork/Tests/Distribution/LT"))) {
-            string solution = Path.Combine(directory, "IDE/Projects/デバッグ確認/デバッグ確認.slnx");
+            string descriptor = Path.Combine(directory, "IDE/Projects/デバッグ確認/デバッグ確認.nemproject");
+            if (!File.Exists(descriptor)) continue;
+            string solution = ProjectLayout.Read(descriptor).Solution;
             using var session = VisualStudioSession.FindOpen(solution);
             if (session == null) continue;
             session.Studio.Solution.Close(false);
@@ -29,6 +31,7 @@ internal static class VisualStudioDebuggerChecks {
         store.Register(engine);
         var project = new ProjectService(store).Create("デバッグ確認", Path.Combine(root, "IDE/Projects"), version, "3D");
         string game = Path.GetDirectoryName(project.Descriptor)!;
+        var layout = ProjectLayout.Read(project.Descriptor);
         string script = Path.Combine(game, "GameAssets/DebuggerCheck.cs");
         const string source = """
             using NEMEngine;
@@ -49,9 +52,9 @@ internal static class VisualStudioDebuggerChecks {
             schemaVersion = 2, guid, type = "Script", importer = "ScriptImporter", importerVersion = 1, settings = new { }
         });
         string sdk = Path.Combine(toolchain, "dotnet.exe");
-        var build = new ProcessStartInfo(sdk) { WorkingDirectory = game, UseShellExecute = false,
+        var build = new ProcessStartInfo(sdk) { WorkingDirectory = layout.Output, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        foreach (string arg in new[] { "build", Path.Combine(game, "Scripts/GameScripts.csproj"), "-c", "Develop", "-v:minimal", "-m:1" }) build.ArgumentList.Add(arg);
+        foreach (string arg in new[] { "build", layout.ScriptProject, "-c", "Develop", "-v:minimal", "-m:1" }) build.ArgumentList.Add(arg);
         using (var process = Process.Start(build)!) {
             Task<string> output = process.StandardOutput.ReadToEndAsync();
             Task<string> error = process.StandardError.ReadToEndAsync();
@@ -96,7 +99,7 @@ internal static class VisualStudioDebuggerChecks {
                 check(!editor.HasExited, "接続前にEditorが終了しました");
                 check(!Directory.Exists(Path.Combine(game, "GameAssets/Fonts")), "Editor起動時に空のプロジェクトへFontを生成しました");
             }
-            string solution = Path.ChangeExtension(project.Descriptor, ".slnx");
+            string solution = layout.Solution;
             // ProjectPanelと同じ配布ツールの入口から開く
             var open = new ProcessStartInfo(sdk) { WorkingDirectory = game, UseShellExecute = false,
                 RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
@@ -129,7 +132,7 @@ internal static class VisualStudioDebuggerChecks {
                     object rawProject = item.ContainingProject ?? throw new InvalidOperationException("開いたScriptに所属Projectがありません");
                     dynamic owner = rawProject;
                     DistributionStorage.Write(Path.Combine(reports, "Open.json"), new { solution = (string)studio.Solution.FullName, document = (string)studio.ActiveDocument.FullName, project = (string)owner.FullName });
-                    check(Path.GetFullPath((string)owner.FullName) == Path.GetFullPath(Path.Combine(game, "Scripts/GameScripts.csproj")), "ScriptがGameScriptsへ所属していません");
+                    check(Path.GetFullPath((string)owner.FullName) == Path.GetFullPath(layout.ScriptProject), "ScriptがGameScriptsへ所属していません");
                     bool resolved = false;
                     foreach (dynamic reference in owner.Object.References) {
                         if ((string)reference.Name == "NEM.ScriptCore") resolved = File.Exists((string)reference.Path);
@@ -177,7 +180,7 @@ internal static class VisualStudioDebuggerChecks {
                 if (!editor.HasExited) editor.Kill(true);
                 await editor.WaitForExitAsync();
                 RunSTA(() => {
-                    using var session = VisualStudioSession.FindOpen(Path.ChangeExtension(project.Descriptor, ".slnx"));
+                    using var session = VisualStudioSession.FindOpen(layout.Solution);
                     if (session == null) return;
                     CloseSession(session);
                 });

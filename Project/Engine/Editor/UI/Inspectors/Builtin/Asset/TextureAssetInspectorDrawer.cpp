@@ -106,13 +106,14 @@ bool Engine::TextureAssetInspectorDrawer::ApplySettings(
 	const EditorPanelContext& context, const AssetMeta& meta) {
 
 	AssetDatabase* database = context.editorContext ? context.editorContext->assetDatabase : nullptr;
+	const AssetID id = meta.guid;
 	if (!database || !database->UpdateImporterSettings(
-		meta.guid, ToJson(draftSettings_), kTextureImporterVersion)) {
+		id, ToJson(draftSettings_), kTextureImporterVersion)) {
 
 		statusMessage_ = "Could not apply the settings.";
 		return false;
 	}
-	const std::filesystem::path fullPath = database->ResolveFullPath(meta.guid);
+	const std::filesystem::path fullPath = database->ResolveFullPath(id);
 	context.graphicsCore->GetTextureUploadService().RequestReloadByFile(
 		fullPath, &draftSettings_);
 	savedSettings_ = draftSettings_;

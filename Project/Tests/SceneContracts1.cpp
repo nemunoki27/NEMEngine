@@ -16,6 +16,12 @@
 #include <Engine/Core/Foundation/Serialization/Json/JsonSerializer.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
 #include <Engine/Core/Rendering/RenderFeatures/RenderFeatureProfileSerializer.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Sprite/SpriteRenderItemExtractor.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Registry/RenderExtractorRegistry.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
+#include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
+#include <Engine/Core/World/Components/UI/CanvasComponent.h>
+#include <Engine/Core/World/UI/UIRuntimeService.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/World/Components/Audio/AudioSourceComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
@@ -325,13 +331,65 @@ namespace NEMTests {
 			world.GetComponent<Engine::SceneObjectComponent>(entity).sceneInstanceID = owner;
 			scenes.Find(owner)->createdEntities.emplace_back(entity);
 		}
-		world.AddComponent<Engine::AudioSourceComponent>(source);
+		world.AddComponent<Engine::CanvasComponent>(music);
+		world.AddComponent<Engine::SpriteRendererComponent>(source);
+		Engine::RenderExtractorRegistry extractors;
+		extractors.Register(std::make_unique<Engine::SpriteRenderItemExtractor>());
+		Engine::RenderSceneBatch batch;
+		auto& ui = Engine::UIRuntimeService::GetInstance();
+		const auto checkCanvas = [&]() {
+			ui.Build(world, Engine::Vector2(640.0f, 360.0f));
+			extractors.BuildBatch(world, batch);
+			Engine::ResolvedRenderView view{};
+			view.valid = true;
+			view.screen.valid = true;
+			view.screen.cullingMask = 1;
+			view.scenes = Engine::SceneVisibility::Resolve(world);
+			Engine::RenderPassPhaseBuckets buckets;
+			const auto count = [&](Engine::UUID id) {
+				Engine::RenderPassItemCollector::BuildBucketsForViewAndScene(batch, view, id, buckets);
+				size_t result = 0;
+				for (const auto& bucket : buckets.buckets) {
+					for (const auto* item : bucket.items) {
+						if (item->entity == source && item->orderedUI) ++result;
+					}
+				}
+				return result;
+			};
+			const auto active = scenes.GetActive()->instanceID;
+			if (count(active) != 1 || count(Engine::UUID::New()) != 0) return false;
+			view.screen.cullingMask = 0;
+			return count(active) == 0;
+		};
+		passed &= checkCanvas();
+		// 追加直後の操作を指定順に保持し、再生時点の設定を渡す
+		const auto audioType = Engine::ComponentTypeRegistry::GetInstance().GetID<Engine::AudioSourceComponent>();
+		commands.StageAddComponent(world, source, audioType);
+		auto* audio = world.TryGetComponentForBinding<Engine::AudioSourceComponent>(source);
+		if (!audio) return false;
+		const auto clip = Engine::AssetID::New();
+		audio->clip = clip;
+		audio->loop = true;
+		Engine::RequestAudioPlay(world, source);
+		audio->clip = {};
+		Engine::RequestAudioPause(world, source);
+		passed &= !Engine::IsAudioSourcePlaying(world, source);
+		Engine::RequestAudioUnPause(world, source);
+		passed &= Engine::IsAudioSourcePlaying(world, source);
+		Engine::RequestAudioStop(world, source);
+		passed &= !Engine::IsAudioSourcePlaying(world, source);
+		Engine::RequestAudioPlayOneShot(world, source, clip, 0.25f);
+		passed &= Engine::IsAudioSourcePlaying(world, source) && !world.HasComponent<Engine::AudioSourceRuntimeComponent>(source);
 		const auto* audioRuntime = Engine::TryGetAudioSourceRuntime(world, source);
-		passed &= audioRuntime != nullptr;
+		commands.Flush(world);
+		passed &= audioRuntime && Engine::TryGetAudioSourceRuntime(world, source) == audioRuntime &&
+			audioRuntime->commands.size() == 5 && audioRuntime->commands.front().clip == clip &&
+			audioRuntime->commands.front().loop && audioRuntime->commands.back().volumeScale == 0.25f;
 		passed &= !scenes.DontDestroyOnLoad(world, source);
 		passed &= scenes.DontDestroyOnLoad(world, music);
 		passed &= scenes.DontDestroyOnLoad(world, music);
 		const Engine::UUID persistentID = world.GetComponent<Engine::SceneObjectComponent>(music).sceneInstanceID;
+		passed &= checkCanvas();
 		passed &= persistentID != owner && scenes.Find(persistentID)->persistent;
 		passed &= scenes.Find(owner)->createdEntities.empty();
 		passed &= !scenes.Unload(world, persistentID);
@@ -343,7 +401,9 @@ namespace NEMTests {
 			world.GetCommandBuffer().Flush(world);
 			passed &= world.IsAlive(music) && world.IsAlive(source) && scenes.GetAll().size() == 2;
 			passed &= Engine::TryGetAudioSourceRuntime(world, source) == audioRuntime;
+			passed &= checkCanvas();
 		}
+		ui.Clear(world);
 		passed &= scenes.SerializeSnapshot(sceneSystem, world)["Scenes"].size() == 1;
 		world.GetCommandBuffer().EnqueueDestroyEntity(music);
 		world.GetCommandBuffer().Flush(world);

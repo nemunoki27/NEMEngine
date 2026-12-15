@@ -14,8 +14,8 @@ groupshared float4x4 gMeshletWorldMatrix;
 void main(uint groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID, in payload MeshDispatchPayload payload,
 	out vertices MaskVSOutput outVerts[64], out indices uint3 outTris[124]) {
 
-	uint meshletIndex = payload.meshletIndices[groupID.x];
-	uint instanceIndex = payload.instanceIndices[groupID.x];
+	uint meshletIndex = payload.ResolveMeshletIndex(groupID.x);
+	uint instanceIndex = payload.instanceIndex;
 
 	MeshletDrawDesc meshlet = gMeshlets[meshletIndex];
 	SetMeshOutputCounts(meshlet.vertexCount, meshlet.primitiveCount);

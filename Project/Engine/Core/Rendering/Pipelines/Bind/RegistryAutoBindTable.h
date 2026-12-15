@@ -14,10 +14,7 @@ namespace Engine {
 
 	//============================================================================
 	//	RegistryAutoBindTable class
-	// RenderBufferRegistryの全エントリとパイプラインスロットの対応をキャッシュするクラス
-	//	パイプライン変更時・レジストリエントリ数変化時のみFindBindingByNameを実行し、
-	// 毎フレームは対象エントリへのregistry.FindのみでGPUコマンドを直接発行する
-	// ComputeおよびGraphicsの両バインドをサポートする
+	//	描画バッファの登録順とパイプラインのスロットの対応を保持する
 	//============================================================================
 	class RegistryAutoBindTable {
 	public:
@@ -28,9 +25,8 @@ namespace Engine {
 		RegistryAutoBindTable() = default;
 		~RegistryAutoBindTable() = default;
 
-		// パイプラインまたはレジストリ構成が変わった時に再解決する毎フレーム呼び出し
-		// registryはスロット名の照合に使い現フレームの登録が済んでいること
-		void Sync(const PipelineState& pipeline, const RenderBufferRegistry& registry);
+		// パイプラインまたは登録構成が変わり、対応を再解決した場合にtrueを返す
+		bool Sync(const PipelineState& pipeline, const RenderBufferRegistry& registry);
 
 		// Computeバインドを発行する毎フレーム呼び出し
 		void BindCompute(const RenderBufferRegistry& registry,
@@ -50,8 +46,6 @@ namespace Engine {
 		// パイプラインにスロットが存在するエントリのキャッシュ
 		struct ResolvedEntry {
 
-			// 対象エントリのエイリアス名(再解決時の照合用)
-			std::string alias;
 			// registry.GetEntries内のインデックスで毎描画はFindせず直接参照する
 			size_t entryIndex = 0;
 			// 各バインド種別のロケーションで存在しない場合はnullptr
@@ -64,12 +58,10 @@ namespace Engine {
 		//--------- variables ----------------------------------------------------
 
 		std::vector<ResolvedEntry> resolvedEntries_;
-		// 直近にSyncしたパイプラインの一意ID、ポインタ同一性だと再生成時に誤判定するためIDで持つ
+		// 前回スロットに対応しなかった登録名も比較に含める
+		std::vector<std::string> aliases_;
 		uint64_t lastPipelineID_ = 0;
-		// レジストリ実体が変わった時も再解決する(インデックス参照の整合のため)
-		const RenderBufferRegistry* lastRegistry_ = nullptr;
-		// レジストリエントリ数が変わった時も再解決する
-		size_t lastRegistryCount_ = SIZE_MAX;
+		uint64_t lastLayoutRevision_ = 0;
 	};
 } // Engine
 

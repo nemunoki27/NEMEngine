@@ -58,7 +58,7 @@ int32_t ManagedScriptRuntime::ClearParticlePaintCallback(ManagedNativeEntity ent
 
 	auto* world = ResolveWorld(entity);
 	const auto target = ResolveEntity(entity);
-	if (!world || !world->HasComponent<ParticlePaintReceiverComponent>(target)) return 0;
+	if (!world || !world->TryGetComponentForBinding<ParticlePaintReceiverComponent>(target)) return 0;
 	ClearParticlePaint(*world, target);
 	return 1;
 }

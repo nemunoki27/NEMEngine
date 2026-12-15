@@ -71,6 +71,7 @@ void Engine::EditorRenderBenchmark::Init(GraphicsCore& graphicsCore) {
 			static_cast<int32_t>(std::clamp(std::wcstoul(height, nullptr, 10), 1ul, 8192ul))));
 	}
 	application_->Init(graphicsCore);
+	GPUFrameProfiler::GetInstance().EnableDetails(true);
 	wchar_t captureOcclusion[2]{};
 	if (GetEnvironmentVariableW(L"NEM_RENDER_BENCHMARK_OCCLUSION", captureOcclusion, 2) == 1 && captureOcclusion[0] == L'1') {
 		GPUFrameProfiler::GetInstance().GetOcclusionDiagnostics().Configure(true, RenderViewKind::Game, 1u);
@@ -514,6 +515,12 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 	for (const auto& pass : profiler.GetGPUPassTimes()) {
 		sample["passes"].push_back({ { "name", pass.name }, { "ms", pass.milliseconds },
 			{ "viewID", pass.viewID }, { "frameID", pass.frameID } });
+	}
+	for (const auto& counter : GPUFrameProfiler::GetInstance().GetCounters()) {
+		sample["counters"].push_back({ { "name", counter.name }, { "count", counter.value }, { "viewID", counter.viewID } });
+	}
+	for (const auto& detail : GPUFrameProfiler::GetInstance().GetDetails()) {
+		sample["details"].push_back({ { "name", detail.name }, { "ms", detail.milliseconds }, { "viewID", detail.viewID } });
 	}
 	ApplyMaterialDrag();
 	frames_.push_back(std::move(sample));

@@ -13,7 +13,7 @@ namespace Engine::UISelectableStyle {
 	bool SetMaterialParameter(MaterialParameterSet& parameters, MaterialParameterID id, std::string_view name,
 		MaterialParameterSemantic semantic, const MaterialParameterValue& value);
 
-	void NotifyRendererMaterialModified(ECSWorld& world);
+	void NotifyRendererMaterialModified(ECSWorld& world, Entity entity);
 
 	const UITransitionStyle& ResolveStyle( const UISelectableComponent& selectable,
 		const UISelectableRuntimeComponent& runtime);
@@ -23,7 +23,8 @@ namespace Engine::UISelectableStyle {
 	std::array<const UITransitionStyle*, 4> GetStyles( const UISelectableComponent& selectable);
 
 
-	void ApplySelectableBaseVisual(ECSWorld& world, Entity entity, UISelectableRuntimeComponent& runtime);
+	void ApplySelectableBaseVisual(ECSWorld& world, Entity entity, UISelectableRuntimeComponent& runtime,
+		const AssetID* textureOverride = nullptr);
 
 	void RestoreSelectableVisual(ECSWorld& world, Entity entity, UISelectableRuntimeComponent& runtime);
 

@@ -12,11 +12,11 @@ namespace {
 
 	// ライトが有効か
 	template <typename T>
-	bool IsLightVisibleToCamera(const T& item, const Engine::SceneInstance* sceneInstance,
+	bool IsLightVisibleToCamera(const T& item, const Engine::SceneVisibility& scenes,
 		[[maybe_unused]] const Engine::ResolvedCameraView& camera) {
 
-		// シーンインスタンスが同じ、有効な場合のみ
-		if (sceneInstance && item.common.sceneInstanceID != sceneInstance->instanceID) {
+		// 常駐ライトも通常シーンの描画に含める
+		if (!scenes.Contains(item.common.sceneInstanceID)) {
 			return false;
 		}
 		// カメラドメインが一致しないライトは除外
@@ -27,13 +27,13 @@ namespace {
 	}
 	// 有効なライトを追加
 	template <typename T>
-	void AppendVisibleLights(const std::vector<T>& source, const Engine::SceneInstance* sceneInstance,
+	void AppendVisibleLights(const std::vector<T>& source, const Engine::SceneVisibility& scenes,
 		const Engine::ResolvedCameraView& camera, std::vector<const T*>& out,
 		bool& hasShadowCastingLight) {
 
 		out.reserve(out.size() + source.size());
 		for (const T& item : source) {
-			if (!IsLightVisibleToCamera(item, sceneInstance, camera)) {
+			if (!IsLightVisibleToCamera(item, scenes, camera)) {
 				continue;
 			}
 			out.emplace_back(&item);
@@ -65,13 +65,14 @@ void Engine::ViewLightCollector::CollectForView(const FrameLightBatch& batch, co
 
 	// カメラをセット
 	outSet.camera = camera;
+	const auto scenes = view.scenes.ForScene(outSet.sceneInstanceID);
 	// 有効なライトを追加
-	AppendVisibleLights(batch.GetDirectionalLights(), sceneInstance, *camera,
+	AppendVisibleLights(batch.GetDirectionalLights(), scenes, *camera,
 		outSet.directionalLights, outSet.hasShadowCastingLight);
-	AppendVisibleLights(batch.GetPointLights(), sceneInstance, *camera,
+	AppendVisibleLights(batch.GetPointLights(), scenes, *camera,
 		outSet.pointLights, outSet.hasShadowCastingLight);
-	AppendVisibleLights(batch.GetRectLights(), sceneInstance, *camera,
+	AppendVisibleLights(batch.GetRectLights(), scenes, *camera,
 		outSet.rectLights, outSet.hasShadowCastingLight);
-	AppendVisibleLights(batch.GetSpotLights(), sceneInstance, *camera,
+	AppendVisibleLights(batch.GetSpotLights(), scenes, *camera,
 		outSet.spotLights, outSet.hasShadowCastingLight);
 }

@@ -7,7 +7,12 @@
 #include <Engine/Core/Foundation/Math/Matrix4x4.h>
 #include <Engine/Core/Foundation/Diagnostics/Assert.h>
 #include <Engine/Core/Physics/Collision/CollisionRaycast.h>
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
+#include <Engine/Core/Scripting/Managed/ManagedScriptRuntime.h>
 #include <Engine/Core/Scripting/Managed/ManagedWorldRegistry.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
+#include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
+#include <Engine/Core/World/ECS/World/PendingStorageCleanup.h>
 #include <Engine/Core/Scripting/Managed/Diagnostics/ManagedScriptExceptionStore.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
@@ -16,6 +21,7 @@
 
 // c++
 #include <cstring>
+#include <vector>
 
 namespace Engine {
 
@@ -49,6 +55,36 @@ namespace Engine {
 
 	Entity ResolveEntity(ManagedNativeEntity native) {
 		return Entity{native.index, native.generation};
+	}
+
+	std::span<SubMeshMaterial> GetMeshSubMeshesForBinding(ECSWorld& world, Entity entity, const MeshRendererComponent& renderer) {
+
+		auto buffer = world.TryGetBufferForBinding<SubMeshMaterial>(entity);
+		if (buffer.IsValid() && buffer.GetSize()) return buffer.GetSpan();
+
+		const auto* filter = world.TryGetComponentForBinding<MeshFilterComponent>(entity);
+		std::vector<SubMeshMaterial> surfaces;
+		if (filter && filter->procedural) {
+			auto& surface = surfaces.emplace_back();
+			surface.name = "Surface";
+			surface.stableID = UUID::New();
+		} else {
+			const auto mesh = filter ? filter->sharedMesh : renderer.mesh;
+			const auto* context = ManagedScriptRuntime::GetCurrentContext();
+			if (!mesh || !context || !context->assetDatabase ||
+				!MeshSubMeshAuthoring::SyncComponent(context->assetDatabase, mesh, surfaces, false)) return {};
+		}
+		if (!buffer.IsValid()) {
+			const auto type = ComponentTypeRegistry::GetInstance().GetID<SubMeshMaterial>();
+			if (world.HasComponent<MeshRendererComponent>(entity)) {
+				if (!world.GetCommandBuffer().StageAddComponent(world, entity, type)) return {};
+			} else if (!StagePendingAttachment<MeshRendererComponent, SubMeshMaterial>(world, entity)) return {};
+			buffer = world.TryGetBufferForBinding<SubMeshMaterial>(entity);
+			if (!buffer.IsValid()) return {};
+		}
+		buffer.Assign(surfaces);
+		world.MarkComponentModified<SubMeshMaterial>(entity);
+		return buffer.GetSpan();
 	}
 
 	ManagedStatus CompleteManagedInvocation(ManagedStatus status, uint64_t reportSequence) {

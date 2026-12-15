@@ -31,6 +31,7 @@ namespace Engine {
 		AssetID material{};
 		// エンティティごとのマテリアルパラメータ上書き
 		MaterialInstanceParameters materialInstance{};
+		RendererPropertyBlock propertyBlock{};
 
 		// 始点と終点をつないで閉じるか
 		bool loop = false;

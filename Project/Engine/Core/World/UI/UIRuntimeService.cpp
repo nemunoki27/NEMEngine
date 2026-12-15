@@ -12,7 +12,6 @@
 // c++
 #include <algorithm>
 #include <cmath>
-#include <functional>
 
 //============================================================================
 //	UIRuntimeService internal
@@ -72,88 +71,106 @@ namespace {
 //============================================================================
 void Engine::UIRuntimeService::Build(ECSWorld& world, const Vector2& viewportSize) {
 
-	WorldState state{};
-	state.lifetime = world.GetLifetime();
+	WorldState& state = worlds_[&world];
+	if (!state.lifetime || !state.lifetime->IsAlive()) {
+		state = {};
+		state.lifetime = world.GetLifetime();
+	}
 	state.viewportSize = viewportSize;
+	if (state.emptyWorldRevision == world.GetDataRevision()) return;
 
-	std::vector<Entity> canvases;
+	// 列挙順が同じ間はCanvasのソート結果を再利用する
+	bool hasCanvas = false;
+	bool layoutChanged = false;
+	size_t canvasCount = 0;
 	world.ForEach<CanvasComponent>([&](Entity entity, const CanvasComponent& canvas) {
+		hasCanvas = true;
+		if (!canvas.enabled || !IsActiveEntity(world, entity)) return;
 
-		if (canvas.enabled && IsActiveEntity(world, entity)) {
-			canvases.emplace_back(entity);
+		const CanvasLayout layout{ entity, canvas.sortingLayer, canvas.order, BuildCanvasMatrix(canvas, viewportSize) };
+		if (state.canvases.size() == canvasCount) {
+			state.canvases.emplace_back(layout);
+			layoutChanged = true;
+		} else if (state.canvases[canvasCount] != layout) {
+			state.canvases[canvasCount] = layout;
+			layoutChanged = true;
 		}
+		++canvasCount;
+	});
+	state.emptyWorldRevision = hasCanvas ? 0 : world.GetDataRevision();
+	if (canvasCount != state.canvases.size()) {
+		state.canvases.resize(canvasCount);
+		layoutChanged = true;
+	}
+	if (layoutChanged) {
+		state.sortedCanvases = state.canvases;
+		std::sort(state.sortedCanvases.begin(), state.sortedCanvases.end(), [](const CanvasLayout& a, const CanvasLayout& b) {
+			if (a.layer != b.layer) return a.layer < b.layer;
+			if (a.order != b.order) return a.order < b.order;
+			return a.entity.index < b.entity.index;
 		});
-	std::sort(canvases.begin(), canvases.end(), [&](Entity lhs, Entity rhs) {
+	}
 
-		const auto& a = world.GetComponent<CanvasComponent>(lhs);
-		const auto& b = world.GetComponent<CanvasComponent>(rhs);
-		if (a.sortingLayer != b.sortingLayer) {
-			return a.sortingLayer < b.sortingLayer;
-		}
-		if (a.order != b.order) {
-			return a.order < b.order;
-		}
-		return lhs.index < rhs.index;
-		});
-
-	uint32_t hierarchyOrder = 0;
-	for (Entity canvasEntity : canvases) {
-
-		const auto& canvas = world.GetComponent<CanvasComponent>(canvasEntity);
-		const Matrix4x4 canvasMatrix = BuildCanvasMatrix(canvas, viewportSize);
-		std::function<void(Entity)> visit = [&](Entity entity) {
-
-			if (!world.IsAlive(entity) || !IsActiveEntity(world, entity)) {
-				return;
-			}
-			// ネストCanvasは自身の設定で別に走査する
-			if (entity != canvasEntity && world.HasComponent<CanvasComponent>(entity)) {
-				return;
-			}
-
-			UIElementRuntime element{};
-			element.entity = entity;
-			element.canvas = canvasEntity;
-			element.canvasSortingLayer = canvas.sortingLayer;
-			element.canvasOrder = canvas.order;
-			element.hierarchyOrder = hierarchyOrder++;
-			if (const auto* transform = world.TryGetComponent<TransformComponent>(entity)) {
-				element.screenMatrix = transform->worldMatrix * canvasMatrix;
-			} else {
-				element.screenMatrix = canvasMatrix;
-			}
-			state.lookup[MakeEntityKey(entity)] = state.elements.size();
-			state.elements.emplace_back(element);
-
+	size_t index = 0;
+	bool structureChanged = false;
+	state.pending.clear();
+	for (const CanvasLayout& canvas : state.sortedCanvases) {
+		auto visit = [&](auto&& self, Entity entity) -> Entity {
 			const auto* hierarchy = world.TryGetComponent<HierarchyComponent>(entity);
-			Entity child = hierarchy ? hierarchy->firstChild : Entity::Null();
-			while (world.IsAlive(child)) {
-				const Entity next = world.GetComponent<HierarchyComponent>(child).nextSibling;
-				visit(child);
-				child = next;
+			const Entity next = hierarchy ? hierarchy->nextSibling : Entity::Null();
+			if (!IsActiveEntity(world, entity) ||
+				(entity != canvas.entity && world.HasComponent<CanvasComponent>(entity))) return next;
+
+			if (index == state.elements.size()) {
+				state.elements.emplace_back();
+				state.worldMatrices.emplace_back();
 			}
+			auto& element = state.elements[index];
+			auto& worldMatrix = state.worldMatrices[index];
+			const auto* transform = world.TryGetComponent<TransformComponent>(entity);
+			const bool different = element.entity != entity || element.canvas != canvas.entity;
+			if (different) {
+				if (world.IsAlive(element.entity)) world.MarkRenderDataModified(element.entity);
+				world.MarkRenderDataModified(entity);
+				structureChanged = true;
+			}
+			if (different || layoutChanged || !transform || transform->worldMatrix != worldMatrix) {
+				const Matrix4x4 screenMatrix = transform ? transform->worldMatrix * canvas.matrix : canvas.matrix;
+				if (!different && (element.screenMatrix != screenMatrix ||
+					element.canvasSortingLayer != canvas.layer || element.canvasOrder != canvas.order)) {
+					state.pending.push_back({ entity, element.canvasSortingLayer, element.canvasOrder });
+				}
+				worldMatrix = transform ? transform->worldMatrix : Matrix4x4::Identity();
+				element = { entity, canvas.entity, screenMatrix, canvas.layer, canvas.order, static_cast<uint32_t>(index) };
+			}
+			++index;
+
+			Entity child = hierarchy ? hierarchy->firstChild : Entity::Null();
+			while (world.IsAlive(child)) child = self(self, child);
+			return next;
 		};
-		visit(canvasEntity);
+		visit(visit, canvas.entity);
 	}
 
-	// 描画行列や順序が変わったときだけ抽出結果を更新する
-	const WorldState* previous = FindWorld(world);
-	const bool unchanged = previous && std::equal(previous->elements.begin(), previous->elements.end(),
-		state.elements.begin(), state.elements.end(), [](const UIElementRuntime& a, const UIElementRuntime& b) {
-			return a.entity == b.entity && a.canvas == b.canvas && a.screenMatrix == b.screenMatrix &&
-				a.canvasSortingLayer == b.canvasSortingLayer && a.canvasOrder == b.canvasOrder && a.hierarchyOrder == b.hierarchyOrder;
-		});
-	if (!unchanged) {
-		if (previous) {
-			for (const auto& element : previous->elements) {
-				if (world.IsAlive(element.entity)) { world.MarkRenderDataModified(element.entity); }
-			}
+	if (index != state.elements.size()) {
+		for (size_t i = index; i < state.elements.size(); ++i) {
+			const Entity removed = state.elements[i].entity;
+			if (world.IsAlive(removed)) world.MarkRenderDataModified(removed);
 		}
-		for (const auto& element : state.elements) {
-			world.MarkRenderDataModified(element.entity);
-		}
+		state.elements.resize(index);
+		state.worldMatrices.resize(index);
+		structureChanged = true;
 	}
-	worlds_[&world] = std::move(state);
+	if (structureChanged) {
+		state.lookup.clear();
+		state.lookup.reserve(index);
+		for (size_t i = 0; i < index; ++i) state.lookup.emplace(MakeEntityKey(state.elements[i].entity), i);
+	}
+	// 描画側がまだ読んでいない差分は次の変更まで残す
+	if (structureChanged || !state.pending.empty()) {
+		++state.changes.revision;
+		state.changes.elements.swap(state.pending);
+	}
 }
 
 void Engine::UIRuntimeService::Clear(ECSWorld& world) {
@@ -201,6 +218,12 @@ bool Engine::UIRuntimeService::TryScreenToLocalPoint(const ECSWorld& world, Enti
 	}
 	outLocalPosition = Vector2(localPosition.x, localPosition.y);
 	return true;
+}
+
+const Engine::UIRenderChanges* Engine::UIRuntimeService::GetRenderChanges(const ECSWorld& world) const {
+
+	const WorldState* state = FindWorld(world);
+	return state ? &state->changes : nullptr;
 }
 
 const Engine::UIElementRuntime* Engine::UIRuntimeService::Find(const ECSWorld& world, Entity entity) const {

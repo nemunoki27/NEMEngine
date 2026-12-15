@@ -24,6 +24,7 @@ namespace Engine {
 		void Initialize();
 		// 希望値を取得して次のframeへ適用を予約する
 		nlohmann::json Read() const;
+		void GetScreenSize(int32_t& width, int32_t& height) const;
 		nlohmann::json ReadEffective() const;
 		bool Request(const nlohmann::json& settings);
 		void ApplyPending();

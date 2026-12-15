@@ -72,6 +72,11 @@ using namespace NEMTests;
 // 引数で指定された検証だけを実行する
 std::optional<int> NEMTests::RunSelectedTests(int argc, char* argv[]) {
 
+	// 製品パックはプロセス単位でマウントするため単独で実行する
+	if (1 < argc && std::string_view(argv[1]) == "--product-pack-read") {
+		return RunTest("TestProductPackRead", TestProductPackRead) ? 0 : 1;
+	}
+
 	if (1 < argc && std::string_view(argv[1]) == "--git-panel") {
 		return RunTest("TestGitPanelWorkflow", TestGitPanelWorkflow) ? 0 : 1;
 	}
@@ -531,6 +536,7 @@ std::optional<int> NEMTests::RunSelectedTests(int argc, char* argv[]) {
 	if (1 < argc && std::string_view(argv[1]) == "--render-features") {
 
 		if (!RunTest("TestRenderTargetSizing", TestRenderTargetSizing) ||
+			!RunTest("TestRenderBufferLayout", TestRenderBufferLayout) ||
 			!RunTest("TestRenderCameraHistory", TestRenderCameraHistory) ||
 			!RunTest("TestRenderPassesSelectionRequests", TestRenderPassesSelectionRequests) ||
 			!RunTest("TestRenderFeatureRuntimeOverrides", TestRenderFeatureRuntimeOverrides) ||

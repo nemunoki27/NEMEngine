@@ -322,9 +322,10 @@ float4 GatherLevelIrradiance(Texture2D<float4> cache,Texture2D<float2> moments,f
 	float4 close=0;
 	float4 wide=0;
 	bool high=rayCount>=32u;
-	GIProbeNeighborhood neighborhood;
-	if(!LoadProbeNeighborhood(first-(high ? 1 : 0),first+(high ? 2 : 1),n,false,level,neighborhood)) return 0;
-	for(uint i=0;i<8;++i) {
+	GIProbeNeighborhood neighborhood=EmptyProbeNeighborhood(first-(high ? 1 : 0));
+	uint nearMask=ProbeBrickMask(first,first+1,neighborhood.firstBrick);
+	bool found=LoadProbeBricks(nearMask,n,false,level,neighborhood);
+	for(uint i=0;found && i<8;++i) {
 		int3 corner=int3(i&1,(i>>1)&1,i>>2);
 		float3 axisWeights=lerp(1-fraction,fraction,float3(corner));
 		float3 delta=float3(corner)-fraction;
@@ -336,6 +337,9 @@ float4 GatherLevelIrradiance(Texture2D<float4> cache,Texture2D<float2> moments,f
 	float3 indirect=close.rgb/max(close.a,0.0001f);
 	// 壁際で近い格子点が遮蔽される場合、半径2セル内の可視点を使う
 	if(high && confidence<1.0f) {
+		uint mask=ProbeBrickMask(first-1,first+2,neighborhood.firstBrick)&~nearMask;
+		bool outerFound=LoadProbeBricks(mask,n,false,level,neighborhood);
+		if(!found && !outerFound) return 0;
 		[loop]
 		for(uint i=0;i<64u;++i) {
 			int3 corner=int3(i&3,(i>>2)&3,i>>4)-1;

@@ -1,5 +1,5 @@
 {
-  "allowDispatchRays": false,
+  "allowDispatchRays": true,
   "ambientOcclusionEnabled": true,
   "ambientOcclusionIntensity": 2.0,
   "ambientOcclusionQuality": 2,

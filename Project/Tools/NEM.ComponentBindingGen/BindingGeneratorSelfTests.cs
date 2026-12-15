@@ -31,7 +31,12 @@ internal static class BindingGeneratorSelfTests {
                 { ""name"": ""test"", ""nativeType"": ""TestCallback"", ""managedType"": ""delegate* unmanaged[Cdecl]<int>"" } ],
                 ""layouts"": [{ ""nativeType"": ""TestValue"", ""managedType"": ""TestValue"", ""size"": 8, ""members"": { ""value"": 0 } }] }";
 
-            string manifestPath = Path.Combine(temp, "manifest.json");
+            string bindings = Path.Combine(temp, "Engine/Core/Scripting/Managed/Bindings");
+            Directory.CreateDirectory(bindings);
+            string manifestPath = Path.Combine(bindings, "manifest.json");
+            string header = Path.Combine(temp, "Engine/Test.h");
+            const string declaration = "struct TestComponent {\n    Entity target{};\n    float value = 0;\n};";
+            File.WriteAllText(header, declaration);
             string abiPath = Path.Combine(temp, "abi.json");
             File.WriteAllText(manifestPath, goodManifest);
             File.WriteAllText(abiPath, goodABI);
@@ -57,6 +62,9 @@ internal static class BindingGeneratorSelfTests {
                 File.ReadAllText(Path.Combine(csDir, "NativeAPITable.generated.cs")).Contains("delegate* unmanaged[Cdecl]<int> test"));
 
             Expect("positive verify passes", RunVerify(manifestPath, abiPath, nativeDir, csDir) == 0);
+            File.WriteAllText(header, declaration.Replace("float value", "float added;\n    float value"));
+            Expect("unclassified native field fails", RunVerify(manifestPath, abiPath, nativeDir, csDir) != 0);
+            File.WriteAllText(header, declaration);
             // 項目削除後も明示した番号を両側へ出力する
             File.WriteAllText(manifestPath, goodManifest.Replace("\"managedName\": \"Value\"", "\"id\": 7, \"managedName\": \"Value\""));
             GenerateForSelfTest(manifestPath, abiPath, nativeDir, csDir);
@@ -149,6 +157,6 @@ internal static class BindingGeneratorSelfTests {
             return 1;
         }
         List<ComponentModel> bindings = components.Where(component => component.Exposure == "GeneratedBinding").ToList();
-        return BindingVerification.Run(nativeDir, csDir, enums, components, bindings, abiFields, input.layouts);
+        return BindingVerification.Run(manifestPath, nativeDir, csDir, enums, components, bindings, abiFields, input.layouts);
     }
 }

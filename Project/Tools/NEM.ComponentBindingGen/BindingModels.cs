@@ -47,6 +47,8 @@ internal sealed class ComponentModel {
     public string RegistryName = ""; // 登録名
     public string NativeType = ""; // Native型名
     public string NativeHeader = ""; // Native型の宣言先
+    public string RecordAccessor = ""; // チャンク外のデータを取得する関数
+    public bool TrackSettings; // 設定変更に伴う更新処理を呼ぶ
     public string Exposure = ""; // 接続方式
     public string ManagedType = ""; // Managed型名
     public bool ManagedFactory; // 手書き型の生成対応

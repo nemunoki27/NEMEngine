@@ -41,6 +41,7 @@ bool Engine::RenameEntityCommand::ApplyName(EditorCommandContext& context, const
 
 	// Entity名を更新
 	world->GetComponent<NameComponent>(target).name = name;
+	world->MarkComponentModified<NameComponent>(target);
 	// 操作したEntityを選択
 	if (context.editorState) {
 		context.editorState->SelectEntity(target);

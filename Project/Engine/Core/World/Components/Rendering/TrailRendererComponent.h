@@ -56,7 +56,15 @@ namespace Engine {
 	struct TrailRendererRecord {
 		TrailRendererSettings settings;
 		TrailRendererRuntime runtime;
+		RendererPropertyBlock propertyBlock{};
 		UUID owner{};
+
+		struct SettingsState {
+			TrailMode mode;
+			bool is2D;
+		};
+		SettingsState GetSettingsState() const { return {settings.mode, settings.is2D}; }
+		void OnSettingsChanged(SettingsState previous);
 	};
 	struct TrailRendererStorageTag;
 	using TrailRendererStorage = GenerationalPool<TrailRendererRecord, TrailRendererStorageTag>;

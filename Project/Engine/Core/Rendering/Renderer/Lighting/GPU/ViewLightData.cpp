@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <execution>
 #include <thread>
 
@@ -25,7 +26,7 @@ namespace {
 		return hash;
 	}
 
-	uint64_t BuildViewHash(const Engine::PerViewLightSet& lightSet) {
+	uint64_t BuildSourceHash(const Engine::PerViewLightSet& lightSet) {
 
 		uint64_t hash = 1469598103934665603ull;
 		const uint64_t atmosphereRevision = lightSet.sourceWorld ? lightSet.sourceWorld->GetLightDataRevision() : 0;
@@ -38,9 +39,18 @@ namespace {
 			sizeof(sourceLifetime));
 		hash = HashBytes(hash, &lightSet.sceneInstanceID,
 			sizeof(lightSet.sceneInstanceID));
+		const bool available = lightSet.camera && lightSet.view && lightSet.view->valid;
+		return HashBytes(hash, &available, sizeof(available));
+	}
+
+	uint64_t BuildViewHash(const Engine::PerViewLightSet& lightSet) {
+
+		uint64_t hash = 1469598103934665603ull;
 		if (!lightSet.view || !lightSet.camera) {
 			return hash;
 		}
+		hash = HashBytes(hash, &lightSet.camera->valid, sizeof(lightSet.camera->valid));
+		hash = HashBytes(hash, &lightSet.camera->cameraPos.y, sizeof(lightSet.camera->cameraPos.y));
 		hash = HashBytes(hash, &lightSet.view->valid,
 			sizeof(lightSet.view->valid));
 		hash = HashBytes(hash, &lightSet.view->width,
@@ -80,13 +90,11 @@ namespace {
 
 void Engine::ViewLightData::Update(const PerViewLightSet& lightSet) {
 
+	const uint64_t sourceHash = BuildSourceHash(lightSet);
 	const uint64_t viewHash = BuildViewHash(lightSet);
-	if (cacheValid_ &&
-		cachedLightRevision_ == lightSet.sourceRevision &&
-		cachedViewHash_ == viewHash) {
-
-		return;
-	}
+	const bool sourceChanged = !cacheValid_ || cachedSourceHash_ != sourceHash || cachedLightRevision_ != lightSet.sourceRevision;
+	const bool viewChanged = !cacheValid_ || cachedViewHash_ != viewHash;
+	if (!sourceChanged && !viewChanged) return;
 
 	// ライト数を設定
 	LightCountsGPU counts{};
@@ -95,6 +103,8 @@ void Engine::ViewLightData::Update(const PerViewLightSet& lightSet) {
 	counts.spotCount = lightSet.GetSpotCount();
 	counts.rectCount = lightSet.GetRectCount();
 	counts.localCount = lightSet.GetLocalLightCount();
+	bool clustersChanged = viewChanged || counts.pointCount != lightCountsScratch_.pointCount ||
+		counts.rectCount != lightCountsScratch_.rectCount || counts.spotCount != lightCountsScratch_.spotCount;
 	lightCountsScratch_ = counts;
 
 	// 平行光源
@@ -122,38 +132,72 @@ void Engine::ViewLightData::Update(const PerViewLightSet& lightSet) {
 			}
 			return result;
 		});
-	// 点光源
-	FillLightScratch(lightSet.pointLights, pointScratch_,
-		[](const PointLightItem& item) {
-			return LightGPUConversion::ToGPU(item);
-		});
-	// 矩形面光源
-	FillLightScratch(lightSet.rectLights, rectScratch_,
-		[](const RectLightItem& item) {
-			return LightGPUConversion::ToGPU(item);
-		});
-	// スポットライト
-	FillLightScratch(lightSet.spotLights, spotScratch_,
-		[](const SpotLightItem& item) {
-			return LightGPUConversion::ToGPU(item);
-		});
-
-	uint32_t filterIndex = 0;
-	const auto assignFilters = [&](const auto& source, auto& scratch) {
-		for (size_t index = 0; index < source.size(); ++index, ++filterIndex) {
-			const auto& influence = source[index]->common.influence;
-			const auto& common = source[index]->common;
-			if (influence.shadowExcludedLayerMask != 0u || (common.world && !influence.shadowExclusions.empty() &&
-				!ResolveLightShadowExclusions(*common.world, common.entity, influence).empty()))
-				scratch[index].shadowFilterIndex = filterIndex;
-		}
+	const auto hasFilter = [](const LightItemCommon& common) {
+		const auto& influence = common.influence;
+		return influence.shadowExcludedLayerMask != 0u || (common.world && !influence.shadowExclusions.empty() &&
+			!ResolveLightShadowExclusions(*common.world, common.entity, influence).empty());
 	};
-	assignFilters(lightSet.directionalLights, directionalScratch_);
-	assignFilters(lightSet.pointLights, pointScratch_);
-	assignFilters(lightSet.spotLights, spotScratch_);
-	assignFilters(lightSet.rectLights, rectScratch_);
+	uint32_t filterIndex = 0;
+	for (const auto* item : lightSet.directionalLights) {
+		if (hasFilter(item->common)) directionalScratch_[filterIndex].shadowFilterIndex = filterIndex;
+		++filterIndex;
+	}
 
-	BuildClusters(lightSet);
+	// 視点だけが変わったときはローカル光源の変換結果を保持する
+	if (sourceChanged) {
+		++changes_.revision;
+		changes_.count = 0;
+		changes_.invalidateAll = !cacheValid_ || pointScratch_.size() != lightSet.pointLights.size() ||
+			spotScratch_.size() != lightSet.spotLights.size() || rectScratch_.size() != lightSet.rectLights.size();
+		hasExclusions_ = false;
+		for (const auto* item : lightSet.directionalLights) {
+			const auto& influence = item->common.influence;
+			hasExclusions_ |= influence.shadowExcludedLayerMask != 0 || !influence.shadowExclusions.empty();
+		}
+		auto update = [&](const auto& lights, auto& scratch, auto member, auto radius) {
+			const size_t count = scratch.size();
+			scratch.resize(lights.size());
+			LightRange dirty{};
+			for (size_t i = 0; i < lights.size(); ++i, ++filterIndex) {
+				const auto& common = lights[i]->common;
+				hasExclusions_ |= common.influence.shadowExcludedLayerMask != 0 || !common.influence.shadowExclusions.empty();
+				auto light = LightGPUConversion::ToGPU(*lights[i]);
+				if (hasFilter(common)) light.shadowFilterIndex = filterIndex;
+				auto& old = scratch[i];
+				if (i < count && std::memcmp(&light, &old, sizeof(light)) == 0) continue;
+				clustersChanged |= old.pos != light.pos || old.*radius != light.*radius;
+				// 移動前後の影響球を両方含め、光源が離れた面も再評価する
+				if (!changes_.invalidateAll) {
+					const Vector3 center = (old.pos + light.pos) * 0.5f;
+					const float range = (std::max)(old.*radius, light.*radius) +
+						(std::max)(Vector3::Length(old.pos - center), Vector3::Length(light.pos - center));
+					if (changes_.count == changes_.bounds.size() || !std::isfinite(range)) {
+						changes_.invalidateAll = true;
+					} else {
+						const float extent = (std::max)(0.0f, range) * 1.00001f + 0.0001f;
+						changes_.indices[changes_.count] = filterIndex - counts.directionalCount;
+						changes_.bounds[changes_.count++] = { center.x, center.y, center.z, extent * extent };
+					}
+				}
+				old = light;
+				dirty.first = (std::min)(dirty.first, i);
+				dirty.end = i + 1;
+			}
+			for (auto& frame : pending_) {
+				auto& range = frame.*member;
+				range.first = (std::min)(range.first, dirty.first);
+				range.end = (std::max)(range.end, dirty.end);
+			}
+		};
+		update(lightSet.pointLights, pointScratch_, &PendingLights::point, &PointLightGPU::radius);
+		update(lightSet.spotLights, spotScratch_, &PendingLights::spot, &SpotLightGPU::distance);
+		update(lightSet.rectLights, rectScratch_, &PendingLights::rect, &RectLightGPU::attenuationRadius);
+	}
+	if (clustersChanged) {
+		BuildClusters(lightSet);
+		++clusterSerial_;
+	}
+	cachedSourceHash_ = sourceHash;
 	cachedLightRevision_ = lightSet.sourceRevision;
 	cachedViewHash_ = viewHash;
 	cacheValid_ = true;
@@ -182,6 +226,10 @@ void Engine::ViewLightData::Reset() {
 	clusterWorkerIndicesScratch_.clear();
 	lightCountsScratch_ = {};
 	clusterConstantsScratch_ = {};
+	pending_ = {};
+	changes_ = {};
+	clusterSerial_ = 0;
+	hasExclusions_ = false;
 	cachedLightRevision_ = 0;
 	cachedViewHash_ = 0;
 	dataSerial_ = 0;
@@ -235,7 +283,6 @@ void Engine::ViewLightData::BuildClusters(
 	constants.clusterCount =
 		constants.tileCountX * constants.tileCountY * kZSliceCount;
 
-	clusterCountScratch_.assign(constants.clusterCount, 0);
 	clusterBoundsScratch_.clear();
 	clusterBoundsScratch_.reserve(lightSet.GetLocalLightCount());
 
@@ -428,6 +475,7 @@ void Engine::ViewLightData::BuildClusters(
 			});
 	} else {
 
+		clusterCountScratch_.assign(constants.clusterCount, 0);
 		for (const ClusterBoundsScratch& bounds :
 			clusterBoundsScratch_) {
 			visitClusters(bounds,

@@ -1,11 +1,19 @@
 #include "ManagedScriptRuntime.h"
 #include "ManagedScriptUtility.h"
+#include "ManagedCameraSettings.h"
 
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/World/Components/Camera/CameraComponent.h>
+#include <Engine/Core/World/Components/Rendering/UVTransformComponent.h>
+#include <Engine/Core/World/Components/Transform/HierarchyComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
+#include <Engine/Core/World/Systems/Hierarchy/HierarchyUtility.h>
 #include <Engine/Core/World/Systems/Transform/TransformWorldUtility.h>
+
+#include <algorithm>
+#include <cstring>
 
 namespace Engine {
 
@@ -223,6 +231,90 @@ namespace Engine {
 		}
 		transform->ignoreParentScale = value != 0;
 		MarkDirty(*world, resolved);
+	}
+
+	int32_t ManagedScriptRuntime::ReadComponentMatrixCallback(ManagedNativeEntity entity, int32_t type, int32_t index, float* result) {
+
+		auto* world = ResolveWorld(entity);
+		if (!world || !result) return 0;
+
+		const Entity resolved = ResolveEntity(entity);
+		if (type == 32 && index == 0) {
+			ResolvedWorldTransform transform{};
+			if (!TransformWorldUtility::ResolveWorldTransform(*world, resolved, transform, true)) return 0;
+			std::memcpy(result, transform.matrix.m, sizeof(transform.matrix.m));
+			return 1;
+		}
+
+		if (type == 37 && index == 0) {
+			const auto* uv = world->TryGetComponentForBinding<UVTransformComponent>(resolved);
+			if (!uv) return 0;
+			const auto matrix = MakeUVMatrix(*uv);
+			std::memcpy(result, matrix.m, sizeof(matrix.m));
+			return 1;
+		}
+
+		const auto* camera = ManagedCameraSettings::ResolveCamera(*world, resolved, type);
+		if (!camera || index < 0 || 2 < index) return 0;
+		const auto& matrix = index == 0 ? camera->viewMatrix : index == 1 ? camera->projectionMatrix : camera->viewProjectionMatrix;
+		std::memcpy(result, matrix.m, sizeof(matrix.m));
+		return 1;
+	}
+
+	int32_t ManagedScriptRuntime::TransformDimensionCallback(ManagedNativeEntity entity, int32_t dimension) {
+
+		auto* world = ResolveWorld(entity);
+		if (!world) return -1;
+		const Entity resolved = ResolveEntity(entity);
+		auto* transform = world->TryGetComponentForBinding<TransformComponent>(resolved);
+		if (!transform) return -1;
+		if (dimension == 0 || dimension == 1) {
+			transform->dimension = static_cast<Dimension>(dimension);
+			MarkDirty(*world, resolved);
+		}
+		return static_cast<int32_t>(transform->dimension);
+	}
+
+	int32_t ManagedScriptRuntime::SiblingIndexCallback(ManagedNativeEntity entity, int32_t index) {
+
+		auto* world = ResolveWorld(entity);
+		if (!world) return -1;
+		const Entity resolved = ResolveEntity(entity);
+		const auto* hierarchy = world->TryGetComponent<HierarchyComponent>(resolved);
+		if (!hierarchy) return -1;
+
+		const Entity parent = hierarchy->parent;
+		std::vector<Entity> siblings;
+		if (world->IsAlive(parent)) {
+			const auto* owner = world->TryGetComponent<HierarchyComponent>(parent);
+			if (!owner) return -1;
+			for (Entity child = owner->firstChild; world->IsAlive(child);) {
+				if (index < 0 && child == resolved) return static_cast<int32_t>(siblings.size());
+				siblings.push_back(child);
+				child = world->GetComponent<HierarchyComponent>(child).nextSibling;
+			}
+		} else {
+			world->ForEachAliveEntity([&](Entity candidate) {
+				if (world->HasComponent<HierarchyComponent>(candidate) && HierarchyUtility::IsRoot(*world, candidate)) {
+					siblings.push_back(candidate);
+				}
+			});
+			std::stable_sort(siblings.begin(), siblings.end(), [&](Entity lhs, Entity rhs) {
+				return world->GetComponent<HierarchyComponent>(lhs).siblingOrder < world->GetComponent<HierarchyComponent>(rhs).siblingOrder;
+			});
+		}
+
+		const auto current = std::find(siblings.begin(), siblings.end(), resolved);
+		if (current == siblings.end()) return -1;
+		if (index < 0) return static_cast<int32_t>(current - siblings.begin());
+		siblings.erase(current);
+		index = (std::min)(index, static_cast<int32_t>(siblings.size()));
+		siblings.insert(siblings.begin() + index, resolved);
+		for (size_t i = 0; i < siblings.size(); ++i) {
+			world->GetComponent<HierarchyComponent>(siblings[i]).siblingOrder = static_cast<int32_t>(i);
+		}
+		HierarchyUtility::SortChildLinksBySiblingOrder(*world, parent);
+		return index;
 	}
 
 } // Engine

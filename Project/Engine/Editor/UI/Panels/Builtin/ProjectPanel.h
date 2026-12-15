@@ -94,6 +94,12 @@ namespace Engine {
 		// 上部のファイル検索フィルタ、入力中は右側に一致ファイルの一覧を表示する
 		TextSearchFilter fileSearchFilter_;
 
+		// 一覧はインデックスの変更か表示条件の変更まで借用する
+		const ProjectDirectoryNode* gridDirectory_ = nullptr;
+		std::string gridFilter_;
+		std::vector<const ProjectDirectoryNode*> gridFolders_;
+		std::vector<const ProjectAssetEntry*> gridAssets_;
+
 		// trueのときAssetDatabaseから表示用Indexを再構築する
 		bool dirty_ = true;
 		// 最後に取り込んだAssetDatabaseの構造リビジョン、外部のファイル追加削除を検知して再構築する
@@ -158,14 +164,10 @@ namespace Engine {
 		void DrawBreadcrumb(const EditorPanelContext& context, AssetDatabase& database);
 		// Engine/Gameのソース切り替えを描画する
 		void DrawSourceSelector(const EditorPanelContext& context, AssetDatabase& database);
-		// 現在ディレクトリ内のフォルダとアセットを描画する
-		void DrawDirectoryContents(
-			const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node);
-		// 検索中に一致したフォルダとアセットを横断的に一覧表示する
-		void DrawSearchResults(const EditorPanelContext& context, AssetDatabase& database);
-		// 検索フィルタに一致するフォルダとアセットをツリー全体から集める
-		void CollectSearchMatches(const ProjectDirectoryNode& node, std::vector<const ProjectDirectoryNode*>& outFolders,
-			std::vector<const ProjectAssetEntry*>& outAssets) const;
+		// ディレクトリまたは検索結果を行単位で描画する
+		void DrawGrid(const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node);
+		// 対象フォルダとアセットを表示順に集める
+		void CollectGridItems(const ProjectDirectoryNode& node, bool search);
 		// グリッドのフォルダ1項目を描画する、クリックで移動し検索を解除する
 		void DrawFolderGridItem(
 			const EditorPanelContext& context, AssetDatabase& database, const ProjectDirectoryNode& node, float iconSize);

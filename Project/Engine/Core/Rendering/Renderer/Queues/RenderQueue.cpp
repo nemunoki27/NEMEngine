@@ -6,6 +6,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Core/IRenderItemExtractor.h>
 #include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/UI/UIRuntimeService.h>
 
 // c++
 #include <algorithm>
@@ -156,6 +157,7 @@ void Engine::RenderSceneBatch::Clear() {
 	sourceWorldLifetime_.reset();
 	extractorRevision_.reset();
 	sourceRenderRevision_ = 0;
+	sourceUIRevision_ = 0;
 	sourceMaterialRevision_ = 0;
 	sourceTransformRevision_ = 0;
 	completeTransformChanges_ = false;
@@ -170,7 +172,7 @@ void Engine::RenderSceneBatch::Reserve(uint32_t itemCount, uint32_t payloadByteC
 	payloadArena_.Reserve(payloadByteCount);
 }
 
-void Engine::RenderSceneBatch::Sort() {
+void Engine::RenderSceneBatch::Sort(bool rebuildLookup) {
 
 	auto less = [](const RenderItem& itemA, const RenderItem& itemB) {
 
@@ -222,7 +224,7 @@ void Engine::RenderSceneBatch::Sort() {
 		return itemA.entity.generation < itemB.entity.generation;
 		};
 	std::stable_sort(items_.begin(), items_.end(), less);
-	RebuildEntityLookup();
+	if (rebuildLookup) RebuildEntityLookup();
 }
 
 void Engine::RenderSceneBatch::RefreshGeometrySource() {
@@ -243,6 +245,8 @@ void Engine::RenderSceneBatch::SetSource(const ECSWorld* world,
 	extractorContentRevisions_.assign(contentRevisions.begin(), contentRevisions.end());
 	transformHistory_.clear();
 	sourceRenderRevision_ = renderRevision;
+	const auto* changes = world ? UIRuntimeService::GetInstance().GetRenderChanges(*world) : nullptr;
+	sourceUIRevision_ = changes ? changes->revision : 0;
 	sourceTransformRevision_ = transformRevision;
 	transformChanges_.clear();
 	completeTransformChanges_ = false;
@@ -283,6 +287,43 @@ bool Engine::RenderSceneBatch::CanRefreshTransforms(std::span<const Entity> chan
 	return std::ranges::none_of(changedEntities, [&](Entity entity) {
 		return extractionTransforms_.contains(BuildEntityKey(entity));
 	});
+}
+
+bool Engine::RenderSceneBatch::RefreshUI(ECSWorld& world) {
+
+	const auto& runtime = UIRuntimeService::GetInstance();
+	const auto* changes = runtime.GetRenderChanges(world);
+	if (!changes) return sourceUIRevision_ == 0;
+	if (sourceUIRevision_ == changes->revision) return true;
+	if (sourceUIRevision_ + 1 != changes->revision) return false;
+
+	bool sort = false;
+	const auto frame = static_cast<uint32_t>(GraphicsFrameState::GetFrameSerial());
+	for (const UIElementChange& change : changes->elements) {
+		auto [it, end] = entityItemLookup_.equal_range(BuildEntityKey(change.entity));
+		if (it == end) continue;
+		const UIElementRuntime* element = runtime.Find(world, change.entity);
+		if (!element) return false;
+		for (; it != end; ++it) {
+			RenderItem& item = items_[it->second];
+			if (!item.orderedUI || item.world != &world) continue;
+			if (change.previousLayer != element->canvasSortingLayer || change.previousOrder != element->canvasOrder) {
+				item.sortingLayer = item.sortingLayer - change.previousLayer + element->canvasSortingLayer;
+				item.sortingOrder = item.sortingOrder - change.previousOrder + element->canvasOrder;
+				sort = true;
+			}
+			if (item.worldMatrix == element->screenMatrix) continue;
+			if (item.motionFrameSerial != frame) item.previousWorldMatrix = item.worldMatrix;
+			item.worldMatrix = element->screenMatrix;
+			item.motionFrameSerial = frame;
+			RefreshSortPosition(item);
+		}
+	}
+	if (sort) Sort();
+	sourceUIRevision_ = changes->revision;
+	++contentRevision_;
+	if (contentRevision_ == 0) contentRevision_ = 1;
+	return true;
 }
 
 void Engine::RenderSceneBatch::RefreshTransforms(

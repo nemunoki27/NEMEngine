@@ -64,6 +64,9 @@ namespace Engine {
 		static std::filesystem::path GetLibraryRoot();
 		// ログや一時ビルド成果物のルートを取得
 		static std::filesystem::path GetSavedRoot();
+		static std::filesystem::path GetRecoveryRoot();
+		static std::filesystem::path GetManagedRoot();
+		static std::filesystem::path GetScriptProjectPath();
 		// 製品ビルドから実行しているか
 		static bool IsProductBuild();
 		// 配布版の共有エンジンから実行しているか
@@ -106,6 +109,7 @@ namespace Engine {
 
 			// 公開したパス集合の世代
 			uint64_t revision = 0;
+			uint32_t layoutVersion = 1;
 
 			std::filesystem::path projectRoot;
 			std::filesystem::path gameRoot;

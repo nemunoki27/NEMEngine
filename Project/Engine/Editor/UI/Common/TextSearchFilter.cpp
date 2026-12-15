@@ -22,6 +22,7 @@ namespace Engine {
 		const float paddingY = (std::max)(0.0f, (inputHeight - ImGui::GetFontSize()) * 0.5f);
 		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, paddingY));
 		const bool changed = ImGui::InputText(id, &text_);
+		if (changed) normalized_ = Normalize(text_);
 		ImGui::PopStyleVar();
 		return changed;
 	}
@@ -44,6 +45,7 @@ namespace Engine {
 			ImVec2(style.FramePadding.x + iconSize + iconGap, paddingY));
 		const bool changed = hint ?
 			ImGui::InputTextWithHint(id, hint, &text_) : ImGui::InputText(id, &text_);
+		if (changed) normalized_ = Normalize(text_);
 		ImGui::PopStyleVar();
 
 		if (icon != ImTextureID{}) {
@@ -59,22 +61,15 @@ namespace Engine {
 
 	bool TextSearchFilter::Matches(std::string_view text) const {
 
-		const std::string needle = Normalize(text_);
-		if (needle.empty()) {
-			return true;
-		}
-
-		const std::string haystack = Normalize(text);
-		return haystack.find(needle) != std::string::npos;
+		return !IsActive() || Normalize(text).find(normalized_) != std::string::npos;
 	}
 
 	std::string TextSearchFilter::Normalize(std::string_view text) {
 
-		std::string result(text);
-		const auto first = std::find_if_not(result.begin(), result.end(), [](unsigned char c) {
+		const auto first = std::find_if_not(text.begin(), text.end(), [](unsigned char c) {
 			return std::isspace(c) != 0;
 		});
-		const auto last = std::find_if_not(result.rbegin(), result.rend(), [](unsigned char c) {
+		const auto last = std::find_if_not(text.rbegin(), text.rend(), [](unsigned char c) {
 			return std::isspace(c) != 0;
 		}).base();
 
@@ -82,7 +77,7 @@ namespace Engine {
 			return {};
 		}
 
-		result = std::string(first, last);
+		std::string result(first, last);
 		std::transform(result.begin(), result.end(), result.begin(), [](unsigned char c) {
 			return static_cast<char>(std::tolower(c));
 		});

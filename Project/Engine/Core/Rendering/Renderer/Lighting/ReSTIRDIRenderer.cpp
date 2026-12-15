@@ -14,6 +14,7 @@
 #include <Engine/Core/Rendering/Renderer/Backends/Common/StructuredInstanceBuffer.h>
 #include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <map>
@@ -33,6 +34,10 @@ namespace {
 		Matrix4x4 viewMatrix;
 		float shadowNormalBias, shadowMaxDistance;
 		uint32_t shadowSamples, historyLimit;
+		uint32_t boundsCount = 0;
+		uint32_t padding[3]{};
+		std::array<Vector4, LocalLightChanges::kMaxBounds> bounds{};
+		std::array<uint32_t, LocalLightChanges::kMaxBounds> indices{};
 	};
 
 	using LightKey = std::tuple<uint32_t, uint32_t, uint32_t>;
@@ -45,6 +50,8 @@ namespace {
 		uint32_t stableFrames = 0, shadowSamples = 0;
 		bool usedExact = false, exactHistoryReady = false;
 		ShadowSceneStamp stamp;
+		uint64_t localRevision = 0;
+		std::vector<uint32_t> changingLights;
 		uint64_t lightRevision = 0, geometryGeneration = 0, filterRevision = 0, materialGeneration = 0;
 		StructuredInstanceBuffer<uint32_t> remap;
 		std::vector<LightKey> previousLights, currentLights;
@@ -176,8 +183,9 @@ bool Engine::ReSTIRDIRenderer::Render(GraphicsCore& graphics, SceneExecutionCont
 		impl.constants.BeginFrame();
 		impl.constantFrame = serial;
 	}
-	const bool lightingChanged = state.lightRevision != lights->sourceRevision ||
-		state.geometryGeneration != context.raytracing.geometryGeneration || state.filterRevision != context.lightShadowFilterRevision ||
+	const bool shadowSceneChanged = state.geometryGeneration != context.raytracing.geometryGeneration ||
+		state.filterRevision != context.lightShadowFilterRevision;
+	const bool lightingChanged = state.lightRevision != lights->sourceRevision || shadowSceneChanged ||
 		(!exact && state.materialGeneration != context.raytracing.materialGeneration);
 	// 移動する遮蔽物は再投影先で検査し、光源の入れ替えだけ履歴を切る
 	const auto samples = context.hasShadowCastingLight ? platform.GetFeatureController().GetRuntimeFeatures().softShadowSampleCount : 0u;
@@ -191,20 +199,35 @@ bool Engine::ReSTIRDIRenderer::Render(GraphicsCore& graphics, SceneExecutionCont
 	const bool unchanged = stableInputs && reusable;
 	state.stableFrames = unchanged ? (std::min)(settleFrames, state.stableFrames + 1) : 0;
 	state.stamp = std::move(stamp);
-	state.shadowSamples = samples;
-	const bool stable = state.stableFrames == settleFrames;
-	const bool exactStatic = exact && stable;
+	const auto* changes = context.localLightChanges;
+	const bool localChanged = changes && changes->revision != state.localRevision;
+	const bool partial = localChanged && !changes->invalidateAll && changes->revision == state.localRevision + 1;
+	// 全候補を評価する場合は確率的な履歴の収束を待つ必要がない
+	const bool exactStatic = exact && !reset && !cameraMoved && !shadowSceneChanged && samples == state.shadowSamples &&
+		(partial || (!localChanged && !lightingChanged));
+	const bool stable = exact ? exactStatic : state.stableFrames == settleFrames;
 	if (!impl.EnsurePipelines(graphics, exact, stable)) return false;
-	// 静止が続いた時だけ、受光面ごとの再利用判定に必要な履歴を確保する
+	// 受光面を再利用できるときだけ履歴を確保する
 	if (exactStatic) state.candidates.EnsureCapacity(static_cast<uint32_t>(pixels));
-	reset |= wasStable && !stable;
+	reset |= !exact && wasStable && !stable;
 	uint32_t historyLimit = lightSetChanged ? 1u : ((lightingChanged || cameraMoved) ? 12u : 32u);
 	if (exactStatic) historyLimit = state.exactHistoryReady ? UINT32_MAX - 3u : UINT32_MAX - 2u;
 	else if (exact) historyLimit = UINT32_MAX - 1u;
 	else if (stable) historyLimit = UINT32_MAX;
-	const ReSTIRParameters params{width, height, state.samplingFrame++, reset ? 1u : 0u,
+	ReSTIRParameters params{width, height, state.samplingFrame++, reset ? 1u : 0u,
 		camera->cameraPos, lightSetChanged ? 1u : 0u, camera->matrices.viewMatrix, 0.05f, 100000.0f,
 		samples, historyLimit};
+	if (exactStatic && state.exactHistoryReady && partial) {
+		params.boundsCount = changes->count;
+		std::copy_n(changes->bounds.begin(), params.boundsCount, params.bounds.begin());
+		std::copy_n(changes->indices.begin(), params.boundsCount, params.indices.begin());
+	}
+	// 動く光源の組み合わせが変わると固定分の内訳も変わる
+	const auto endLight = params.indices.begin() + params.boundsCount;
+	if (!std::equal(params.indices.begin(), endLight, state.changingLights.begin(), state.changingLights.end())) {
+		state.changingLights.assign(params.indices.begin(), endLight);
+		if (params.boundsCount) params.historyLimit = UINT32_MAX - 2u;
+	}
 	const auto cb = impl.constants.AllocateAndUpload(platform.GetResourceRetirement(), platform.GetDevice(), params);
 	auto& cmd = *platform.GetDxCommand();
 	auto* list = cmd.GetCommandList();
@@ -213,12 +236,17 @@ bool Engine::ReSTIRDIRenderer::Render(GraphicsCore& graphics, SceneExecutionCont
 	constexpr std::array<const char*, 6> names{"gAlbedo", "gNormal", "gWorldPos", "gMaterial", "gFlags", "gMotion"};
 	for (auto index : attachments) gbuffer->GetColorTexture(index)->Transition(cmd, kShaderRead);
 	auto& profiler = GPUFrameProfiler::GetInstance();
+	if (profiler.AreDetailsEnabled()) {
+		profiler.RecordCount("ReSTIR/LocalLights", lights->GetLocalLightCount());
+		profiler.RecordCount("ReSTIR/ChangedBounds", params.boundsCount);
+		profiler.RecordCount("ReSTIR/ShadowSamples", samples);
+	}
 	const std::string prefix = std::string(EnumAdapter<RenderViewKind>::ToStringView(context.kind)) + "/Lighting ReSTIR ";
 	const uint32_t writeIndex = 3 - state.filtered;
 	constexpr const char* labels[]{"Candidates Temporal", "Spatial", "Visibility", "Denoise"};
 	const size_t end = exact && !stable ? 3u : impl.pipelines.size();
 	for (size_t stage = stable ? 3u : exact ? 2u : 0u; stage < end; ++stage) {
-		profiler.BeginPass(list, prefix + (stable ? "Static" : exact ? "Exact" : labels[stage]));
+		profiler.BeginPass(list, prefix + (params.boundsCount ? "Partial" : stable ? "Static" : exact ? "Exact" : labels[stage]));
 		auto& input = stage == 1 ? state.candidates : state.history;
 		auto& output = stage == 0 || stage == 3 ? state.candidates : state.history;
 		input.Transition(cmd, kShaderRead);
@@ -263,6 +291,8 @@ bool Engine::ReSTIRDIRenderer::Render(GraphicsCore& graphics, SceneExecutionCont
 	result.Transition(cmd, kShaderRead);
 	context.bufferRegistry.Register({"gReSTIRRadiance", result.GetResource(), result.GetGPUAddress(),
 		result.GetSRVGPUHandle(), {}, static_cast<uint32_t>(pixels), sizeof(uint32_t) * 2});
+	state.shadowSamples = samples;
+	state.localRevision = changes ? changes->revision : 0;
 	state.lightRevision = lights->sourceRevision;
 	state.geometryGeneration = context.raytracing.geometryGeneration;
 	state.filterRevision = context.lightShadowFilterRevision;

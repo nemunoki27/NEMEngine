@@ -120,7 +120,7 @@ int32_t ManagedScriptRuntime::SetTimelineBindingCallback(ManagedNativeEntity nat
 		if (definition != asset->bindings.end() && !definition->component.empty() &&
 			!HasTimelineBindingComponent(*world, target, definition->component)) return 0;
 	}
-	auto settings = record->settings;
+	auto& settings = record->settings;
 	const auto found = std::find_if(settings.bindings.begin(), settings.bindings.end(),
 		[&](const auto& binding) { return binding.slot == slot; });
 	TimelinePlayerBinding binding{slot};
@@ -130,12 +130,7 @@ int32_t ManagedScriptRuntime::SetTimelineBindingCallback(ManagedNativeEntity nat
 	}
 	if (found == settings.bindings.end()) settings.bindings.push_back(binding);
 	else *found = binding;
-	SetTimelinePlayerSettings(*world, owner, settings);
-	// 保存形式への変換で消える実行時の参照を明示的な設定時だけ更新する
-	if (auto* updated = TryGetTimelinePlayer(*world, owner)) {
-		for (auto& current : updated->settings.bindings)
-			if (current.slot == slot) { current.runtimeTargetID = binding.runtimeTargetID; break; }
-	}
+	world->MarkComponentModified<TimelinePlayerComponent>(owner);
 	return 1;
 }
 

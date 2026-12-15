@@ -68,7 +68,7 @@ namespace Engine {
 			GIProbeSurfaceMask surfaceMask;
 			std::vector<GIProbeSurfaceMask::Bounds> changedBounds;
 			uint64_t geometryGeneration = 0;
-			uint64_t renderRevision = 0;
+			uint64_t probeRevision = 0;
 			uint64_t lightRevision = 0;
 			uint64_t directionalRevision = 0;
 			std::vector<std::pair<uint64_t, Vector4>> localLights;
@@ -84,7 +84,7 @@ namespace Engine {
 			DynamicGIQuality quality = DynamicGIQuality::Standard;
 			const ECSWorld* world = nullptr;
 			UUID sceneID{};
-			std::vector<BrickRegion> brickRegions;
+			std::vector<BrickRegion> brickRegions, sourceRegions;
 			std::vector<BrickEntry> bricks, lookup, previousLookup, uploadedBricks;
 			DefaultStructuredInstanceBuffer<BrickEntry> brickBuffer{"gGIProbeBricks"};
 			DefaultStructuredInstanceBuffer<BrickEntry> lookupBuffer{"gGIProbeLookup"};

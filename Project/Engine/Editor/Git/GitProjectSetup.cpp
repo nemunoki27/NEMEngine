@@ -19,7 +19,7 @@ namespace {
 	using namespace Engine;
 	namespace fs = std::filesystem;
 	constexpr const char* kIgnoreRules[] = {
-		"/Library/", "/Saved/", "/UserSettings/", "/Managed/", "/Build/", "/.vs/", "/Scripts/bin/", "/Scripts/obj/"
+		"/Generated/", "/ProjectSettings/Recovery/", "/Library/", "/Saved/", "/UserSettings/", "/Managed/", "/Build/", "/.vs/", "/Scripts/bin/", "/Scripts/obj/"
 	};
 
 	GitResult Initialize(const fs::path& project, bool addIgnore) {

@@ -55,8 +55,10 @@ namespace Engine {
 
 		//--------- accessor -----------------------------------------------------
 
-		RegisteredRenderBuffer* Find(const std::string& alias);
 		const RegisteredRenderBuffer* Find(const std::string& alias) const;
+
+		// 登録名と並びが変わったときだけ更新する
+		uint64_t GetLayoutRevision() const { return layoutRevision_; }
 
 		// 登録された描画バッファ配列をそのまま参照する
 		const std::vector<RegisteredRenderBuffer>& GetEntries() const { return entries_; }
@@ -74,5 +76,6 @@ namespace Engine {
 		std::vector<RegisteredRenderBuffer> entries_;
 		// 登録名と描画バッファのインデックスのマップ
 		std::unordered_map<std::string, size_t> aliasTable_;
+		uint64_t layoutRevision_ = 0;
 	};
 } // Engine

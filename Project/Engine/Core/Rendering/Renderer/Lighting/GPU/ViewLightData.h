@@ -6,9 +6,21 @@
 #include "LightGPUTypes.h"
 #include <Engine/Core/Rendering/Renderer/Lighting/FrameLightBatch.h>
 
+#include <Engine/Core/Rendering/Core/GraphicsFrameContext.h>
+#include <array>
 #include <vector>
 
 namespace Engine {
+
+	struct LocalLightChanges {
+
+		static constexpr uint32_t kMaxBounds = 64;
+		std::array<Vector4, kMaxBounds> bounds{};
+		std::array<uint32_t, kMaxBounds> indices{};
+		uint32_t count = 0;
+		uint64_t revision = 0;
+		bool invalidateAll = true;
+	};
 
 	//============================================================================
 	//	ViewLightData class
@@ -21,6 +33,7 @@ namespace Engine {
 		//	public Methods
 		//========================================================================
 		void Update(const PerViewLightSet& lightSet);
+		const LocalLightChanges& GetLocalLightChanges() const { return changes_; }
 		void Reset();
 	private:
 		//========================================================================
@@ -41,6 +54,16 @@ namespace Engine {
 
 		//--------- variables ----------------------------------------------------
 
+		struct LightRange {
+			size_t first = SIZE_MAX;
+			size_t end = 0;
+		};
+		struct PendingLights {
+			LightRange point, spot, rect;
+		};
+		std::array<PendingLights, kGraphicsFrameContextCount> pending_{};
+		LocalLightChanges changes_{};
+
 		// 毎フレーム再利用するCPU側配列
 		std::vector<DirectionalLightGPU> directionalScratch_{};
 		std::vector<PointLightGPU> pointScratch_{};
@@ -59,6 +82,9 @@ namespace Engine {
 		// ライト集合とカメラが同じ間はCPUクラスタを再構築せずフレーム別GPUバッファだけ更新する
 		uint64_t cachedLightRevision_ = 0;
 		uint64_t cachedViewHash_ = 0;
+		uint64_t cachedSourceHash_ = 0;
+		uint64_t clusterSerial_ = 0;
+		bool hasExclusions_ = false;
 		uint64_t dataSerial_ = 0;
 		bool cacheValid_ = false;
 

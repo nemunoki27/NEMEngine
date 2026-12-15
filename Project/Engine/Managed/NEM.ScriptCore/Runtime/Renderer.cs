@@ -5,8 +5,8 @@ public abstract class Renderer : Component {
 
 	internal abstract RendererMaterialAccess GetMaterialAccess();
 
-	public virtual int sortingLayerID { get => 0; set { } }
-	public virtual int sortingOrder { get => 0; set { } }
+	public virtual int sortingLayerID { get => 0; set => throw new NotSupportedException($"{GetType().Name} は sortingLayerID に対応していません"); }
+	public virtual int sortingOrder { get => 0; set => throw new NotSupportedException($"{GetType().Name} は sortingOrder に対応していません"); }
 
 	public Material? material { get => GetMaterialAccess().Read(0, true); set => GetMaterialAccess().Write(0, value); }
 	public Material? sharedMaterial { get => GetMaterialAccess().Read(0, false); set => GetMaterialAccess().Write(0, value); }

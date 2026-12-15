@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/ECS/Entity/Entity.h>
+#include <Engine/Core/World/Scene/Utility/SceneObjectUtility.h>
 #include <Engine/Core/World/Components/Camera/CameraComponent.h>
 #include <Engine/Core/Foundation/Math/Matrix4x4.h>
 #include <Engine/Core/Foundation/Math/Vector2.h>
@@ -151,6 +152,7 @@ namespace Engine {
 		ResolvedCameraView orthographic{};
 		ResolvedCameraView perspective{};
 		ResolvedCameraView screen{};
+		SceneVisibility scenes{};
 
 		uint32_t GetReferenceWidth() const { return referenceWidth ? referenceWidth : width; }
 		uint32_t GetReferenceHeight() const { return referenceHeight ? referenceHeight : height; }

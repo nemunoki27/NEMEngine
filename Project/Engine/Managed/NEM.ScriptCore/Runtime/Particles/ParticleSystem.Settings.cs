@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
-using System.Text;
+using System.Buffers;
+using System.Text.Json;
 
 namespace NEMEngine;
 
@@ -27,25 +28,33 @@ public sealed partial class ParticleSystem {
 	// 変更はSetSettingsで一括適用する
 	public unsafe ParticleSystemSettings GetSettings() {
 		if (NativeAPI.CopyParticleSystemSettings == null) throw new NotSupportedException("Particle settings getter is not connected.");
-		int needed = 0;
-		int status = NativeAPI.CopyParticleSystemSettings(native, null, 0, &needed);
-		if (status != (int)ManagedStatus.BufferTooSmall || needed <= 0 || needed > 16 * 1024 * 1024)
-			throw new InvalidOperationException($"Particle settings cannot be read: {(ManagedStatus)status}");
-		byte[] bytes = new byte[needed];
-		int written = 0;
-		fixed (byte* data = bytes) {
-			status = NativeAPI.CopyParticleSystemSettings(native, data, bytes.Length, &written);
+		var owner = native;
+		int capacity = 16384;
+		for (int attempt = 0; attempt < 2; ++attempt) {
+			var bytes = ArrayPool<byte>.Shared.Rent(capacity);
+			try {
+				int written;
+				ManagedStatus status;
+				fixed (byte* data = bytes)
+					status = (ManagedStatus)NativeAPI.CopyParticleSystemSettings(owner, data, bytes.Length, &written);
+				if (status == ManagedStatus.BufferTooSmall && written > bytes.Length && written <= 16 * 1024 * 1024) {
+					capacity = written;
+					continue;
+				}
+				if (status != ManagedStatus.Ok || written <= 0 || written > bytes.Length)
+					throw new InvalidOperationException($"Particle settings cannot be read: {status}");
+				return new(JsonNode.Parse(bytes.AsSpan(0, written))!.AsObject());
+			} finally {
+				ArrayPool<byte>.Shared.Return(bytes);
+			}
 		}
-		if (status != (int)ManagedStatus.Ok || written < 0 || written > bytes.Length)
-			throw new InvalidOperationException($"Particle settings cannot be read: {(ManagedStatus)status}");
-		var root = JsonNode.Parse(Encoding.UTF8.GetString(bytes.AsSpan(0, written))) as JsonObject;
-		return new(root ?? throw new InvalidOperationException("Particle settings are invalid."));
+		throw new InvalidOperationException("Particle settings changed during transfer.");
 	}
 
 	public unsafe void SetSettings(ParticleSystemSettings settings) {
 		ArgumentNullException.ThrowIfNull(settings);
 		if (NativeAPI.SetParticleSystemSettings == null) throw new NotSupportedException("Particle settings setter is not connected.");
-		byte[] bytes = Encoding.UTF8.GetBytes(settings.values.ToJsonString());
+		byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(settings.values);
 		fixed (byte* data = bytes) {
 			int status = NativeAPI.SetParticleSystemSettings(native, data, bytes.Length);
 			if (status != (int)ManagedStatus.Ok)

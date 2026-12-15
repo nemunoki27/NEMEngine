@@ -1071,6 +1071,56 @@
       "name": "getBeamHit",
       "nativeType": "GetBeamHitCallback",
       "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, NativeRaycastHit*, int*, int>"
+    },
+    {
+      "name": "readComponentMatrix",
+      "nativeType": "ReadComponentMatrixCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int, float*, int>"
+    },
+    {
+      "name": "transformDimension",
+      "nativeType": "TransformDimensionCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int>"
+    },
+    {
+      "name": "siblingIndex",
+      "nativeType": "SiblingIndexCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int>"
+    },
+    {
+      "name": "getScreenSize",
+      "nativeType": "GetScreenSizeCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<int*, int*, int>"
+    },
+    {
+      "name": "motionAnimationCommand",
+      "nativeType": "MotionAnimationCommandCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, double, int>"
+    },
+    {
+      "name": "foliageLayer",
+      "nativeType": "FoliageLayerCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int, AssetGUID*, int>"
+    },
+    {
+      "name": "foliageInstance",
+      "nativeType": "FoliageInstanceCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, int, int, NativeVector3*, NativeQuaternion*, float*, int>"
+    },
+    {
+      "name": "consumeMotionAnimationEvents",
+      "nativeType": "ConsumeMotionAnimationEventsCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, ulong*, int, ulong*, ulong*, int>"
+    },
+    {
+      "name": "getTextAnimationSource",
+      "nativeType": "GetTextAnimationSourceCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, NativeEntity*, AssetGUID*, int>"
+    },
+    {
+      "name": "setTextAnimationSource",
+      "nativeType": "SetTextAnimationSourceCallback",
+      "managedType": "delegate* unmanaged[Cdecl]<NativeEntity, int, NativeEntity, AssetGUID, int>"
     }
   ],
   "layouts": [

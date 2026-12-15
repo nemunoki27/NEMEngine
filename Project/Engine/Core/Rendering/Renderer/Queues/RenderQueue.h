@@ -228,7 +228,7 @@ namespace Engine {
 		// フレーム中に追加される描画アイテムとペイロードの容量を事前に確保
 		void Reserve(uint32_t itemCount, uint32_t payloadByteCount);
 		// 描画アイテムのソート
-		void Sort();
+		void Sort(bool rebuildLookup = true);
 		// 描画形状の差し替えを描画パスとレイ判定へ通知する
 		void RefreshGeometrySource();
 		// 抽出元Worldと描画データ、Transform世代を記録する
@@ -238,6 +238,8 @@ namespace Engine {
 		// Transformだけを更新した世代を記録する
 		void SetTransformSource(uint64_t transformRevision,
 			bool completeChanges);
+		// 前回のCanvas更新から描画に必要な差分を反映する
+		bool RefreshUI(ECSWorld& world);
 		// 指定EntityだけのTransformを更新
 		void RefreshTransforms(ECSWorld& world,
 			std::span<const Entity> changedEntities);
@@ -305,6 +307,7 @@ namespace Engine {
 		std::vector<uint64_t> extractorContentRevisions_;
 		std::unordered_set<uint64_t> extractionTransforms_;
 		uint64_t sourceRenderRevision_ = 0;
+		uint64_t sourceUIRevision_ = 0;
 		uint64_t sourceMaterialRevision_ = 0;
 		uint64_t sourceTransformRevision_ = 0;
 		uint64_t contentRevision_ = 0;

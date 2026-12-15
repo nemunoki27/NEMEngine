@@ -101,7 +101,7 @@ namespace {
 			L"\" --engine-root \"" + engineRoot.wstring() + L"\" --toolchain-root \"" + Engine::RuntimePaths::GetToolchainRoot().wstring() + L"\"";
 		// Scriptを開いた時点でEditorへ接続する
 		arguments += L" --editor-pid " + std::to_wstring(::GetCurrentProcessId());
-		arguments += L" --file \"" + file.wstring() + L"\" --line " + std::to_wstring(std::max(1, line));
+		if (!file.empty()) arguments += L" --file \"" + file.wstring() + L"\" --line " + std::to_wstring(std::max(1, line));
 		const auto result = ::ShellExecuteW(nullptr, L"open", executable.c_str(), arguments.c_str(), nullptr, SW_HIDE);
 		return reinterpret_cast<INT_PTR>(result) > 32;
 	}
@@ -110,7 +110,8 @@ namespace {
 void Engine::ManagedIDELauncher::ReloadSettings() {
 
 	g_loaded = true;
-	g_settings = ManagedIDESettings{}; // 既定値へ戻してから上書き
+	g_settings = ManagedIDESettings{};
+	g_settings.project = RuntimePaths::GetScriptProjectPath().lexically_relative(RuntimePaths::GetGameRoot()).generic_string();
 
 	const std::filesystem::path projectPath = ProjectSettingsPath();
 	const std::filesystem::path userPath = UserSettingsPath();
@@ -145,6 +146,13 @@ const Engine::ManagedIDESettings& Engine::ManagedIDELauncher::GetSettings() {
 		ReloadSettings();
 	}
 	return g_settings;
+}
+
+bool Engine::ManagedIDELauncher::OpenProject() {
+
+	if (RuntimePaths::IsInstalledEngine()) return LaunchProjectTool({}, 1);
+	GetSettings();
+	return OpenFile(ProjectPath());
 }
 
 bool Engine::ManagedIDELauncher::OpenFile(const std::filesystem::path& file, int32_t line, int32_t column) {

@@ -17,6 +17,7 @@
 #include <Engine/Core/Rendering/Meshes/GPUResource/MeshResourceTypes.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshDrawPathCommon.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
+#include <Engine/Editor/UI/Common/TextSearchFilter.h>
 #include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/Textures/TextureDecoder.h>
 #include <Engine/Core/World/Scene/Serialization/SceneDocument.h>
@@ -222,6 +223,37 @@ namespace {
 		request.normalMap = false;
 		const auto data = TextureDecoder::Decode(request);
 		return data.success && data.metadata.format == format;
+	}
+
+	// 検索文字の正規化結果を入力とクリアに追従させる
+	bool CheckSearchFilter() {
+
+		ImGuiContext* previous = ImGui::GetCurrentContext();
+		ImGuiContext* context = ImGui::CreateContext();
+		ImGui::SetCurrentContext(context);
+		Engine::ScopedCleanup cleanup([=]() noexcept { ImGui::DestroyContext(context); ImGui::SetCurrentContext(previous); });
+		auto& io = ImGui::GetIO();
+		io.IniFilename = nullptr;
+		io.DisplaySize = ImVec2(800.0f, 600.0f);
+		io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+		io.Fonts->AddFontDefault();
+		Engine::TextSearchFilter filter;
+		const auto draw = [&](bool focus) {
+			ImGui::NewFrame();
+			ImGui::SetNextWindowSize(ImVec2(320.0f, 120.0f));
+			ImGui::Begin("SearchFilter");
+			if (focus) ImGui::SetKeyboardFocusHere();
+			filter.DrawInput("##Search", ImTextureID{}, "Search");
+			ImGui::End();
+			ImGui::EndFrame();
+		};
+		draw(true);
+		draw(false);
+		io.AddInputCharactersUTF8("  MiXeD ");
+		draw(false);
+		if (!filter.IsActive() || !filter.Matches("Mixed case") || filter.Matches("Other")) return false;
+		filter.Clear();
+		return filter.GetText().empty() && !filter.IsActive() && filter.Matches("Other");
 	}
 
 	// 表示行とPreviewのホイール所有を通常のImGui frameで確認する
@@ -493,7 +525,7 @@ bool NEMTests::TestEditorAssetWorkflow() {
 		!scene["Entities"][1]["Components"].contains("DirectionalLight")) { return false; }
 	return CheckNormal(DXGI_FORMAT_BC5_UNORM) && CheckNormal(DXGI_FORMAT_BC5_SNORM) &&
 		CheckPropertyLabels() && CheckThumbnail() && CheckSourceTextureMetadata() &&
-		CheckInspectorInput() && CheckModelPreviewMaterials();
+		CheckInspectorInput() && CheckSearchFilter() && CheckModelPreviewMaterials();
 }
 
 // Bistroの実画像を編集せず、法線用途とData用途を読み分ける

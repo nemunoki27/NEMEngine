@@ -225,7 +225,7 @@ namespace Engine {
 
 	std::string ProjectAssetDocumentFactory::LoadGameScriptRootNamespace() {
 		// csprojからScriptの名前空間を取得する
-		const std::filesystem::path csproj = RuntimePaths::GetGameRoot() / "Scripts/GameScripts.csproj";
+		const std::filesystem::path csproj = RuntimePaths::GetScriptProjectPath();
 		std::ifstream ifs(csproj);
 		if (!ifs.is_open()) {
 			return "GameScripts";

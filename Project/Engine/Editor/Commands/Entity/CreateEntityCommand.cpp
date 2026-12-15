@@ -158,9 +158,6 @@ void Engine::CreateEntityCommand::ApplyPreset(ECSWorld& world, const Entity& ent
 			filter.shape = shape;
 			filter.procedural = true;
 			world.AddComponent<MeshRendererComponent>(entity);
-			SubMeshMaterial surface;
-			surface.name = "Surface";
-			SetMeshSubMeshes(world, entity, std::span(&surface, 1));
 		}
 		break;
 	}

@@ -100,13 +100,13 @@ namespace Engine {
 
 		// BLAS構築対象と同じシーン内メッシュを収集し、GameViewにPerspectiveカメラがない場合も先に頂点を更新する
 		sceneBuckets.Clear();
-		const UUID sceneInstanceID = context.sceneInstance->instanceID;
+		const auto scenes = (context.view ? context.view->scenes : SceneVisibility{}).ForScene(context.sceneInstance->instanceID);
 		for (const RenderItem& item : renderBatch.GetItems()) {
 
 			if (item.backendID != RenderBackendID::Mesh) {
 				continue;
 			}
-			if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
+			if (!scenes.Contains(item.sceneInstanceID)) {
 				continue;
 			}
 			const auto* payload = renderBatch.GetPayload<MeshRenderPayload>(item);
@@ -127,11 +127,12 @@ namespace Engine {
 			return;
 		}
 
+		const auto scenes = view.scenes.ForScene(sceneInstanceID);
 		// 全描画アイテムから指定ビューのマスクに合致するメッシュアセットを抽出しTLAS構築や事前ロードに利用
 		for (const RenderItem& item : renderBatch.GetItems()) {
 
 			// 指定があればシーンインスタンスでフィルタしサブシーン描画用に絞る
-			if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
+			if (!scenes.Contains(item.sceneInstanceID)) {
 				continue;
 			}
 			if (item.backendID != RenderBackendID::Mesh) {
@@ -140,7 +141,7 @@ namespace Engine {
 
 			// カメラの可視マスク判定でMain/UI等のドメインが一致しレイヤーが許可されているか確認
 			const ResolvedCameraView* camera = view.FindCamera(item.cameraDomain);
-			if (!camera || (item.visibilityLayerMask & camera->cullingMask) == 0) {
+			if (!camera || (item.visibilityLayerMask & view.GetCullingMask(item.cameraDomain)) == 0) {
 				continue;
 			}
 

@@ -27,7 +27,7 @@ void Engine::TextRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 			payload.uvMatrix = uvTransform->uvMatrix;
 		}
 		// Rendererの上書き値を参照する
-		payload.materialInstance = &renderer.materialInstance.Get();
+		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance);
 		// 描画アイテムの構築
 		RenderItem item{};
 		const UIElementRuntime* uiRuntime = renderer.dimension == Dimension::Type2D ?
@@ -56,7 +56,7 @@ void Engine::TextRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 		}
 		// 同じフォントと上書き値で描画をまとめる
 		const uint64_t fontHash = std::hash<AssetID>{}(renderer.font);
-		item.batchKey = Algorithm::MixHash(fontHash, renderer.materialInstance.GetContentHash());
+		item.batchKey = Algorithm::MixHash(fontHash, payload.materialInstance->GetContentHash());
 		item.payload = batch.PushPayload(payload);
 		// 描画アイテムをバッチに追加
 		batch.Add(std::move(item));

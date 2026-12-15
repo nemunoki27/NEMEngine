@@ -70,15 +70,16 @@ namespace Engine::RuntimePathDetail {
 		if (!LoadProjectDescriptor(state.projectDescriptorPath,
 			state.projectGUID, state.projectName, assetsDirectory,
 			packagesDirectory, projectSettingsDirectory,
-			state.sceneStorageMode)) {
+			state.sceneStorageMode, state.layoutVersion)) {
 			throw std::runtime_error("NEM project descriptor is invalid");
 		}
 		state.gameAssetsRoot = state.gameRoot / assetsDirectory;
 		state.packagesRoot = state.gameRoot / packagesDirectory;
 		state.projectSettingsRoot = state.gameRoot / projectSettingsDirectory;
-		state.userSettingsRoot = BuildUserSettingsRoot(state.gameRoot, state.projectGUID);
-		state.libraryRoot = state.gameRoot / "Library";
-		state.savedRoot = state.gameRoot / "Saved";
+		const bool organized = state.layoutVersion == 2;
+		state.userSettingsRoot = BuildUserSettingsRoot(organized ? state.projectSettingsRoot : state.gameRoot, state.projectGUID);
+		state.savedRoot = state.gameRoot / (organized ? "Generated" : "Saved");
+		state.libraryRoot = (organized ? state.savedRoot : state.gameRoot) / "Library";
 		ResolveInstalledEngine(state, options);
 
 		return state;

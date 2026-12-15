@@ -270,6 +270,8 @@ void Engine::MeshRendererInspectorDrawer::DrawSubMeshTree(const EditorPanelConte
 		if (ImGui::Selectable((label + "###SubMeshSlot").c_str(), selectedSubMesh_ == subMesh.stableID)) {
 			selectedSubMesh_ = subMesh.stableID;
 			if (context.editorState) context.editorState->SelectMeshSubMesh(entity, index, subMesh.stableID);
+		} else if (revealSelection && selectedSubMesh_ == subMesh.stableID && !ImGui::IsItemVisible()) {
+			ImGui::SetScrollHereY();
 		}
 		ImGui::PopID();
 	};

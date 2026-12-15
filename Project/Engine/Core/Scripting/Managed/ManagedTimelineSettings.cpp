@@ -12,12 +12,11 @@ bool Engine::ReadTimelinePlayerSettings(ECSWorld& world, Entity entity, nlohmann
 
 	const auto* record = TryGetTimelinePlayer(world, entity);
 	if (!record) return false;
-	data = record->settings;
+	const auto& settings = record->settings;
+	data = {{"enabled", settings.enabled}, {"playOnStart", settings.playOnStart},
+		{"playInEditMode", settings.playInEditMode}, {"speed", settings.speed}, {"startDelay", settings.startDelay},
+		{"loop", settings.loop}, {"priority", settings.priority}, {"events", nlohmann::json::array()}};
 	const auto& runtime = record->runtime;
-	data["runtime"] = {{"time", runtime.time}, {"duration", runtime.duration}, {"isPlaying", runtime.playing},
-		{"isPaused", runtime.paused}, {"isFinished", runtime.finished}, {"cycles", runtime.cycles},
-		{"diagnostic", runtime.diagnostic}};
-	data["events"] = nlohmann::json::array();
 	for (const auto& event : runtime.notifications) {
 		const auto target = MakeNativeEntity(world, event.target);
 		data["events"].push_back({{"name", event.name}, {"time", event.time}, {"floatParam", event.floatParam},
@@ -25,7 +24,6 @@ bool Engine::ReadTimelinePlayerSettings(ECSWorld& world, Entity entity, nlohmann
 				{"world", {{"index", target.world.index}, {"generation", target.world.generation}}},
 				{"index", target.index}, {"generation", target.generation}}}});
 	}
-	data["windows"] = runtime.windows;
 	return true;
 }
 
@@ -37,8 +35,16 @@ bool Engine::ApplyTimelinePlayerSettings(ECSWorld& world, Entity entity, const n
 		record->runtime.notifications.clear();
 		return true;
 	}
-	nlohmann::json merged = record->settings;
-	merged.merge_patch(data);
-	SetTimelinePlayerSettings(world, entity, merged.get<TimelinePlayerSettings>());
+	// 対象の割り当てとパラメーターは再生設定の更新に含めない
+	const auto next = data.get<TimelinePlayerSettings>();
+	auto& settings = record->settings;
+	settings.enabled = next.enabled;
+	settings.playOnStart = next.playOnStart;
+	settings.playInEditMode = next.playInEditMode;
+	settings.speed = next.speed;
+	settings.startDelay = next.startDelay;
+	settings.loop = next.loop;
+	settings.priority = next.priority;
+	world.MarkComponentModified<TimelinePlayerComponent>(entity);
 	return true;
 }

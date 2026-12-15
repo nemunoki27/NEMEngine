@@ -145,6 +145,8 @@ public partial class MainWindow : Window {
         var binding = git_.ReadBinding(project);
         AddMenuAction(menu, binding?.Repository == null ? "Gitリポジトリの作成" : "Gitリポジトリの削除", () => OpenGitRepositoryAsync(project));
         AddMenuAction(menu, "エンジンバージョンの変更", () => ChangeProjectVersionAsync(project));
+        if (File.Exists(project.Descriptor) && !ProjectLayout.IsOrganized(project.Descriptor))
+            AddMenuAction(menu, "プロジェクト構成を更新", () => UpgradeProjectLayoutAsync(project));
         AddMenuAction(menu, "フォルダーで開く", () => {
             OpenPath(Path.GetDirectoryName(project.Descriptor)!);
             return Task.CompletedTask;
@@ -183,6 +185,19 @@ public partial class MainWindow : Window {
             await OpenDescriptorAsync(project.Descriptor);
             e.Handled = true;
         }
+    }
+
+    private async Task UpgradeProjectLayoutAsync(ProjectEntry project) {
+        var projects = new ProjectService(store_);
+        string preview = await Task.Run(() => projects.PreviewLayoutUpgrade(project));
+        const string title = "プロジェクト構成を更新";
+        if (MessageBox.Show(this, $"「{project.Name}」の設定をバックアップして構成を更新しますか？\n\n{preview}",
+            title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        string? backup = null;
+        await RunAsync(async (_, token) => {
+            backup = await Task.Run(() => projects.UpgradeLayout(project), token);
+        });
+        if (backup != null) MessageBox.Show(this, "構成を更新しました。設定のバックアップ\n" + backup, title);
     }
 
     private async Task ChangeProjectVersionAsync(ProjectEntry project) {

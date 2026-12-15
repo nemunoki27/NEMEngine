@@ -98,7 +98,7 @@ namespace Engine::RuntimePathDetail {
 		std::string& outName, std::filesystem::path& outAssetsDirectory,
 		std::filesystem::path& outPackagesDirectory,
 		std::filesystem::path& outProjectSettingsDirectory,
-		Engine::SceneStorageMode& outSceneStorageMode) {
+		Engine::SceneStorageMode& outSceneStorageMode, uint32_t& outLayoutVersion) {
 
 		if (descriptorPath.empty()) {
 			return false;
@@ -138,6 +138,8 @@ namespace Engine::RuntimePathDetail {
 			return false;
 		}
 		outAssetsDirectory = assetsDirectory;
+		outLayoutVersion = data.value("layoutVersion", 1u);
+		if (outLayoutVersion != 1 && outLayoutVersion != 2) return false;
 
 		const std::filesystem::path packagesDirectory =
 		Engine::Algorithm::PathFromUTF8(data.value("packagesDirectory", std::string{}));

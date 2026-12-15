@@ -114,8 +114,8 @@ void Engine::ParticleRenderBackend::DrawTrails(const RenderDrawContext& context,
 	const bool is2D = item->cameraDomain == RenderCameraDomain::Orthographic;
 	const AssetID geometry = is2D ? BuiltinAssets::Pipelines::ParticleTrail2D : BuiltinAssets::Pipelines::ParticleTrail;
 	MaterialPassBinding pass = *resolvedPass.pass;
-	const MaterialParameterSet* instance = trail ? &trail->settings.materialInstance.Get() :
-		(beam ? &beam->settings.materialInstance.Get() : nullptr);
+	const MaterialParameterSet* instance = trail ? &trail->propertyBlock.Resolve(trail->settings.materialInstance) :
+		(beam ? &beam->propertyBlock.Resolve(beam->settings.materialInstance) : nullptr);
 	if (instance && pass.pipeline == BuiltinAssets::Pipelines::ParticleTrail) pass.pipeline = geometry;
 	const PipelineState* pipelineState = BackendDrawCommon::ResolveComposedGraphicsPipeline(
 		context, pass, geometry, desiredKind, &variant);

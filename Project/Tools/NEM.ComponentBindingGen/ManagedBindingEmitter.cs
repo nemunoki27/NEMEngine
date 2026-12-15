@@ -83,16 +83,22 @@ internal static class ManagedBindingEmitter {
         }
         sb.Append("        return null;\n");
         sb.Append("    }\n");
-        sb.Append("\n    internal static void Append<T>(GameObject owner, List<T> results) where T : class {\n");
+        sb.Append("\n    internal static T? Find<T>(GameObject owner, List<T>? results = null) where T : class {\n");
         foreach (ComponentModel component in factories) {
-            sb.Append($"        if (typeof(T).IsAssignableFrom(typeof({component.ManagedType})) && NativeEntityAPI.ReadHasComponent(GameObject.RawNative(owner), {component.ID}))\n");
-            sb.Append($"            results.Add((T)(object)new {component.ManagedType}(owner));\n");
-            if (component.ManagedType == "ParticleSystem") {
-                sb.Append($"        if (typeof(T).IsAssignableFrom(typeof(ParticleSystemRenderer)) && NativeEntityAPI.ReadHasComponent(GameObject.RawNative(owner), {component.ID}))\n");
-                sb.Append("            results.Add((T)(object)new ParticleSystemRenderer(owner));\n");
-            }
+            EmitMatch(component.ManagedType, component.ID);
+            if (component.ManagedType == "ParticleSystem") EmitMatch("ParticleSystemRenderer", component.ID);
         }
+        sb.Append("        return null;\n");
         sb.Append("    }\n");
+
+        // 単体取得は最初の一致で打ち切る
+        void EmitMatch(string type, int id) {
+            sb.Append($"        if (typeof(T).IsAssignableFrom(typeof({type})) && NativeEntityAPI.ReadHasComponent(owner.native, {id})) {{\n");
+            sb.Append($"            var match = (T)(object)new {type}(owner);\n");
+            sb.Append("            if (results is null) return match;\n");
+            sb.Append("            results.Add(match);\n");
+            sb.Append("        }\n");
+        }
         sb.Append("}\n");
         return sb.ToString();
     }

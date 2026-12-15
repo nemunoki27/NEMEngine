@@ -30,7 +30,9 @@ public sealed class GitWorktree(GitCommandRunner runner) {
         }).ToArray();
         foreach (var file in files) {
             string top = file.Path.Replace('\\', '/').Split('/')[0];
-            if (top is "Library" or "Managed" or "Saved" or "Generated" or "UserSettings" or ".vs")
+            if (top is "Library" or "Managed" or "Saved" or "Generated" or "UserSettings" or ".vs" ||
+                file.Path.StartsWith("ProjectSettings/Recovery/", StringComparison.OrdinalIgnoreCase) ||
+                file.Path.StartsWith("ProjectSettings/UserSettings/", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("生成物が既に追跡されています Visual Studioで追跡を解除してください: " + file.Path);
         }
         GitProjectAttributes.Update(root, files);

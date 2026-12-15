@@ -70,6 +70,9 @@ namespace Engine {
 		ClothSettings settings;
 		ClothRuntime runtime;
 		UUID owner{};
+
+		ClothSettings GetSettingsState() const { return settings; }
+		void OnSettingsChanged(const ClothSettings& previous);
 	};
 	struct ClothStorageTag;
 	using ClothStorage = GenerationalPool<ClothRecord, ClothStorageTag>;

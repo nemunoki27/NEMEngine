@@ -5,51 +5,54 @@
 
 // c++
 #include <algorithm>
+#include <numeric>
 
 namespace {
 
 	// 半透明を描画優先度の後にカメラから遠い順で並べる
-	void SortTransparentItems(
-		std::vector<const Engine::RenderItem*>& items,
-		const Engine::ResolvedRenderView& view) {
+	void SortTransparentItems(std::vector<const Engine::RenderItem*>& items,
+		const Engine::ResolvedRenderView& view, Engine::RenderPassPhaseBuckets& cache) {
 
-		std::stable_sort(items.begin(), items.end(),
-			[&](const Engine::RenderItem* a,
-				const Engine::RenderItem* b) {
-
-				if (!a || !b) {
-					return a != nullptr;
+		if (items.size() < 2) return;
+		auto& keys = cache.transparentKeys;
+		auto& order = cache.transparentOrder;
+		bool changed = keys.size() != items.size();
+		keys.resize(items.size());
+		for (size_t i = 0; i < items.size(); ++i) {
+			const auto& item = *items[i];
+			float distance = 0.0f;
+			if (!item.orderedUI) {
+				if (const auto* camera = view.FindCamera(item.cameraDomain)) {
+					const auto delta = item.sortPosition - camera->cameraPos;
+					distance = Engine::Vector3::Dot(delta, delta);
 				}
-				if (a->sortingLayer != b->sortingLayer) {
-					return a->sortingLayer < b->sortingLayer;
-				}
-				if (a->sortingOrder != b->sortingOrder) {
-					return a->sortingOrder < b->sortingOrder;
-				}
-				if (a->orderedUI || b->orderedUI) {
-					if (a->orderedUI != b->orderedUI) {
-						return !a->orderedUI;
-					}
-					return a->hierarchyOrder < b->hierarchyOrder;
-				}
-
-				if (a->materialQueue != b->materialQueue) return a->materialQueue < b->materialQueue;
-
-				const Engine::ResolvedCameraView* cameraA =
-					view.FindCamera(a->cameraDomain);
-				const Engine::ResolvedCameraView* cameraB =
-					view.FindCamera(b->cameraDomain);
-				if (!cameraA || !cameraB) {
-					return false;
-				}
-				const Engine::Vector3 deltaA =
-					a->sortPosition - cameraA->cameraPos;
-				const Engine::Vector3 deltaB =
-					b->sortPosition - cameraB->cameraPos;
-				const float distanceA = Engine::Vector3::Dot(deltaA, deltaA);
-				const float distanceB = Engine::Vector3::Dot(deltaB, deltaB);
-				return distanceA > distanceB;
+			}
+			const Engine::RenderPassPhaseBuckets::SortKey key{item.sortingLayer, item.sortingOrder, item.orderedUI,
+				item.orderedUI ? item.hierarchyOrder : 0u, item.orderedUI ? 0 : item.materialQueue, distance};
+			if (!changed && keys[i] == key) continue;
+			keys[i] = key;
+			changed = true;
+		}
+		if (changed) {
+			order.resize(items.size());
+			std::iota(order.begin(), order.end(), size_t{0});
+			std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+				const auto& lhs = keys[a];
+				const auto& rhs = keys[b];
+				if (lhs.layer != rhs.layer) return lhs.layer < rhs.layer;
+				if (lhs.order != rhs.order) return lhs.order < rhs.order;
+				if (lhs.orderedUI != rhs.orderedUI) return !lhs.orderedUI;
+				if (lhs.orderedUI) return lhs.hierarchy < rhs.hierarchy;
+				if (lhs.queue != rhs.queue) return lhs.queue < rhs.queue;
+				return lhs.distance > rhs.distance;
 			});
+		}
+		auto& sorted = cache.transparentScratch;
+		sorted.clear();
+		sorted.reserve(items.size());
+		for (size_t index : order) sorted.push_back(items[index]);
+		items.swap(sorted);
+		sorted.clear();
 	}
 }
 
@@ -95,7 +98,8 @@ void Engine::RenderPassItemCollector::CollectForView(const RenderSceneBatch& bat
 		outList.items.emplace_back(&item);
 	}
 	if (renderPhase == RenderPhase::Transparent) {
-		SortTransparentItems(outList.items, view);
+		RenderPassPhaseBuckets scratch;
+		SortTransparentItems(outList.items, view, scratch);
 	}
 }
 
@@ -106,20 +110,21 @@ void Engine::RenderPassItemCollector::BuildBucketsForViewAndScene(const RenderSc
 	if (!view.valid) {
 		return;
 	}
+	const auto scenes = view.scenes.ForScene(sceneInstanceID);
 	for (const auto& item : batch.GetItems()) {
 
 		// ビュー可視でなければバケットに入れない
 		if (!IsVisibleToView(item, view)) {
 			continue;
 		}
-		// アクティブscene由来のitemのみ描く、subsceneは別RTへ描いて参照する設計のためここでは混ぜない
-		if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
+		// 別の描画先を持つサブシーンを除外する
+		if (!scenes.Contains(item.sceneInstanceID)) {
 			continue;
 		}
 		outBuckets.Get(item.renderPhase).items.emplace_back(&item);
 	}
 	SortTransparentItems(
-		outBuckets.Get(RenderPhase::Transparent).items, view);
+		outBuckets.Get(RenderPhase::Transparent).items, view, outBuckets);
 }
 
 bool Engine::RenderPassItemCollector::IsVisibleToView(const RenderItem& item,

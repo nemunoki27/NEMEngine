@@ -20,6 +20,7 @@ namespace Engine {
 
 		AssetID material{};
 		MaterialInstanceParameters materialInstance{};
+		RendererPropertyBlock propertyBlock{};
 		bool enabled = true;
 		// TransformのScaleを掛けるローカル寸法
 		Vector3 size{1.0f, 1.0f, 0.1f};

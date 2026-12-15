@@ -56,6 +56,8 @@ internal sealed class BindingInputReader {
                     RegistryName = Str(c, "registryName"),
                     NativeType = Str(c, "nativeType"),
                     NativeHeader = Str(c, "nativeHeader"),
+                    RecordAccessor = Str(c, "recordAccessor"),
+                    TrackSettings = c.TryGetProperty("trackSettings", out JsonElement track) && track.GetBoolean(),
                     Exposure = Str(c, "exposure"),
                     ManagedType = Str(c, "managedType"),
                     ManagedFactory = c.TryGetProperty("managedFactory", out JsonElement mf) && mf.GetBoolean(),

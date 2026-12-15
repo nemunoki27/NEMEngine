@@ -10,7 +10,7 @@ public sealed partial class GitProjectService {
         var binding = pending?.Binding ?? GitProjectBinding.Read(root) ?? throw new IOException("GitHubの接続情報がありません");
         var repository = binding.Repository ?? throw new IOException("GitHubの接続先がありません");
         if (!confirmation.Equals(repository.FullName, StringComparison.Ordinal)) throw new ArgumentException("所有者/リポジトリ名をそのまま入力してください");
-        if (OperatingSystem.IsWindows() && VisualStudioInstances.IsOpen(Path.ChangeExtension(project.Descriptor, ".slnx")))
+        if (OperatingSystem.IsWindows() && VisualStudioInstances.IsOpen(ProjectLayout.Read(project.Descriptor).Solution))
             throw new IOException("Visual StudioのSolutionを閉じてからGitリポジトリを削除してください");
         ValidateResetRoot(root);
         if (!binding.RemoteDeleted) {

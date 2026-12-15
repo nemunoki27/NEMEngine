@@ -49,6 +49,7 @@ Engine::ProjectPanel::~ProjectPanel() = default;
 bool Engine::ProjectPanel::RebuildIndex(const AssetDatabase& database) {
 
 	ValidateAssetSource();
+	gridDirectory_ = nullptr;
 	// 共有AssetDatabaseを変更せず、このパネルの表示インデックスだけを更新する
 	if (!assetIndex_.Rebuild(database, assetSource_)) {
 		PreserveIndexAfterFailure(database);
@@ -174,6 +175,7 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 	}
 	thumbnailCache_.SetAssetDatabase(&database);
 	const auto structureRevision = database.GetStructureRevision();
+	if (structureRevision != lastSeenStructureRevision_) gridDirectory_ = nullptr;
 	if (fileQueue_ && !dirty_ && !failedStructureRevision_ && structureRevision != lastSeenStructureRevision_) {
 		fileQueue_->ApplyChanges(assetIndex_, database, lastSeenStructureRevision_);
 	}
@@ -241,11 +243,10 @@ void Engine::ProjectPanel::Draw(const EditorPanelContext& context) {
 		ImGui::Separator();
 
 		if (fileSearchFilter_.IsActive()) {
-
-			DrawSearchResults(context, database);
+			DrawGrid(context, database, assetIndex_.GetRoot());
 		} else if (const ProjectDirectoryNode* node = assetIndex_.FindDirectory(selectedDirectory_)) {
-
-			DrawDirectoryContents(context, database, *node);
+			DrawGrid(context, database, *node);
+			DrawDirectoryContextMenu(context, database, *node);
 		}
 		DrawPanelDropTarget(database, ImGui::GetCurrentWindow()->InnerRect);
 	}

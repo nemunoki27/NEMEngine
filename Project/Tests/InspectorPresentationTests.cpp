@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Renderer/Lighting/AtmosphereLighting.h>
+#include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 #include <Engine/Core/World/Components/Lighting/SkyAtmosphereComponent.h>
 #include <Engine/Core/World/Components/Lighting/ExponentialHeightFogComponent.h>
 #include <Engine/Editor/UI/Inspectors/Common/InspectorCommonBindings.h>
@@ -15,6 +16,7 @@
 #include <Engine/Editor/Settings/ProjectRenderingLayerSettings.h>
 #include <Engine/Core/World/Components/Rendering/SkyboxRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Physics/ParticleFieldComponents.h>
 #include <Engine/Core/World/Components/Physics/PhysicsJointComponent.h>
@@ -132,10 +134,23 @@ namespace {
 		ECSWorld world;
 		const Entity entity = world.CreateEntity();
 		world.AddComponent<SceneObjectComponent>(entity);
+		world.AddComponent<MeshFilterComponent>(entity).procedural = true;
 		world.AddComponent<MeshRendererComponent>(entity);
-		SubMeshMaterial initial;
-		initial.stableID = Engine::UUID{123};
-		SetMeshSubMeshes(world, entity, std::span(&initial, 1));
+		if (GetMeshSubMeshes(world, entity).size() != 1) return false;
+		const auto initial = GetMeshSubMeshes(world, entity).front();
+		if (!initial.stableID) return false;
+		// 旧形式の読み込みとInspectorの再同期で選択IDが変わらないことを確認する
+		nlohmann::json legacy;
+		world.SerializeComponentToJson(entity, "MeshRenderer", legacy);
+		legacy["subMeshes"][0]["stableID"] = "";
+		MeshRendererComponent::DeserializeECS(world, entity, legacy, world.GetComponent<MeshRendererComponent>(entity));
+		const std::vector<MeshSubMeshLayoutItem> layout{ { .name = "Surface" } };
+		for (int i = 0; i < 3; ++i) {
+			const auto slots = GetMeshSubMeshes(world, entity);
+			std::vector<SubMeshMaterial> draft(slots.begin(), slots.end());
+			MeshSubMeshAuthoring::SyncComponentToLayout(layout, draft, true);
+			if (MeshSubMeshAuthoring::FindSubMeshIndexByStableID(draft, initial.stableID) != 0) return false;
+		}
 		EditorState state;
 		state.SelectMeshSubMesh(entity, 0, initial.stableID);
 		if (state.ResolveComponentSelection(&world) != entity) return false;
@@ -430,23 +445,26 @@ namespace {
 			valid &= passed;
 		};
 		const std::string longText = std::string(300, 'W') + "##全文の末尾";
-		for (int frame = 0; frame < 7; ++frame) {
-			if (frame > 0) { const ImVec2 target = frame < 4 ? click : longClick; io.AddMousePosEvent(target.x, target.y); }
-			if (frame == 2 || frame == 5) io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
-			if (frame == 3 || frame == 6) io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+		ImVec2 menuClick{};
+		for (int frame = 0; frame < 16; ++frame) {
+			const int step = frame % 8;
+			const ImVec2 target = step < 5 ? (frame < 8 ? click : longClick) : menuClick;
+			if (frame > 0) io.AddMousePosEvent(target.x, target.y);
+			if (step == 2 || step == 3) io.AddMouseButtonEvent(ImGuiMouseButton_Right, step == 2);
+			if (step == 6 || step == 7) io.AddMouseButtonEvent(ImGuiMouseButton_Left, step == 6);
 			ImGui::NewFrame();
 			ImGui::SetNextWindowPos(ImVec2(0, 0));
 			ImGui::SetNextWindowSize(ImVec2(700, 1500));
 			ImGui::Begin("ReadOnlyFields", nullptr, ImGuiWindowFlags_NoTitleBar);
 			MyGUI::BeginPropertyRow("First");
 			DrawCopyableValue("##Value", frame >= 3 ? "11" : "10", ImGui::GetContentRegionAvail().x);
-			const ImGuiID first = gui->LastItemData.ID;
+			const ImGuiID first = ImGui::GetID("##Value");
 			if (frame == 0) { initialID = first; click = gui->LastItemData.Rect.GetCenter(); }
 			check(first != 0 && first == initialID, "changing value ID");
 			MyGUI::EndPropertyRow();
 			MyGUI::BeginPropertyRow("Second");
 			DrawCopyableValue("##Value", "10", ImGui::GetContentRegionAvail().x);
-			check(gui->LastItemData.ID != first, "equal value IDs");
+			check(ImGui::GetID("##Value") != first, "equal value IDs");
 			MyGUI::EndPropertyRow();
 			const float top = ImGui::GetCursorPosY();
 			MyGUI::Text("Long", longText);
@@ -475,7 +493,11 @@ namespace {
 			check((gui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0, "disabled flag leak");
 			ImGui::End();
 			ImGui::Render();
-			if (frame == 3) changingValueCopied = clipboard == "11";
+			if (step == 4 && !gui->OpenPopupStack.empty()) {
+				const auto* popup = gui->OpenPopupStack.back().Window;
+				if (popup) menuClick = popup->Rect().GetCenter();
+			}
+			if (frame == 7) changingValueCopied = clipboard == "11";
 		}
 		check(changingValueCopied, "changing value clipboard");
 		check(clipboard == longText, "long text clipboard");

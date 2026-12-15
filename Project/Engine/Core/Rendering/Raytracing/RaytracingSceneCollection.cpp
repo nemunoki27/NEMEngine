@@ -22,15 +22,15 @@ void Engine::RaytracingSceneBuilder::CollectSceneMeshInstances(const RenderScene
 	outInstances.clear();
 	std::unordered_set<SceneEntityKey, SceneEntityKeyHash> collectedEntities{};
 
-	// シーンインスタンスIDを取得する
-	const UUID sceneInstanceID = scene.instanceID;
+	// 通常描画と同じ範囲のメッシュを収集する
+	const auto scenes = (view ? view->scenes : SceneVisibility{}).ForScene(scene.instanceID);
 	for (const RenderItem& item : renderBatch.GetItems()) {
 
-		// メッシュ描画アイテムで、かつシーンインスタンスIDが一致するものを対象とする
+		// メッシュ以外を除外する
 		if (item.backendID != RenderBackendID::Mesh) {
 			continue;
 		}
-		if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
+		if (!scenes.Contains(item.sceneInstanceID)) {
 			continue;
 		}
 		const MeshRenderPayload* payload = renderBatch.GetPayload<MeshRenderPayload>(item);
@@ -81,13 +81,13 @@ void Engine::RaytracingSceneBuilder::CollectScenePrimitiveInstances(const Render
 
 	outInstances.clear();
 
-	const UUID sceneInstanceID = scene.instanceID;
+	const auto scenes = (view ? view->scenes : SceneVisibility{}).ForScene(scene.instanceID);
 	for (const RenderItem& item : renderBatch.GetItems()) {
 
 		if (item.backendID != RenderBackendID::Primitive) {
 			continue;
 		}
-		if (sceneInstanceID && item.sceneInstanceID != sceneInstanceID) {
+		if (!scenes.Contains(item.sceneInstanceID)) {
 			continue;
 		}
 		if (!item.world || !item.world->IsAlive(item.entity)) {

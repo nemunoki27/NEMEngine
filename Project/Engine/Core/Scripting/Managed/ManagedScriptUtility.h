@@ -10,6 +10,7 @@
 #include <Engine/Core/Foundation/Math/Vector2.h>
 #include <Engine/Core/Foundation/Math/Vector3.h>
 #include <Engine/Core/Foundation/Math/Quaternion.h>
+#include <span>
 #include <string>
 #include <filesystem>
 
@@ -18,6 +19,8 @@ namespace Engine {
 	// front
 	struct SceneObjectComponent;
 	struct RaycastHit3D;
+	struct SubMeshMaterial;
+	struct MeshRendererComponent;
 
 	//============================================================================
 	//	ManagedScriptUtility functions
@@ -28,6 +31,9 @@ namespace Engine {
 	ManagedNativeEntity MakeNullNativeEntity();
 	ECSWorld* ResolveWorld(ManagedNativeEntity native);
 	Entity ResolveEntity(ManagedNativeEntity native);
+
+	// MeshRendererの追加予約中もモデルの編集値を参照する
+	std::span<SubMeshMaterial> GetMeshSubMeshesForBinding(ECSWorld& world, Entity entity, const MeshRendererComponent& renderer);
 
 	// 診断が届かなかったcallbackの失敗を補完する
 	ManagedStatus CompleteManagedInvocation(ManagedStatus status, uint64_t reportSequence);

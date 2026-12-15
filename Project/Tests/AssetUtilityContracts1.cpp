@@ -335,6 +335,32 @@ namespace NEMTests {
 		}
 
 		Engine::ECSWorld world;
+		// 同じ更新内に生成したCanvasと子へ入力割当と遷移先を設定する
+		auto& commands = world.GetCommandBuffer();
+		const auto& registry = Engine::ComponentTypeRegistry::GetInstance();
+		const auto pendingCanvas = world.CreateEntity();
+		const auto pendingChild = world.CreateEntity();
+		commands.EnqueueCreateEntity(world, pendingCanvas, "PendingCanvas", Engine::Entity::Null());
+		commands.EnqueueCreateEntity(world, pendingChild, "PendingChild", Engine::Entity::Null());
+		commands.EnqueueSetParent(pendingChild, pendingCanvas);
+		commands.StageAddComponent(world, pendingCanvas, registry.GetID<Engine::CanvasComponent>());
+		commands.StageAddComponent(world, pendingChild, registry.GetID<Engine::UISelectableComponent>());
+		if (Engine::GetCanvasInputBindings(world, pendingCanvas).empty()) return false;
+		Engine::SetCanvasInputBindings(world, pendingCanvas, {});
+		if (Engine::ResizeCanvasNavigationTable(world, pendingCanvas, 4, 5) != Engine::CanvasNavigationTableResult::Success ||
+			Engine::SetCanvasNavigationCell(world, pendingCanvas, 3, 4, pendingChild) != Engine::CanvasNavigationTableResult::Success) {
+			return false;
+		}
+		const auto checkPending = [&]() {
+			Engine::Entity target{};
+			return Engine::GetCanvasInputBindings(world, pendingCanvas).empty() &&
+				Engine::GetCanvasNavigationCell(world, pendingCanvas, 3, 4, target) == Engine::CanvasNavigationTableResult::Success &&
+				target == pendingChild;
+		};
+		if (!checkPending() || world.HasBuffer<Engine::CanvasNavigationCell>(pendingCanvas)) return false;
+		commands.Flush(world);
+		if (!checkPending()) return false;
+
 		Engine::HierarchySystem hierarchySystem;
 		const Engine::Entity canvas = Engine::SceneAuthoring::CreateGameObject(world, "Canvas");
 		const Engine::Entity selectable = Engine::SceneAuthoring::CreateGameObject(world, "Selectable");

@@ -65,6 +65,7 @@ void Engine::AssetWatchService::Stop() {
 		rebuild_.wait();
 		rebuild_ = {};
 	}
+	rebuildSource_.reset();
 	for (std::unique_ptr<AssetChangeWatcher>& watcher : watchers_) {
 		watcher->Stop();
 	}
@@ -106,6 +107,7 @@ void Engine::AssetWatchService::Update(bool projectFilesChanging, bool deferRebu
 		if (deferRebuild) {
 			if (rebuild_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
 				rebuild_.get();
+				rebuildSource_.reset();
 				rebuildPending_ = true;
 			}
 			return;
@@ -150,6 +152,7 @@ void Engine::AssetWatchService::UpdateRebuild() {
 	if (rebuild_.valid()) {
 		if (rebuild_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
 		auto prepared = rebuild_.get();
+		rebuildSource_.reset();
 		if (!prepared || !assetDatabase_->PublishFileChanges(*prepared, rebuildStructureRevision_, rebuildContentRevision_)) {
 			rebuildPending_ = true;
 			return;
@@ -168,7 +171,9 @@ void Engine::AssetWatchService::UpdateRebuild() {
 	rebuildPending_ = false;
 	rebuildStructureRevision_ = assetDatabase_->GetStructureRevision();
 	rebuildContentRevision_ = assetDatabase_->GetContentRevision();
-	rebuild_ = std::async(std::launch::async, [candidate = std::make_unique<AssetDatabase>(*assetDatabase_)]() mutable {
+	rebuildSource_ = std::make_shared<const AssetDatabase>(*assetDatabase_);
+	rebuild_ = std::async(std::launch::async, [source = rebuildSource_]() {
+		auto candidate = std::make_unique<AssetDatabase>(*source);
 		return candidate->PrepareWatchedRescan() ? std::move(candidate) : nullptr;
 	});
 }

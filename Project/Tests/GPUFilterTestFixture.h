@@ -45,6 +45,7 @@ namespace NEMTests {
 		std::span<const float> frameConstants;
 		int32_t inPlaceSourceSlot = -1;
 		bool mipOutputs = false;
+		uint32_t layers = 1;
 	};
 
 	// 入力画像をGPUへ送り出力を浮動小数点で読み戻す

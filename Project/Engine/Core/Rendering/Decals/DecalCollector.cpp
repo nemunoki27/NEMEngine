@@ -140,7 +140,7 @@ bool Engine::DecalCollector::ResolveMaterial(GraphicsCore& graphicsCore, RenderA
 	}
 	unsupportedMaterials.erase(materialID);
 	const auto& defaults = material->parameters;
-	const auto& instance = component.materialInstance;
+	const auto& instance = component.propertyBlock.Resolve(component.materialInstance);
 	auto& data = item.gpu;
 	data.worldToDecal = item.projection.worldToDecal;
 	const auto& matrix = item.projection.decalToWorld;
@@ -177,6 +177,7 @@ void Engine::DecalCollector::Collect(GraphicsCore& graphicsCore, RenderAssetLibr
 	if (!context.world || !context.view) return;
 	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
 	if (!camera || !camera->valid) return;
+	const auto scenes = context.view->scenes.ForScene(context.sceneInstance ? context.sceneInstance->instanceID : UUID{});
 	const uint32_t cameraMask = context.view->GetCullingMask(RenderCameraDomain::Perspective);
 	context.world->ForEach<TransformComponent, DecalProjectorComponent>(
 		[&](Entity entity, const TransformComponent& transform, const DecalProjectorComponent& component) {
@@ -189,7 +190,7 @@ void Engine::DecalCollector::Collect(GraphicsCore& graphicsCore, RenderAssetLibr
 				!std::isfinite(component.color.b) || !std::isfinite(component.color.a)) return;
 			uint32_t mask = 1u;
 			if (const auto* object = context.world->TryGetComponent<SceneObjectComponent>(entity)) {
-				if (!object->activeInHierarchy || (context.sceneInstance && object->sceneInstanceID != context.sceneInstance->instanceID)) return;
+				if (!object->activeInHierarchy || !scenes.Contains(object->sceneInstanceID)) return;
 				mask = object->GetLayerMask();
 			}
 			if ((mask & cameraMask) == 0) return;

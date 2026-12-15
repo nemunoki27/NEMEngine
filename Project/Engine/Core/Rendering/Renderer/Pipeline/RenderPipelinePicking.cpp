@@ -87,9 +87,14 @@ bool RenderPipelineRunner::RenderFilteredMeshPicking(GraphicsCore& graphicsCore,
 	const Vector2& inputPixel, MultiRenderTarget& target, std::optional<Dimension> dimensionFilter, bool region, PickingPurpose purpose, std::span<const Entity> surfaces) {
 
 	if (!pickingState_.lastRenderRequest_.world || !pickingState_.lastRenderRequest_.assetDatabase ||
-		!pickingState_.lastActiveScene_ || !target.IsValid()) {
+		!pickingState_.lastRenderRequest_.sceneInstances || !target.IsValid()) {
 		return false;
 	}
+
+	const auto& manager = *pickingState_.lastRenderRequest_.sceneInstances;
+	if (manager.GetRevision() != pickingState_.sceneRevision_) return false;
+	const auto* scene = manager.Find(pickingState_.lastActiveSceneID_);
+	if (!scene) return false;
 
 	Vector2 viewPixel;
 	const ResolvedRenderView* selectedView = FindPickingView(kind, inputPixel, viewPixel);
@@ -106,7 +111,7 @@ bool RenderPipelineRunner::RenderFilteredMeshPicking(GraphicsCore& graphicsCore,
 		if ((item.backendID != RenderBackendID::Mesh &&
 			item.backendID != RenderBackendID::Primitive && item.backendID != RenderBackendID::Text &&
 			(!region || item.backendID != RenderBackendID::Sprite)) ||
-			item.sceneInstanceID != pickingState_.lastActiveScene_->instanceID ||
+			!view.scenes.Contains(item.sceneInstanceID) ||
 			(!region && item.cameraDomain != RenderCameraDomain::Perspective) ||
 			!view.FindCamera(item.cameraDomain) || (item.visibilityLayerMask & view.GetCullingMask(item.cameraDomain)) == 0) {
 			continue;
@@ -124,7 +129,7 @@ bool RenderPipelineRunner::RenderFilteredMeshPicking(GraphicsCore& graphicsCore,
 	}
 	SceneExecutionContext context{};
 	context.kind = kind;
-	context.sceneInstance = pickingState_.lastActiveScene_;
+	context.sceneInstance = scene;
 	context.view = &view;
 	context.cullingView = &view;
 	context.defaultSurface = &target;

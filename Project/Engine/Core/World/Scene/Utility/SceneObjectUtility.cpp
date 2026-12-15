@@ -5,7 +5,25 @@
 //============================================================================
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
+#include <Engine/Core/World/Scene/Runtime/SceneInstanceManager.h>
 #include <Engine/Core/World/Systems/Hierarchy/HierarchySystem.h>
+
+Engine::SceneVisibility Engine::SceneVisibility::Resolve(const SceneInstanceManager* scenes, UUID requested) {
+
+	if (!scenes) return { requested };
+	const auto* active = scenes->GetActive();
+	if (!active || (requested && requested != active->instanceID)) return { requested };
+
+	for (const auto& scene : scenes->GetAll()) {
+		if (scene.persistent) return { active->instanceID, scene.instanceID };
+	}
+	return { active->instanceID };
+}
+
+Engine::SceneVisibility Engine::SceneVisibility::Resolve(const ECSWorld& world) {
+
+	return Resolve(world.GetCommandServices().sceneInstances);
+}
 
 namespace Engine::SceneObjectUtility {
 

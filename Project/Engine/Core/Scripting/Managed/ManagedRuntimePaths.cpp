@@ -50,7 +50,7 @@ namespace Engine::ManagedRuntimePaths {
 		return FindFirstExistingPath({
 			exeDir / "Managed/NEM.ScriptCore.dll",
 			engineRoot / "Generated/Managed/NEM.ScriptCore" / profile / "NEM.ScriptCore.dll",
-			Engine::RuntimePaths::GetGameRoot() / "Managed" / profile / "NEM.ScriptCore.dll",
+			Engine::RuntimePaths::GetManagedRoot() / profile / "NEM.ScriptCore.dll",
 			current / "Managed/NEM.ScriptCore.dll"
 			});
 	}
@@ -66,7 +66,7 @@ namespace Engine::ManagedRuntimePaths {
 		}
 		return FindFirstExistingPath({
 			exeDir / "Managed/GameScripts.dll",
-			Engine::RuntimePaths::GetGameRoot() / "Managed" / profile / "GameScripts.dll",
+			Engine::RuntimePaths::GetManagedRoot() / profile / "GameScripts.dll",
 			current / "Managed/GameScripts.dll"
 			});
 	}
@@ -74,10 +74,6 @@ namespace Engine::ManagedRuntimePaths {
 	// ゲーム側のScriptプロジェクトを探索
 	std::filesystem::path ResolveGameScriptProjectPath() {
 
-		const std::filesystem::path current = std::filesystem::current_path();
-		return FindFirstExistingPath({
-			current / "Scripts/GameScripts.csproj",
-			Engine::RuntimePaths::GetGameRoot() / "Scripts/GameScripts.csproj"
-			});
+		return FindFirstExistingPath({ Engine::RuntimePaths::GetScriptProjectPath() });
 	}
 }

@@ -120,6 +120,8 @@ namespace Engine {
 		AssetID shaderGraph{};
 		// 頂点位置を置き換えない生成済みグラフ
 		bool graphPreservesMeshPosition = false;
+		// コンパイル時に背景色を参照しないと確認できたグラフ
+		bool graphSkipsSceneColor = false;
 		// 親のShaderを継承するVariantの参照先
 		AssetID parent{};
 		// Shader Graphなど見た目と描画状態を一体で扱うMaterialの設定

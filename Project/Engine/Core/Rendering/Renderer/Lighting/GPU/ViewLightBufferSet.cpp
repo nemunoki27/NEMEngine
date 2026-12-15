@@ -30,7 +30,11 @@ void Engine::ViewLightBufferSet::Init(GraphicsCore& graphicsCore) {
 	builtinTextures_ = &graphicsCore.GetBuiltinTextureLibrary();
 	// 資源を解放したスロットへ旧データの転送済み状態を残さない
 	frameRegistration_.Bind(graphicsCore.GetDXObject().GetResourceRetirement().GetFrameResources(), this,
-		[](void* owner, uint32_t) { static_cast<ViewLightBufferSet*>(owner)->uploadedSerials_.fill(0); });
+		[](void* owner, uint32_t) {
+			auto* buffers = static_cast<ViewLightBufferSet*>(owner);
+			buffers->uploadedSerials_.fill(0);
+			buffers->uploadedClusters_.fill(0);
+		});
 
 	// 全Viewで同じ面光源テーブルを参照する
 	rectLTCMatrixIndex_ = graphicsCore.GetBuiltinTextureLibrary().GetRectLTCMatrix()->srvIndex;
@@ -82,6 +86,7 @@ void Engine::ViewLightBufferSet::Release() {
 	shadowFilterScratch_.clear();
 	shadowFilterRevision_ = 0;
 	data_.Reset();
+	uploadedClusters_.fill(0);
 	builtinTextures_ = nullptr;
 	uploadedSerials_.fill(0);
 
@@ -108,6 +113,14 @@ void Engine::ViewLightBufferSet::UploadCachedBuffers() {
 	const uint32_t frameIndex =
 		GraphicsFrameState::GetCurrentIndex();
 	if (uploadedSerials_[frameIndex] == data_.dataSerial_) {
+		// 同一フレームで再転送しても先のViewの参照を上書きしない
+		directionalLights_.RetainCurrentForFrame();
+		pointLights_.RetainCurrentForFrame();
+		rectLights_.RetainCurrentForFrame();
+		spotLights_.RetainCurrentForFrame();
+		shadowFilters_.RetainCurrentForFrame();
+		clusterHeaders_.RetainCurrentForFrame();
+		clusterLightIndices_.RetainCurrentForFrame();
 		return;
 	}
 
@@ -116,12 +129,24 @@ void Engine::ViewLightBufferSet::UploadCachedBuffers() {
 	counts.rectLTCAmplitudeIndex = rectLTCAmplitudeIndex_;
 	lightCounts_.Upload(counts);
 	directionalLights_.Upload(data_.directionalScratch_);
-	pointLights_.Upload(data_.pointScratch_);
-	rectLights_.Upload(data_.rectScratch_);
-	spotLights_.Upload(data_.spotScratch_);
-	clusterConstants_.Upload(data_.clusterConstantsScratch_);
-	clusterHeaders_.Upload(data_.clusterHeaderScratch_);
-	clusterLightIndices_.Upload(data_.clusterLightIndexScratch_);
+	auto& pending = data_.pending_[frameIndex];
+	auto upload = [&](auto& buffer, const auto& values, const auto& range) {
+		if (!uploadedSerials_[frameIndex]) buffer.Upload(values);
+		else buffer.UploadChanges(values, range.first, range.end);
+	};
+	upload(pointLights_, data_.pointScratch_, pending.point);
+	upload(rectLights_, data_.rectScratch_, pending.rect);
+	upload(spotLights_, data_.spotScratch_, pending.spot);
+	pending = {};
+	if (uploadedClusters_[frameIndex] != data_.clusterSerial_) {
+		clusterConstants_.Upload(data_.clusterConstantsScratch_);
+		clusterHeaders_.Upload(data_.clusterHeaderScratch_);
+		clusterLightIndices_.Upload(data_.clusterLightIndexScratch_);
+		uploadedClusters_[frameIndex] = data_.clusterSerial_;
+	} else {
+		clusterHeaders_.RetainCurrentForFrame();
+		clusterLightIndices_.RetainCurrentForFrame();
+	}
 	shadowFilters_.Upload(shadowFilterData_);
 	uploadedSerials_[frameIndex] = data_.dataSerial_;
 }

@@ -55,6 +55,9 @@ namespace Engine {
 
 		// 所持するComponentの型一覧
 		const std::vector<uint32_t>& GetTypes() const { return types_; }
+		// 構成する全Componentの変更通知先
+		ComponentChangeChannel GetChangeChannels() const { return changeChannels_; }
+		ComponentChangeChannel GetTransformChangeChannels() const { return transformChannels_; }
 		// 所持する型の組合せ
 		const EntitySignature& GetSignature() const { return signature_; }
 		// チャンクの数
@@ -83,6 +86,8 @@ namespace Engine {
 		EntitySignature signature_{};
 		// 所持するComponentの型一覧
 		std::vector<uint32_t> types_;
+		ComponentChangeChannel changeChannels_ = ComponentChangeChannel::None;
+		ComponentChangeChannel transformChannels_ = ComponentChangeChannel::None;
 		// 全チャンクで共有する列配置
 		EntityChunkLayout chunkLayout_{};
 

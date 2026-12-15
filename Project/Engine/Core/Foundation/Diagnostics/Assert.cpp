@@ -33,11 +33,7 @@ void Assert::InvokePreAssertHandler() {
 	g_callingPreAssertHandler = false;
 }
 
-void Assert::DebugAssert(bool condition, const std::string& message, const std::source_location& location) {
-
-	if (condition) {
-		return;
-	}
+void Assert::DebugAssert(std::string_view message, const std::source_location& location) {
 
 	// メッセージ書き込む
 	std::ostringstream oss;
@@ -60,11 +56,7 @@ void Assert::DebugAssert(bool condition, const std::string& message, const std::
 #endif
 }
 
-void Assert::ReleaseAssert(bool condition, const std::string& message, const std::source_location& location) {
-
-	if (condition) {
-		return;
-	}
+void Assert::ReleaseAssert(std::string_view message, const std::source_location& location) {
 
 	// メッセージ書き込む
 	std::ostringstream oss{};
@@ -81,13 +73,13 @@ void Assert::ReleaseAssert(bool condition, const std::string& message, const std
 	std::exit(EXIT_FAILURE);
 }
 
-void Assert::Call(bool condition, const std::string& message, const std::source_location& location) {
+void Assert::Fail(std::string_view message, const std::source_location& location) {
 
 #if defined(_DEBUG) || defined(_DEVELOPBUILD)
 
-	DebugAssert(condition, message, location);
+	DebugAssert(message, location);
 #else
 
-	ReleaseAssert(condition, message, location);
+	ReleaseAssert(message, location);
 #endif
 }

@@ -116,13 +116,13 @@ namespace Engine::AssetMetaStorage {
 		}
 	}
 
-	bool ReadMetaFile(const std::filesystem::path& metaFullPath, AssetMeta& out) {
+	bool ReadMetaFile(const std::filesystem::path& metaFullPath, AssetMeta& out, const std::string& assetPath) {
 
 		AssetMeta loaded;
 		if (!ParseMeta(LoadJsonFileNoThrow(metaFullPath), loaded)) return false;
 		auto assetFullPath = metaFullPath;
 		assetFullPath.replace_extension("");
-		loaded.assetPath = RuntimePaths::ToAssetPath(assetFullPath);
+		loaded.assetPath = assetPath.empty() ? RuntimePaths::ToAssetPath(assetFullPath) : assetPath;
 		if (loaded.assetPath.empty()) return false;
 		if (NormalizeMeshImporter(loaded) && RuntimePaths::CanWritePath(metaFullPath)) {
 			WriteMetaFile(metaFullPath, loaded);

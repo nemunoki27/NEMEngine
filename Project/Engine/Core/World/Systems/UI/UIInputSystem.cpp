@@ -16,6 +16,7 @@
 #include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
+#include <Engine/Core/World/Scene/Utility/SceneObjectUtility.h>
 #include <Engine/Core/Animation/Clips/AnimationClipManager.h>
 #include <Engine/Core/Animation/Properties/AnimationPropertyRegistry.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
@@ -82,10 +83,12 @@ void Engine::UIInputSystem::Update(ECSWorld& world, SystemContext& context) {
 		});
 
 	const bool isPlay = context.mode == WorldMode::Play;
+	const auto scenes = isPlay ? SceneVisibility::Resolve(world) : SceneVisibility{};
 	if (isPlay) {
 		world.ForEach<CanvasComponent>([&](Entity entity, CanvasComponent& canvas) {
 			const auto* sceneObject = world.TryGetComponent<SceneObjectComponent>(entity);
-			if (canvas.enabled && (!sceneObject || sceneObject->activeInHierarchy) &&
+			if (canvas.enabled && (!sceneObject || (sceneObject->activeInHierarchy &&
+				scenes.Contains(sceneObject->sceneInstanceID))) &&
 				canvas.inputBlockMode == CanvasInputBlockMode::WhileVisible) {
 				runtimeService.SetGameplayInputBlocked(canvas.playerIndex, true);
 			}
@@ -103,7 +106,9 @@ void Engine::UIInputSystem::Update(ECSWorld& world, SystemContext& context) {
 			continue;
 		}
 		const auto* canvas = world.TryGetComponent<CanvasComponent>(element.canvas);
-		if (!canvas || !canvas->enabled || (!isPlay && !canvas->inputInEditMode)) {
+		if (!canvas || !canvas->enabled || (!isPlay && !canvas->inputInEditMode) ||
+			!scenes.Contains(SceneObjectUtility::GetSceneInstanceID(world, element.canvas)) ||
+			!scenes.Contains(SceneObjectUtility::GetSceneInstanceID(world, element.entity))) {
 			continue;
 		}
 		auto* selectable = world.TryGetComponent<UISelectableComponent>(element.entity);

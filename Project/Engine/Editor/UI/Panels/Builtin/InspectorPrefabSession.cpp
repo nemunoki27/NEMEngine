@@ -48,13 +48,12 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 
 	// 差分一覧を開くまで所属同期と差分計算を行わない
 	if (ImGui::Button("Prefab Overrides###PrefabOverrideButton", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
-		overrideChoices_.clear();
-		prefabBaseCache_.Clear();
+		Clear();
 		ImGui::OpenPopup("PrefabOverridesPopup");
 	}
 	ImGui::Spacing();
 	if (!ImGui::BeginPopup("PrefabOverridesPopup")) {
-		prefabBaseCache_.Clear();
+		if (snapshot_.base) Clear();
 		return;
 	}
 
@@ -68,44 +67,14 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 		return;
 	}
 	const auto& base = *baseSnapshot;
-	PrefabOverrideUtility::SynchronizeNestedPrefabOwnership(world);
-	PrefabInstanceData data = PrefabOverrideUtility::CaptureInstance(world, *database, link.prefabInstanceID, base);
+	const auto* sceneObject = world.TryGetComponent<SceneObjectComponent>(entity);
+	RefreshOverrides(world, *database, link, sceneObject ? sceneObject->sceneInstanceID : UUID{}, baseSnapshot);
+	const auto& data = snapshot_.instance;
+	const auto& addedEntityRoots = snapshot_.addedRoots;
 	if (!data.instanceID) {
 		ImGui::TextWrapped("%s", "Could not read prefab overrides. Check the referenced asset.");
 		ImGui::EndPopup();
 		return;
-	}
-	data.prefabAsset = link.prefabAsset;
-	const UUID sceneInstanceID = world.HasComponent<SceneObjectComponent>(entity)
-									 ? world.GetComponent<SceneObjectComponent>(entity).sceneInstanceID
-									 : UUID{};
-
-	// SceneローカルIDから同じSceneのEntityを引く
-	auto findSceneEntity = [&](UUID localFileID) -> Entity {
-		Entity found = Entity::Null();
-		world.ForEach<SceneObjectComponent>([&](const Entity& candidate, SceneObjectComponent& sceneObject) {
-			if (!found.IsValid() && sceneObject.sceneInstanceID == sceneInstanceID && sceneObject.localFileID == localFileID) {
-				found = candidate;
-			}
-		});
-		return found;
-	};
-
-	// 追加Entityは親も追加Entityなら子なのでルートだけを一覧に出す
-	std::unordered_set<UUID> addedSceneLocalFileIDs;
-	for (const auto& added : data.addedEntities) {
-		addedSceneLocalFileIDs.insert(added.sceneLocalFileID);
-	}
-	std::vector<Entity> addedEntityRoots;
-	for (const auto& added : data.addedEntities) {
-
-		if (addedSceneLocalFileIDs.contains(added.parentSceneLocalFileID)) {
-			continue;
-		}
-		const Entity addedRoot = findSceneEntity(added.sceneLocalFileID);
-		if (world.IsAlive(addedRoot)) {
-			addedEntityRoots.emplace_back(addedRoot);
-		}
 	}
 
 	const int overrideCount =
@@ -151,17 +120,12 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 	}
 
 	// プロパティ差分
-	for (const auto& mod : data.modifications) {
+	for (size_t i = 0; i < data.modifications.size(); ++i) {
 
+		const auto& mod = data.modifications[i];
 		const std::string key = "M|" + ToString(mod.target) + "|" + mod.path;
-		const nlohmann::json* baseValue = nullptr;
-		auto baseIt = base.find(mod.target);
-		if (baseIt != base.end()) {
-			baseValue = PrefabJsonDiff::GetAtPath(baseIt->second.components, mod.path);
-		}
 		ImGui::TextUnformatted(mod.path.c_str());
-		const std::string valueText = (baseValue ? baseValue->dump() : std::string("(none)")) + "  ->  " + mod.value.dump();
-		ImGui::TextDisabled("%s", valueText.c_str());
+		ImGui::TextDisabled("%s", snapshot_.values[i].c_str());
 		drawChoice(key, true);
 		ImGui::Separator();
 	}
@@ -182,13 +146,14 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 		ImGui::Separator();
 	}
 	// 追加Entity
-	for (const Entity& addedRoot : addedEntityRoots) {
+	for (size_t i = 0; i < addedEntityRoots.size(); ++i) {
 
+		const Entity addedRoot = addedEntityRoots[i];
 		const UUID localFileID = world.GetComponent<SceneObjectComponent>(addedRoot).localFileID;
 		const std::string key = "AE|" + ToString(localFileID);
 		const std::string name =
 			world.HasComponent<NameComponent>(addedRoot) ? world.GetComponent<NameComponent>(addedRoot).name : "GameObject";
-		const bool canApply = PrefabOverrideUtility::CanPromoteAddedEntitySubtree(world, addedRoot, link.prefabInstanceID);
+		const bool canApply = snapshot_.canPromote[i];
 		ImGui::Text("+ %s  Added Object", name.c_str());
 		drawChoice(key, canApply);
 		if (!canApply) {
@@ -203,6 +168,7 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 
 	// 適用ボタンで各差分の選択を反映する
 	if (applyClicked && ApplySelection(context, world, *database, link, base, data, addedEntityRoots)) {
+		Clear();
 		ImGui::CloseCurrentPopup();
 	}
 
@@ -211,7 +177,55 @@ void Engine::InspectorPrefabSession::Draw(const EditorPanelContext& context, ECS
 
 void Engine::InspectorPrefabSession::Clear() {
 
+	overrideChoices_.clear();
 	prefabBaseCache_.Clear();
+	snapshot_ = {};
+}
+
+void Engine::InspectorPrefabSession::RefreshOverrides(ECSWorld& world, AssetDatabase& database,
+	const PrefabLinkComponent& link, UUID scene, const std::shared_ptr<const PrefabBaseEntities>& base) {
+
+	const bool sameInstance = snapshot_.lifetime == world.GetLifetime() && snapshot_.scene == scene &&
+		snapshot_.instance.instanceID == link.prefabInstanceID && snapshot_.base == base;
+	if (sameInstance && snapshot_.revision == world.GetDataRevision() &&
+		snapshot_.assetRevision == database.GetContentRevision()) return;
+	if (!sameInstance) overrideChoices_.clear();
+
+	PrefabOverrideUtility::SynchronizeNestedPrefabOwnership(world);
+	auto& data = snapshot_.instance;
+	data = PrefabOverrideUtility::CaptureInstance(world, database, link.prefabInstanceID, *base);
+	data.prefabAsset = link.prefabAsset;
+	snapshot_.addedRoots.clear();
+	snapshot_.canPromote.clear();
+	snapshot_.values.clear();
+	if (!data.instanceID) return;
+
+	// 追加された親を持たない実体だけを安定UUIDで引く
+	std::unordered_set<UUID> addedIDs;
+	addedIDs.reserve(data.addedEntities.size());
+	for (const auto& added : data.addedEntities) addedIDs.emplace(added.sceneLocalFileID);
+	for (const auto& added : data.addedEntities) {
+
+		if (addedIDs.contains(added.parentSceneLocalFileID)) continue;
+		const Entity root = world.FindByUUID(added.stableUUID);
+		const auto* owner = world.TryGetComponent<SceneObjectComponent>(root);
+		if (owner && owner->sceneInstanceID == scene && owner->localFileID == added.sceneLocalFileID) {
+			snapshot_.addedRoots.emplace_back(root);
+			snapshot_.canPromote.push_back(PrefabOverrideUtility::CanPromoteAddedEntitySubtree(world, root, link.prefabInstanceID));
+		}
+	}
+
+	for (const auto& mod : data.modifications) {
+
+		const auto it = base->find(mod.target);
+		const auto* value = it == base->end() ? nullptr : PrefabJsonDiff::GetAtPath(it->second.components, mod.path);
+		snapshot_.values.emplace_back((value ? value->dump() : std::string("(none)")) + "  ->  " + mod.value.dump());
+	}
+	snapshot_.lifetime = world.GetLifetime();
+	snapshot_.base = base;
+	snapshot_.revision = world.GetDataRevision();
+	snapshot_.assetRevision = database.GetContentRevision();
+	snapshot_.scene = scene;
 }
 
 bool Engine::InspectorPrefabSession::ApplySelection(const EditorPanelContext& context, ECSWorld& world, AssetDatabase& database,
@@ -228,14 +242,11 @@ bool Engine::InspectorPrefabSession::ApplySelection(const EditorPanelContext& co
 		}
 	}
 
-	// インスタンス内の対象エンティティを引く
+	// 差分を取得した時点のID対応を復元対象の検索に使う
+	std::unordered_map<UUID, UUID> stableIDs(data.stableUUIDMap.begin(), data.stableUUIDMap.end());
 	auto findInstanceEntity = [&](UUID target) -> Entity {
-		for (const Entity& candidate : PrefabOverrideUtility::CollectInstanceEntities(world, link.prefabInstanceID)) {
-			if (world.GetComponent<PrefabLinkComponent>(candidate).prefabLocalFileID == target) {
-				return candidate;
-			}
-		}
-		return Entity::Null();
+		const auto it = stableIDs.find(target);
+		return it == stableIDs.end() ? Entity::Null() : world.FindByUUID(it->second);
 	};
 
 	// プレファブファイルを読み、Apply対象を書き込む

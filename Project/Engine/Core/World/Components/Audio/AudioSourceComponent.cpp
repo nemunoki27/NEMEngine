@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/Audio/AudioSystem.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
+#include <Engine/Core/World/ECS/World/PendingStorageCleanup.h>
 
 //============================================================================
 //	AudioSourceComponent classMethods
@@ -111,7 +112,7 @@ Engine::AudioSourceRuntimeData* Engine::TryGetAudioSourceRuntime(
 	ECSWorld& world, const Entity& entity) {
 
 	AudioSourceRuntimeComponent* runtime =
-		world.TryGetComponent<AudioSourceRuntimeComponent>(entity);
+		GetRuntimeForBinding<AudioSourceComponent, AudioSourceRuntimeComponent, AudioSourceRuntimeStorage>(world, entity);
 	if (!runtime) {
 		return nullptr;
 	}
@@ -123,7 +124,7 @@ const Engine::AudioSourceRuntimeData* Engine::TryGetAudioSourceRuntime(
 	const ECSWorld& world, const Entity& entity) {
 
 	const AudioSourceRuntimeComponent* runtime =
-		world.TryGetComponent<AudioSourceRuntimeComponent>(entity);
+		world.TryGetComponentForBinding<AudioSourceRuntimeComponent>(entity);
 	const AudioSourceRuntimeStorage* storage =
 		world.GetStorage().TryGet<AudioSourceRuntimeStorage>();
 	return runtime && storage ? storage->TryGet(runtime->handle) : nullptr;
@@ -133,7 +134,7 @@ void Engine::RequestAudioPlay(
 	ECSWorld& world, const Entity& entity) {
 
 	const AudioSourceComponent* source =
-		world.TryGetComponent<AudioSourceComponent>(entity);
+		world.TryGetComponentForBinding<AudioSourceComponent>(entity);
 	AudioSourceRuntimeData* runtime =
 		TryGetAudioSourceRuntime(world, entity);
 	if (!source || !runtime || !source->clip) {

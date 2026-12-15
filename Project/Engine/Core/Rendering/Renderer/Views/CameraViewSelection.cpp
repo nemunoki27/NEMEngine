@@ -40,13 +40,13 @@ namespace {
 		return lhs.entity.generation < rhs.entity.generation;
 	}
 	// カメラエンティティがアクティブかどうか
-	static bool IsActiveCameraEntity(Engine::ECSWorld& world, Engine::Entity entity) {
+	static bool IsActiveCameraEntity(Engine::ECSWorld& world, Engine::Entity entity, const Engine::SceneVisibility& scenes) {
 
 		const auto* sceneObject = world.TryGetComponent<Engine::SceneObjectComponent>(entity);
 		if (!sceneObject) {
 			return true;
 		}
-		return sceneObject->activeInHierarchy;
+		return sceneObject->activeInHierarchy && scenes.Contains(sceneObject->sceneInstanceID);
 	}
 }
 
@@ -55,11 +55,12 @@ namespace Engine::CameraViewSelection {
 	Engine::ResolvedCameraView ResolveBestOrthographicCamera( ECSWorld& world, uint32_t width, uint32_t height) {
 
 		// ワールド内の全てのOrthographicCameraComponentを持つエンティティを走査して、最も優れたカメラ候補を選ぶ
+		const auto scenes = SceneVisibility::Resolve(world);
 		CameraCandidate<OrthographicCameraComponent> best{};
 		world.ForEach<TransformComponent, OrthographicCameraComponent>(
 			[&](Entity entity, TransformComponent& transform, OrthographicCameraComponent& camera) {
 
-				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity)) {
+				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity, scenes)) {
 					return;
 				}
 
@@ -84,11 +85,12 @@ namespace Engine::CameraViewSelection {
 	Engine::ResolvedCameraView ResolveBestPerspectiveCamera( ECSWorld& world, uint32_t width, uint32_t height) {
 
 		// ワールド内の全てのPerspectiveCameraComponentを持つエンティティを走査して、最も優れたカメラ候補を選ぶ
+		const auto scenes = SceneVisibility::Resolve(world);
 		CameraCandidate<PerspectiveCameraComponent> best{};
 		world.ForEach<TransformComponent, PerspectiveCameraComponent>(
 			[&](Entity entity, TransformComponent& transform, PerspectiveCameraComponent& camera) {
 
-				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity)) {
+				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity, scenes)) {
 					return;
 				}
 
@@ -114,11 +116,12 @@ namespace Engine::CameraViewSelection {
 	std::vector<ResolvedPerspectiveCameraOutput> ResolvePerspectiveCameraOutputs(
 		ECSWorld& world, uint32_t width, uint32_t height) {
 
+		const auto scenes = SceneVisibility::Resolve(world);
 		std::vector<CameraCandidate<PerspectiveCameraComponent>> candidates{};
 		world.ForEach<TransformComponent, PerspectiveCameraComponent>(
 			[&](Entity entity, TransformComponent& transform, PerspectiveCameraComponent& camera) {
 
-				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity)) {
+				if (!camera.common.enabled || !IsActiveCameraEntity(world, entity, scenes)) {
 					return;
 				}
 
@@ -166,10 +169,11 @@ namespace Engine::CameraViewSelection {
 			return {};
 		}
 
+		const auto scenes = SceneVisibility::Resolve(world);
 		Entity entity = world.FindByUUID(preferredCameraUUID);
 		auto* transform = world.TryGetComponent<TransformComponent>(entity);
 		auto* camera = world.TryGetComponent<OrthographicCameraComponent>(entity);
-		if (!transform || !camera || !IsActiveCameraEntity(world, entity)) {
+		if (!transform || !camera || !IsActiveCameraEntity(world, entity, scenes)) {
 			return {};
 		}
 
@@ -188,10 +192,11 @@ namespace Engine::CameraViewSelection {
 			return {};
 		}
 
+		const auto scenes = SceneVisibility::Resolve(world);
 		Entity entity = world.FindByUUID(preferredCameraUUID);
 		auto* transform = world.TryGetComponent<TransformComponent>(entity);
 		auto* camera = world.TryGetComponent<PerspectiveCameraComponent>(entity);
-		if (!transform || !camera || !IsActiveCameraEntity(world, entity)) {
+		if (!transform || !camera || !IsActiveCameraEntity(world, entity, scenes)) {
 			return {};
 		}
 

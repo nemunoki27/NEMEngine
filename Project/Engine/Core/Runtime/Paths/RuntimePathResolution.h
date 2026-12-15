@@ -42,7 +42,7 @@ namespace Engine::RuntimePathDetail {
 		std::string& outName, std::filesystem::path& outAssetsDirectory,
 		std::filesystem::path& outPackagesDirectory,
 		std::filesystem::path& outProjectSettingsDirectory,
-		Engine::SceneStorageMode& outSceneStorageMode);
+		Engine::SceneStorageMode& outSceneStorageMode, uint32_t& outLayoutVersion);
 
 	bool IsEngineProjectRoot(const std::filesystem::path& path);
 

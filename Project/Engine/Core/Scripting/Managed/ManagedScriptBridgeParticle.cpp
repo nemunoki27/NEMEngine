@@ -46,15 +46,15 @@ namespace Engine {
 			bool withChildren, Function&& function) {
 
 			if (!withChildren) {
-				if (world.HasComponent<ParticleSystemComponent>(root)) {
+				if (world.TryGetComponentForBinding<ParticleSystemComponent>(root)) {
 					function(root);
 				}
 				return;
 			}
 
-			for (const Entity& entity : HierarchyUtility::CollectLogicalSubtree(world, root)) {
+			for (const Entity& entity : HierarchyUtility::CollectLogicalSubtree(world, root, true)) {
 
-				if (world.HasComponent<ParticleSystemComponent>(entity)) {
+				if (world.TryGetComponentForBinding<ParticleSystemComponent>(entity)) {
 					function(entity);
 				}
 			}
@@ -138,7 +138,7 @@ namespace Engine {
 		const ParticleSystemStateQuery query =
 			static_cast<ParticleSystemStateQuery>(state);
 		if (query == ParticleSystemStateQuery::RandomSeed) {
-			const auto* component = world->TryGetComponent<ParticleSystemComponent>(root);
+			const auto* component = world->TryGetComponentForBinding<ParticleSystemComponent>(root);
 			if (!component) { return 0; }
 			// 編集用のSeedを書き換えず実行Instanceの使用値を返す
 			const auto* runtime = TryGetParticleSystemRuntime(*world, root);

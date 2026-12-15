@@ -172,7 +172,7 @@ void RenderPipelineRunner::Finalize() {
 	previewResources_.previewBackendFrameStarted_ = false;
 	lastRenderedWorld_ = nullptr;
 	pickingState_.lastRenderRequest_ = {};
-	pickingState_.lastActiveScene_ = nullptr;
+	pickingState_.lastActiveSceneID_ = {};
 	raytracingSceneBuilder_.Finalize();
 	gameViewState_.resources.Destroy();
 	sceneViewState_.resources.Destroy();

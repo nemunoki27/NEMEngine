@@ -95,19 +95,20 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialParameters() {
 		if (revision == cached.materialParameterRevision) {
 			continue;
 		}
+		const auto* renderer = cached.world->TryGetComponent<MeshRendererComponent>(cached.entity);
 		const auto subMeshes = GetMeshSubMeshes(*cached.world, cached.entity);
 		const auto& instance = meshScratch_[i];
 		for (uint32_t local = 0; local < instance.subMeshCount; ++local) {
 			const uint32_t source = cached.subMeshIndex == kAllMeshSubMeshes ? local : cached.subMeshIndex;
-			if (source >= subMeshes.size()) {
-				continue;
-			}
+			const auto* authoring = source < subMeshes.size() ? &subMeshes[source] : nullptr;
+			if (!authoring && !renderer) continue;
 			const uint32_t destination = instance.subMeshDataOffset + local;
 			auto& previous = subMeshParamScratch_[destination];
-			auto values = ResolveMeshMaterialParameters(
-				cached.world->TryGetComponent<MeshRendererComponent>(cached.entity), subMeshes[source]);
-			// 描画方式で確定したクリップしきい値を保持する
-			if (const auto* clip = previous.Find(MaterialParameterIDs::AlphaClip)) {
+			auto values = authoring ? ResolveMeshMaterialParameters(renderer, *authoring) : renderer->propertyBlock;
+			// 表面方式から決まるクリップしきい値だけを保持する
+			const bool fixedClip = authoring && (!renderer || !renderer->HasSharedMaterial()) &&
+				((!authoring->material && (!renderer || !renderer->material)) || authoring->surfaceMode != MaterialSurfaceMode::Auto);
+			if (const auto* clip = fixedClip ? previous.Find(MaterialParameterIDs::AlphaClip) : nullptr) {
 				values.Set(MaterialParameterIDs::AlphaClip,
 					MaterialParameterNames::AlphaClip, MaterialParameterSemantic::AlphaClip, *clip);
 			}

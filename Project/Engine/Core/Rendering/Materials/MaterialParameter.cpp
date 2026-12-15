@@ -34,6 +34,24 @@ namespace {
 }
 
 //============================================================================
+//	RendererPropertyBlock classMethods
+//============================================================================
+const Engine::MaterialParameterSet& Engine::RendererPropertyBlock::Resolve(const MaterialParameterSet& instance) const {
+
+	if (values.empty()) return instance;
+	if (instance.empty()) return values;
+	const auto instanceHash = instance.GetContentHash();
+	const auto blockHash = values.GetContentHash();
+	if (instanceHash != instanceHash_ || blockHash != blockHash_ || resolved_.empty()) {
+		resolved_ = instance;
+		resolved_.MergeFrom(values);
+		instanceHash_ = instanceHash;
+		blockHash_ = blockHash;
+	}
+	return resolved_;
+}
+
+//============================================================================
 //	MaterialParameterSet classMethods
 //============================================================================
 Engine::MaterialParameterSet::MaterialParameterSet(const MaterialParameterSet& other) {

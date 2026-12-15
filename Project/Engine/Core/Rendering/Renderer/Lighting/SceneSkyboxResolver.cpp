@@ -39,7 +39,8 @@ Engine::SceneSkyboxInfo Engine::SceneSkyboxResolver::Resolve(
 
 	const auto* material = assets->LoadMaterial(skybox->material);
 	if (!material || material->domain != MaterialDomain::Skybox) return info;
-	const auto* cubemapValue = skybox->materialInstance.FindByName("cubemapTexture");
+	const auto& instance = skybox->propertyBlock.Resolve(skybox->materialInstance);
+	const auto* cubemapValue = instance.FindByName("cubemapTexture");
 	if (!cubemapValue) cubemapValue = material->parameters.FindByName("cubemapTexture");
 	const auto* cubemapID = cubemapValue ? std::get_if<AssetID>(&cubemapValue->value) : nullptr;
 	if (!cubemapID || !*cubemapID) return info;
@@ -51,7 +52,7 @@ Engine::SceneSkyboxInfo Engine::SceneSkyboxResolver::Resolve(
 
 	info.cubemapIndex = cubemap->srvIndex;
 	info.cubemapAssetID = *cubemapID;
-	const auto* color = skybox->materialInstance.Find(MaterialParameterSemantic::BaseColor);
+	const auto* color = instance.Find(MaterialParameterSemantic::BaseColor);
 	if (!color) color = material->parameters.Find(MaterialParameterSemantic::BaseColor);
 	if (color) {
 		if (const auto* value = std::get_if<Color4>(&color->value)) info.color = *value;
@@ -73,14 +74,18 @@ Engine::SceneSkyboxInfo Engine::SceneSkyboxResolver::Resolve(
 const Engine::SkyboxRendererComponent* Engine::SceneSkyboxResolver::Find(ECSWorld& world, uint32_t cullingMask, UUID sceneInstance) {
 
 	const SkyboxRendererComponent* skybox = nullptr;
+	const auto scenes = SceneVisibility::Resolve(world).ForScene(sceneInstance);
+	int priority = 0;
 	world.ForEach<SkyboxRendererComponent>([&](const Entity& entity, const SkyboxRendererComponent& component) {
 
 		// 他のRendererと同じ可視レイヤーで選別する
-		if (skybox || !component.material || !SceneObjectUtility::IsInScene(world, entity, sceneInstance) ||
+		const int candidate = scenes.Priority(SceneObjectUtility::GetSceneInstanceID(world, entity));
+		if (candidate <= priority || !component.material ||
 			!RenderItemExtract::IsVisible(world, entity, component.visible) ||
 			(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) == 0) {
 			return;
 		}
+		priority = candidate;
 		skybox = &component;
 	});
 	return skybox;

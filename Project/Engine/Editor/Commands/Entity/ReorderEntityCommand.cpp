@@ -201,13 +201,6 @@ bool Engine::ReorderEntityCommand::ApplyOrder(EditorCommandContext& context, con
 		auto& parentHierarchy = world->GetComponent<HierarchyComponent>(parent);
 		parentHierarchy.firstChild = entities.front();
 		parentHierarchy.lastChild = entities.back();
-	} else {
-
-		std::stable_sort(entities.begin(), entities.end(), [&](const Entity& lhs, const Entity& rhs) {
-			auto lhsIt = std::find(order.begin(), order.end(), world->GetUUID(lhs));
-			auto rhsIt = std::find(order.begin(), order.end(), world->GetUUID(rhs));
-			return lhsIt < rhsIt;
-		});
 	}
 
 	for (size_t i = 0; i < entities.size(); ++i) {
@@ -223,6 +216,7 @@ bool Engine::ReorderEntityCommand::ApplyOrder(EditorCommandContext& context, con
 		}
 	}
 
+	world->MarkComponentModified<HierarchyComponent>(target);
 	if (context.editorState) {
 
 		context.editorState->SelectEntity(world->FindByUUID(targetStableUUID_));

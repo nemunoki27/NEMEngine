@@ -32,7 +32,7 @@ internal static class Program {
             string descriptor = Required("project");
             ProjectService.Bind(descriptor, engine);
             if (args[0] == "bind") return 0;
-            string solution = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(descriptor))!, Path.GetFileNameWithoutExtension(descriptor) + ".slnx");
+            string solution = ProjectLayout.Read(descriptor).Solution;
             int? pid = options.TryGetValue("editor-pid", out string? processID) ? int.Parse(processID) : null;
             if (pid.HasValue) {
                 using var editor = Process.GetProcessById(pid.Value);

@@ -62,12 +62,15 @@ namespace Engine {
 		std::vector<Entity> dirtyTransforms_;	// 今回の再計算対象
 		std::vector<Entity> queuedTransforms_;	// 次回の再計算対象
 		std::vector<Entity> changedTransforms_; // 更新した変換の通知先
+		std::vector<Entity> pendingTransforms_; // 同一世代の重複通知を除外する
 		std::vector<StackNode> stack_;			// 更新中の部分木
 		uint64_t mutationListenerID_ = 0;		// 変更通知の購読ID
 		uint32_t transformTypeID_ = 0;			// 変換Componentの型ID
 
 		//--------- functions ----------------------------------------------------
 
+		// 更新待ちの変換を登録する
+		void QueueTransform(Entity entity);
 		// 変換の変更通知を再計算キューへ積む
 		static void OnComponentMutation(
 			ECSWorld& world, const Entity& entity, uint32_t typeID, ComponentMutationKind kind, void* userData);

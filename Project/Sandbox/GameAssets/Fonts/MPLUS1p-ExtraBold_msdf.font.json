@@ -18,8 +18,8 @@
       "advance": 0.455,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 385.5,
-        "right": 403.5,
+        "left": 569.5,
+        "right": 587.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -34,8 +34,8 @@
       "advance": 0.522,
       "atlasBounds": {
         "bottom": 128.5,
-        "left": 202.5,
-        "right": 230.5,
+        "left": 382.5,
+        "right": 410.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -50,8 +50,8 @@
       "advance": 0.7010000000000001,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 404.5,
-        "right": 442.5,
+        "left": 588.5,
+        "right": 626.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -82,8 +82,8 @@
       "advance": 0.9390000000000001,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1558.5,
-        "right": 1609.5,
+        "left": 1704.5,
+        "right": 1755.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -98,8 +98,8 @@
       "advance": 0.777,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1610.5,
-        "right": 1654.5,
+        "left": 1756.5,
+        "right": 1800.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -114,8 +114,8 @@
       "advance": 0.319,
       "atlasBounds": {
         "bottom": 128.5,
-        "left": 231.5,
-        "right": 248.5,
+        "left": 411.5,
+        "right": 428.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -162,8 +162,8 @@
       "advance": 0.541,
       "atlasBounds": {
         "bottom": 134.5,
-        "left": 107.5,
-        "right": 138.5,
+        "left": 287.5,
+        "right": 318.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -178,8 +178,8 @@
       "advance": 0.735,
       "atlasBounds": {
         "bottom": 95.5,
-        "left": 1577.5,
-        "right": 1614.5,
+        "left": 1761.5,
+        "right": 1798.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -193,10 +193,10 @@
     {
       "advance": 0.369,
       "atlasBounds": {
-        "bottom": 128.5,
-        "left": 249.5,
-        "right": 270.5,
-        "top": 105.5
+        "bottom": 82.5,
+        "left": 2025.5,
+        "right": 2046.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.19958333333333333,
@@ -209,10 +209,10 @@
     {
       "advance": 0.47900000000000004,
       "atlasBounds": {
-        "bottom": 74.5,
-        "left": 2021.5,
-        "right": 2046.5,
-        "top": 59.5
+        "bottom": 120.5,
+        "left": 512.5,
+        "right": 537.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": -0.13375,
@@ -226,8 +226,8 @@
       "advance": 0.362,
       "atlasBounds": {
         "bottom": 123.5,
-        "left": 335.5,
-        "right": 353.5,
+        "left": 493.5,
+        "right": 511.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -242,8 +242,8 @@
       "advance": 0.5640000000000001,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1655.5,
-        "right": 1687.5,
+        "left": 1801.5,
+        "right": 1833.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -258,8 +258,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1688.5,
-        "right": 1724.5,
+        "left": 1834.5,
+        "right": 1870.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -274,8 +274,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 479.5,
-        "right": 506.5,
+        "left": 663.5,
+        "right": 690.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -290,8 +290,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 792.5,
-        "right": 825.5,
+        "left": 976.5,
+        "right": 1009.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -306,8 +306,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 862.5,
-        "right": 895.5,
+        "left": 1046.5,
+        "right": 1079.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -322,8 +322,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 931.5,
-        "right": 968.5,
+        "left": 1115.5,
+        "right": 1152.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -338,8 +338,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1213.5,
-        "right": 1246.5,
+        "left": 1397.5,
+        "right": 1430.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -354,8 +354,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1725.5,
-        "right": 1761.5,
+        "left": 1871.5,
+        "right": 1907.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -370,8 +370,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1310.5,
-        "right": 1343.5,
+        "left": 1494.5,
+        "right": 1527.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -386,8 +386,8 @@
       "advance": 0.65,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1830.5,
-        "right": 1866.5,
+        "left": 1908.5,
+        "right": 1944.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -401,10 +401,10 @@
     {
       "advance": 0.65,
       "atlasBounds": {
-        "bottom": 45.5,
-        "left": 1867.5,
-        "right": 1903.5,
-        "top": 0.5
+        "bottom": 104.5,
+        "left": 0.5,
+        "right": 36.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.10374999999999991,
@@ -418,8 +418,8 @@
       "advance": 0.442,
       "atlasBounds": {
         "bottom": 95.5,
-        "left": 1615.5,
-        "right": 1633.5,
+        "left": 1799.5,
+        "right": 1817.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -434,8 +434,8 @@
       "advance": 0.449,
       "atlasBounds": {
         "bottom": 100.5,
-        "left": 1483.5,
-        "right": 1504.5,
+        "left": 1667.5,
+        "right": 1688.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -450,8 +450,8 @@
       "advance": 0.6890000000000001,
       "atlasBounds": {
         "bottom": 96.5,
-        "left": 1541.5,
-        "right": 1576.5,
+        "left": 1725.5,
+        "right": 1760.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -466,8 +466,8 @@
       "advance": 0.755,
       "atlasBounds": {
         "bottom": 132.5,
-        "left": 139.5,
-        "right": 176.5,
+        "left": 319.5,
+        "right": 356.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -482,8 +482,8 @@
       "advance": 0.6890000000000001,
       "atlasBounds": {
         "bottom": 96.5,
-        "left": 1505.5,
-        "right": 1540.5,
+        "left": 1689.5,
+        "right": 1724.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -498,8 +498,8 @@
       "advance": 0.642,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1344.5,
-        "right": 1378.5,
+        "left": 1528.5,
+        "right": 1562.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -513,10 +513,10 @@
     {
       "advance": 0.812,
       "atlasBounds": {
-        "bottom": 45.5,
-        "left": 1904.5,
-        "right": 1949.5,
-        "top": 0.5
+        "bottom": 104.5,
+        "left": 37.5,
+        "right": 82.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.2087499999999999,
@@ -530,8 +530,8 @@
       "advance": 0.725,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1410.5,
-        "right": 1451.5,
+        "left": 1594.5,
+        "right": 1635.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -546,8 +546,8 @@
       "advance": 0.63,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 2002.5,
-        "right": 2036.5,
+        "left": 2013.5,
+        "right": 2047.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -562,8 +562,8 @@
       "advance": 0.707,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 85.5,
-        "right": 123.5,
+        "left": 269.5,
+        "right": 307.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -578,8 +578,8 @@
       "advance": 0.704,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 124.5,
-        "right": 161.5,
+        "left": 308.5,
+        "right": 345.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -594,8 +594,8 @@
       "advance": 0.609,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1278.5,
-        "right": 1309.5,
+        "left": 1462.5,
+        "right": 1493.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -610,8 +610,8 @@
       "advance": 0.594,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1247.5,
-        "right": 1277.5,
+        "left": 1431.5,
+        "right": 1461.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -626,8 +626,8 @@
       "advance": 0.764,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 196.5,
-        "right": 237.5,
+        "left": 380.5,
+        "right": 421.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -642,8 +642,8 @@
       "advance": 0.745,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1175.5,
-        "right": 1212.5,
+        "left": 1359.5,
+        "right": 1396.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -658,8 +658,8 @@
       "advance": 0.369,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1157.5,
-        "right": 1174.5,
+        "left": 1341.5,
+        "right": 1358.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -674,8 +674,8 @@
       "advance": 0.582,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1123.5,
-        "right": 1156.5,
+        "left": 1307.5,
+        "right": 1340.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -690,8 +690,8 @@
       "advance": 0.7020000000000001,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1085.5,
-        "right": 1122.5,
+        "left": 1269.5,
+        "right": 1306.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -706,8 +706,8 @@
       "advance": 0.61,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1052.5,
-        "right": 1084.5,
+        "left": 1236.5,
+        "right": 1268.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -722,8 +722,8 @@
       "advance": 0.892,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1007.5,
-        "right": 1051.5,
+        "left": 1191.5,
+        "right": 1235.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -738,8 +738,8 @@
       "advance": 0.745,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 969.5,
-        "right": 1006.5,
+        "left": 1153.5,
+        "right": 1190.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -754,8 +754,8 @@
       "advance": 0.802,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 272.5,
-        "right": 316.5,
+        "left": 456.5,
+        "right": 500.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -770,8 +770,8 @@
       "advance": 0.642,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 896.5,
-        "right": 930.5,
+        "left": 1080.5,
+        "right": 1114.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -802,8 +802,8 @@
       "advance": 0.669,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 826.5,
-        "right": 861.5,
+        "left": 1010.5,
+        "right": 1045.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -818,8 +818,8 @@
       "advance": 0.632,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 317.5,
-        "right": 351.5,
+        "left": 501.5,
+        "right": 535.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -834,8 +834,8 @@
       "advance": 0.682,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 755.5,
-        "right": 791.5,
+        "left": 939.5,
+        "right": 975.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -850,8 +850,8 @@
       "advance": 0.715,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 718.5,
-        "right": 754.5,
+        "left": 902.5,
+        "right": 938.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -866,8 +866,8 @@
       "advance": 0.725,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 676.5,
-        "right": 717.5,
+        "left": 860.5,
+        "right": 901.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -882,8 +882,8 @@
       "advance": 0.979,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 623.5,
-        "right": 675.5,
+        "left": 807.5,
+        "right": 859.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -898,8 +898,8 @@
       "advance": 0.6920000000000001,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 584.5,
-        "right": 622.5,
+        "left": 768.5,
+        "right": 806.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -914,8 +914,8 @@
       "advance": 0.712,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 542.5,
-        "right": 583.5,
+        "left": 726.5,
+        "right": 767.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -930,8 +930,8 @@
       "advance": 0.659,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 507.5,
-        "right": 541.5,
+        "left": 691.5,
+        "right": 725.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -962,8 +962,8 @@
       "advance": 0.5640000000000001,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 352.5,
-        "right": 384.5,
+        "left": 536.5,
+        "right": 568.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -994,8 +994,8 @@
       "advance": 0.715,
       "atlasBounds": {
         "bottom": 135.5,
-        "left": 66.5,
-        "right": 106.5,
+        "left": 246.5,
+        "right": 286.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1010,8 +1010,8 @@
       "advance": 0.623,
       "atlasBounds": {
         "bottom": 119.5,
-        "left": 354.5,
-        "right": 393.5,
+        "left": 538.5,
+        "right": 577.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1026,8 +1026,8 @@
       "advance": 0.364,
       "atlasBounds": {
         "bottom": 128.5,
-        "left": 271.5,
-        "right": 295.5,
+        "left": 429.5,
+        "right": 453.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1041,10 +1041,10 @@
     {
       "advance": 0.594,
       "atlasBounds": {
-        "bottom": 93.5,
-        "left": 1846.5,
-        "right": 1878.5,
-        "top": 59.5
+        "bottom": 139.5,
+        "left": 0.5,
+        "right": 32.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": 0.09416666666666665,
@@ -1058,8 +1058,8 @@
       "advance": 0.624,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 238.5,
-        "right": 271.5,
+        "left": 422.5,
+        "right": 455.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1074,8 +1074,8 @@
       "advance": 0.55,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1814.5,
-        "right": 1845.5,
+        "left": 1993.5,
+        "right": 2024.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1090,8 +1090,8 @@
       "advance": 0.624,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 162.5,
-        "right": 195.5,
+        "left": 346.5,
+        "right": 379.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1106,8 +1106,8 @@
       "advance": 0.58,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1745.5,
-        "right": 1778.5,
+        "left": 1931.5,
+        "right": 1964.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1122,8 +1122,8 @@
       "advance": 0.557,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 1379.5,
-        "right": 1409.5,
+        "left": 1563.5,
+        "right": 1593.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1138,8 +1138,8 @@
       "advance": 0.619,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 51.5,
-        "right": 84.5,
+        "left": 235.5,
+        "right": 268.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1154,8 +1154,8 @@
       "advance": 0.625,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 18.5,
-        "right": 50.5,
+        "left": 202.5,
+        "right": 234.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1170,8 +1170,8 @@
       "advance": 0.35100000000000003,
       "atlasBounds": {
         "bottom": 104.5,
-        "left": 0.5,
-        "right": 17.5,
+        "left": 184.5,
+        "right": 201.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1201,10 +1201,10 @@
     {
       "advance": 0.627,
       "atlasBounds": {
-        "bottom": 45.5,
-        "left": 1968.5,
-        "right": 2001.5,
-        "top": 0.5
+        "bottom": 104.5,
+        "left": 101.5,
+        "right": 134.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.09374999999999992,
@@ -1217,10 +1217,10 @@
     {
       "advance": 0.35100000000000003,
       "atlasBounds": {
-        "bottom": 45.5,
-        "left": 1950.5,
-        "right": 1967.5,
-        "top": 0.5
+        "bottom": 104.5,
+        "left": 83.5,
+        "right": 100.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.09374999999999992,
@@ -1234,8 +1234,8 @@
       "advance": 0.867,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1667.5,
-        "right": 1711.5,
+        "left": 1851.5,
+        "right": 1895.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1249,10 +1249,10 @@
     {
       "advance": 0.62,
       "atlasBounds": {
-        "bottom": 93.5,
-        "left": 1712.5,
-        "right": 1744.5,
-        "top": 59.5
+        "bottom": 139.5,
+        "left": 33.5,
+        "right": 65.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": 0.08916666666666662,
@@ -1266,8 +1266,8 @@
       "advance": 0.595,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1779.5,
-        "right": 1813.5,
+        "left": 1896.5,
+        "right": 1930.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1282,8 +1282,8 @@
       "advance": 0.619,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1796.5,
-        "right": 1829.5,
+        "left": 1979.5,
+        "right": 2012.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1298,8 +1298,8 @@
       "advance": 0.619,
       "atlasBounds": {
         "bottom": 45.5,
-        "left": 1762.5,
-        "right": 1795.5,
+        "left": 1945.5,
+        "right": 1978.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1314,8 +1314,8 @@
       "advance": 0.505,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1910.5,
-        "right": 1937.5,
+        "left": 1965.5,
+        "right": 1992.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1329,10 +1329,10 @@
     {
       "advance": 0.545,
       "atlasBounds": {
-        "bottom": 93.5,
-        "left": 1879.5,
-        "right": 1909.5,
-        "top": 59.5
+        "bottom": 139.5,
+        "left": 66.5,
+        "right": 96.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": 0.09416666666666665,
@@ -1346,8 +1346,8 @@
       "advance": 0.547,
       "atlasBounds": {
         "bottom": 101.5,
-        "left": 1452.5,
-        "right": 1482.5,
+        "left": 1636.5,
+        "right": 1666.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1362,8 +1362,8 @@
       "advance": 0.61,
       "atlasBounds": {
         "bottom": 93.5,
-        "left": 1634.5,
-        "right": 1666.5,
+        "left": 1818.5,
+        "right": 1850.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1377,10 +1377,10 @@
     {
       "advance": 0.599,
       "atlasBounds": {
-        "bottom": 92.5,
-        "left": 1938.5,
-        "right": 1973.5,
-        "top": 59.5
+        "bottom": 138.5,
+        "left": 175.5,
+        "right": 210.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": 0.08374999999999999,
@@ -1393,10 +1393,10 @@
     {
       "advance": 0.849,
       "atlasBounds": {
-        "bottom": 92.5,
-        "left": 1974.5,
-        "right": 2020.5,
-        "top": 59.5
+        "bottom": 138.5,
+        "left": 128.5,
+        "right": 174.5,
+        "top": 105.5
       },
       "planeBounds": {
         "bottom": 0.08374999999999999,
@@ -1410,8 +1410,8 @@
       "advance": 0.605,
       "atlasBounds": {
         "bottom": 138.5,
-        "left": 31.5,
-        "right": 65.5,
+        "left": 211.5,
+        "right": 245.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1426,8 +1426,8 @@
       "advance": 0.605,
       "atlasBounds": {
         "bottom": 103.5,
-        "left": 443.5,
-        "right": 478.5,
+        "left": 627.5,
+        "right": 662.5,
         "top": 59.5
       },
       "planeBounds": {
@@ -1442,8 +1442,8 @@
       "advance": 0.582,
       "atlasBounds": {
         "bottom": 138.5,
-        "left": 0.5,
-        "right": 30.5,
+        "left": 97.5,
+        "right": 127.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1506,8 +1506,8 @@
       "advance": 0.715,
       "atlasBounds": {
         "bottom": 124.5,
-        "left": 296.5,
-        "right": 334.5,
+        "left": 454.5,
+        "right": 492.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1522,8 +1522,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 129.5,
-        "left": 177.5,
-        "right": 201.5,
+        "left": 357.5,
+        "right": 381.5,
         "top": 105.5
       },
       "planeBounds": {
@@ -1538,8 +1538,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 907.5,
-        "right": 956.5,
+        "left": 853.5,
+        "right": 902.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1553,10 +1553,10 @@
     {
       "advance": 1.0,
       "atlasBounds": {
-        "bottom": 45.5,
-        "left": 1509.5,
-        "right": 1557.5,
-        "top": 0.5
+        "bottom": 104.5,
+        "left": 135.5,
+        "right": 183.5,
+        "top": 59.5
       },
       "planeBounds": {
         "bottom": 0.13824999999999998,
@@ -1570,8 +1570,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 49.5,
-        "left": 1217.5,
-        "right": 1263.5,
+        "left": 1407.5,
+        "right": 1453.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1586,8 +1586,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 49.5,
-        "left": 1264.5,
-        "right": 1312.5,
+        "left": 1308.5,
+        "right": 1356.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1602,8 +1602,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 50.5,
-        "left": 1108.5,
-        "right": 1160.5,
+        "left": 1054.5,
+        "right": 1106.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1618,8 +1618,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 802.5,
-        "right": 855.5,
+        "left": 903.5,
+        "right": 956.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1634,8 +1634,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 50.5,
-        "left": 1059.5,
-        "right": 1107.5,
+        "left": 1005.5,
+        "right": 1053.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1666,8 +1666,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 49.5,
-        "left": 1313.5,
-        "right": 1362.5,
+        "left": 1357.5,
+        "right": 1406.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1682,8 +1682,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 46.5,
-        "left": 1463.5,
-        "right": 1508.5,
+        "left": 1658.5,
+        "right": 1703.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1698,8 +1698,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 856.5,
-        "right": 906.5,
+        "left": 756.5,
+        "right": 806.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1714,8 +1714,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 47.5,
-        "left": 1409.5,
-        "right": 1462.5,
+        "left": 1604.5,
+        "right": 1657.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1730,8 +1730,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 749.5,
-        "right": 801.5,
+        "left": 652.5,
+        "right": 704.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1746,8 +1746,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 50.5,
-        "left": 957.5,
-        "right": 1011.5,
+        "left": 1210.5,
+        "right": 1264.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1762,8 +1762,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 50.5,
-        "left": 1012.5,
-        "right": 1058.5,
+        "left": 1163.5,
+        "right": 1209.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1778,8 +1778,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 48.5,
-        "left": 1363.5,
-        "right": 1408.5,
+        "left": 1508.5,
+        "right": 1553.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1794,8 +1794,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 50.5,
-        "left": 1161.5,
-        "right": 1216.5,
+        "left": 1107.5,
+        "right": 1162.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1805,6 +1805,70 @@
         "top": -0.8858333333333333
       },
       "unicode": 12428
+    },
+    {
+      "advance": 1.0,
+      "atlasBounds": {
+        "bottom": 47.5,
+        "left": 1554.5,
+        "right": 1603.5,
+        "top": 0.5
+      },
+      "planeBounds": {
+        "bottom": 0.13558333333333325,
+        "left": -0.0074166666666665845,
+        "right": 1.0134166666666669,
+        "top": -0.8435833333333334
+      },
+      "unicode": 12452
+    },
+    {
+      "advance": 1.0,
+      "atlasBounds": {
+        "bottom": 50.5,
+        "left": 957.5,
+        "right": 1004.5,
+        "top": 0.5
+      },
+      "planeBounds": {
+        "bottom": 0.15333333333333327,
+        "left": -0.017583333333333274,
+        "right": 0.9615833333333333,
+        "top": -0.8883333333333334
+      },
+      "unicode": 12479
+    },
+    {
+      "advance": 1.0,
+      "atlasBounds": {
+        "bottom": 49.5,
+        "left": 1265.5,
+        "right": 1307.5,
+        "top": 0.5
+      },
+      "planeBounds": {
+        "bottom": 0.15041666666666664,
+        "left": 0.12950000000000003,
+        "right": 1.0045,
+        "top": -0.8704166666666667
+      },
+      "unicode": 12488
+    },
+    {
+      "advance": 1.0,
+      "atlasBounds": {
+        "bottom": 48.5,
+        "left": 1454.5,
+        "right": 1507.5,
+        "top": 0.5
+      },
+      "planeBounds": {
+        "bottom": 0.14549999999999993,
+        "left": -0.04508333333333336,
+        "right": 1.0590833333333334,
+        "top": -0.8545
+      },
+      "unicode": 12523
     },
     {
       "advance": 1.0,
@@ -1842,8 +1906,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 703.5,
-        "right": 748.5,
+        "left": 807.5,
+        "right": 852.5,
         "top": 0.5
       },
       "planeBounds": {
@@ -1858,8 +1922,8 @@
       "advance": 1.0,
       "atlasBounds": {
         "bottom": 51.5,
-        "left": 652.5,
-        "right": 702.5,
+        "left": 705.5,
+        "right": 755.5,
         "top": 0.5
       },
       "planeBounds": {

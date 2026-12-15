@@ -416,6 +416,34 @@ namespace {
 		return !runtime->instance.emitter.gpu && runtime->instance.emitter.particles.size() == 4;
 	}
 
+	bool TestPendingPlayback() {
+
+		ECSWorld world(ECSWorldKind::Runtime);
+		const Entity owner = world.CreateEntity();
+		auto& commands = world.GetCommandBuffer();
+		const auto typeID = ComponentTypeRegistry::GetInstance().GetID<ParticleSystemComponent>();
+		commands.StageAddComponent(world, owner, typeID);
+		RequestParticleSystemPlay(world, owner);
+		const auto* pending = world.TryGetComponentForBinding<ParticleSystemRuntimeComponent>(owner);
+		if (!pending || !pending->handle.IsValid()) return false;
+		const auto handle = pending->handle;
+		commands.EnqueueRemoveComponentByName(owner, "ParticleSystem");
+		if (world.GetStorage().Get<ParticleSystemRuntimeStorage>().TryGet(handle) ||
+			world.TryGetComponentForBinding<ParticleSystemRuntimeComponent>(owner)) return false;
+
+		commands.StageAddComponent(world, owner, typeID);
+		RequestParticleSystemPlay(world, owner);
+		RequestParticleSystemPause(world, owner);
+		RequestParticleSystemClear(world, owner);
+		RequestParticleSystemStop(world, owner);
+		RequestParticleSystemRestart(world, owner, true);
+		if (world.HasComponent<ParticleSystemRuntimeComponent>(owner)) return false;
+		commands.Flush(world);
+		const auto* runtime = TryGetParticleSystemRuntime(world, owner);
+		return runtime && runtime->commands.size() == 5 && runtime->commands.back().oneShot &&
+			runtime->commands.back().type == ParticleSystemCommandType::Restart;
+	}
+
 	bool TestSettingsOwnership() {
 
 		ECSWorld world(ECSWorldKind::Authoring);
@@ -469,6 +497,7 @@ bool NEMTests::TestParticleSystemRuntime() {
 		RunTest("TestPreviewFrameStep", TestPreviewFrameStep) &&
 		RunTest("TestEmitterVisibility", TestEmitterVisibility) &&
 		RunTest("TestGPURejectionAndRetry", TestGPURejectionAndRetry) &&
+		RunTest("TestPendingPlayback", TestPendingPlayback) &&
 		RunTest("TestSettingsOwnership", TestSettingsOwnership) &&
 		RunTest("TestParticleSystemTrails", TestParticleSystemTrails) &&
 		RunTest("TestParticleGPUProgram", TestParticleGPUProgram);

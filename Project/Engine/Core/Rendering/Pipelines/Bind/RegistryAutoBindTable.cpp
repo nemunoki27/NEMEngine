@@ -7,28 +7,36 @@ using namespace Engine;
 //============================================================================
 #include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
 
+// c++
+#include <algorithm>
+
 //============================================================================
 //	RegistryAutoBindTable classMethods
 //============================================================================
 
-void RegistryAutoBindTable::Sync(const PipelineState& pipeline,
+bool RegistryAutoBindTable::Sync(const PipelineState& pipeline,
 	const RenderBufferRegistry& registry) {
 
-	// パイプライン・レジストリ実体・エントリ数が変わっていなければキャッシュを再利用
-	if (pipeline.GetUniqueID() == lastPipelineID_ && &registry == lastRegistry_ &&
-		registry.GetCount() == lastRegistryCount_) {
-		return;
+	const auto& entries = registry.GetEntries();
+	const uint64_t revision = registry.GetLayoutRevision();
+	if (pipeline.GetUniqueID() == lastPipelineID_ && entries.size() == aliases_.size()) {
+		if (revision == lastLayoutRevision_) return false;
+
+		// View切替で登録数が同じでも必要なバッファが入れ替わる
+		if (std::equal(entries.begin(), entries.end(), aliases_.begin(),
+			[](const RegisteredRenderBuffer& entry, const std::string& alias) { return entry.alias == alias; })) {
+			lastLayoutRevision_ = revision;
+			return false;
+		}
 	}
-	lastPipelineID_ = pipeline.GetUniqueID();
-	lastRegistry_ = &registry;
-	lastRegistryCount_ = registry.GetCount();
+	aliases_.resize(entries.size());
 	resolvedEntries_.clear();
 
 	// 全エントリをパイプラインスロットと照合し、一致するものだけインデックス付きでキャッシュする
-	const std::vector<RegisteredRenderBuffer>& entries = registry.GetEntries();
 	for (size_t i = 0; i < entries.size(); ++i) {
 
 		const RegisteredRenderBuffer& entry = entries[i];
+		aliases_[i] = entry.alias;
 
 		const RootBindingLocation* cbv =
 			pipeline.FindBindingByName(entry.alias, ShaderBindingKind::CBV);
@@ -42,8 +50,11 @@ void RegistryAutoBindTable::Sync(const PipelineState& pipeline,
 		if (!cbv && !srv && !uav && !accel) {
 			continue;
 		}
-		resolvedEntries_.push_back({ entry.alias, i, cbv, srv, uav, accel });
+		resolvedEntries_.push_back({ i, cbv, srv, uav, accel });
 	}
+	lastPipelineID_ = pipeline.GetUniqueID();
+	lastLayoutRevision_ = revision;
+	return true;
 }
 
 void RegistryAutoBindTable::BindCompute(const RenderBufferRegistry& registry,

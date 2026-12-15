@@ -61,6 +61,18 @@ nlohmann::json Engine::RuntimeProjectSettings::Read() const {
 	return hasPending_ ? pending_ : Capture();
 }
 
+void Engine::RuntimeProjectSettings::GetScreenSize(int32_t& width, int32_t& height) const {
+
+	if (hasPending_) {
+		width = pending_.at("width").get<int32_t>();
+		height = pending_.at("height").get<int32_t>();
+		return;
+	}
+	const auto size = graphics_.GetContext().GetWindowSetting().gameSize;
+	width = size.x;
+	height = size.y;
+}
+
 nlohmann::json Engine::RuntimeProjectSettings::ReadEffective() const {
 
 	const auto& controller = graphics_.GetDXObject().GetFeatureController();

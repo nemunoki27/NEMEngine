@@ -7,6 +7,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Panels/Core/IEditorPanelHost.h>
+#include <Engine/Editor/Scripting/ManagedIDELauncher.h>
 #include <Engine/Core/Scripting/Managed/ManagedScriptBuildService.h>
 #include <Engine/Editor/UI/ImGui/ImGuiHelpers.h>
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
@@ -99,6 +100,11 @@ void Engine::MenuBarPanel::Draw(const EditorPanelContext& context) {
 
 		// 複数選択
 		ImGui::MenuItem("Multi-Select", "Shift+Left Click", false, false);
+
+		ImGui::Separator();
+		if (ImGui::MenuItem("Open C# Project")) {
+			ManagedIDELauncher::OpenProject();
+		}
 
 		ImGui::SetWindowFontScale(1.0f);
 

@@ -25,9 +25,37 @@ RWTexture2D<float2> gHistoryNormalOutput : register(u2);
 groupshared float3 sharedPosition[144];
 groupshared float3 sharedNormal[144];
 groupshared float sharedVisibility[144];
-groupshared uint sharedFlags[144];
+groupshared uint sharedOccluded;
 
 static const float kSpatialWeights[5] = { 0.60653066f, 0.88249690f, 1.0f, 0.88249690f, 0.60653066f };
+
+// 面の境界を越えずに近傍の遮蔽を平均する
+float FilterVisibility(uint centerIndex, float3 position, float3 normal) {
+
+	float sum = 0.0f;
+	float weightSum = 0.0f;
+	float positionLimit = max(radius * 0.15f, 0.002f);
+	[loop]
+	for (int y = -2; y <= 2; ++y) {
+		[unroll]
+		for (int x = -2; x <= 2; ++x) {
+			uint sampleIndex = uint(int(centerIndex) + y * 12 + x);
+			float visibility = sharedVisibility[sampleIndex];
+			if (visibility < 0.0f) continue;
+			float3 samplePosition = sharedPosition[sampleIndex];
+			float3 sampleNormal = sharedNormal[sampleIndex];
+			float normalWeight = saturate(dot(normal, sampleNormal));
+			// 32乗を平方の繰り返しで求める
+			[unroll]
+			for (uint power = 0u; power < 5u; ++power) normalWeight *= normalWeight;
+			float weight = kSpatialWeights[x + 2] * kSpatialWeights[y + 2] * normalWeight *
+				exp(-length(samplePosition - position) / positionLimit);
+			sum += visibility * weight;
+			weightSum += weight;
+		}
+	}
+	return sum / max(weightSum, 0.0001f);
+}
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID,
@@ -37,17 +65,22 @@ void main(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID,
 	gDestColor.GetDimensions(width, height);
 	uint sourceWidth, sourceHeight;
 	gSourcePosition.GetDimensions(sourceWidth, sourceHeight);
+	if (groupIndex == 0u) sharedOccluded = 0u;
+	GroupMemoryBarrierWithGroupSync();
 	// 周囲二画素の入力をGroup内で共有する
+	bool occluded = false;
 	for (uint index = groupIndex; index < 144u; index += 64u) {
 		int2 samplePixel = clamp(int2(groupID.xy * 8u) + int2(index % 12u, index / 12u) - 2,
 			int2(0, 0), int2(width, height) - 1);
-		uint2 sampleSource = min(uint2((float2(samplePixel) + 0.5f) / float2(width, height) *
-			float2(sourceWidth, sourceHeight)), uint2(sourceWidth, sourceHeight) - 1u);
+		uint2 sampleSource = MapPixelToTexture(samplePixel, uint2(width, height), uint2(sourceWidth, sourceHeight));
 		sharedPosition[index] = gSourcePosition.Load(int3(sampleSource, 0)).xyz;
 		sharedNormal[index] = DecodeGBufferNormal(gSourceNormal.Load(int3(sampleSource, 0)).xyz);
-		sharedVisibility[index] = gSourceColor.Load(int3(samplePixel, 0));
-		sharedFlags[index] = gSourceFlags.Load(int3(sampleSource, 0));
+		float visibility = gSourceColor.Load(int3(samplePixel, 0));
+		bool surface = (gSourceFlags.Load(int3(sampleSource, 0)) & kReflectionFilterSurface) != 0u;
+		sharedVisibility[index] = surface ? visibility : -1.0f;
+		occluded = occluded || (surface && visibility < 1.0f);
 	}
+	if (WaveActiveAnyTrue(occluded) && WaveIsFirstLane()) InterlockedOr(sharedOccluded, 1u);
 	GroupMemoryBarrierWithGroupSync();
 	uint2 pixel = dispatchID.xy;
 	if (any(pixel >= uint2(width, height))) return;
@@ -56,31 +89,12 @@ void main(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID,
 	uint centerIndex = (groupThread.y + 2u) * 12u + groupThread.x + 2u;
 	float3 position = sharedPosition[centerIndex];
 	float3 normal = sharedNormal[centerIndex];
-	bool surface = (sharedFlags[centerIndex] & 1u) != 0u;
+	bool surface = sharedVisibility[centerIndex] >= 0.0f;
 	float current = 1.0f;
 	if (surface) {
 
-		// 面の境界を越えずに近傍の遮蔽を平均する
-		float sum = 0.0f;
-		float weightSum = 0.0f;
-		float positionLimit = max(radius * 0.15f, 0.002f);
-		for (int y = -2; y <= 2; ++y) {
-			for (int x = -2; x <= 2; ++x) {
-				uint sampleIndex = uint(int(centerIndex) + y * 12 + x);
-				if ((sharedFlags[sampleIndex] & 1u) == 0u) continue;
-				float3 samplePosition = sharedPosition[sampleIndex];
-				float3 sampleNormal = sharedNormal[sampleIndex];
-				float normalWeight = saturate(dot(normal, sampleNormal));
-				// 32乗を平方の繰り返しで求める
-				[unroll]
-				for (uint power = 0u; power < 5u; ++power) normalWeight *= normalWeight;
-				float weight = kSpatialWeights[x + 2] * kSpatialWeights[y + 2] * normalWeight *
-					exp(-length(samplePosition - position) / positionLimit);
-				sum += sharedVisibility[sampleIndex] * weight;
-				weightSum += weight;
-			}
-		}
-		current = sum / max(weightSum, 0.0001f);
+		// 周囲まで遮蔽のないタイルでも履歴は更新する
+		if (sharedOccluded != 0u) current = FilterVisibility(centerIndex, position, normal);
 		// 前frameの位置と法線が一致する履歴だけを使う
 		float2 previousUV = uv - gSourceMotion.Load(int3(source, 0));
 		if (all(previousUV >= 0.0f.xx) && all(previousUV < 1.0f.xx)) {

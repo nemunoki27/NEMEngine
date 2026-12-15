@@ -389,8 +389,9 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		const auto split = tlasEntityKeys.begin() + meshInstanceCount;
 		const std::unordered_set<SceneEntityKey, SceneEntityKeyHash> meshes(tlasEntityKeys.begin(), split);
 		const std::unordered_set<SceneEntityKey, SceneEntityKeyHash> primitives(split, tlasEntityKeys.end());
+		const auto scenes = (context.view ? context.view->scenes : SceneVisibility{}).ForScene(context.sceneInstance->instanceID);
 		for (const auto& item : renderBatch.GetItems()) {
-			if (context.sceneInstance->instanceID && item.sceneInstanceID != context.sceneInstance->instanceID) continue;
+			if (!scenes.Contains(item.sceneInstanceID)) continue;
 			if (item.renderPhase != RenderPhase::Opaque && item.renderPhase != RenderPhase::Transparent) continue;
 			const SceneEntityKey key{item.world, item.entity};
 			if ((item.backendID != RenderBackendID::Mesh || !meshes.contains(key)) &&
@@ -413,6 +414,13 @@ void Engine::RaytracingSceneBuilder::BuildForScene(GraphicsCore& graphicsCore, A
 		return;
 	}
 	FrameProfiler::GetInstance().SetTLASInstanceCount(static_cast<uint32_t>(tlasInstances.size()));
+
+	// TLASを共有する別のカメラは同じレイヤーのときだけこのビットを使う
+	state.result.aoLayers_ = context.view ? context.view->GetCullingMask(RenderCameraDomain::Perspective) & 0x00ffffffu : UINT32_MAX;
+	for (auto& instance : tlasInstances) {
+		const auto flags = state.result.sceneInstanceScratch_[instance.instanceID].renderFlags;
+		if ((flags >> 8u) & state.result.aoLayers_) instance.mask |= kRaytracingMaskAO;
+	}
 
 	// バッファ転送
 	state.result.Upload();

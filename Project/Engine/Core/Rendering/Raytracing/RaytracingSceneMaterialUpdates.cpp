@@ -41,7 +41,7 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		if (!record.primitive && !record.hasFoliageOverrides && renderer) {
 			const auto slots = GetMeshSubMeshes(world, record.key.entity);
 			if (record.slot < slots.size()) resolvedOverrides = ResolveMeshMaterialParameters(renderer, slots[record.slot]);
-			else if (renderer->HasSharedMaterial()) resolvedOverrides = renderer->propertyBlock;
+			else resolvedOverrides = renderer->propertyBlock;
 			overrides = &resolvedOverrides;
 		}
 		const auto& geometry = result.sceneGeometryScratch_[record.geometry];

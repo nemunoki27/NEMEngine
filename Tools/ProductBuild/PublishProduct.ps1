@@ -8,11 +8,7 @@ function Copy-ProductDotNet {
     $required = [version]$framework.version
     foreach ($relative in @("shared/$($framework.name)", 'host/fxr')) {
         $source = Get-ChildPath $toolchainRoot $relative
-        $match = Get-ChildItem -LiteralPath $source -Directory | Where-Object {
-            $version = $null
-            [version]::TryParse($_.Name, [ref]$version) -and $version.Major -eq $required.Major -and
-                $version.Minor -eq $required.Minor -and $required -le $version
-        } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        $match = Find-DotNetRuntimeDirectory $source $required -HostFxr:($relative -eq 'host/fxr')
         if (-not $match) { throw ".NET $required runtime not found: $source" }
         $folder = Get-ChildPath $destination $relative
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -37,7 +33,10 @@ function New-PackedProduct {
     & $tool --verify-product $pack ([string]$manifest.projectGuid)
     if ($LASTEXITCODE -ne 0) { throw '製品アセットの検証に失敗しました' }
 
-    Copy-Item -LiteralPath (Get-ChildPath $stage $exeName) -Destination $destination
+    $executable = Get-ChildPath $destination $exeName
+    Copy-Item -LiteralPath (Get-ChildPath $stage $exeName) -Destination $executable
+    # 配布版の読み取り専用属性を外し、製品のEXEへライセンスを埋め込む
+    Set-ItemProperty -LiteralPath $executable -Name IsReadOnly -Value $false
     $dependencies = Get-Content -LiteralPath (Join-Path $stage 'nem.runtime-dependencies.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($file in $dependencies.files) {
         $path = Get-ChildPath $runtime $file
@@ -52,7 +51,7 @@ function New-PackedProduct {
         }
         Copy-ProductDotNet $toolchainRoot $managed (Join-Path $runtime 'DotNet')
     }
-    Set-ProductNotices $manifest $stage (Get-ChildPath $destination $exeName) $toolchainRoot $managedScripts
+    Set-ProductNotices $manifest $stage $executable $toolchainRoot $managedScripts
 }
 
 function Publish-PackedProduct {

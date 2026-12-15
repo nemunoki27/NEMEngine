@@ -79,6 +79,7 @@ public abstract class Component : Object {
 internal static class ComponentKind<T> where T : class {
 
     internal static readonly bool isScript = typeof(MonoBehaviour).IsAssignableFrom(typeof(T));
+    internal static readonly bool matchesScript = isScript || typeof(T).IsInterface || typeof(T) == typeof(Component);
     internal static readonly int typeID = isScript ? -1 : GeneratedComponentTypeMap.GetTypeID<T>();
 
     // owner GameObjectからwrapperを生成する。FromEntityを持たない型はnull

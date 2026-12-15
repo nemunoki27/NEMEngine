@@ -9,6 +9,7 @@ namespace NEMTests {
 
 	bool TestAssetGUIDRoundTrip();
 	bool TestAssetDatabaseTransactions();
+	bool TestProductPackRead();
 	bool TestFontGenerationContracts();
 	bool TestAssetWatcherLifetime();
 	bool TestAssetDependencyCandidates();
@@ -80,6 +81,7 @@ namespace NEMTests {
 	bool TestShaderGraphCompile();
 	bool TestShaderGraphNodePreviews();
 	bool TestRendererLayerCulling();
+	bool TestRenderBufferLayout();
 	bool TestRenderCameraHistory();
 	bool TestSceneGridProjection();
 	bool TestRenderTargetSizing();

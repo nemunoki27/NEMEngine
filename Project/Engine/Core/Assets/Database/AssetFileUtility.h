@@ -5,11 +5,15 @@
 //============================================================================
 
 // c++
+#include <cstdint>
 #include <filesystem>
+#include <vector>
 // json
 #include <json.hpp>
 
 namespace Engine::AssetFileUtility {
+
+	bool ReadBytes(const std::filesystem::path& path, std::vector<uint8_t>& bytes, size_t limit);
 
 	nlohmann::json LoadJsonFileNoThrow(const std::filesystem::path& path);
 

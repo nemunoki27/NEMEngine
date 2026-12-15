@@ -13,7 +13,10 @@ internal static class ScriptCompilationInput {
         string executable = !string.IsNullOrEmpty(toolchain) ? Path.Combine(toolchain, "dotnet.exe") :
             string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath), "dotnet", StringComparison.OrdinalIgnoreCase)
                 ? Environment.ProcessPath! : "dotnet";
-        string cache = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "obj", "MetadataEvaluation");
+        var directory = new FileInfo(project).Directory!;
+        bool organized = directory.Name == "Scripts" && directory.Parent?.Name == "ProjectSettings";
+        string working = organized ? Path.Combine(directory.Parent!.Parent!.FullName, "Generated") : directory.FullName;
+        string cache = Path.Combine(working, organized ? "Intermediate/obj" : "obj", "MetadataEvaluation");
         Directory.CreateDirectory(cache);
         string resultFile = Path.Combine(cache, Guid.NewGuid().ToString("N") + ".json");
         var start = new ProcessStartInfo(executable) {
@@ -21,7 +24,7 @@ internal static class ScriptCompilationInput {
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(project))!,
+            WorkingDirectory = working,
         };
         string[] arguments = {
             "msbuild", Path.GetFullPath(project), "-restore", "-nologo", "-verbosity:quiet", "-maxcpucount:1", "-nodeReuse:false",

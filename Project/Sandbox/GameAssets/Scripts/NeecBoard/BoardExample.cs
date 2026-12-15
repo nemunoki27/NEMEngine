@@ -10,10 +10,17 @@ public sealed class BoardExample : MonoBehaviour {
     [SerializeField] private GameObject player = null!;
     [SerializeField] private GameObject startPoint = null!;
     [SerializeField] private GameObject goalPoint = null!;
+    [SerializeField] private GameObject sessionRoot = null!;
+    [SerializeField] private GameObject layout = null!;
+    [SerializeField] private GameObject prompt = null!;
+    [SerializeField] private GameObject goalLabel = null!;
+    [SerializeField] private SceneAsset? titleScene = null;
 
-    private readonly NeecBoard board = new();
+    private BoardSession session = null!;
+    private NeecBoard board = null!;
     private readonly BoardRace race = new();
     private TextRenderer? timerText;
+    private TextRenderer message = null!;
     private Transform? playerTransform;
     private Vector3 startPosition;
     private Vector3 goalPosition;
@@ -21,30 +28,29 @@ public sealed class BoardExample : MonoBehaviour {
     private BoardRace.Stage? ledStage;
     private long displayedTime;
     private bool boardReady;
-    private string lastError = "";
+    private string displayed = "";
 
     private void Start() {
+        session = sessionRoot.GetComponent<BoardSession>()!.Open(layout, timerDisplay);
+        board = session.Board;
         timerText = timerDisplay?.GetComponent<TextRenderer>();
         if (timerText != null) timerText.Text = BoardRace.FormatTime(0);
+        message = prompt.GetComponentInChildren<TextRenderer>()!;
+        goalLabel.SetActive(false);
         PrepareCourse();
-        board.SwitchPressed += OnSwitchPressed;
         board.DistanceSampleReceived += OnDistanceSample;
-        board.Connect();
+        SceneManager.PreloadScene(titleScene);
     }
 
     private void Update() {
-        if (lastError != board.Error) {
-            lastError = board.Error;
-            if (lastError.Length != 0) Debug.Log(lastError);
-        }
-
         bool ready = PrepareBoard();
-        if (!ready && !board.IsConnected) {
+        if (!board.IsConnected) {
             boardReady = false;
             ledStage = null;
             if (race.Cancel()) Debug.Log("基板との接続が切れたため計測を中断しました");
         }
 
+        if (ready && session.Pressed()) OnSwitchPressed();
         long now = Stopwatch.GetTimestamp();
         UpdatePlayer(race.Advance(now, out bool finished));
         long elapsed = race.ElapsedCentiseconds(now);
@@ -52,8 +58,21 @@ public sealed class BoardExample : MonoBehaviour {
             displayedTime = elapsed;
             timerText.Text = BoardRace.FormatTime(elapsed);
         }
-        if (finished) Debug.Log($"ゴール {BoardRace.FormatTime(elapsed)}");
+        if (finished) {
+            goalLabel.SetActive(true);
+            Debug.Log($"ゴール {BoardRace.FormatTime(elapsed)}");
+        }
         if (ready) UpdateLed();
+        string text = !ready ? session.ConnectionMessage : race.State switch {
+            BoardRace.Stage.Ready => "PRESS SWITCH TO START",
+            BoardRace.Stage.Running => "",
+            _ => "PRESS SWITCH TO TITLE"
+        };
+        if (displayed != text) {
+            displayed = text;
+            message.Text = text;
+            prompt.SetActive(text.Length != 0);
+        }
     }
 
     private void PrepareCourse() {
@@ -84,12 +103,11 @@ public sealed class BoardExample : MonoBehaviour {
     }
 
     private void OnSwitchPressed() {
-        Debug.Log("スイッチが押されました");
-        if (!PrepareBoard()) return;
-
         if (race.State == BoardRace.Stage.Ready) {
             race.Start(Stopwatch.GetTimestamp());
             Debug.Log("スタート");
+        } else if (race.State == BoardRace.Stage.Finished) {
+            session.ChangeScene(titleScene);
         } else if (board.SetServoAngle(BoardRace.StartAngle)) {
             race.Reset();
         }
@@ -111,9 +129,7 @@ public sealed class BoardExample : MonoBehaviour {
     }
 
     private void OnDestroy() {
-        board.SwitchPressed -= OnSwitchPressed;
-        board.DistanceSampleReceived -= OnDistanceSample;
-        board.Dispose();
+        if (board != null) board.DistanceSampleReceived -= OnDistanceSample;
     }
 }
 
@@ -204,4 +220,3 @@ internal sealed class BoardRace {
     internal static string FormatTime(long centiseconds) =>
         FormattableString.Invariant($"{centiseconds / 100:D2}:{centiseconds % 100:D2}");
 }
-

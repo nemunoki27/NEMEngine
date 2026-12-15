@@ -266,6 +266,18 @@ namespace Engine {
 
 	};
 
+	// 描画時だけ保存済みの設定に一時値を重ねる
+	struct RendererPropertyBlock {
+
+		MaterialParameterSet values{};
+
+		const MaterialParameterSet& Resolve(const MaterialParameterSet& instance) const;
+	private:
+		mutable MaterialParameterSet resolved_{};
+		mutable uint64_t instanceHash_ = 0;
+		mutable uint64_t blockHash_ = 0;
+	};
+
 	// 既存HLSL名を標準Semanticへ解決する
 	MaterialParameterSemantic ResolveMaterialParameterSemantic(std::string_view name);
 	// テクスチャをsRGBとして読むSemanticか判定する

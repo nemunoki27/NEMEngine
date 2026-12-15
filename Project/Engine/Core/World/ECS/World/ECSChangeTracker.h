@@ -126,8 +126,5 @@ namespace Engine {
 
 		// 0を飛ばして変更世代を進める
 		static void IncrementRevision(uint64_t& revision);
-		// 指定した型情報の通知先を集約する
-		static ComponentChangeChannel CollectChannels(const EntityArchetype& archetype,
-			ComponentChangeChannel ComponentTypeInfo::*channel);
 	};
 }

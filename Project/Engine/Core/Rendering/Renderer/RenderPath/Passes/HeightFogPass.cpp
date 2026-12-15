@@ -84,10 +84,14 @@ void Engine::HeightFogPass::Execute(GraphicsCore& graphics,
 		data.aerialIndex = atmosphere.aerialIndex;
 		data.aerialMaxDistance = atmosphere.maxDistance;
 		data.aerialStrength = atmosphere.strength;
+		const auto scenes = context.view->scenes.ForScene(sceneInstance);
+		int priority = 0;
 		context.world->ForEach<ExponentialHeightFogComponent>([&](const Entity& entity, const auto& component) {
-			if (fog || !SceneObjectUtility::IsInScene(*context.world, entity, sceneInstance) ||
+			const int candidate = scenes.Priority(SceneObjectUtility::GetSceneInstanceID(*context.world, entity));
+			if (candidate <= priority ||
 				!RenderItemExtract::IsVisible(*context.world, entity, component.enabled) ||
 				(RenderItemExtract::GetVisibilityLayerMask(*context.world, entity) & mask) == 0) return;
+			priority = candidate;
 			fog = &component;
 			height = RenderItemExtract::GetWorldMatrix(*context.world, entity).GetTranslationValue().y;
 		});

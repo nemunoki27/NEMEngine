@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "guid": "202718de26574d25a0f42588556138db",
+  "type": "Script",
+  "importer": "ScriptImporter",
+  "importerVersion": 1,
+  "settings": {},
+  "scripts": [
+    {
+      "fullTypeName": "NeecSample.BoardTitle",
+      "scriptTypeId": "8341ed85-d69d-4ca9-bdb6-e5b80ec513bb",
+      "formerNames": [],
+      "fields": [
+        {
+          "fieldId": "0f6943d3-77ba-459f-a1b7-f7dc31738c9a",
+          "name": "layout",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "3477c510-cdbd-48e7-92d2-b8542f11277f",
+          "name": "sessionRoot",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "ab8ed357-a4d0-4271-94e0-0e030a3a75b3",
+          "name": "prompt",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "b04488b1-89e9-47d6-af67-d5e149e81c2e",
+          "name": "gameScene",
+          "type": "NEMEngine.SceneAsset?",
+          "formerNames": []
+        }
+      ]
+    }
+  ]
+}

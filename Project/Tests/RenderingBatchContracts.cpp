@@ -8,10 +8,13 @@
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Mesh/MeshBatchViewResources.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/FrameLightBatch.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Registry/RenderExtractorRegistry.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/Registry/LightExtractorRegistry.h>
 #include <Engine/Core/Rendering/Raytracing/RaytracingSceneGeometryUtility.h>
 #include <Engine/Core/World/UI/UIRuntimeService.h>
+#include <Engine/Core/Rendering/Renderer/Backends/Builtin/Sprite/SpriteRenderItemExtractor.h>
+#include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
 #include <Engine/Core/World/Components/UI/CanvasComponent.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Line/LineImmediateBuffer.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Builtin/Line/LineRenderItemExtractor.h>
@@ -49,6 +52,35 @@
 #include <unordered_map>
 
 namespace {
+
+	// 同距離の順序とカメラ移動後の再ソートを確認する
+	bool TestTransparentSortReuse() {
+
+		using namespace Engine;
+		RenderSceneBatch batch;
+		ResolvedRenderView view{};
+		view.valid = true;
+		view.perspective.valid = true;
+		view.perspective.cullingMask = 1;
+		RenderPassPhaseBuckets buckets;
+		for (float x : {1.0f, 2.0f, 2.0f}) {
+			RenderItem item{};
+			item.renderPhase = RenderPhase::Transparent;
+			item.cameraDomain = RenderCameraDomain::Perspective;
+			item.sortPosition = {x, 0.0f, 0.0f};
+			batch.Add(std::move(item));
+		}
+		const auto check = [&](size_t first, size_t second, size_t third) {
+			RenderPassItemCollector::BuildBucketsForViewAndScene(batch, view, {}, buckets);
+			const auto& sorted = buckets.Get(RenderPhase::Transparent).items;
+			const auto& items = batch.GetItems();
+			return sorted.size() == 3 && sorted[0] == &items[first] &&
+				sorted[1] == &items[second] && sorted[2] == &items[third];
+		};
+		if (!check(1, 2, 0) || !check(1, 2, 0)) return false;
+		view.perspective.cameraPos.x = 3.0f;
+		return check(0, 1, 2);
+	}
 
 	// 設定変更の再抽出とステンシル参照値ごとのバッチ分離を確認する
 	bool TestRendererSettingsBatchInvalidation() {
@@ -148,6 +180,8 @@ namespace {
 namespace NEMTests {
 
 	bool TestMeshBatchInvalidation() {
+
+		if (!TestTransparentSortReuse()) return false;
 
 		using namespace Engine;
 		if (!TestRendererSettingsBatchInvalidation()) {
@@ -268,29 +302,56 @@ namespace NEMTests {
 			return false;
 		}
 		// Canvasの描画行列変更を抽出へ伝え、通常Transformで上書きしない
-		UIRuntimeService uiRuntime;
+		auto& uiRuntime = UIRuntimeService::GetInstance();
+		registryWorld.AddComponent<SpriteRendererComponent>(moving);
 		registryWorld.AddComponent<CanvasComponent>(moving);
 		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
-		const uint64_t uiRevision = registryWorld.GetRenderDataRevision();
-		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
-		if (registryWorld.GetRenderDataRevision() != uiRevision) return false;
-		registryWorld.GetComponent<CanvasComponent>(moving).scaleFactor = 2.0f;
-		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
-		if (registryWorld.GetRenderDataRevision() == uiRevision) return false;
-		const auto* uiElement = uiRuntime.Find(registryWorld, moving);
-		if (!uiElement) return false;
-		const Matrix4x4 screenMatrix = uiElement->screenMatrix;
+		RenderExtractorRegistry uiExtractors;
 		RenderSceneBatch uiBatch;
-		RenderItem uiItem;
-		uiItem.world = &registryWorld;
-		uiItem.entity = moving;
-		uiItem.cameraDomain = RenderCameraDomain::Screen;
-		uiItem.worldMatrix = screenMatrix;
-		uiBatch.Add(std::move(uiItem));
-		uiBatch.SetSource(&registryWorld, registryWorld.GetRenderDataRevision(), registryWorld.GetRenderTransformRevision());
+		int uiExtractions = 0;
+		uiExtractors.Register(std::make_unique<CountingRenderExtractor>(uiExtractions));
+		uiExtractors.Register(std::make_unique<SpriteRenderItemExtractor>());
+		uiExtractors.BuildBatch(registryWorld, uiBatch);
+		const uint64_t uiRevision = registryWorld.GetRenderDataRevision();
+		const uint64_t previousUI = uiBatch.GetSourceRevision();
+		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
+		uiExtractors.BuildBatch(registryWorld, uiBatch);
+		if (uiBatch.GetSourceRevision() != previousUI || uiBatch.GetItems().size() != 1) return false;
+		auto& canvas = registryWorld.GetComponent<CanvasComponent>(moving);
+		canvas.scaleFactor = 2.0f;
+		canvas.order = 3;
+		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
+		uiExtractors.BuildBatch(registryWorld, uiBatch);
+		const auto* uiElement = uiRuntime.Find(registryWorld, moving);
+		if (!uiElement || registryWorld.GetRenderDataRevision() != uiRevision || uiExtractions != 1 ||
+			uiBatch.GetItems().front().sortingOrder != 3 || uiBatch.GetSourceRevision() == previousUI) return false;
+		const Matrix4x4 screenMatrix = uiElement->screenMatrix;
 		uiBatch.RefreshTransforms(registryWorld, movingEntities);
 		uiBatch.RefreshAllTransforms();
 		if (uiBatch.GetItems().front().worldMatrix != screenMatrix) return false;
+
+		// 複数回の配置変更を読み飛ばした場合は再抽出に戻す
+		for (int order : { 5, 7 }) {
+			canvas.order = order;
+			uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
+		}
+		uiExtractors.BuildBatch(registryWorld, uiBatch);
+		if (uiExtractions != 2 || uiBatch.GetItems().front().sortingOrder != 7) return false;
+		canvas.enabled = false;
+		uiRuntime.Build(registryWorld, Vector2(640.0f, 360.0f));
+		uiExtractors.BuildBatch(registryWorld, uiBatch);
+		if (uiExtractions != 3 || uiBatch.GetItems().front().orderedUI) return false;
+		uiRuntime.Clear(registryWorld);
+		// 同一番号でも異なる世代は別の変更として扱う
+		const auto oldest = registryWorld.GetRenderTransformRevision();
+		const std::array<Entity, 3> duplicates{ Entity{ 2, 3 }, Entity{ 2, 1 }, Entity{ 2, 3 } };
+		for (int index = 0; index < 10; ++index) {
+			registryWorld.MarkTransformConsumersModified(ComponentChangeChannel::Render, duplicates);
+		}
+		std::vector<Entity> collected;
+		if (registryWorld.CollectRenderTransformChanges(oldest, collected) ||
+			!registryWorld.CollectRenderTransformChanges(oldest + 2, collected) || collected.size() != 2 ||
+			collected.front() != duplicates[1] || collected.back() != duplicates[0]) return false;
 		// Worldに変更がなくても即時Lineの追加と破棄を反映する
 		auto& immediateLines = LineImmediateBuffer::GetInstance();
 		immediateLines.BeginFrame();
@@ -434,6 +495,23 @@ namespace NEMTests {
 		// スロットの値変更と形状側の変更を区別する
 		world.AddComponent<MeshRendererComponent>(other);
 		SubMeshMaterial slot;
+		auto& renderer = world.GetComponent<MeshRendererComponent>(other);
+		renderer.enableSharedMaterial = true;
+		renderer.sharedMaterial = AssetID::New();
+		renderer.propertyBlock.Set("roughness", {0.5f});
+		slot.propertyBlock.Set("roughness", {0.2f});
+		if (ResolveMeshMaterialParameters(&renderer, slot).GetContentHash() != slot.propertyBlock.GetContentHash()) return false;
+		slot.propertyBlock.clear();
+		if (ResolveMeshMaterialParameters(&renderer, slot).GetContentHash() != renderer.propertyBlock.GetContentHash()) return false;
+		renderer.enableSharedMaterial = false;
+		renderer.propertyBlock.clear();
+
+		SpriteRendererComponent sprite;
+		sprite.materialInstance.Set("roughness", {0.7f});
+		sprite.propertyBlock.values.Set("roughness", {0.1f});
+		if (sprite.propertyBlock.Resolve(sprite.materialInstance).GetContentHash() != sprite.propertyBlock.values.GetContentHash()) return false;
+		sprite.propertyBlock.values.clear();
+		if (sprite.propertyBlock.Resolve(sprite.materialInstance).GetContentHash() != sprite.materialInstance.GetContentHash()) return false;
 		SetMeshSubMeshes(world, other, std::span(&slot, 1));
 		const auto layoutRevision = world.GetEntityRenderRevision(other);
 		slot.materialInstance.Set(MaterialParameterIDs::Roughness, MaterialParameterNames::Roughness,

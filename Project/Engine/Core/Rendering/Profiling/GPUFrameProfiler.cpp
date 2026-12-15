@@ -106,7 +106,7 @@ bool Engine::GPUFrameProfiler::EnsureInitialized(ID3D12Device* device, ID3D12Com
 		const CD3DX12_HEAP_PROPERTIES heapProps(D3D12_HEAP_TYPE_READBACK);
 		const CD3DX12_RESOURCE_DESC bufferDesc =
 			CD3DX12_RESOURCE_DESC::Buffer(
-				static_cast<uint64_t>(kMaxTimestamps) * sizeof(uint64_t));
+				kCounterOffset + kMaxCounters * sizeof(uint32_t));
 		if (FAILED(device->CreateCommittedResource(&heapProps,
 			D3D12_HEAP_FLAG_NONE, &bufferDesc,
 			D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
@@ -169,33 +169,33 @@ void Engine::GPUFrameProfiler::BeginFrame(ID3D12Device* device, ID3D12CommandQue
 	// このフレームの記録をリセットする
 	state.nextTimestamp = 0;
 	state.passes.clear();
-	state.pendingPass = false;
+	state.pending.clear();
+	state.counters.clear();
 	state.ignoredPassDepth = 0;
 	state.active = true;
 }
 
-void Engine::GPUFrameProfiler::BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID) {
+void Engine::GPUFrameProfiler::BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID, bool detail) {
 
 	FrameQueryState& state =
 		frameStates_[GraphicsFrameState::GetCurrentIndex()];
 	if (!state.active || !commandList) {
 		return;
 	}
-	// 入れ子の区間を合計へ二重加算しない
-	if (state.pendingPass) { ++state.ignoredPassDepth; return; }
-	// begin/endの2つ分が残っていなければ計測しない
-	if (kMaxTimestamps < state.nextTimestamp + 2) {
+	if (state.ignoredPassDepth || (!detailsEnabled_ && !state.pending.empty())) {
+		++state.ignoredPassDepth;
+		return;
+	}
+	// 親パスの終了分も確保する
+	if (kMaxTimestamps < state.nextTimestamp + state.pending.size() + 2) {
 		state.incomplete = true;
+		++state.ignoredPassDepth;
 		return;
 	}
 
-	state.pendingBegin = state.nextTimestamp++;
-	commandList->EndQuery(state.queryHeap.Get(),
-		D3D12_QUERY_TYPE_TIMESTAMP, state.pendingBegin);
-	state.pendingName = name;
-	state.pendingViewID = viewID_;
-	state.pendingPassID = passID;
-	state.pendingPass = true;
+	const uint32_t begin = state.nextTimestamp++;
+	commandList->EndQuery(state.queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, begin);
+	state.pending.push_back({ name, begin, 0, viewID_, passID, detail || !state.pending.empty() });
 }
 
 void Engine::GPUFrameProfiler::EndPass(ID3D12GraphicsCommandList* commandList) {
@@ -203,17 +203,32 @@ void Engine::GPUFrameProfiler::EndPass(ID3D12GraphicsCommandList* commandList) {
 	FrameQueryState& state =
 		frameStates_[GraphicsFrameState::GetCurrentIndex()];
 	if (state.ignoredPassDepth) { --state.ignoredPassDepth; return; }
-	if (!state.active || !commandList || !state.pendingPass) {
+	if (!state.active || !commandList || state.pending.empty()) {
 		return;
 	}
 
 	const uint32_t endIndex = state.nextTimestamp++;
 	commandList->EndQuery(state.queryHeap.Get(),
 		D3D12_QUERY_TYPE_TIMESTAMP, endIndex);
-	state.passes.push_back({
-		state.pendingName, state.pendingBegin, endIndex, state.pendingViewID, state.pendingPassID
-		});
-	state.pendingPass = false;
+	state.pending.back().endIndex = endIndex;
+	state.passes.push_back(std::move(state.pending.back()));
+	state.pending.pop_back();
+}
+
+void Engine::GPUFrameProfiler::RecordCount(const char* name, uint32_t value) {
+
+	auto& state = frameStates_[GraphicsFrameState::GetCurrentIndex()];
+	if (!detailsEnabled_ || !state.active || state.counters.size() >= kMaxCounters) return;
+	state.counters.push_back({ name, viewID_, value, false });
+}
+
+void Engine::GPUFrameProfiler::ReadDispatchCount(ID3D12GraphicsCommandList* commandList, const char* name, ID3D12Resource* arguments) {
+
+	auto& state = frameStates_[GraphicsFrameState::GetCurrentIndex()];
+	if (!detailsEnabled_ || !state.active || !commandList || !arguments || state.counters.size() >= kMaxCounters) return;
+	const uint64_t offset = kCounterOffset + state.counters.size() * sizeof(uint32_t);
+	commandList->CopyBufferRegion(state.readbackBuffer.Get(), offset, arguments, 0, sizeof(uint32_t));
+	state.counters.push_back({ name, viewID_, 0, true });
 }
 
 void Engine::GPUFrameProfiler::RequestVertexCounts() {
@@ -250,7 +265,7 @@ void Engine::GPUFrameProfiler::Resolve(ID3D12GraphicsCommandList* commandList) {
 		return;
 	}
 	state.active = false;
-	state.incomplete |= state.pendingPass;
+	state.incomplete |= !state.pending.empty() || state.ignoredPassDepth != 0;
 
 	if (0 < state.nextTimestamp) {
 
@@ -260,13 +275,15 @@ void Engine::GPUFrameProfiler::Resolve(ID3D12GraphicsCommandList* commandList) {
 	}
 
 	// 次フレームの読み出し用に記録を退避する
-	state.resolvedPasses = state.passes;
+	state.resolvedPasses.swap(state.passes);
 	state.resolvedCount = state.nextTimestamp;
 	state.hasResolved = true;
 }
 
 void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 
+	details_.clear();
+	counters_.clear();
 	if (!state.hasResolved || state.resolvedCount == 0 || frequency_ == 0) {
 		if (state.hasResolved) {
 			FrameProfiler::GetInstance().SetGPUFrame(state.cpuFrameID, {}, "missing");
@@ -277,7 +294,7 @@ void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 
 	// 解決済み範囲だけをMapして読み出す
 	const D3D12_RANGE readRange{
-		0, static_cast<SIZE_T>(state.resolvedCount) * sizeof(uint64_t)
+		0, state.counters.empty() ? state.resolvedCount * sizeof(uint64_t) : kCounterOffset + state.counters.size() * sizeof(uint32_t)
 	};
 	void* mapped = nullptr;
 	if (FAILED(state.readbackBuffer->Map(0, &readRange, &mapped)) || !mapped) {
@@ -287,6 +304,11 @@ void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 	}
 
 	const uint64_t* timestamps = static_cast<const uint64_t*>(mapped);
+	counters_.swap(state.counters);
+	const auto* counts = reinterpret_cast<const uint32_t*>(timestamps + kMaxTimestamps);
+	for (size_t i = 0; i < counters_.size(); ++i) {
+		if (counters_[i].indirect) counters_[i].value = counts[i];
+	}
 	std::vector<FrameProfiler::NamedTime> passTimes;
 	passTimes.reserve(state.resolvedPasses.size());
 	for (const PassRecord& pass : state.resolvedPasses) {
@@ -297,6 +319,10 @@ void Engine::GPUFrameProfiler::CollectResolved(FrameQueryState& state) {
 		if (end < begin) { state.incomplete = true; continue; }
 		const float milliseconds = (begin < end) ?
 			static_cast<float>(end - begin) / static_cast<float>(frequency_) * 1000.0f : 0.0f;
+		if (pass.detail) {
+			details_.push_back({ pass.name, pass.viewID, milliseconds });
+			continue;
+		}
 		passTimes.push_back({ pass.name, milliseconds, state.cpuFrameID, pass.viewID, pass.passID });
 	}
 
@@ -326,16 +352,25 @@ void Engine::GPUFrameProfiler::Finalize() {
 	vertexRequestFrame_ = UINT64_MAX;
 	vertexCounts_ = {};
 	frequency_ = 0;
+	details_.clear();
+	counters_.clear();
+	detailsEnabled_ = false;
 	initialized_ = false;
 }
 
 //============================================================================
 //	ScopedGPUProfile classMethods
 //============================================================================
-Engine::ScopedGPUProfile::ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID) :
+Engine::ScopedGPUProfile::ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID, bool detail) :
 	commandList_(commandList) {
 
-	GPUFrameProfiler::GetInstance().BeginPass(commandList_, name, passID);
+	GPUFrameProfiler::GetInstance().BeginPass(commandList_, name, passID, detail);
+}
+
+std::optional<Engine::ScopedGPUProfile> Engine::ScopedGPUProfile::Detail(ID3D12GraphicsCommandList* commandList, const char* name) {
+
+	if (!GPUFrameProfiler::GetInstance().AreDetailsEnabled()) return std::nullopt;
+	return std::optional<ScopedGPUProfile>(std::in_place, commandList, name, 0, true);
 }
 
 Engine::ScopedGPUProfile::~ScopedGPUProfile() {

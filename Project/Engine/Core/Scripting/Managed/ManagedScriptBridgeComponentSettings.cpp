@@ -9,18 +9,17 @@
 #include "ManagedTimelineSettings.h"
 #include "ManagedRendererSettings.h"
 #include "ManagedLightSettings.h"
-#include <Engine/Core/Animation/Text/TextCharAnimationSampler.h>
+#include <Engine/Core/Animation/Clips/AnimationClipAsset.h>
 #include <Engine/Core/World/Components/Physics/ClothComponent.h>
 #include <Engine/Core/World/Components/Physics/CollisionComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Core/Physics/Collision/CollisionDetection.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
-#include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
-#include <Engine/Core/World/Systems/Animation/TextCharAnimationSystem.h>
 #include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
 #include <Engine/Core/World/Components/Rendering/HexTilingComponent.h>
 #include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Rendering/FlipbookAnimationComponent.h>
 #include <Engine/Core/World/Components/Animation/SkinnedAnimationComponent.h>
@@ -62,57 +61,6 @@ namespace {
 		reference.index = value.at("index").get<uint32_t>();
 		reference.generation = value.at("generation").get<uint32_t>();
 		return reference;
-	}
-
-	bool ResolveTextSources(ECSWorld& world, const SystemContext* context, TextCharAnimationComponent& component) {
-
-		return !component.legacyClip || (context && context->assetDatabase && context->animationClipManager &&
-			ResolveLegacyTextCharClip(world, *context->assetDatabase, *context->animationClipManager, component));
-	}
-
-	nlohmann::json ReadTextSources(ECSWorld& world, Entity owner, const SystemContext* context,
-		TextCharAnimationComponent& component) {
-
-		ResolveTextSources(world, context, component);
-		auto sources = nlohmann::json::array();
-		for (size_t slot = 0; slot < component.sourceAssets.size(); ++slot) {
-			nlohmann::json source;
-			if (const auto asset = component.sourceAssets[slot]) {
-				const auto* meta = context && context->assetDatabase ? context->assetDatabase->Find(asset) : nullptr;
-				if (meta) source = {{"asset", ToString(asset)}, {"type", EnumAdapter<AssetType>::ToString(meta->type)}};
-			} else {
-				const auto id = component.RuntimeSource(slot);
-				const auto target = id ? world.FindByUUID(id) : component.SceneSource(slot).Resolve(world, owner);
-				if (world.IsAlive(target)) source = {{"entity", WriteNativeReference(MakeNativeEntity(world, target))}};
-			}
-			sources.push_back(std::move(source));
-		}
-		return sources;
-	}
-
-	bool SetTextSource(ECSWorld& world, Entity owner, const SystemContext* context, const nlohmann::json& patch) {
-
-		auto* component = world.TryGetComponentForBinding<TextCharAnimationComponent>(owner);
-		const auto slot = patch.at("sourceSlot").get<size_t>();
-		if (!component || slot >= component->sourceAssets.size()) return false;
-		AssetID asset{};
-		Entity target = Entity::Null();
-		if (patch.contains("entity")) {
-			const auto reference = ReadNativeReference(patch.at("entity"));
-			target = ResolveEntity(reference);
-			if (ResolveWorld(reference) != &world || !world.IsAlive(target)) return false;
-			const auto* animation = world.TryGetComponentForBinding<SimpleAnimationComponent>(target);
-			if (!animation || TextCharAnimationSampler::ValidateSimple(slot, animation->settings)) return false;
-		} else if (patch.contains("asset")) {
-			asset = ParseAssetID(patch, "asset");
-			if (!asset || !context || !context->assetDatabase || !context->animationClipManager ||
-				TextCharAnimationSampler::ValidateAsset(slot, world, *context->assetDatabase, *context->animationClipManager, asset)) return false;
-		}
-		if (!ResolveTextSources(world, context, *component)) return false;
-		component->sourceAssets[slot] = asset;
-		component->SceneSource(slot) = world.IsAlive(target) ? SceneEntityReference::FromEntity(world, target) : SceneEntityReference{};
-		component->RuntimeSource(slot) = world.IsAlive(target) ? world.GetUUID(target) : Engine::UUID{};
-		return true;
 	}
 
 	TimeSourceSettings* ResolveComponentTimeSource(ECSWorld& world, Entity entity, int32_t type) {
@@ -172,8 +120,12 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 		} else if (type == 14) {
 			const auto* component = world->TryGetComponentForBinding<MeshRendererComponent>(target);
 			if (!component) return -1;
-			SerializeMeshRenderer(*component, GetMeshSubMeshes(*world, target), data);
+			SerializeMeshRenderer(*component, GetMeshSubMeshesForBinding(*world, target, *component), data);
 			data["renderSettings"] = component->renderSettings;
+		} else if (type == 83) {
+			auto* component = world->TryGetComponentForBinding<MaterialPaintComponent>(target);
+			if (!component) return -1;
+			data = *component;
 		} else if (type == 82) {
 			const auto* record = TryGetCloth(*world, target);
 			if (!record) return -1;
@@ -182,18 +134,20 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 			const auto* component = world->TryGetComponentForBinding<HexTilingComponent>(target);
 			if (!component) return -1;
 			auto& enabled = data["subMeshEnabled"] = nlohmann::json::array();
-			const auto subMeshes = GetMeshSubMeshes(*world, target);
+			const auto* mesh = world->TryGetComponentForBinding<MeshRendererComponent>(target);
+			const auto subMeshes = mesh ? GetMeshSubMeshesForBinding(*world, target, *mesh) : std::span<SubMeshMaterial>{};
 			for (uint32_t index = 0; index < subMeshes.size(); ++index) {
 				enabled.push_back(IsHexTilingSubMeshEnabled(*component, subMeshes[index], index));
 			}
 		} else if (type == 77) {
 			const auto* record = TryGetTrailRenderer(*world, target);
 			if (!record) return -1;
-			data = record->settings;
+			data = {{"widthCurve", record->settings.widthCurve.channel}, {"colorGradient", record->settings.colorGradient.channels},
+				{"renderSettings", record->settings.renderSettings}};
 		} else if (type == 78) {
 			const auto* record = TryGetBeamRenderer(*world, target);
 			if (!record) return -1;
-			data = record->settings;
+			data = {{"widthCurve", record->settings.widthCurve.channel}, {"renderSettings", record->settings.renderSettings}};
 		} else if (const auto* settings = ResolveRendererSettings(*world, target, type)) {
 			data = {{"renderSettings", *settings}};
 		} else if (type == 16 || type == 17) {
@@ -231,11 +185,7 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 			const auto* component = world->TryGetComponentForBinding<Light2DComponent>(target);
 			if (!component) return -1;
 			data = *component;
-		} else if (type == 81) {
-			auto* component = world->TryGetComponentForBinding<TextCharAnimationComponent>(target);
-			if (!component) return -1;
-			data["sources"] = ReadTextSources(*world, target, GetCurrentContext(), *component);
-		} else if (type == 8 || type == 9 || type == 26) {
+		} else if (type == 8 || type == 9 || type == 26 || type == 81) {
 			if (!ResolveComponentTimeSource(*world, target, type)) return -1;
 			data = nlohmann::json::object();
 		} else return -1;
@@ -244,7 +194,10 @@ int32_t ManagedScriptRuntime::CopyComponentSettingsCallback(ManagedNativeEntity 
 			const auto reference = MakeNativeEntity(*world, ResolveTimeSourceEntity(*world, target, *source));
 			data["timeSourceNative"] = WriteNativeReference(reference);
 		}
-		return CopyStringToBuffer(data.dump(), buffer, capacity);
+		const auto text = data.dump();
+		if (text.size() > 16 * 1024 * 1024) return -1;
+		if (capacity <= static_cast<int32_t>(text.size())) return static_cast<int32_t>(text.size());
+		return CopyStringToBuffer(text, buffer, capacity);
 	} catch (...) { return -1; }
 }
 
@@ -257,6 +210,34 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 		const auto target = ResolveEntity(entity);
 		if (!world || !world->IsAlive(target)) return 0;
 		const auto data = nlohmann::json::parse(buffer, buffer + size);
+		if (type == 83) {
+			auto* paint = world->TryGetComponentForBinding<MaterialPaintComponent>(target);
+			if (!paint) return 0;
+			const auto* context = GetCurrentContext();
+			const auto validAsset = [&](AssetID id, AssetType kind) {
+				if (!id) return true;
+				const auto* meta = context && context->assetDatabase ? context->assetDatabase->Find(id) : nullptr;
+				return meta && meta->type == kind;
+			};
+			if (data.contains("maskTexture")) {
+				const AssetID id = ParseAssetID(data, "maskTexture");
+				if (!validAsset(id, AssetType::Texture)) return 0;
+				paint->mask = id;
+			} else {
+				const auto index = data.at("index").get<size_t>();
+				if (paint->layers.size() <= index) return 0;
+				auto& layer = paint->layers[index];
+				const auto& value = data.at("value");
+				if (layer.channel != value.at("channel").get<uint32_t>()) return 0;
+				const auto id = ParseAssetID(value, "paintMaterial");
+				if (id != layer.material && !validAsset(id, AssetType::PaintMaterial)) return 0;
+				const auto contrast = value.at("heightContrast").get<float>();
+				if (!std::isfinite(contrast) || contrast < 0.0f || 32.0f < contrast) return 0;
+				layer = {id, layer.channel, value.at("visible").get<bool>(), value.at("heightBlend").get<bool>(), contrast};
+			}
+			world->MarkComponentModified<MaterialPaintComponent>(target);
+			return 1;
+		}
 		if ((type == 84 || type == 85) && data.contains("push")) {
 			const auto& push = data.at("push");
 			FoliageImpulse impulse;
@@ -275,11 +256,6 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 				if (!renderer) return 0;
 				renderer->impulses.push_back(impulse);
 			}
-			return 1;
-		}
-		if (type == 81 && data.contains("sourceSlot")) {
-			if (!SetTextSource(*world, target, GetCurrentContext(), data)) return 0;
-			world->MarkComponentModified(target, type);
 			return 1;
 		}
 		if (type == 87) {
@@ -314,7 +290,8 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 			auto* component = world->TryGetComponentForBinding<HexTilingComponent>(target);
 			if (!component) return 0;
 			const auto index = data.at("subMeshIndex").get<uint32_t>();
-			const auto subMeshes = GetMeshSubMeshes(*world, target);
+			const auto* mesh = world->TryGetComponentForBinding<MeshRendererComponent>(target);
+			const auto subMeshes = mesh ? GetMeshSubMeshesForBinding(*world, target, *mesh) : std::span<SubMeshMaterial>{};
 			if (subMeshes.size() <= index) return 0;
 			const bool enabled = data.at("subMeshEnabled").get<bool>();
 			if (IsHexTilingSubMeshEnabled(*component, subMeshes[index], index) == enabled) return 1;
@@ -393,25 +370,22 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 			world->MarkComponentModified(target, type);
 			return 1;
 		}
-		if (type == 77) {
-			const auto* record = TryGetTrailRenderer(*world, target);
-			if (!record) return 0;
-			nlohmann::json settings = record->settings;
-			settings.merge_patch(data);
-			SetTrailRendererSettings(*world, target, settings.get<TrailRendererSettings>());
-			return 1;
-		}
-		if (type == 78) {
-			const auto* record = TryGetBeamRenderer(*world, target);
-			if (!record) return 0;
-			nlohmann::json settings = record->settings;
-			settings.merge_patch(data);
-			auto candidate = settings.get<BeamRendererSettings>();
-			candidate.start.runtimeObject = record->settings.start.runtimeObject;
-			candidate.end.runtimeObject = record->settings.end.runtimeObject;
-			for (size_t i = 0; i < candidate.waypoints.size() && i < record->settings.waypoints.size(); ++i)
-				candidate.waypoints[i].runtimeObject = record->settings.waypoints[i].runtimeObject;
-			SetBeamRendererSettings(*world, target, candidate);
+		if (type == 77 || type == 78) {
+			auto* trail = type == 77 ? TryGetTrailRenderer(*world, target) : nullptr;
+			auto* beam = type == 78 ? TryGetBeamRenderer(*world, target) : nullptr;
+			if (!trail && !beam) return 0;
+			auto& width = trail ? trail->settings.widthCurve.channel : beam->settings.widthCurve.channel;
+			auto next = width;
+			ReadCurveChannel(data.at("widthCurve"), next, true);
+			if (trail) {
+				const auto& colors = data.at("colorGradient");
+				auto gradient = trail->settings.colorGradient;
+				if (!colors.is_array() || colors.size() != gradient.channels.size()) return 0;
+				for (size_t i = 0; i < colors.size(); ++i) ReadCurveChannel(colors.at(i), gradient.channels[i], true);
+				trail->settings.colorGradient = std::move(gradient);
+			}
+			width = std::move(next);
+			world->MarkComponentModified(target, type);
 			return 1;
 		}
 		if (type == 76) {
@@ -517,8 +491,9 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 			return 1;
 		}
 		if (type == 14) {
-			if (!world->HasComponent<MeshRendererComponent>(target)) return 0;
-			const auto subMeshes = GetMeshSubMeshes(*world, target);
+			const auto* component = world->TryGetComponentForBinding<MeshRendererComponent>(target);
+			if (!component) return 0;
+			const auto subMeshes = GetMeshSubMeshesForBinding(*world, target, *component);
 			const auto index = data.at("index").get<uint32_t>();
 			if (index >= subMeshes.size()) return 0;
 			SubMeshMaterial candidate = data.at("value").get<SubMeshMaterial>();
@@ -527,8 +502,82 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 			candidate.sourceSubMeshIndex = subMeshes[index].sourceSubMeshIndex;
 			candidate.sourceSurfaceMode = subMeshes[index].sourceSurfaceMode;
 			candidate.sourcePivot = subMeshes[index].sourcePivot;
+			candidate.propertyBlock = subMeshes[index].propertyBlock;
+			if (candidate.material == subMeshes[index].material) candidate.materialInstance = subMeshes[index].materialInstance;
+			else candidate.materialInstance.clear();
 			return SetMeshSubMesh(*world, target, index, candidate);
 		}
 		return 0;
 	} catch (...) { return 0; }
+}
+
+int32_t ManagedScriptRuntime::FoliageLayerCallback(ManagedNativeEntity entity, int32_t action, int32_t index, ManagedAssetGUID* asset) {
+
+	auto* world = ResolveWorld(entity);
+	const Entity target = ResolveEntity(entity);
+	auto* renderer = world ? world->TryGetComponentForBinding<FoliageRendererComponent>(target) : nullptr;
+	if (!renderer) return -1;
+	auto& layers = renderer->layers;
+	if (action == 0) return static_cast<int32_t>(layers.size());
+	if (action != 2 && (index < 0 || static_cast<size_t>(index) >= layers.size())) return -1;
+
+	if (action == 1 && asset) {
+		*asset = ToManagedAssetGUID(layers[index].foliage);
+		return static_cast<int32_t>(layers[index].instances.size());
+	}
+	if ((action == 2 || action == 3) && asset) {
+		const AssetID id = ToAssetID(*asset);
+		const auto* context = GetCurrentContext();
+		const auto* meta = context && context->assetDatabase ? context->assetDatabase->Find(id) : nullptr;
+		if (!meta || meta->type != AssetType::Foliage) return -1;
+		if (action == 2) {
+			index = static_cast<int32_t>(layers.size());
+			layers.emplace_back();
+		}
+		auto& layer = layers[index];
+		layer.foliage = id;
+		layer.resolvedModel = {};
+		layer.maxContactOffset = 0.0f;
+	} else if (action == 4) {
+		layers.erase(layers.begin() + index);
+	} else return -1;
+	renderer->bends.clear();
+	world->MarkComponentModified<FoliageRendererComponent>(target);
+	return index;
+}
+
+int32_t ManagedScriptRuntime::FoliageInstanceCallback(ManagedNativeEntity entity, int32_t action, int32_t layer, int32_t index,
+	ManagedVector3* position, ManagedQuaternion* rotation, float* scale) {
+
+	auto* world = ResolveWorld(entity);
+	const Entity target = ResolveEntity(entity);
+	auto* renderer = world ? world->TryGetComponentForBinding<FoliageRendererComponent>(target) : nullptr;
+	if (!renderer || layer < 0 || static_cast<size_t>(layer) >= renderer->layers.size()) return -1;
+	auto& instances = renderer->layers[layer].instances;
+	if (action != 2 && (index < 0 || static_cast<size_t>(index) >= instances.size())) return -1;
+	if (!position || !rotation || !scale) return -1;
+
+	if (action == 1) {
+		const auto& instance = instances[index];
+		*position = ToManagedVector3(instance.position);
+		*rotation = ToManagedQuaternion(instance.rotation);
+		*scale = instance.scale;
+		return index;
+	}
+	if (action == 2 || action == 3) {
+		const auto orientation = ToQuaternion(*rotation);
+		const float length = orientation.Length();
+		if (!std::isfinite(length) || length <= 1.0e-6f || !std::isfinite(*scale) || *scale <= 0.0f ||
+			!std::isfinite(position->x) || !std::isfinite(position->y) || !std::isfinite(position->z)) return -1;
+		if (action == 2) {
+			index = static_cast<int32_t>(instances.size());
+			instances.emplace_back();
+		}
+		instances[index] = {ToVector3(*position), orientation.Normalize(), *scale};
+	} else if (action == 4) {
+		instances.erase(instances.begin() + index);
+	} else return -1;
+	if (action != 3) renderer->bends.clear();
+	world->MarkComponentModified<FoliageRendererComponent>(target);
+	return index;
 }

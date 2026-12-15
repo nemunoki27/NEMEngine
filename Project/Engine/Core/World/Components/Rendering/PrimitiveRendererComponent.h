@@ -187,6 +187,7 @@ namespace Engine {
 		AssetID material{};
 		// エンティティごとのマテリアルパラメータ
 		MaterialInstanceParameters materialInstance{};
+		RendererPropertyBlock propertyBlock{};
 
 		// 描画レイヤー
 		int32_t layer = 0;

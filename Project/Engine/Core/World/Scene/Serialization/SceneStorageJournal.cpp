@@ -11,7 +11,7 @@ namespace {
 	Engine::JsonFileJournal::Scope MakeSceneScope() {
 
 		// Sceneの書込範囲と既存の復旧記録先を維持する
-		return { Engine::RuntimePaths::GetSavedRoot() / "SceneAssetRecovery", Engine::SceneStorageFiles::IsWritable };
+		return { Engine::RuntimePaths::GetRecoveryRoot() / "SceneAssetRecovery", Engine::SceneStorageFiles::IsWritable };
 	}
 }
 

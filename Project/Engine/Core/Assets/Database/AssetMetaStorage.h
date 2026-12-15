@@ -17,7 +17,7 @@ namespace Engine::AssetMetaStorage {
 
 	bool ParseMeta(const nlohmann::json& data, AssetMeta& out);
 
-	bool ReadMetaFile(const std::filesystem::path& metaFullPath, AssetMeta& out);
+	bool ReadMetaFile(const std::filesystem::path& metaFullPath, AssetMeta& out, const std::string& assetPath = {});
 
 	// 未知キーを保って保存用のmeta文書を作る
 	bool BuildMetaDocument(const AssetMeta& meta, const nlohmann::json& source, nlohmann::json& out);

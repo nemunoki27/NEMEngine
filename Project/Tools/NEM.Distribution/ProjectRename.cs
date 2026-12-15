@@ -21,8 +21,8 @@ public sealed partial class ProjectService {
         string destination = DistributionStorage.Child(parent, name);
         string oldFile = Path.GetFileName(project.Descriptor);
         string newFile = name + ".nemproject";
-        string oldSolution = Path.GetFileNameWithoutExtension(oldFile) + ".slnx";
-        string newSolution = name + ".slnx";
+        string oldSolution = Path.GetRelativePath(root, ProjectLayout.Read(project.Descriptor).Solution);
+        string newSolution = Path.Combine(Path.GetDirectoryName(oldSolution)!, name + ".slnx");
         if (name == actual.Name && root == destination && oldFile == newFile) return actual with { LastOpened = project.LastOpened };
         if (!root.Equals(destination, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(destination) || File.Exists(destination)))
             throw new IOException("同じ名前の保存先が既に存在します");

@@ -58,8 +58,28 @@ namespace Engine {
 
 		// フレーム開始で初回は遅延初期化し前フレームの計測結果をFrameProfilerへ反映してから記録をリセットする
 		void BeginFrame(ID3D12Device* device, ID3D12CommandQueue* commandQueue, GraphicsResourceRetirement& retirement);
+
+		// ベンチマーク用の内訳はパス合計に含めない
+		struct Detail {
+			std::string name;
+			std::string viewID;
+			float milliseconds = 0.0f;
+		};
+		struct Counter {
+			std::string name;
+			std::string viewID;
+			uint32_t value = 0;
+			bool indirect = false;
+		};
+		void EnableDetails(bool enabled) { detailsEnabled_ = enabled; }
+		bool AreDetailsEnabled() const { return detailsEnabled_; }
+		const std::vector<Detail>& GetDetails() const { return details_; }
+		const std::vector<Counter>& GetCounters() const { return counters_; }
+		void RecordCount(const char* name, uint32_t value);
+		void ReadDispatchCount(ID3D12GraphicsCommandList* commandList, const char* name, ID3D12Resource* arguments);
+
 		// パス計測(BeginFrame～Resolveの間のみ有効)
-		void BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0);
+		void BeginPass(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0, bool detail = false);
 		void EndPass(ID3D12GraphicsCommandList* commandList);
 		// 次に記録するパスの描画先を設定する
 		void SetViewID(std::string viewID);
@@ -91,6 +111,7 @@ namespace Engine {
 			uint32_t endIndex = 0;
 			std::string viewID{};
 			uint64_t passID = 0;
+			bool detail = false;
 		};
 		struct FrameQueryState {
 
@@ -106,12 +127,9 @@ namespace Engine {
 
 			std::array<ViewVertexCounter, 2> vertices{};
 
-			bool pendingPass = false;
+			std::vector<PassRecord> pending{};
+			std::vector<Counter> counters{};
 			uint32_t ignoredPassDepth = 0;
-			std::string pendingName{};
-			uint32_t pendingBegin = 0;
-			std::string pendingViewID{};
-			uint64_t pendingPassID = 0;
 
 			bool hasResolved = false;
 			uint32_t resolvedCount = 0;
@@ -122,12 +140,17 @@ namespace Engine {
 
 		// タイムスタンプ最大数(2つで1パス)
 		static constexpr uint32_t kMaxTimestamps = 512;
+		static constexpr uint32_t kMaxCounters = 64;
+		static constexpr uint64_t kCounterOffset = kMaxTimestamps * sizeof(uint64_t);
 
 		std::array<FrameQueryState, kGraphicsFrameContextCount> frameStates_{};
 		GraphicsResourceRetirement* retirement_ = nullptr;
 		GraphicsFrameResourceRegistration frameRegistration_{};
 		uint64_t frequency_ = 0;
 		bool initialized_ = false;
+		bool detailsEnabled_ = false;
+		std::vector<Detail> details_{};
+		std::vector<Counter> counters_{};
 		std::string viewID_{};
 		uint64_t vertexRequestFrame_ = UINT64_MAX;
 		std::array<std::optional<uint64_t>, 2> vertexCounts_{};
@@ -144,8 +167,9 @@ namespace Engine {
 	// GPU計測の終了を早期returnや例外でも揃える
 	class ScopedGPUProfile {
 	public:
-		ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0);
+		ScopedGPUProfile(ID3D12GraphicsCommandList* commandList, const std::string& name, uint64_t passID = 0, bool detail = false);
 		~ScopedGPUProfile();
+		static std::optional<ScopedGPUProfile> Detail(ID3D12GraphicsCommandList* commandList, const char* name);
 		ScopedGPUProfile(const ScopedGPUProfile&) = delete;
 		ScopedGPUProfile& operator=(const ScopedGPUProfile&) = delete;
 	private:

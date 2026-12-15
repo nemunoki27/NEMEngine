@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json.Nodes;
-
 namespace NEMEngine;
 
 using static NEMEngine.NativeAPI;
@@ -25,21 +22,42 @@ internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, Rend
 	}
 
 	internal Material?[] ReadAll(bool instantiate) {
-		var result = new Material?[Count];
-		for (int index = 0; index < result.Length; ++index) result[index] = Read(index, instantiate);
+		int count = Count;
+		if (count == 0) return [];
+		if (target != RendererMaterialTarget.Mesh) return [Read(0, instantiate)];
+		Span<AssetGUID> ids = count <= 64 ? stackalloc AssetGUID[count] : new AssetGUID[count];
+		fixed (AssetGUID* data = ids) {
+			if (ManageRendererMaterialAsset(entity, (int)target, count, instantiate ? 6 : 4, data) == 0)
+				throw new InvalidOperationException("マテリアルスロットを取得できません");
+		}
+		var result = new Material?[count];
+		for (int i = 0; i < count; ++i) {
+			if (ids[i].isValid) result[i] = new Material(ids[i]);
+		}
 		return result;
 	}
 
 	internal void WriteAll(Material?[] values) {
 		ArgumentNullException.ThrowIfNull(values);
-		if (values.Length != Count) throw new ArgumentException("マテリアルスロット数が一致しません", nameof(values));
-		for (int index = 0; index < values.Length; ++index) Write(index, values[index]);
+		int count = Count;
+		if (values.Length != count) throw new ArgumentException("マテリアルスロット数が一致しません", nameof(values));
+		if (count == 0) return;
+		if (target != RendererMaterialTarget.Mesh) {
+			Write(0, values[0]);
+			return;
+		}
+		Span<AssetGUID> ids = count <= 64 ? stackalloc AssetGUID[count] : new AssetGUID[count];
+		for (int i = 0; i < count; ++i) ids[i] = values[i]?.assetID ?? AssetGUID.None;
+		fixed (AssetGUID* data = ids) {
+			if (ManageRendererMaterialAsset(entity, (int)target, count, 5, data) == 0)
+				throw new InvalidOperationException("マテリアルスロットを変更できません");
+		}
 	}
 
 	internal void WriteBlock(MaterialPropertyBlock? block, int slot) {
 		if (slot < -1) throw new ArgumentOutOfRangeException(nameof(slot));
 		if (TransferRendererPropertyBlock == null) throw new NotSupportedException();
-		byte[] data = block == null ? [] : Encoding.UTF8.GetBytes(block.values.ToJsonString());
+		byte[] data = block?.Encode() ?? [];
 		fixed (byte* bytes = data) {
 			if (TransferRendererPropertyBlock(entity, (int)target, slot, 1, bytes, data.Length) <= 0)
 				throw new InvalidOperationException("マテリアルプロパティを変更できません");
@@ -50,14 +68,20 @@ internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, Rend
 		ArgumentNullException.ThrowIfNull(block);
 		if (slot < -1) throw new ArgumentOutOfRangeException(nameof(slot));
 		if (TransferRendererPropertyBlock == null) throw new NotSupportedException();
-		int size = TransferRendererPropertyBlock(entity, (int)target, slot, 0, null, 0);
-		if (size < 0 || 16 * 1024 * 1024 < size) throw new InvalidOperationException("マテリアルプロパティを読み込めません");
-		byte[] data = new byte[size];
+		Span<byte> data = stackalloc byte[1024];
+		int size;
 		fixed (byte* bytes = data) {
-			int written = TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, size);
-			if (written != size) throw new InvalidOperationException("マテリアルプロパティを転送できません");
+			size = TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, data.Length);
 		}
-		block.values = JsonNode.Parse(data)?.AsArray() ?? new JsonArray();
+		if (size < 0 || 16 * 1024 * 1024 < size) throw new InvalidOperationException("マテリアルプロパティを読み込めません");
+		if (size > data.Length) {
+			data = new byte[size];
+			fixed (byte* bytes = data) {
+				if (TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, size) != size)
+					throw new InvalidOperationException("マテリアルプロパティを転送できません");
+			}
+		}
+		block.Decode(data[..size]);
 	}
 }
 

@@ -71,20 +71,59 @@ namespace Engine::RenderFeatureResourceUtility {
 		return false;
 	}
 
+	static bool IsSimpleOverlay(const RenderItem& item, const SceneExecutionContext& context,
+		const RenderPipelineDeps& deps, const RenderItem*& previous) {
+
+		if (previous && previous->backendID == item.backendID && previous->cameraDomain == item.cameraDomain &&
+			previous->material == item.material) return true;
+
+		if (!deps.assetLibrary || !deps.materialResolver || !context.assetDatabase) return false;
+		DefaultMaterialSlot slot;
+		if (item.backendID == RenderBackendID::Sprite) slot = DefaultMaterialSlot::Sprite;
+		else if (item.backendID == RenderBackendID::Text) slot = DefaultMaterialSlot::Text;
+		else if (item.backendID == RenderBackendID::Primitive && item.cameraDomain != RenderCameraDomain::Perspective)
+			slot = DefaultMaterialSlot::Primitive2D;
+		else return false;
+
+		const auto id = deps.materialResolver->ResolveORDefault(*context.assetDatabase, item.material, slot);
+		const auto* material = deps.assetLibrary->LoadMaterial(id);
+		if (!material) return false;
+		if (material->shaderGraph) {
+			if (!material->graphSkipsSceneColor) return false;
+			previous = &item;
+			return true;
+		}
+		if (material->passes.empty()) return false;
+		for (const auto& pass : material->passes) {
+			using namespace BuiltinAssets::Pipelines;
+			if (pass.shaderOverride || (pass.pipeline != DefaultSprite && pass.pipeline != DefaultText &&
+				pass.pipeline != DefaultPrimitive2D && pass.pipeline != SpriteOutlineMask && pass.pipeline != Primitive2DOutlineMask))
+				return false;
+		}
+		previous = &item;
+		return true;
+	}
+
 	bool RequiresSceneColorSnapshot(const SceneExecutionContext& context,
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps) {
 
 		if (context.particleCameraCaptureRequired) return true;
-		if (!passBuckets.Get(RenderPhase::PostProcessUI).IsEmpty() || !passBuckets.Get(RenderPhase::ScreenUI).IsEmpty()) return true;
+		const RenderItem* previousOverlay = nullptr;
+		for (const auto phase : {RenderPhase::PostProcessUI, RenderPhase::ScreenUI}) {
+			for (const auto* item : passBuckets.Get(phase).items) {
+				if (item && !IsSimpleOverlay(*item, context, deps, previousOverlay)) return true;
+			}
+		}
 		if (deps.postProcessDebugInjector && deps.postProcessDebugInjector->IsEnabled()) return true;
 		for (const auto* item : passBuckets.Get(RenderPhase::Transparent).items) {
-			if (!item) continue;
+			if (!item || IsSimpleOverlay(*item, context, deps, previousOverlay)) continue;
 			if ((item->backendID != RenderBackendID::Mesh && item->backendID != RenderBackendID::Primitive) ||
+				(item->backendID == RenderBackendID::Primitive && item->cameraDomain != RenderCameraDomain::Perspective) ||
 				!deps.assetLibrary || !deps.materialResolver || !context.assetDatabase) return true;
 			const auto materialID = deps.materialResolver->ResolveORDefault(*context.assetDatabase, item->material,
 				item->backendID == RenderBackendID::Mesh ? DefaultMaterialSlot::Mesh : DefaultMaterialSlot::Primitive);
 			const auto* material = deps.assetLibrary->LoadMaterial(materialID);
-			if (!material || !MaterialRenderPolicy::IsStandardSurface(*material)) return true;
+			if (!material || (!material->graphSkipsSceneColor && !MaterialRenderPolicy::IsStandardSurface(*material))) return true;
 		}
 		const auto* runtime = context.renderPassesRuntime;
 		if (!runtime || runtime->GetProfile().passes.empty()) return false;
@@ -107,6 +146,7 @@ namespace Engine::RenderFeatureResourceUtility {
 		const RenderPassPhaseBuckets& passBuckets, const RenderPipelineDeps& deps, bool needsColorSnapshot) {
 
 		if (needsColorSnapshot) return true;
+		const RenderItem* previousOverlay = nullptr;
 		if (context.renderPassesRuntime) {
 			for (const auto anchor : {RenderFeatureAnchor::BeforeLighting, RenderFeatureAnchor::AfterLighting,
 				RenderFeatureAnchor::BeforeTransparent}) {
@@ -115,8 +155,9 @@ namespace Engine::RenderFeatureResourceUtility {
 		}
 		for (const auto& bucket : passBuckets.buckets) {
 			for (const auto* item : bucket.items) {
-				if (!item) continue;
+				if (!item || IsSimpleOverlay(*item, context, deps, previousOverlay)) continue;
 				if ((item->backendID != RenderBackendID::Mesh && item->backendID != RenderBackendID::Primitive) ||
+					(item->backendID == RenderBackendID::Primitive && item->cameraDomain != RenderCameraDomain::Perspective) ||
 					!deps.assetLibrary || !deps.materialResolver || !context.assetDatabase) return true;
 				// OutlineはSurfaceとは別の既定Materialを使うため暗黙入力を残す
 				if (item->world && item->world->IsAlive(item->entity) &&

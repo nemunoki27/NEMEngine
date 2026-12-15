@@ -30,6 +30,7 @@ namespace Engine {
 		AssetID material{};
 		// エンティティごとのマテリアルパラメータ
 		MaterialInstanceParameters materialInstance{};
+		RendererPropertyBlock propertyBlock{};
 
 		// サイズ
 		Vector2 size = Vector2::AnyInit(32.0f);

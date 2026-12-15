@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPassExecutionHelper.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
@@ -154,6 +155,7 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 		graphicsCore.GetDXObject().GetDxCommand();
 	ID3D12GraphicsCommandList6* commandList =
 		dxCommand->GetCommandList();
+	const auto profile = ScopedGPUProfile::Detail(commandList, "HiZ/Build");
 	dxCommand->SetDescriptorHeaps({
 		graphicsCore.GetSRVDescriptor().GetDescriptorHeap()
 		});
@@ -186,12 +188,12 @@ void Engine::DepthPrepass::BuildDepthPyramid(
 			(mipIndex == 0) ? sourceHeight :
 			(std::max)(1u, sourceHeight / 2u);
 
-		// 奇数端の3テクセルを含む縮小は次のDispatchで元Mipから読む
+		// 最初の縮小は元Mipから奇数端も読めるため、偶数サイズの制約は2回目以降のみ
 		uint32_t lastWidth = destinationWidth;
 		uint32_t lastHeight = destinationHeight;
 		uint32_t levels = 1;
 		while (levels < outputDepthUAVSlots_.size() && mipIndex + levels < pyramid.GetMipCount() &&
-			(lastWidth == 1 || lastWidth % 2 == 0) && (lastHeight == 1 || lastHeight % 2 == 0)) {
+			(levels == 1 || ((lastWidth == 1 || lastWidth % 2 == 0) && (lastHeight == 1 || lastHeight % 2 == 0)))) {
 			lastWidth = (std::max)(1u, lastWidth / 2);
 			lastHeight = (std::max)(1u, lastHeight / 2);
 			++levels;

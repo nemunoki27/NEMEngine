@@ -2,6 +2,7 @@ Library/
 Managed/
 Saved/
 Generated/
+/ProjectSettings/Recovery/
 UserSettings/
 .vs/
 **/bin/

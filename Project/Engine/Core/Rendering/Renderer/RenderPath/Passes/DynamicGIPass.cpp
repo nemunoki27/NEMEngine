@@ -179,6 +179,9 @@ void Engine::DynamicGIPass::UpdateProbeBricks(const SceneExecutionContext& conte
 		region.sizeClass = std::bit_width(longest - 1);
 		brickRegions_.push_back(region);
 	}
+	// 同じ格子内の移動では領域の並べ替えを省く
+	if (state.bricks.size() == capacity && state.sourceRegions == brickRegions_) return;
+	state.sourceRegions = brickRegions_;
 	auto order = [](const BrickRegion& a, const BrickRegion& b) {
 		return std::tie(a.sizeClass, a.center, a.first, a.last) < std::tie(b.sizeClass, b.center, b.first, b.last);
 	};
@@ -416,9 +419,8 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 		state.materialGeneration = scene.materialGeneration;
 		state.lightingChangeFrames = 6;
 	}
-	const uint64_t renderRevision = context.world ? context.world->GetRenderDataRevision() : 0;
 	const bool raySceneChanged = state.bricks.empty() || state.geometryGeneration != scene.geometryGeneration;
-	const bool geometryChanged = raySceneChanged || state.renderRevision != renderRevision ||
+	const bool geometryChanged = raySceneChanged || state.probeRevision != scene.probeRevision ||
 		state.geometry.size() != scene.geometryBounds.size();
 	const size_t lightBoundsCount = changedBounds_.size();
 	if (geometryChanged) {
@@ -457,7 +459,7 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 		for (size_t i = scene.geometryBounds.size(); i < previousCount; ++i) includeGeometry(state.geometry[i]);
 		state.geometry.resize(scene.geometryBounds.size());
 		state.geometryGeneration = scene.geometryGeneration;
-		state.renderRevision = renderRevision;
+		state.probeRevision = scene.probeRevision;
 	}
 	if (raySceneChanged || globalChange || !changedBounds_.empty() || scene.usesRenderTextureInputs) {
 		if (++state.directRevision == 0) {
@@ -507,7 +509,8 @@ const Engine::DynamicGIPass::State* Engine::DynamicGIPass::PrepareCacheChanges(G
 		other->world != state.world || other->sceneID != state.sceneID ||
 		((other->mask ^ state.mask) & (other->geometryLayers | state.geometryLayers)) != 0 ||
 		other->quality != state.quality || other->materialGeneration != state.materialGeneration ||
-		other->geometryGeneration != state.geometryGeneration || other->directionalRevision != state.directionalRevision ||
+		other->geometryGeneration != state.geometryGeneration || other->probeRevision != state.probeRevision ||
+		other->directionalRevision != state.directionalRevision ||
 		other->localLights != state.localLights || other->environmentRevision != state.environmentRevision ||
 		shared_.tlas != scene.tlasResource) {
 		other = nullptr;

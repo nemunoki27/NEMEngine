@@ -32,6 +32,7 @@ namespace Engine {
 
 			ECSWorld* world = nullptr;
 			UUID scene{};
+			UUID persistent{};
 			uint32_t layerMask = 0;
 			D3D12_GPU_VIRTUAL_ADDRESS address = 0;
 		};

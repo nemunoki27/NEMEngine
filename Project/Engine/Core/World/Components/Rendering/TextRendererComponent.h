@@ -101,6 +101,7 @@ namespace Engine {
 		AssetID material{};
 		// エンティティごとのマテリアルパラメータ上書き、reflection駆動で描画/アニメーションに使う
 		MaterialInstanceParameters materialInstance{};
+		RendererPropertyBlock propertyBlock{};
 		// 描画するテキスト
 		std::string text = "Text";
 

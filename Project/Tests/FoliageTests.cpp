@@ -10,6 +10,8 @@
 #include <Engine/Core/World/Components/Physics/CollisionComponent.h>
 #include <Engine/Core/World/Components/Physics/ParticleFieldComponents.h>
 #include <Engine/Core/World/Components/Rendering/FoliageComponent.h>
+#include <Engine/Core/World/Components/Rendering/MaterialPaintComponent.h>
+#include <Engine/Core/World/Scene/Authoring/SceneAuthoring.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Systems/Physics/FoliageSystem.h>
 
@@ -163,5 +165,16 @@ bool NEMTests::TestFoliage() {
 bool NEMTests::TestFoliageManaged() {
 
 	return RunManagedComponentProbe("Foliage", "NEMTests.Scripts.FoliageAPIProbe",
-		"45379ff1-231c-4136-8ebf-e2abaccf66c7", "cde780f5-f478-4936-a446-b574c3495214", [](Engine::ECSWorld&) {});
+		"45379ff1-231c-4136-8ebf-e2abaccf66c7", "cde780f5-f478-4936-a446-b574c3495214", [](Engine::ECSWorld& world) {
+			const auto surface = SceneAuthoring::CreateGameObject(world, "Surface");
+			world.AddComponent<MaterialPaintComponent>(surface).layers.push_back({{}, 2});
+		}, [](Engine::AssetDatabase& database) {
+			const auto path = RuntimePaths::GetGameAssetsRoot() / "Tree.foliage";
+			AssetMeta meta;
+			meta.type = AssetType::Foliage;
+			meta.guid = AssetGUID{1, 2};
+			return JsonFile::Save(path, ToJson(FoliageAsset{})) &&
+				AssetDatabase::WriteMetaFile(AssetMetaStorage::MetaPathOf(path), meta) &&
+				database.RebuildMeta({RuntimePaths::GetGameAssetsRoot()}) && database.Find(meta.guid) != nullptr;
+		});
 }

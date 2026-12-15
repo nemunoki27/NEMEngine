@@ -53,7 +53,8 @@ void Engine::CameraSurfacePass::Execute(GraphicsCore& graphicsCore,
 	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
 	State& state = states_[context.view->GetHistoryKey()];
 	// Cameraが除外するInstanceがある場合は候補HitでLayerを調べる
-	const bool opaqueGeometryAllowed = !ambientOcclusion_ || (context.raytracing.commonLayers & cullingMask) != 0 ||
+	const bool maskedAO = ambientOcclusion_ && (cullingMask & 0x00ffffffu) == context.raytracing.aoLayers;
+	const bool opaqueGeometryAllowed = maskedAO || !ambientOcclusion_ || (context.raytracing.commonLayers & cullingMask) != 0 ||
 		std::all_of(context.raytracing.instanceData.begin(), context.raytracing.instanceData.end(),
 		[cullingMask](const auto& instance) { return ((instance.renderFlags >> 8u) & cullingMask) != 0; });
 	const bool parametersChanged = ambientOcclusion_ ?
@@ -63,15 +64,16 @@ void Engine::CameraSurfacePass::Execute(GraphicsCore& graphicsCore,
 		state.settings.reflectionIntensity != settings.reflectionIntensity ||
 		state.settings.reflectionMaxDistance != settings.reflectionMaxDistance ||
 		state.settings.reflectionParameters != settings.reflectionParameters;
-	if (state.generation == 0 || state.opaqueGeometryAllowed != opaqueGeometryAllowed || parametersChanged || state.cullingMask != cullingMask ||
+	if (state.generation == 0 || state.maskedAO != maskedAO || state.opaqueGeometryAllowed != opaqueGeometryAllowed || parametersChanged || state.cullingMask != cullingMask ||
 		state.projectionMatrix != camera->matrices.unjitteredProjectionMatrix) {
 
 		// 可変設定のコピーは計画を作り直すときだけ行う
 		state.cullingMask = cullingMask;
-		state.runtime.Rebuild(ambientOcclusion_ ? BuildCameraAmbientOcclusionProfile(settings, opaqueGeometryAllowed, cullingMask) :
+		state.runtime.Rebuild(ambientOcclusion_ ? BuildCameraAmbientOcclusionProfile(settings, opaqueGeometryAllowed, cullingMask, maskedAO) :
 			BuildCameraReflectionProfile(settings));
 		state.settings = settings;
 		state.opaqueGeometryAllowed = opaqueGeometryAllowed;
+		state.maskedAO = maskedAO;
 		state.projectionMatrix = camera->matrices.unjitteredProjectionMatrix;
 		++state.generation;
 	}

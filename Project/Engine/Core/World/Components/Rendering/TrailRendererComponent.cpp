@@ -23,16 +23,13 @@ namespace {
 		const auto& previous = record.settings;
 		const bool rootChanged = !SameReference(previous.root, next.root);
 		const bool tipChanged = !SameReference(previous.tip, next.tip);
-		if (previous.mode != next.mode || previous.is2D != next.is2D) record.runtime.points.clear();
 		if (previous.emitting != next.emitting || rootChanged || tipChanged) record.runtime.breakBefore = true;
 		if (rootChanged) record.runtime.rootOverride = Entity::Null();
 		if (tipChanged) record.runtime.tipOverride = Entity::Null();
 		PreserveTimeSourceRuntime(previous.timeSource, next.timeSource);
-		next.lifetime = (std::max)(0.0f, next.lifetime);
-		next.width = (std::max)(0.0f, next.width);
-		next.widthMultiplier = (std::max)(0.0f, next.widthMultiplier);
-		next.minVertexDistance = (std::max)(0.0f, next.minVertexDistance);
+		const auto state = record.GetSettingsState();
 		record.settings = std::move(next);
+		record.OnSettingsChanged(state);
 	}
 
 	TrailRendererRecord& EnsureTrail(ECSWorld& world, Entity entity, TrailRendererComponent& component) {
@@ -41,9 +38,19 @@ namespace {
 		auto* record = storage.TryGet(component.handle);
 		const auto owner = world.GetUUID(entity);
 		if (record && record->owner == owner) return *record;
-		component.handle = storage.Emplace(TrailRendererRecord{record ? record->settings : TrailRendererSettings{}, {}, owner});
+		component.handle = storage.Emplace(TrailRendererRecord{.settings = record ? record->settings : TrailRendererSettings{}, .owner = owner});
 		return *storage.TryGet(component.handle);
 	}
+}
+
+void TrailRendererRecord::OnSettingsChanged(SettingsState previous) {
+
+	if (previous.mode != settings.mode || previous.is2D != settings.is2D) runtime.points.clear();
+	settings.lifetime = (std::max)(0.0f, settings.lifetime);
+	settings.width = (std::max)(0.0f, settings.width);
+	settings.widthMultiplier = (std::max)(0.0f, settings.widthMultiplier);
+	settings.minVertexDistance = (std::max)(0.0f, settings.minVertexDistance);
+	settings.renderingLayerMask &= kRenderingLayerMaskBits;
 }
 
 TrailRendererSettings::TrailRendererSettings() : material(BuiltinAssets::Materials::DefaultTrail) {
@@ -114,7 +121,7 @@ void TrailRendererComponent::CloneStorage(const ECSWorld& sourceWorld, ECSWorld&
 	const auto* storage = sourceWorld.GetStorage().TryGet<TrailRendererStorage>();
 	const auto* record = storage ? storage->TryGet(source.handle) : nullptr;
 	destination.handle = destinationWorld.GetStorage().Get<TrailRendererStorage>().Emplace(
-		TrailRendererRecord{record ? record->settings : TrailRendererSettings{}, {}, destinationWorld.GetUUID(owner)});
+		TrailRendererRecord{.settings = record ? record->settings : TrailRendererSettings{}, .owner = destinationWorld.GetUUID(owner)});
 }
 
 void TrailRendererComponent::DeserializeECS(ECSWorld& world, const Entity& owner, const nlohmann::json& in, TrailRendererComponent& component) {

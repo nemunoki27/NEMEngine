@@ -1,5 +1,6 @@
 using System.Text;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace NEMEngine;
@@ -112,10 +113,25 @@ public static class MaterialParameterIDs {
 // Rendererへの一時的なマテリアル上書きをまとめる
 public sealed class MaterialPropertyBlock {
 
-	internal JsonArray values = new();
+	private JsonArray values = new();
+	private readonly Dictionary<string, JsonObject> records = new(StringComparer.Ordinal);
+	private byte[]? encoded;
+
+	internal byte[] Encode() => isEmpty ? [] : encoded ??= JsonSerializer.SerializeToUtf8Bytes(values);
+
+	internal void Decode(ReadOnlySpan<byte> data) {
+		values = JsonNode.Parse(data)?.AsArray() ?? new JsonArray();
+		records.Clear();
+		foreach (var entry in values.OfType<JsonObject>()) records[entry["name"]!.GetValue<string>()] = entry;
+		encoded = null;
+	}
 
 	public bool isEmpty => values.Count == 0;
-	public void Clear() => values.Clear();
+	public void Clear() {
+		values.Clear();
+		records.Clear();
+		encoded = null;
+	}
 	public void SetFloat(string name, float value) => Set(name, FloatValue(value));
 	public void SetInt(string name, int value) => Set(name, JsonValue.Create(value));
 	public void SetUInt(string name, uint value) => Set(name, new JsonObject { ["valueType"] = "uint", ["value"] = value });
@@ -160,12 +176,14 @@ public sealed class MaterialPropertyBlock {
 		name = Material.ResolvePropertyName(name);
 		var record = Find(name);
 		if (record == null) {
-			record = new JsonObject { ["name"] = name, ["id"] = MaterialParameterID.FromName(name).value.ToString("x16") };
+			record = new JsonObject { ["name"] = name };
 			values.Add(record);
+			records.Add(name, record);
 		}
 		record["value"] = value;
+		encoded = null;
 	}
-	private JsonObject? Find(string name) => values.OfType<JsonObject>().FirstOrDefault(record => record["name"]?.GetValue<string>() == name);
+	private JsonObject? Find(string name) => records.GetValueOrDefault(name);
 	private JsonNode? Read(string name) => Find(Material.ResolvePropertyName(name))?["value"];
 	private static float ReadComponent(JsonArray value, int index) => index < value.Count ? ReadValue<float>(value[index]) : 0f;
 

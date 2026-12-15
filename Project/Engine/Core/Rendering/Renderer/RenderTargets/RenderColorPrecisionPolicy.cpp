@@ -69,7 +69,7 @@ namespace {
 bool Engine::RenderColorPrecisionPolicy::HasBoundedPrimitiveColors(const PrimitiveRendererComponent& renderer) {
 
 	if (IsPrimitiveScreen2D(renderer) || renderer.blendMode != BlendMode::Normal) return false;
-	if (const auto* value = renderer.materialInstance.Find(MaterialParameterIDs::BaseColor)) {
+	if (const auto* value = renderer.propertyBlock.Resolve(renderer.materialInstance).Find(MaterialParameterIDs::BaseColor)) {
 		const auto* color = std::get_if<Color4>(&value->value);
 		if (!color || !IsBoundedColor(*color, 16.0f, true)) return false;
 	}
@@ -118,12 +118,16 @@ DXGI_FORMAT Engine::RenderColorPrecisionPolicy::Resolve(GraphicsCore& graphics, 
 			!IsBounded(graphics, database, material->parameters, primitive)) return format_;
 		if (primitive) {
 			const auto* payload = batch.GetPayload<PrimitiveRenderPayload>(item);
-			if (item.blendMode != BlendMode::Normal || !payload || !payload->renderer || !HasBoundedPrimitiveColors(*payload->renderer) ||
-				!IsBounded(graphics, database, payload->renderer->materialInstance, true)) return format_;
+			if (item.blendMode != BlendMode::Normal || !payload || !payload->renderer || !payload->materialInstance ||
+				!HasBoundedPrimitiveColors(*payload->renderer) ||
+				!IsBounded(graphics, database, *payload->materialInstance, true)) return format_;
 		}
 		if (item.backendID == RenderBackendID::Mesh && item.world) {
+			const auto* renderer = item.world->TryGetComponent<MeshRendererComponent>(item.entity);
+			if (renderer && !IsBounded(graphics, database, renderer->propertyBlock)) return format_;
 			for (const auto& subMesh : GetMeshSubMeshes(*item.world, item.entity)) {
-				if (!IsBounded(graphics, database, subMesh.materialInstance)) return format_;
+				if (!IsBounded(graphics, database, subMesh.materialInstance) ||
+					!IsBounded(graphics, database, subMesh.propertyBlock)) return format_;
 			}
 		}
 	}

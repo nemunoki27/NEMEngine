@@ -82,6 +82,8 @@ namespace Engine {
 		std::span<const Matrix4x4> instanceWorldMatrices;
 		std::span<const RaytracingGeometryBounds> geometryBounds;
 		uint32_t commonLayers = 0;
+		uint32_t aoLayers = UINT32_MAX;
+		uint64_t probeRevision = 0;
 		bool probeReceiversCovered = false;
 		std::span<const RaytracingInstanceShaderData> instanceData;
 		std::span<const RaytracingHitMaterial> hitMaterials;
@@ -154,6 +156,7 @@ namespace Engine {
 		// 現在のビューに影強度が0より大きいライトが存在するか
 		bool hasShadowCastingLight = false;
 		const PerViewLightSet* viewLights = nullptr;
+		const LocalLightChanges* localLightChanges = nullptr;
 		uint32_t maxWorldCellLights = UINT32_MAX;
 		uint64_t lightShadowFilterRevision = 0;
 		// SceneViewのデフォルトグリッドを描画する
@@ -407,8 +410,6 @@ namespace Engine {
 		// ワールド切り替え時の静的バッチキャッシュ破棄用
 		ECSWorld* lastRenderedWorld_ = nullptr;
 
-		// 毎フレーム使い回すスクラッチで再確保を避ける
-		RenderPassPhaseBuckets passBuckets_{};
 		// 型付きMeshバックエンドのキャッシュで毎フレームのdynamic_castを避ける
 		MeshRenderBackend* meshBackend_ = nullptr;
 		PrimitiveRenderBackend* primitiveBackend_ = nullptr;

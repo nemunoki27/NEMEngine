@@ -93,11 +93,11 @@ bool Engine::ManagedScriptBuildService::StartBuild(bool forPlay) {
 		L" -p:NEMScriptMetadataMode=EditorSync -p:NEMSkipMetadataSync=true" +
 		L" -p:NEMScriptIntermediateOutput=\"" + intermediateDirectory + L"\"" +
 		L" -p:NEMScriptStagingOutput=\"" + cycle_.currentStagingDir.wstring() + L"\"";
-	cycle_.lastBuildWorkingDir = projectPath.parent_path();
+	cycle_.lastBuildWorkingDir = RuntimePaths::GetSnapshot()->layoutVersion == 2 ? RuntimePaths::GetSavedRoot() : projectPath.parent_path();
 
 	// ビルド前に.cs.metaの安定ID採番と維持を非同期で実行する、ツールが無ければ飛ばして直接ビルドする
 	// ゲームの配置に依存せず配布版とソース版の同期Toolを探す
-	const std::filesystem::path projectRoot = projectPath.parent_path().parent_path().parent_path();
+	const std::filesystem::path projectRoot = RuntimePaths::GetEngineProjectRoot();
 	const std::filesystem::path syncToolCandidates[] = {
 		RuntimePaths::GetEngineProjectRoot() / "Managed/Tools/NEM.ScriptMetaSync.dll",
 		RuntimePaths::GetEngineProjectRoot() / "Engine/Managed/NEM.ScriptMetaSync/bin" / BuildProfile() / "net10.0/NEM.ScriptMetaSync.dll",
@@ -112,7 +112,7 @@ bool Engine::ManagedScriptBuildService::StartBuild(bool forPlay) {
 			break;
 		}
 	}
-	const std::filesystem::path scriptsRoot = projectPath.parent_path().parent_path() / "GameAssets";
+	const std::filesystem::path scriptsRoot = RuntimePaths::GetGameAssetsRoot();
 
 	if (syncToolDll.empty()) {
 
@@ -187,8 +187,8 @@ bool Engine::ManagedScriptBuildService::VerifyBuildPrerequisites() const {
 		return true;
 	}
 
-	// GameScripts.csprojの位置からエンジンのManagedディレクトリを導出する
-	const std::filesystem::path projectRoot = projectPath.parent_path().parent_path().parent_path();
+	// ソース版のエンジン参照を確認する
+	const std::filesystem::path projectRoot = RuntimePaths::GetEngineProjectRoot();
 	const std::filesystem::path engineManagedDir = projectRoot / "Engine" / "Managed";
 
 	std::error_code existsError{};

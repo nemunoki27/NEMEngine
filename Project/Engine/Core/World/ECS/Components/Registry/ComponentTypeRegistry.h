@@ -396,11 +396,17 @@ namespace Engine {
 	template <typename T>
 	inline uint32_t ComponentTypeRegistry::GetID() const {
 
-		auto it = typeKeyToID_.find(GetTypeKey<T>());
-		if (it == typeKeyToID_.end()) {
-			throw std::out_of_range("ComponentManifestへ型を登録してください");
-		}
-		return it->second;
+		const auto findID = [this]() {
+			auto it = typeKeyToID_.find(GetTypeKey<T>());
+			if (it == typeKeyToID_.end()) {
+				throw std::out_of_range("ComponentManifestへ型を登録してください");
+			}
+			return it->second;
+		};
+		// 追加登録でも既存のIDは変わらない。独立したRegistryとは共有しない
+		if (this != &GetInstance()) return findID();
+		static const uint32_t id = findID();
+		return id;
 	}
 
 	template <typename T>

@@ -34,6 +34,20 @@ namespace Engine {
 		uint32_t hierarchyOrder = 0;
 	};
 
+	// 前回の画面配置から変わった要素
+	struct UIElementChange {
+
+		Entity entity;
+		int32_t previousLayer = 0;
+		int32_t previousOrder = 0;
+	};
+
+	struct UIRenderChanges {
+
+		uint64_t revision = 0;
+		std::vector<UIElementChange> elements;
+	};
+
 	class UIRuntimeService {
 	public:
 		//============================================================================
@@ -50,6 +64,7 @@ namespace Engine {
 
 		//--------- accessor -----------------------------------------------------
 
+		const UIRenderChanges* GetRenderChanges(const ECSWorld& world) const;
 		const UIElementRuntime* Find(const ECSWorld& world, Entity entity) const;
 		const std::vector<UIElementRuntime>& GetElements(const ECSWorld& world) const;
 		Vector2 GetViewportSize(const ECSWorld& world) const;
@@ -64,11 +79,26 @@ namespace Engine {
 		//	private Methods
 		//============================================================================
 
+		struct CanvasLayout {
+
+			Entity entity;
+			int32_t layer = 0;
+			int32_t order = 0;
+			Matrix4x4 matrix;
+			bool operator==(const CanvasLayout&) const = default;
+		};
+
 		struct WorldState {
 
 			std::shared_ptr<const ECSWorldLifetime> lifetime;
 			Vector2 viewportSize{};
-			std::vector<UIElementRuntime> elements{};
+			uint64_t emptyWorldRevision = 0;
+			std::vector<CanvasLayout> canvases;
+			std::vector<CanvasLayout> sortedCanvases;
+			std::vector<Matrix4x4> worldMatrices;
+			std::vector<UIElementRuntime> elements;
+			UIRenderChanges changes;
+			std::vector<UIElementChange> pending;
 			std::unordered_map<uint64_t, size_t> lookup{};
 		};
 

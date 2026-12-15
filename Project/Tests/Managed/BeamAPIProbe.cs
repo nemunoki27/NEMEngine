@@ -11,6 +11,21 @@ public sealed class BeamAPIProbe : MonoBehaviour {
 	private void Start() {
 
 		try {
+			var parent = GameObject.Find("MatrixParent")!.transform;
+			var child = GameObject.Find("MatrixChild")!.transform;
+			parent.localScale = new Vector3(-2, 3, 1);
+			child.localEulerAngles = new Vector3(0, 0, 45);
+			child.dimension = Dimension.Type2D;
+			child.SetAsLastSibling();
+			var point = new Vector3(1, 2, 0);
+			var expected = (child.localRotation * point) * parent.localScale;
+			if (child.GetSiblingIndex() != 1 || child.dimension != Dimension.Type2D ||
+				Vector3.Magnitude(child.TransformPoint(point) - expected) > 0.0001f ||
+				Vector3.Magnitude(child.InverseTransformPoint(expected) - point) > 0.0001f)
+				throw new InvalidOperationException("親の非均一スケールと子の回転が反映されません");
+			child.SetAsFirstSibling();
+			if (parent.GetChild(0) != child) throw new InvalidOperationException("兄弟順が一致しません");
+
 			var beam = gameObject.AddComponent<BeamRenderer>();
 			var target = GameObject.Find("RuntimeTarget") ?? throw new InvalidOperationException("追従先がありません");
 			var wall = GameObject.Find("BeamWall") ?? throw new InvalidOperationException("壁がありません");
@@ -59,6 +74,20 @@ public sealed class BeamAPIProbe : MonoBehaviour {
 				throw new InvalidOperationException("ビームの命中位置、法線、区間が一致しません");
 			beam.Stop();
 			if (beam.IsPlaying || beam.TryGetHit(out _, out _)) throw new InvalidOperationException("停止後も命中情報が残っています");
+			var trail = gameObject.AddComponent<TrailRenderer>();
+			var appearance = trail.GetAppearance();
+			appearance.WidthCurve.Clear();
+			for (int i = 0; i < 128; ++i) appearance.WidthCurve.AddKey(i / 127f, i);
+			trail.Width = 0.25f;
+			trail.SetAppearance(appearance);
+			if (trail.Width != 0.25f || trail.GetAppearance().WidthCurve.keys.Count != 128)
+				throw new InvalidOperationException("カーブ変更で軌跡の設定が変化しました");
+
+			var motion = gameObject.AddComponent<MotionAnimation>();
+			motion.SetSettings(new MotionAnimationSettings { Duration = 1, Speed = 0 });
+			motion.Seek(0.5);
+			if (motion.GetState().Time < 0 || motion.ConsumeEvents().Segments.Length != 0)
+				throw new InvalidOperationException("移動の初期状態が一致しません");
 			passed = true;
 		} catch (Exception exception) { error = exception.ToString(); }
 	}

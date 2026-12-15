@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
+#include <Engine/Core/World/ECS/World/PendingStorageCleanup.h>
 #include <Engine/Core/Rendering/Particle/ParticleGPUState.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 
@@ -82,7 +83,7 @@ Engine::ParticleSystemRuntimeData* Engine::TryGetParticleSystemRuntime(
 	ECSWorld& world, const Entity& entity) {
 
 	ParticleSystemRuntimeComponent* runtime =
-		world.TryGetComponent<ParticleSystemRuntimeComponent>(entity);
+		GetRuntimeForBinding<ParticleSystemComponent, ParticleSystemRuntimeComponent, ParticleSystemRuntimeStorage>(world, entity);
 	if (!runtime) {
 		return nullptr;
 	}
@@ -94,7 +95,7 @@ const Engine::ParticleSystemRuntimeData* Engine::TryGetParticleSystemRuntime(
 	const ECSWorld& world, const Entity& entity) {
 
 	const ParticleSystemRuntimeComponent* runtime =
-		world.TryGetComponent<ParticleSystemRuntimeComponent>(entity);
+		world.TryGetComponentForBinding<ParticleSystemRuntimeComponent>(entity);
 	const ParticleSystemRuntimeStorage* storage =
 		world.GetStorage().TryGet<ParticleSystemRuntimeStorage>();
 	return runtime && storage ? storage->TryGet(runtime->handle) : nullptr;

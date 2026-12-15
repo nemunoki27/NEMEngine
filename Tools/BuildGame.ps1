@@ -39,7 +39,9 @@ try {
     if (-not (Test-Path -LiteralPath $projectPath)) {
         throw "Game project not found: $projectPath"
     }
-    $gameScriptsProject = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) "Scripts\GameScripts.csproj"
+    $gameRoot = [System.IO.Path]::GetDirectoryName($projectPath)
+    $gameScriptsProject = if ($manifest.PSObject.Properties['gameScriptsProject']) { [string]$manifest.gameScriptsProject } else { Join-Path $gameRoot 'Scripts/GameScripts.csproj' }
+    $managedBuildOutput = if ($manifest.PSObject.Properties['managedBuildOutput']) { [string]$manifest.managedBuildOutput } else { Join-Path $gameRoot 'Managed/Release' }
     if (-not (Test-Path -LiteralPath $gameScriptsProject -PathType Leaf)) {
         throw "C# game scripts project not found: $gameScriptsProject"
     }
@@ -58,7 +60,10 @@ try {
         throw "Game build tool not found. Repair the engine installation: $buildToolExecutable"
     }
 
-    Invoke-ProductCompilation $projectPath $sourceRuntime $buildToolProject $buildToolExecutable $gameScriptsProject ([bool]$prebuiltRuntime) $toolchainRoot
+    Push-Location -LiteralPath ([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($managedBuildOutput)))
+    try {
+        Invoke-ProductCompilation $projectPath $sourceRuntime $buildToolProject $buildToolExecutable $gameScriptsProject ([bool]$prebuiltRuntime) $toolchainRoot $managedBuildOutput
+    } finally { Pop-Location }
     $managedSource = Join-Path $sourceRuntime "Managed"
 
     $targetDirectory = Get-ChildPath -Root $outputRoot -Relative $productName
@@ -70,7 +75,6 @@ try {
     New-Item -ItemType Directory -Path $stageDirectory | Out-Null
     New-Item -ItemType Directory -Path $publishDirectory | Out-Null
 
-    $managedBuildOutput = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) 'Managed/Release'
     $managedScripts = Test-ProductManagedScripts $managedBuildOutput $ManifestPath $toolchainRoot
     Write-BuildProgress 40 "Staging the executable and runtime..."
     Copy-ProductFiles $manifest $sourceRuntime $runtimeExecutable $stageDirectory $executableName $managedSource $managedScripts

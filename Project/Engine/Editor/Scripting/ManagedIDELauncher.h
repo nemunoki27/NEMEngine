@@ -36,6 +36,7 @@ namespace Engine {
 		// 設定が未取得なら読み込んで返す
 		const ManagedIDESettings& GetSettings();
 
+		bool OpenProject();
 		// ファイルと対応する行位置をIDEで開く
 		bool OpenFile(const std::filesystem::path& file, int32_t line = 0, int32_t column = 0);
 	}

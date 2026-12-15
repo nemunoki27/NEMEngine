@@ -15,6 +15,7 @@
 #include <Engine/Core/Scripting/Managed/ManagedWorldRegistry.h>
 #include <Engine/Core/Scripting/Managed/ManagedScriptUtility.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/GPU/LightGPUConversion.h>
+#include <Engine/Core/Rendering/Renderer/Lighting/GPU/ViewLightData.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 #include <Engine/Core/Foundation/Utility/ScopedCleanup.h>
@@ -26,6 +27,48 @@
 #include <iostream>
 
 namespace {
+
+	bool CheckLocalLightChanges() {
+
+		using namespace Engine;
+		ViewLightData data;
+		PerViewLightSet lights;
+		DirectionalLightItem directional;
+		PointLightItem point;
+		SpotLightItem spot;
+		RectLightItem rect;
+		lights.directionalLights.push_back(&directional);
+		lights.pointLights.push_back(&point);
+		lights.spotLights.push_back(&spot);
+		lights.rectLights.push_back(&rect);
+		data.Update(lights);
+		const auto& changes = data.GetLocalLightChanges();
+		if (!changes.invalidateAll) return false;
+		const auto revision = changes.revision;
+		data.Update(lights);
+		if (changes.revision != revision) return false;
+
+		// 平行光源を除いた番号と、移動前後両方の影響範囲を確認する
+		point.pos.x = 20.0f;
+		point.radius = 2.0f;
+		rect.intensity += 1.0f;
+		++lights.sourceRevision;
+		data.Update(lights);
+		if (changes.invalidateAll || changes.count != 2 || changes.indices[0] != 0 || changes.indices[1] != 2) return false;
+		const auto& bounds = changes.bounds[0];
+		if (bounds.w < (bounds.x + 8.0f) * (bounds.x + 8.0f) ||
+			bounds.w < (22.0f - bounds.x) * (22.0f - bounds.x)) return false;
+
+		lights.pointLights.assign(LocalLightChanges::kMaxBounds + 1, &point);
+		++lights.sourceRevision;
+		data.Update(lights);
+		if (!changes.invalidateAll) return false;
+		point.intensity += 1.0f;
+		++lights.sourceRevision;
+		data.Update(lights);
+		return changes.invalidateAll;
+	}
+
 
 	// 旧データの初期値と保存参照の再読込を照合する
 	template <typename T>
@@ -54,6 +97,7 @@ namespace {
 bool NEMTests::TestLightInfluence() {
 
 	using namespace Engine;
+	if (!CheckLocalLightChanges()) return false;
 	static_assert(sizeof(DirectionalLightGPU) == 48 && sizeof(PointLightGPU) == 64 &&
 		sizeof(SpotLightGPU) == 80 && sizeof(RectLightGPU) == 112);
 	if (!CheckLightSerialization<DirectionalLightComponent>() || !CheckLightSerialization<PointLightComponent>() ||

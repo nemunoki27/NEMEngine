@@ -45,8 +45,9 @@ internal static class Program {
         Dictionary<string, List<ScriptModel>> perFile;
         try {
             // 標準配置では実Projectを解決し、独自の条件定義も反映する
-            string conventional = Path.GetFullPath(Path.Combine(root, "..", "Scripts", "GameScripts.csproj"));
-            project ??= File.Exists(conventional) ? conventional : null;
+            string game = Path.GetFullPath(Path.Combine(root, ".."));
+            project ??= new[] { "ProjectSettings/Scripts/GameScripts.csproj", "Scripts/GameScripts.csproj" }
+                .Select(relative => Path.Combine(game, relative)).FirstOrDefault(File.Exists);
             perFile = project == null ? ScriptSourceCollector.Collect(root) :
                 ScriptSourceCollector.Collect(ScriptCompilationInput.Read(project, configuration));
         }

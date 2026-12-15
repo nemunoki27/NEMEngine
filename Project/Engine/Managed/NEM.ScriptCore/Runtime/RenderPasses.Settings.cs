@@ -7,6 +7,61 @@ public enum RenderPassAnchor { BeforeLighting, AfterLighting, BeforeTransparent,
 public enum RenderPassSourceKind { PreviousPass, SceneColor, PassOutput }
 public enum RenderPassOutputFormat { Inherit, R8_UNORM, R16_FLOAT, RG16_FLOAT, RGBA16_FLOAT, R32_FLOAT, RG32_FLOAT, RGBA32_FLOAT }
 
+public enum RenderPassSelectionMode { Organization, MaskedSceneColor, IsolatedLayer }
+public enum RenderPassCompositeMode { Auto, Alpha, Add, Screen, Replace }
+
+[Flags]
+public enum RenderPassRendererMask : uint {
+	Mesh = 1, Primitive = 2, Sprite = 4, Text = 8, Line = 16, Particle = 32,
+	All = Mesh | Primitive | Sprite | Text | Line | Particle
+}
+
+[Flags]
+public enum RenderPassPhaseMask : uint {
+	Opaque = 1u << (int)RenderPhase.Opaque,
+	Transparent = 1u << (int)RenderPhase.Transparent,
+	PostProcessUI = 1u << (int)RenderPhase.PostProcessUI
+}
+
+public sealed class RenderPassSelectionSettings : SettingsObject {
+
+	internal RenderPassSelectionSettings(JsonObject values) : base(values) { }
+	public RenderPassSelectionMode mode { get => ReadEnum("mode", RenderPassSelectionMode.Organization); set => WriteEnum("mode", value); }
+	public RenderPassAnchor anchor { get => ReadEnum("anchor", RenderPassAnchor.AfterTransparent); set => WriteEnum("anchor", value); }
+	public uint renderingLayerMask { get => Read("renderingLayerMask", 1u); set => Write("renderingLayerMask", value); }
+	public RenderPassPhaseMask phaseMask {
+		get => (RenderPassPhaseMask)Read("phaseMask", (uint)RenderPassPhaseMask.Transparent);
+		set => Write("phaseMask", (uint)value);
+	}
+	public RenderPassRendererMask rendererMask {
+		get => (RenderPassRendererMask)Read("rendererMask", (uint)RenderPassRendererMask.All);
+		set => Write("rendererMask", (uint)value);
+	}
+	public int sortingLayer { get => Read("sortingLayer", 0); set => Write("sortingLayer", value); }
+	public int sortingOrder { get => Read("sortingOrder", 0); set => Write("sortingOrder", value); }
+	public RenderPassCompositeMode compositeMode { get => ReadEnum("compositeMode", RenderPassCompositeMode.Auto); set => WriteEnum("compositeMode", value); }
+}
+
+public sealed class RenderPassHierarchyItem : SettingsObject {
+
+	internal RenderPassHierarchyItem(JsonObject values) : base(values) { }
+	public UUID id => UUID.Parse(Read("id", ""));
+	public bool isGroup => Read("type", "Pass") == "Group";
+	public string name => Read("name", "");
+	public bool enabled => Read("enabled", true);
+	public RenderPassSelectionSettings selection => new(Child("selection"));
+	public IReadOnlyList<RenderPassHierarchyItem> children => ReadItems(values["children"]);
+
+	public void SetGroup(string name, bool enabled) {
+		if (!isGroup) throw new InvalidOperationException("グループを指定してください");
+		Write("name", name);
+		Write("enabled", enabled);
+	}
+
+	internal static RenderPassHierarchyItem[] ReadItems(JsonNode? items) =>
+		(items as JsonArray ?? new()).OfType<JsonObject>().Select(item => new RenderPassHierarchyItem(item)).ToArray();
+}
+
 //============================================================================
 //	RenderPassesSettings class
 //	Cameraの追加Pass構成を実行用Snapshotとして保持する
@@ -18,6 +73,7 @@ public sealed class RenderPassesSettings : SettingsObject {
 	public bool sceneView { get => Read("sceneView", true); set => Write("sceneView", value); }
 	public IReadOnlyList<RenderPassSettings> passes => (values["passes"] as JsonArray ?? new()).OfType<JsonObject>().Select(p => new RenderPassSettings(p)).ToArray();
 	public RenderPassSettings? FindPass(string name) => passes.FirstOrDefault(p => p.name == name);
+	public IReadOnlyList<RenderPassHierarchyItem> hierarchy => RenderPassHierarchyItem.ReadItems(values["hierarchy"]);
 	public JsonArray GetHierarchy() => (JsonArray)(values["hierarchy"] as JsonArray ?? new()).DeepClone();
 	public void SetHierarchy(JsonArray hierarchy) {
 		ArgumentNullException.ThrowIfNull(hierarchy);

@@ -43,6 +43,7 @@ public sealed record EngineFile {
 // 配布フォルダーに含まれる実行入口
 public sealed record EngineManifest {
     public const string FileName = "engine.json";
+    public int ProjectLayoutVersion { get; init; } = 1;
     public int SchemaVersion { get; init; } = 1;
     public string Version { get; init; } = "";
     public string Platform { get; init; } = "win-x64";

@@ -6,6 +6,9 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
+#include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Core/GraphicsFrameResourceArray.h>
 #include <Engine/Core/Rendering/Core/GraphicsPreferenceStorage.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
@@ -333,10 +336,17 @@ bool NEMTests::TestFrameBufferingContracts() {
 		Engine::MaterialRenderPolicy::IsOpaqueGeometry(nullptr, Engine::MaterialSurfaceMode::Opaque)) return false;
 	material.shaderGraph = Engine::AssetID::New();
 	if (Engine::MaterialRenderPolicy::IsStandardSurface(material)) return false;
-	// 配布している既定AssetのPass構成も判定対象に含める
-	if (!Engine::FromJson(Engine::JsonFile::Load(Engine::RuntimePaths::GetEngineAssetPath(
-		"Rendering/Builtin/Mesh/MeshPBR/meshPBR.material.json"), false), material) ||
-		!Engine::MaterialRenderPolicy::IsStandardSurface(material)) return false;
+	// 既定マテリアルのPassは参照先のShaderから解決する
+	Engine::AssetDatabase database;
+	if (!database.Init()) return false;
+	const auto root = Engine::RuntimePaths::GetEngineAssetPath("Rendering/Builtin/Mesh/MeshPBR");
+	const auto mesh = database.ImportOrGet(Engine::RuntimePaths::ToAssetPath(root / "meshPBR.material.json"), Engine::AssetType::Material);
+	if (mesh != Engine::BuiltinAssets::Materials::DefaultMesh ||
+		!database.ImportOrGet(Engine::RuntimePaths::ToAssetPath(root / "meshPBR.surface.shader.json"), Engine::AssetType::Shader)) return false;
+	Engine::RenderAssetLibrary assets;
+	assets.Init(&database);
+	const auto* resolved = assets.LoadMaterial(mesh);
+	if (!resolved || !Engine::MaterialRenderPolicy::IsStandardSurface(*resolved)) return false;
 	const auto compact = Engine::RenderPathResources::BuildSceneMainDesc(17, 13, DXGI_FORMAT_R16G16B16A16_FLOAT);
 	if (compact.colors[0].format != DXGI_FORMAT_R16G16B16A16_FLOAT ||
 		compact.colors[2].format != DXGI_FORMAT_R32G32B32A32_FLOAT ||

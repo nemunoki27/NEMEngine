@@ -295,6 +295,11 @@ namespace {
 		const auto* first = &registry.GetInfo(0);
 		const uint32_t count = registry.GetComponentTypeCount();
 		registry.Register<RegistryValue>(count, "RegistryValue");
+		Engine::ComponentTypeRegistry other;
+		struct ExtraValue : RegistryValue {};
+		other.Register<ExtraValue>(count, "ExtraValue");
+		other.Register<RegistryValue>(count + 1, "OtherRegistryValue");
+		if (other.GetID<RegistryValue>() != count + 1) return false;
 		bool rejected = false;
 		try {
 			registry.Register<RegistryValue>(count + 1, "DuplicateRegistryValue");

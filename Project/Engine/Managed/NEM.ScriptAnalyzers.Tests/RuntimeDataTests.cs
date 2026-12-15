@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using NEMEngine;
@@ -76,6 +78,7 @@ internal static class RuntimeDataTests {
 	// Module本体と有効フラグ、Curveとランダム値を別々に保持する
 	private static void CheckParticleSettings() {
 		var settings = new ParticleSystemSettings(new JsonObject { ["version"] = 1, ["phases"] = new JsonArray() });
+		settings.blendMode = BlendMode.Premultiplied;
 		var phase = settings.AddPhase("確認");
 		var color = phase.AddColorOverLifetime();
 		color.startColor = new Color4(0.2f, 0.4f, 0.6f, 0.8f);
@@ -91,6 +94,7 @@ internal static class RuntimeDataTests {
 		Check(phase.moduleCount == 2 && !phase.GetModuleEnabled(0) && phase.GetModuleEnabled(1));
 		phase.MoveModule(1, 0);
 		var roundTrip = new ParticleSystemSettings(JsonNode.Parse(settings.values.ToJsonString())!.AsObject());
+		Check(roundTrip.blendMode == BlendMode.Premultiplied && (int)roundTrip.blendMode == 5);
 		Check(roundTrip.phases[0].GetEmissive()!.startIntensity == 4);
 		Check(!roundTrip.phases[0].GetColorOverLifetime()!.moduleEnabled);
 		Check(roundTrip.phases[0].GetColorOverLifetime()!.curve[0].keys.Count == 2);
@@ -110,6 +114,60 @@ internal static class RuntimeDataTests {
 		Check(first.renderPasses.FindPass("Bloom")!.enabled);
 		first.renderPasses.Import(exported);
 		Check(!first.renderPasses.FindPass("Bloom")!.enabled);
+		first.renderPasses.SetHierarchy(JsonNode.Parse("""[{"type":"Group","children":[{"type":"Pass","id":"123456789abcdef0"}]}]""")!.AsArray());
+		var selection = first.renderPasses.hierarchy[0].children[0].selection;
+		selection.mode = RenderPassSelectionMode.MaskedSceneColor;
+		selection.rendererMask = RenderPassRendererMask.Mesh | RenderPassRendererMask.Text;
+		selection.phaseMask = RenderPassPhaseMask.Transparent;
+		selection.renderingLayerMask = 4;
+		first.renderPasses.Import(first.renderPasses.ToJson());
+		var restored = first.renderPasses.hierarchy[0].children[0].selection;
+		Check(restored.mode == RenderPassSelectionMode.MaskedSceneColor && restored.rendererMask == selection.rendererMask &&
+			restored.phaseMask == RenderPassPhaseMask.Transparent && restored.renderingLayerMask == 4);
+		CheckCameraApply(first);
+	}
+
+	private static int reflectionWrites;
+
+	private static unsafe void CheckCameraApply(CameraRenderingSettings settings) {
+		var apply = NativeAPI.ApplyComponentSettings;
+		var change = NativeAPI.ChangeRuntimeSettings;
+		var size = NativeAPI.GetScreenSize;
+		try {
+			NativeAPI.ApplyComponentSettings = &ApplyCamera;
+			NativeAPI.ChangeRuntimeSettings = &ChangeSettings;
+			NativeAPI.GetScreenSize = &ScreenSize;
+			Check(Screen.width == 1920 && Screen.height == 1080 && Screen.GetSize() == (1920, 1080));
+			reflectionWrites = 0;
+			var original = settings.GetReflectionParameters();
+			settings.SetReflectionParameters(new JsonObject { ["passes"] = new JsonArray() });
+			CameraRenderingSettings.Apply(default, 17, settings);
+			CameraRenderingSettings.Apply(default, 17, settings);
+			Check(reflectionWrites == 1);
+			settings.SetReflectionParameters(original);
+			CameraRenderingSettings.Apply(default, 17, settings);
+			Check(reflectionWrites == 2);
+		} finally {
+			NativeAPI.ApplyComponentSettings = apply;
+			NativeAPI.ChangeRuntimeSettings = change;
+			NativeAPI.GetScreenSize = size;
+		}
+	}
+
+	[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+	private static unsafe int ApplyCamera(NativeEntity entity, int type, byte* data, int size) => type == 17 ? 1 : 0;
+
+	[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+	private static unsafe int ChangeSettings(int action, byte* data, int size) {
+		++reflectionWrites;
+		return (int)ManagedStatus.Ok;
+	}
+
+	[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+	private static unsafe int ScreenSize(int* width, int* height) {
+		*width = 1920;
+		*height = 1080;
+		return 1;
 	}
 
 	// データの不一致はテストを失敗させる

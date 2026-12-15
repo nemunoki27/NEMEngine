@@ -15,6 +15,23 @@ function Write-Utf8Json {
     [System.IO.File]::WriteAllText($Path, $json, [System.Text.UTF8Encoding]::new($false))
 }
 
+function Find-DotNetRuntimeDirectory {
+    param([string]$source, [version]$required, [switch]$HostFxr)
+
+    # 共有ランタイムは指定系列に限定し、hostfxrだけは新しい版でも起動できる
+    $fallback = $null
+    $versions = Get-ChildItem -LiteralPath $source -Directory | Where-Object Name -match '^\d+\.\d+\.\d+$' |
+        Sort-Object { [version]$_.Name } -Descending
+    foreach ($directory in $versions) {
+        $version = [version]$directory.Name
+        if ($version -lt $required) { break }
+        if ($HostFxr -and !(Test-Path -LiteralPath (Join-Path $directory.FullName 'hostfxr.dll') -PathType Leaf)) { continue }
+        if ($version.Major -eq $required.Major -and $version.Minor -eq $required.Minor) { return $directory }
+        if ($HostFxr -and !$fallback) { $fallback = $directory }
+    }
+    return $fallback
+}
+
 function Get-NativeBuildArguments([string]$Configuration, [string]$Target = 'Build') {
 
     # 構築を直列化し、C++の同時コンパイルでメモリを使い切らない

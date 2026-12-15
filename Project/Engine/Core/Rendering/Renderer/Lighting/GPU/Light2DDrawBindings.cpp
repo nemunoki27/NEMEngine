@@ -110,8 +110,11 @@ void Engine::Light2DDrawBindings::BeginFrame() {
 D3D12_GPU_VIRTUAL_ADDRESS Engine::Light2DDrawBindings::GetAddress(const RenderDrawContext& context,
 	const RenderItem& item, FrameConstantBufferAllocator& allocator) {
 
+	const auto scenes = context.view && context.view->scenes.active ?
+		context.view->scenes : SceneVisibility{ item.sceneInstanceID };
 	const auto cached = std::find_if(cache_.begin(), cache_.end(), [&](const Entry& entry) {
-		return entry.world == item.world && entry.scene == item.sceneInstanceID && entry.layerMask == item.renderingLayerMask;
+		return entry.world == item.world && entry.scene == scenes.active &&
+			entry.persistent == scenes.persistent && entry.layerMask == item.renderingLayerMask;
 	});
 	if (cached != cache_.end()) return cached->address;
 
@@ -121,7 +124,7 @@ D3D12_GPU_VIRTUAL_ADDRESS Engine::Light2DDrawBindings::GetAddress(const RenderDr
 		item.world->ForEach<Light2DComponent>([&](const Entity& entity, const Light2DComponent& light) {
 			if ((light.renderingLayerMask & item.renderingLayerMask) == 0 ||
 				!LightExtract::IsVisible(*item.world, entity, light.enabled)) return;
-			if (SceneObjectUtility::GetSceneInstanceID(*item.world, entity) != item.sceneInstanceID) return;
+			if (!scenes.Contains(SceneObjectUtility::GetSceneInstanceID(*item.world, entity))) return;
 			candidates.push_back({&light, entity});
 		});
 		std::sort(candidates.begin(), candidates.end(), [](const Candidate& lhs, const Candidate& rhs) {
@@ -143,6 +146,6 @@ D3D12_GPU_VIRTUAL_ADDRESS Engine::Light2DDrawBindings::GetAddress(const RenderDr
 	const std::span bytes{reinterpret_cast<const uint8_t*>(&data), sizeof(data)};
 	const auto size = offsetof(GPU2DLights, lights) + sizeof(GPU2DLight) * data.count;
 	const auto buffer = allocator.AllocateAndUploadBytes(graphics.GetResourceRetirement(), graphics.GetDevice(), bytes.first(size));
-	cache_.push_back({item.world, item.sceneInstanceID, item.renderingLayerMask, buffer.gpuAddress});
+	cache_.push_back({item.world, scenes.active, scenes.persistent, item.renderingLayerMask, buffer.gpuAddress});
 	return buffer.gpuAddress;
 }

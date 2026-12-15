@@ -28,6 +28,14 @@ namespace {
 //============================================================================
 //	ManagedScriptRuntime settingsMethods
 //============================================================================
+int32_t Engine::ManagedScriptRuntime::GetScreenSizeCallback(int32_t* width, int32_t* height) {
+
+	const auto* settings = ResolveSettings();
+	if (!settings || !width || !height) return 0;
+	settings->GetScreenSize(*width, *height);
+	return 1;
+}
+
 int32_t Engine::ManagedScriptRuntime::CopyRuntimeSettingsCallback(int32_t effective, char* buffer, int32_t capacity) {
 
 	const auto* settings = ResolveSettings();

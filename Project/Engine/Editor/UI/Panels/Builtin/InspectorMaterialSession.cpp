@@ -158,8 +158,10 @@ Engine::InspectorMaterialSession::~InspectorMaterialSession() {
 
 void Engine::InspectorMaterialSession::DrawMaterialAssetInspector(const EditorPanelContext& context, const AssetMeta& meta) {
 
+	const AssetID materialID = meta.guid;
 	if (!LoadMaterialDraft(context, meta)) {
-		ImGui::TextWrapped("Could not load material %s.", meta.assetPath.c_str());
+		const auto* current = context.editorContext->assetDatabase->Find(materialID);
+		ImGui::TextWrapped("Could not load material %s.", current ? current->assetPath.c_str() : ToString(materialID).c_str());
 		return;
 	}
 

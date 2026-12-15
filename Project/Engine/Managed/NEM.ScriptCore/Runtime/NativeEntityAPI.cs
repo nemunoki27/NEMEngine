@@ -78,9 +78,10 @@ internal static unsafe class NativeEntityAPI {
     // Componentの追加を予約する
     internal static void EnqueueAddComponent(NativeEntity entity, int typeID) {
 
-        if (AddComponent != null && typeID >= 0) {
-            AddComponent(entity, typeID);
+        if (AddComponent == null || typeID < 0) {
+            throw new InvalidOperationException("Componentの追加を予約できません");
         }
+        AddComponent(entity, typeID);
     }
 
     // Componentの削除を予約する

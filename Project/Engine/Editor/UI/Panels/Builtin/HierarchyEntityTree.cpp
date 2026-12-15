@@ -50,10 +50,24 @@ Engine::HierarchyEntityTree::HierarchyEntityTree(TextureUploadService& textureUp
 void Engine::HierarchyEntityTree::DrawSearch() {
 
 	const ImTextureID searchIcon = EditorTextureHelper::GetSearchIcon(textureUploadService_);
-	searchFilter_.DrawInput("##HierarchySearch", searchIcon, "Search...");
+	if (searchFilter_.DrawInput("##HierarchySearch", searchIcon, "Search...")) {
+		searchMatches_.clear();
+	}
 }
 
-void Engine::HierarchyEntityTree::BeginFrame() {
+void Engine::HierarchyEntityTree::BeginFrame(ECSWorld& world) {
+
+	if (searchFilter_.IsActive() && (searchWorld_ != world.GetLifetime() || searchRevision_ != world.GetDataRevision())) {
+
+		searchMatches_.clear();
+		searchWorld_ = world.GetLifetime();
+		searchRevision_ = world.GetDataRevision();
+	}
+	activeTexture_ = EditorTextureHelper::GetImTextureID(textureUploadService_, kActiveEyeTextureKey);
+	inactiveTexture_ = EditorTextureHelper::GetImTextureID(textureUploadService_, kInactiveEyeTextureKey);
+	clipLeafRows_ = !ImGui::IsAnyItemActive() && !ImGui::GetDragDropPayload() &&
+		!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) && !ImGui::IsKeyDown(ImGuiKey_Tab) &&
+		!ImGui::GetCurrentContext()->NavMoveSubmitted;
 
 	visibleEntityRowIndex_ = 0;
 	rowHeight_ = std::ceil(ImGui::GetFrameHeight()) - 6.0f;
@@ -75,9 +89,7 @@ void Engine::HierarchyEntityTree::DrawActiveToggleIcon(const EditorPanelContext&
 	leftClicked = false;
 	rightClicked = false;
 
-	// アクティブ状態に対応するアイコンを取得
-	const char* textureKey = activeSelf ? kActiveEyeTextureKey : kInactiveEyeTextureKey;
-	const ImTextureID textureID = EditorTextureHelper::GetImTextureID(textureUploadService_, textureKey);
+	const ImTextureID textureID = activeSelf ? activeTexture_ : inactiveTexture_;
 
 	bool toggled = false;
 	if (textureID != ImTextureID{}) {
@@ -118,31 +130,11 @@ void Engine::HierarchyEntityTree::DrawActiveToggleIcon(const EditorPanelContext&
 void Engine::HierarchyEntityTree::DrawEntityNode(
 	const EditorPanelContext& context, ECSWorld& world, const Entity& entity, bool forceVisible) {
 
-	if (!world.IsAlive(entity) || !world.HasComponent<SceneObjectComponent>(entity)) {
-		return;
-	}
-
-	const bool selfMatchesSearch = EntityMatchesSearch(world, entity);
-	const bool drawDescendants = forceVisible || selfMatchesSearch;
-
-	// アクティブ状態を取得
-	const auto& sceneObject = world.GetComponent<SceneObjectComponent>(entity);
-	const bool activeSelf = sceneObject.activeSelf;
-	const bool activeInHierarchy = sceneObject.activeInHierarchy;
-
-	// 選択されているか
-	bool isSelected = context.editorState && context.editorState->IsEntitySelected(entity);
-	// 階層コンポーネントを持っているか
-	bool hasHierarchy = world.HasComponent<HierarchyComponent>(entity);
-	// 子を持っているか
-	bool hasChildren = false;
-	Entity firstChild = Entity::Null();
-	if (hasHierarchy) {
-
-		const auto& hierarchy = world.GetComponent<HierarchyComponent>(entity);
-		firstChild = hierarchy.firstChild;
-		hasChildren = world.IsAlive(firstChild);
-	}
+	const auto* sceneObject = world.TryGetComponent<SceneObjectComponent>(entity);
+	if (!sceneObject) return;
+	const auto* hierarchy = world.TryGetComponent<HierarchyComponent>(entity);
+	const Entity firstChild = hierarchy ? hierarchy->firstChild : Entity::Null();
+	const bool hasChildren = world.IsAlive(firstChild);
 	// スキンメッシュのジョイントを持っているか
 	bool hasSkinnedMeshChildren = false;
 	if (world.HasComponent<SkinnedAnimationComponent>(entity)) {
@@ -152,7 +144,23 @@ void Engine::HierarchyEntityTree::DrawEntityNode(
 	}
 
 	// ツリー表示できる子がいるか
-	bool hasAnyTreeChildren = hasChildren || hasSkinnedMeshChildren;
+	const bool hasAnyTreeChildren = hasChildren || hasSkinnedMeshChildren;
+	// 子を開閉しない行は表示範囲外でも交互色と高さだけ進める
+	if (!hasAnyTreeChildren && clipLeafRows_) {
+		const auto& clip = ImGui::GetCurrentWindow()->ClipRect;
+		const float y = ImGui::GetCursorScreenPos().y;
+		if (y + rowHeight_ < clip.Min.y || clip.Max.y < y) {
+
+			++visibleEntityRowIndex_;
+			ImGui::Dummy(ImVec2(0.0f, rowHeight_));
+			return;
+		}
+	}
+
+	const bool drawDescendants = forceVisible || EntityMatchesSearch(world, entity);
+	const bool activeSelf = sceneObject->activeSelf;
+	const bool activeInHierarchy = sceneObject->activeInHierarchy;
+	const bool isSelected = context.editorState && context.editorState->IsEntitySelected(entity);
 
 	// ノードのフラグを設定
 	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
@@ -380,22 +388,28 @@ bool Engine::HierarchyEntityTree::EntityMatchesSearch(ECSWorld& world, const Ent
 	return searchFilter_.Matches(GetEntityDisplayName(world, entity));
 }
 
-bool Engine::HierarchyEntityTree::ShouldDrawEntityNode(ECSWorld& world, const Entity& entity) const {
+bool Engine::HierarchyEntityTree::ShouldDrawEntityNode(ECSWorld& world, const Entity& entity) {
 
 	if (!world.IsAlive(entity) || !world.HasComponent<SceneObjectComponent>(entity)) {
 		return false;
 	}
-	if (!searchFilter_.IsActive() || EntityMatchesSearch(world, entity)) {
+	if (!searchFilter_.IsActive()) return true;
+
+	auto [it, inserted] = searchMatches_.try_emplace(entity.index, false);
+	if (!inserted) return it->second;
+	// 再帰中に再ハッシュされても参照は維持される
+	bool& matches = it->second;
+	if (EntityMatchesSearch(world, entity)) {
+		matches = true;
 		return true;
 	}
-	if (!world.HasComponent<HierarchyComponent>(entity)) {
-		return false;
-	}
-
-	Entity child = world.GetComponent<HierarchyComponent>(entity).firstChild;
+	const auto* hierarchy = world.TryGetComponent<HierarchyComponent>(entity);
+	if (!hierarchy) return false;
+	Entity child = hierarchy->firstChild;
 	while (child.IsValid() && world.IsAlive(child)) {
 
 		if (ShouldDrawEntityNode(world, child)) {
+			matches = true;
 			return true;
 		}
 		if (!world.HasComponent<HierarchyComponent>(child)) {

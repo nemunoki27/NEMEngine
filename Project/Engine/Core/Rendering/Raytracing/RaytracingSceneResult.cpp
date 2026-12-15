@@ -3,8 +3,12 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Foundation/Utility/Algorithm/HashUtility.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
+
+// c++
+#include <bit>
 
 void Engine::RaytracingSceneResult::Init(GraphicsCore& graphicsCore) {
 
@@ -48,7 +52,23 @@ void Engine::RaytracingSceneResult::Upload() {
 	sceneSubMeshes_.MarkFullUpdate(static_cast<uint32_t>(sceneSubMeshScratch_.size()));
 	materialParameters_.MarkFullUpdate(static_cast<uint32_t>(materialParameterWords_.size()));
 	commonLayers_ = 0x00ffffffu;
-	for (const auto& instance : sceneInstanceScratch_) commonLayers_ &= instance.renderFlags >> 8u;
+	// TLASの配置が同じまま変わる受光面の所属と発光範囲も追跡する
+	probeRevision_ = 0;
+	for (const auto& instance : sceneInstanceScratch_) {
+		commonLayers_ &= instance.renderFlags >> 8u;
+		Algorithm::HashCombine(probeRevision_, instance.renderFlags);
+		Algorithm::HashCombine(probeRevision_, instance.entityIndex);
+		Algorithm::HashCombine(probeRevision_, instance.entityGeneration);
+		Algorithm::HashCombine(probeRevision_, instance.geometryDataOffset);
+	}
+	for (const auto& bounds : sceneGeometryBounds_) {
+		Algorithm::HashCombine(probeRevision_, bounds.instanceIndex);
+		Algorithm::HashCombine(probeRevision_, bounds.emissiveTriangleCount);
+		Algorithm::HashCombine(probeRevision_, bounds.emitterFaceFlags);
+		Algorithm::HashCombine(probeRevision_, bounds.deformed);
+		for (float value : {bounds.center.x, bounds.center.y, bounds.center.z, bounds.radius})
+			Algorithm::HashCombine(probeRevision_, std::bit_cast<uint32_t>(value));
+	}
 	UploadCached();
 }
 
@@ -74,6 +94,8 @@ void Engine::RaytracingSceneResult::Publish(SceneExecutionContext& context,
 	context.raytracing.instanceWorldMatrices = instanceWorldMatrices_;
 	context.raytracing.geometryBounds = sceneGeometryBounds_;
 	context.raytracing.commonLayers = commonLayers_;
+	context.raytracing.aoLayers = aoLayers_;
+	context.raytracing.probeRevision = probeRevision_;
 	context.raytracing.probeReceiversCovered = probeReceiversCovered_;
 	context.raytracing.instanceData = sceneInstanceScratch_;
 	context.raytracing.hitMaterials = hitMaterials_;

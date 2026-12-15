@@ -1,5 +1,6 @@
 #include "TopLevelAccelerationStructure.h"
 
+#include <Engine/Core/Rendering/Profiling/GPUFrameProfiler.h>
 #include <Engine/Core/Rendering/DxObject/Debug/DxDREDDiagnostics.h>
 #include <stdexcept>
 #include <algorithm>
@@ -59,7 +60,10 @@ void Engine::TopLevelAccelerationStructure::BuildResources(ID3D12Device8* device
 	buildDesc_.DestAccelerationStructureData = result_.GetGPUAddress();
 	buildDesc_.ScratchAccelerationStructureData = scratch_.GetGPUAddress();
 	buildDesc_.SourceAccelerationStructureData = 0;
-	commandList->BuildRaytracingAccelerationStructure(&buildDesc_, 0, nullptr);
+	{
+		const auto profile = ScopedGPUProfile::Detail(commandList, "TLAS/Build");
+		commandList->BuildRaytracingAccelerationStructure(&buildDesc_, 0, nullptr);
+	}
 
 	// UAVバリアを挿入してASの構築完了を待つ
 	result_.InsertUAVBarrier(commandList);
@@ -90,7 +94,10 @@ void Engine::TopLevelAccelerationStructure::Update(ID3D12GraphicsCommandList6* c
 	// 先行描画と前回構築の読み書きを終えてから更新する
 	result_.InsertUAVBarrier(commandList);
 	scratch_.InsertUAVBarrier(commandList);
-	commandList->BuildRaytracingAccelerationStructure(&buildDesc_, 0, nullptr);
+	{
+		const auto profile = ScopedGPUProfile::Detail(commandList, "TLAS/Update");
+		commandList->BuildRaytracingAccelerationStructure(&buildDesc_, 0, nullptr);
+	}
 
 	// UAVバリアを挿入してASの更新完了を待つ
 	result_.InsertUAVBarrier(commandList);
@@ -123,8 +130,11 @@ void Engine::TopLevelAccelerationStructure::Rebuild(
 	// 先行描画と前回構築の読み書きを終えてから更新する
 	result_.InsertUAVBarrier(commandList);
 	scratch_.InsertUAVBarrier(commandList);
-	commandList->BuildRaytracingAccelerationStructure(
-		&buildDesc_, 0, nullptr);
+	{
+		const auto profile = ScopedGPUProfile::Detail(commandList, "TLAS/Rebuild");
+		commandList->BuildRaytracingAccelerationStructure(
+			&buildDesc_, 0, nullptr);
+	}
 
 	result_.InsertUAVBarrier(commandList);
 }

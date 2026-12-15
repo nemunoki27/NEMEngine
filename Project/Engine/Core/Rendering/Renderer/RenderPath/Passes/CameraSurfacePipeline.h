@@ -18,5 +18,5 @@ namespace Engine {
 	// Cameraの固定反射パスを作成する
 	RenderFeatureProfileAsset BuildCameraReflectionProfile(const SurfaceLightingSettings& settings);
 	// Cameraの固定遮蔽パスを作成する
-	RenderFeatureProfileAsset BuildCameraAmbientOcclusionProfile(const SurfaceLightingSettings& settings, bool opaqueGeometryAllowed = false, uint32_t cullingMask = UINT32_MAX);
+	RenderFeatureProfileAsset BuildCameraAmbientOcclusionProfile(const SurfaceLightingSettings& settings, bool opaqueGeometryAllowed = false, uint32_t cullingMask = UINT32_MAX, bool maskedAO = false);
 }

@@ -60,23 +60,55 @@ namespace Engine::ProductContentPack {
 			return key;
 		}
 
-		bool ReadEntry(std::ifstream& stream, const Entry& entry, std::vector<uint8_t>& bytes) {
+		bool ReadEntry(std::ifstream& stream, const Entry& entry, std::vector<uint8_t>& bytes,
+			std::vector<uint8_t>& result) {
 
-			std::vector<uint8_t> result(static_cast<size_t>(entry.storedSize ? entry.storedSize : entry.size));
+			result.resize(static_cast<size_t>(entry.storedSize ? entry.storedSize : entry.size));
 			stream.seekg(static_cast<std::streamoff>(entry.offset));
 			if (!stream.read(reinterpret_cast<char*>(result.data()), static_cast<std::streamsize>(result.size()))) return false;
-			if (entry.textureSource) {
+			if (entry.storedSize) {
 				std::vector<uint8_t> decoded;
-				if (!ProductAssetCook::RestoreTextureSource(result, static_cast<size_t>(entry.size), decoded)) return false;
-				result.swap(decoded);
-			} else if (entry.storedSize) {
-				std::vector<uint8_t> decoded;
-				if (!ProductBinary::Decompress(result, static_cast<size_t>(entry.size), decoded)) return false;
-				result.swap(decoded);
+				const bool restored = entry.textureSource ?
+					ProductAssetCook::RestoreTextureSource(result, static_cast<size_t>(entry.size), decoded) :
+					ProductBinary::Decompress(result, static_cast<size_t>(entry.size), decoded);
+				if (!restored || ContentHash::SHA256(decoded) != entry.hash) return false;
+				bytes.swap(decoded);
+			} else {
+				if (ContentHash::SHA256(result) != entry.hash) return false;
+				bytes.swap(result);
 			}
-			if (ContentHash::SHA256(result) != entry.hash) return false;
-			bytes = std::move(result);
 			return true;
+		}
+
+		bool ReadEntry(std::ifstream& stream, const Entry& entry, std::vector<uint8_t>& bytes) {
+
+			std::vector<uint8_t> buffer;
+			return ReadEntry(stream, entry, bytes, buffer);
+		}
+
+		const Entry* ReadMounted(const std::filesystem::path& path, std::vector<uint8_t>& bytes) {
+
+			if (mounted.path.empty()) return nullptr;
+			const auto entry = mounted.files.find(Key(path, mounted.root));
+			if (entry == mounted.files.end()) return nullptr;
+
+			// スレッドごとに読み取り位置を持ち、ファイルを開き直さずに使う
+			struct Reader {
+				std::filesystem::path path;
+				std::ifstream stream;
+				std::vector<uint8_t> buffer;
+			};
+			thread_local Reader reader;
+			if (reader.path != mounted.path || !reader.stream.is_open()) {
+				reader.stream = std::ifstream(mounted.path, std::ios::binary);
+				if (!reader.stream) return nullptr;
+				reader.path = mounted.path;
+			}
+			reader.stream.clear();
+			const bool success = ReadEntry(reader.stream, entry->second, bytes, reader.buffer);
+			// 大きなTextureの一時領域を常駐させない
+			if (reader.buffer.capacity() > 1024u * 1024u) std::vector<uint8_t>().swap(reader.buffer);
+			return success ? &entry->second : nullptr;
 		}
 
 		bool VerifyEntry(std::ifstream& stream, const Entry& entry) {
@@ -225,19 +257,15 @@ namespace Engine::ProductContentPack {
 
 	bool Read(const std::filesystem::path& path, std::vector<uint8_t>& bytes) {
 
-		if (!IsMounted()) return false;
-		const auto entry = mounted.files.find(Key(path, mounted.root));
-		if (entry == mounted.files.end()) return false;
-		std::ifstream input(mounted.path, std::ios::binary);
-		return input && ReadEntry(input, entry->second, bytes);
+		return ReadMounted(path, bytes) != nullptr;
 	}
 
 	bool ReadJson(const std::filesystem::path& path, nlohmann::json& value) {
 
 		std::vector<uint8_t> bytes;
-		if (!Read(path, bytes)) return false;
-		const auto& entry = mounted.files.at(Key(path, mounted.root));
-		auto parsed = entry.text ? nlohmann::json::parse(bytes, nullptr, false) : nlohmann::json::from_cbor(bytes, true, false);
+		const auto* entry = ReadMounted(path, bytes);
+		if (!entry) return false;
+		auto parsed = entry->text ? nlohmann::json::parse(bytes, nullptr, false) : nlohmann::json::from_cbor(bytes, true, false);
 		if (parsed.is_discarded()) return false;
 		value = std::move(parsed);
 		return true;

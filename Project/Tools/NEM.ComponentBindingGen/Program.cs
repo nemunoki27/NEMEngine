@@ -54,7 +54,7 @@ internal static class Program {
 
         // 保存せず入力と生成済みの成果物を照合する
         if (verify) {
-            return BindingVerification.Run(outNativeDir, outCSDir, enums, components, bindings, abiFields, input.layouts);
+            return BindingVerification.Run(manifestPath, outNativeDir, outCSDir, enums, components, bindings, abiFields, input.layouts);
         }
 
         // 同じ入力から同じ順序の成果物を作る

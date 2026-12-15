@@ -2,6 +2,7 @@
 
 groupshared MeshDispatchPayload payload;
 groupshared uint visibleMask;
+groupshared uint visibleOffsets[32];
 
 //============================================================================
 //	main
@@ -29,12 +30,23 @@ void main(uint groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID) {
 		visibleOffset = countbits(visibleMask & (bit - 1u));
 		visibleCount = countbits(visibleMask);
 	}
-	if (visible) {
-
-		payload.meshletIndices[visibleOffset] = meshletIndex;
-		payload.instanceIndices[visibleOffset] = instanceIndex;
-	}
+	if (visible) visibleOffsets[visibleOffset] = groupThreadID;
 	GroupMemoryBarrierWithGroupSync();
+
+	// 1グループ内で共通のインスタンスと先頭番号を除き、相対番号を4件ずつ格納する
+	if (groupThreadID == 0u) {
+		payload.meshletBase = meshletOffset + groupID.x * 32u;
+		payload.instanceIndex = instanceIndex;
+	}
+	const uint first = groupThreadID * 4u;
+	if (first < visibleCount) {
+		uint packed = visibleOffsets[first];
+		[unroll]
+		for (uint i = 1u; i < 4u; ++i) {
+			if (first + i < visibleCount) packed |= visibleOffsets[first + i] << (8u * i);
+		}
+		payload.packedOffsets[groupThreadID] = packed;
+	}
 
 	DispatchMesh(visibleCount, 1, 1, payload);
 }

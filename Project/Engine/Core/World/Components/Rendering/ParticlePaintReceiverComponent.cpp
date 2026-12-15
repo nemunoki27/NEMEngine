@@ -12,7 +12,7 @@
 
 void Engine::ClearParticlePaint(ECSWorld& world, const Entity& entity) {
 
-	if (auto* receiver = world.TryGetComponent<ParticlePaintReceiverComponent>(entity)) ++receiver->clearSerial;
+	if (auto* receiver = world.TryGetComponentForBinding<ParticlePaintReceiverComponent>(entity)) ++receiver->clearSerial;
 }
 
 void Engine::from_json(const nlohmann::json& in, ParticlePaintReceiverComponent& component) {

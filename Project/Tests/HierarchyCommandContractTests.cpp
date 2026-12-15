@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Editor/Commands/Entity/ReparentEntitiesCommand.h>
 #include <Engine/Editor/Commands/Entity/ReorderEntityCommand.h>
+#include <Engine/Editor/Commands/Entity/EntityPropertyCommands.h>
 #include <Engine/Editor/Commands/Entity/CreateEntityCommand.h>
 #include <Engine/Editor/Core/EditorState.h>
 #include <Engine/Core/World/Scene/Authoring/SceneAuthoring.h>
@@ -291,6 +292,32 @@ namespace {
 			   world.GetComponent<SceneObjectComponent>(second).sceneInstanceID == Engine::UUID{2};
 	}
 
+	// 同じArchetypeのまま名前や親を変えても階層の表示を更新する
+	bool TestHierarchyDisplayRevision() {
+
+		ECSWorld world;
+		EditorContext editor;
+		editor.activeWorld = &world;
+		EditorCommandContext context;
+		context.editorContext = &editor;
+		const auto parent = SceneAuthoring::CreateGameObject(world, "Parent");
+		const auto child = SceneAuthoring::CreateGameObject(world, "Child");
+		HierarchySystem hierarchy;
+		const auto before = world.GetDataRevision();
+		hierarchy.SetParent(world, child, parent);
+		if (world.GetDataRevision() == before) return false;
+		const auto parented = world.GetDataRevision();
+		hierarchy.SetParent(world, child, Entity::Null());
+		if (world.GetDataRevision() == parented) return false;
+
+		RenameEntityCommand command(child, "Renamed");
+		const auto detached = world.GetDataRevision();
+		if (!command.Execute(context) || world.GetDataRevision() == detached) return false;
+		const auto renamed = world.GetDataRevision();
+		command.Undo(context);
+		return world.GetDataRevision() != renamed;
+	}
+
 	// Root並替えで別Sceneの順序を変更しない
 	bool TestRootReorderSceneBoundary() {
 
@@ -309,18 +336,22 @@ namespace {
 		world.GetComponent<HierarchyComponent>(second).siblingOrder = 1;
 		world.GetComponent<HierarchyComponent>(other).siblingOrder = 50;
 		ReorderEntityCommand command(first, second, true);
-		if (!command.Execute(context) || world.GetComponent<HierarchyComponent>(first).siblingOrder != 1 ||
+		const auto initial = world.GetDataRevision();
+		if (!command.Execute(context) || world.GetDataRevision() == initial || world.GetComponent<HierarchyComponent>(first).siblingOrder != 1 ||
 			world.GetComponent<HierarchyComponent>(second).siblingOrder != 0 ||
 			world.GetComponent<HierarchyComponent>(other).siblingOrder != 50) {
 			return false;
 		}
+		const auto reordered = world.GetDataRevision();
 		command.Undo(context);
-		if (world.GetComponent<HierarchyComponent>(first).siblingOrder != 0 ||
+		if (world.GetDataRevision() == reordered || world.GetComponent<HierarchyComponent>(first).siblingOrder != 0 ||
 			world.GetComponent<HierarchyComponent>(second).siblingOrder != 1 ||
 			world.GetComponent<HierarchyComponent>(other).siblingOrder != 50) {
 			return false;
 		}
-		return command.Redo(context) && world.GetComponent<HierarchyComponent>(first).siblingOrder == 1 &&
+		const auto undone = world.GetDataRevision();
+		return command.Redo(context) && world.GetDataRevision() != undone &&
+			   world.GetComponent<HierarchyComponent>(first).siblingOrder == 1 &&
 			   world.GetComponent<HierarchyComponent>(other).siblingOrder == 50;
 	}
 }
@@ -329,5 +360,5 @@ bool NEMTests::TestHierarchyCommandContracts() {
 
 	return TestActivePropagationMutation() && TestSceneScopedHierarchyLinks() && TestJointTransformBranches() &&
 		   TestRootSiblingOrder() && TestRootSiblingOrderLimit() && TestReparentRollbackAndRetry() &&
-		   TestReparentSceneBoundary() && TestRootReorderSceneBoundary();
+		   TestReparentSceneBoundary() && TestHierarchyDisplayRevision() && TestRootReorderSceneBoundary();
 }

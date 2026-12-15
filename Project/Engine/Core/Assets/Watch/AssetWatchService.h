@@ -83,6 +83,8 @@ namespace Engine {
 		uint64_t sessionRevision_ = 0;
 		bool rebuildPending_ = false;
 		std::function<bool(const std::filesystem::path&)> pathDeferred_;
+		// 編集側と走査側の両方が変更されても、結果を回収するまでは元の索引を保持する
+		std::shared_ptr<const AssetDatabase> rebuildSource_;
 		std::future<std::unique_ptr<AssetDatabase>> rebuild_;
 		uint64_t rebuildStructureRevision_ = 0;
 		uint64_t rebuildContentRevision_ = 0;

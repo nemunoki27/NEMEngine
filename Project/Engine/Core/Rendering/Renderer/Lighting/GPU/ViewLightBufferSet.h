@@ -50,6 +50,7 @@ namespace Engine {
 
 		// 初期化されているか
 		bool IsInitialized() const { return initialized_; }
+		const LocalLightChanges& GetLocalLightChanges() const { return data_.GetLocalLightChanges(); }
 		uint64_t GetShadowFilterRevision() const { return shadowFilterRevision_; }
 	private:
 		//============================================================================
@@ -77,6 +78,7 @@ namespace Engine {
 		uint32_t rectLTCMatrixIndex_ = UINT32_MAX;
 		uint32_t rectLTCAmplitudeIndex_ = UINT32_MAX;
 		std::array<uint64_t, kGraphicsFrameContextCount> uploadedSerials_{};
+		std::array<uint64_t, kGraphicsFrameContextCount> uploadedClusters_{};
 		GraphicsFrameResourceRegistration frameRegistration_{};
 
 		// 初期化フラグ

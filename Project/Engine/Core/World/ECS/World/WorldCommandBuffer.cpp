@@ -8,6 +8,24 @@
 #include <Engine/Core/World/ECS/World/PendingComponent.h>
 #include <Engine/Core/Foundation/Diagnostics/Log.h>
 
+namespace {
+
+	// 本体の追加が取り消された場合は付随する予約も解放する
+	void CancelAttachments(auto& pending, const Engine::Entity& entity, uint64_t instanceID) {
+
+		auto it = pending.lower_bound({entity.index, entity.generation, 0});
+		while (it != pending.end() && std::get<0>(it->first) == entity.index && std::get<1>(it->first) == entity.generation) {
+			if (it->second->GetOwnerInstanceID() != instanceID) {
+				++it;
+				continue;
+			}
+			auto cancelled = std::move(it->second);
+			it = pending.erase(it);
+			cancelled->Cancel();
+		}
+	}
+}
+
 //============================================================================
 //	WorldCommandBuffer classMethods
 //============================================================================
@@ -42,7 +60,10 @@ void Engine::WorldCommandBuffer::EnqueueRemoveComponentByName(const Entity& enti
 	// 削除予約の成功後に、未適用の追加を取り消す
 	const auto* info = ComponentTypeRegistry::GetInstance().FindByName(typeName);
 	if (info) {
-		CancelPendingComponent(entity, info->id);
+		if (auto* pending = FindPendingComponent(entity, info->id)) {
+			CancelAttachments(pendingComponents_, entity, pending->GetInstanceID());
+			CancelPendingComponent(entity, info->id);
+		}
 	}
 }
 
@@ -145,7 +166,18 @@ void Engine::WorldCommandBuffer::Flush(ECSWorld& world) {
 			// 失敗したCommandは再実行せず、残りを次回へ保持する
 			WorldCommand command = std::move(activeBatch_[activeCommandIndex_++]);
 			RemovePendingComponent(command);
-			WorldCommandExecutor::Apply(world, command);
+			// 付随する予約は本体の追加通知でのみ取り込む
+			if (command.component && command.component->GetOwnerInstanceID() != 0) {
+				continue;
+			}
+			try {
+				WorldCommandExecutor::Apply(world, command);
+			} catch (...) {
+				if (lifetime->IsAlive() && command.component && command.component->GetInstanceID() != 0) {
+					CancelAttachments(pendingComponents_, command.target, command.component->GetInstanceID());
+				}
+				throw;
+			}
 			lifetime->ThrowIfEnded();
 		}
 	} catch (...) {

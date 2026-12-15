@@ -3,8 +3,146 @@
   "comment": "Component ID、ネイティブ登録、C#公開分類、生成Bindingの単一Manifest",
   "enums": [
     {
+      "managedType": "BeamMode",
+      "nativeType": "BeamMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/BeamRendererComponent.h",
+      "members": [
+        {
+          "name": "Beam",
+          "value": 0
+        },
+        {
+          "name": "Lightning",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "managedType": "BeamPlaybackMode",
+      "nativeType": "BeamPlaybackMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/BeamRendererComponent.h",
+      "members": [
+        {
+          "name": "Continuous",
+          "value": 0
+        },
+        {
+          "name": "OneShot",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "managedType": "TrailMode",
+      "nativeType": "TrailMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/TrailRendererComponent.h",
+      "members": [
+        {
+          "name": "SinglePoint",
+          "value": 0
+        },
+        {
+          "name": "TwoPoints",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "managedType": "TrailAlignment",
+      "nativeType": "TrailAlignment",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/TrailRendererComponent.h",
+      "members": [
+        {
+          "name": "View",
+          "value": 0
+        },
+        {
+          "name": "TransformZ",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "managedType": "TrailTextureMode",
+      "nativeType": "TrailTextureMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/TrailRendererComponent.h",
+      "members": [
+        {
+          "name": "Stretch",
+          "value": 0
+        },
+        {
+          "name": "Tile",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "managedType": "ClothPinMode",
+      "nativeType": "ClothPinMode",
+      "nativeHeader": "Engine/Core/World/Components/Physics/ClothComponent.h",
+      "members": [
+        {
+          "name": "Edge",
+          "value": 0
+        },
+        {
+          "name": "Corners",
+          "value": 1
+        },
+        {
+          "name": "Fasteners",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "managedType": "ClothEdge",
+      "nativeType": "ClothEdge",
+      "nativeHeader": "Engine/Core/World/Components/Physics/ClothComponent.h",
+      "members": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Top",
+          "value": 2
+        },
+        {
+          "name": "Bottom",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "managedType": "QueryTriggerInteraction",
+      "nativeType": "QueryTriggerInteraction",
+      "emitManaged": false,
+      "nativeHeader": "Engine/Core/Physics/Collision/CollisionQuery.h",
+      "members": [
+        {
+          "name": "UseGlobal",
+          "value": 0
+        },
+        {
+          "name": "Ignore",
+          "value": 1
+        },
+        {
+          "name": "Collide",
+          "value": 2
+        }
+      ]
+    },
+    {
       "managedType": "Light2DType",
       "nativeType": "Light2DType",
+      "nativeHeader": "Engine/Core/World/Components/Lighting/Light2DComponent.h",
       "members": [
         {
           "name": "Global",
@@ -27,6 +165,7 @@
     {
       "managedType": "Light2DBlend",
       "nativeType": "Light2DBlend",
+      "nativeHeader": "Engine/Core/World/Components/Lighting/Light2DComponent.h",
       "members": [
         {
           "name": "Multiply",
@@ -41,6 +180,7 @@
     {
       "managedType": "Light2DOverlap",
       "nativeType": "Light2DOverlap",
+      "nativeHeader": "Engine/Core/World/Components/Lighting/Light2DComponent.h",
       "members": [
         {
           "name": "Additive",
@@ -55,6 +195,7 @@
     {
       "managedType": "AudioRolloffMode",
       "nativeType": "AudioRolloffMode",
+      "nativeHeader": "Engine/Core/Audio/AudioSpatialState.h",
       "members": [
         {
           "name": "Logarithmic",
@@ -69,6 +210,7 @@
     {
       "managedType": "ParticleSystemStopAction",
       "nativeType": "ParticleSystemStopAction",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ParticleSystemComponent.h",
       "members": [
         {
           "name": "None",
@@ -87,6 +229,7 @@
     {
       "managedType": "ParticleSystemSimulationSpace",
       "nativeType": "ParticleSystemSimulationSpace",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ParticleSystemComponent.h",
       "members": [
         {
           "name": "PhaseSettings",
@@ -105,6 +248,7 @@
     {
       "managedType": "BlendMode",
       "nativeType": "BlendMode",
+      "nativeHeader": "Engine/Core/Assets/RenderComponentTypes.h",
       "members": [
         {
           "name": "Normal",
@@ -125,12 +269,17 @@
         {
           "name": "Screen",
           "value": 4
+        },
+        {
+          "name": "Premultiplied",
+          "value": 5
         }
       ]
     },
     {
       "managedType": "RenderPhase",
       "nativeType": "RenderPhase",
+      "nativeHeader": "Engine/Core/Assets/RenderComponentTypes.h",
       "members": [
         {
           "name": "Opaque",
@@ -157,6 +306,7 @@
     {
       "managedType": "RigidbodyType",
       "nativeType": "RigidbodyType",
+      "nativeHeader": "Engine/Core/World/Components/Physics/RigidbodyComponent.h",
       "members": [
         {
           "name": "Dynamic",
@@ -175,6 +325,7 @@
     {
       "managedType": "CollisionDetectionMode",
       "nativeType": "CollisionDetectionMode",
+      "nativeHeader": "Engine/Core/World/Components/Physics/RigidbodyComponent.h",
       "members": [
         {
           "name": "Discrete",
@@ -189,6 +340,7 @@
     {
       "managedType": "CameraControlMode",
       "nativeType": "CameraControlMode",
+      "nativeHeader": "Engine/Core/World/Components/Camera/CameraControllerComponent.h",
       "members": [
         {
           "name": "None",
@@ -211,6 +363,7 @@
     {
       "managedType": "PrimitiveType",
       "nativeType": "PrimitiveType",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h",
       "members": [
         {
           "name": "Plane",
@@ -245,6 +398,7 @@
     {
       "managedType": "PrimitiveRenderSpace",
       "nativeType": "PrimitiveRenderSpace",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h",
       "members": [
         {
           "name": "World3D",
@@ -259,6 +413,7 @@
     {
       "managedType": "PrimitivePlaneAxis",
       "nativeType": "PrimitivePlaneAxis",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h",
       "members": [
         {
           "name": "XY",
@@ -277,6 +432,7 @@
     {
       "managedType": "PrimitiveCylinderCap",
       "nativeType": "PrimitiveCylinderCap",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h",
       "members": [
         {
           "name": "None",
@@ -299,6 +455,7 @@
     {
       "managedType": "PrimitiveCylinderUVMode",
       "nativeType": "PrimitiveCylinderUVMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h",
       "members": [
         {
           "name": "None",
@@ -313,6 +470,7 @@
     {
       "managedType": "CapsuleAxis",
       "nativeType": "CapsuleAxis",
+      "nativeHeader": "Engine/Core/Physics/Collision/CollisionTypes.h",
       "members": [
         {
           "name": "X",
@@ -331,6 +489,7 @@
     {
       "managedType": "CameraProjectionMode",
       "nativeType": "CameraProjectionMode",
+      "nativeHeader": "Engine/Core/World/Components/Camera/CameraComponent.h",
       "members": [
         {
           "name": "Perspective",
@@ -345,6 +504,7 @@
     {
       "managedType": "CanvasInputBlockMode",
       "nativeType": "CanvasInputBlockMode",
+      "nativeHeader": "Engine/Core/World/Components/UI/CanvasComponent.h",
       "members": [
         {
           "name": "None",
@@ -363,6 +523,7 @@
     {
       "managedType": "ColliderShapeType",
       "nativeType": "ColliderShapeType",
+      "nativeHeader": "Engine/Core/Physics/Collision/CollisionTypes.h",
       "members": [
         {
           "name": "Circle2D",
@@ -397,6 +558,7 @@
     {
       "managedType": "CanvasScaleMode",
       "nativeType": "CanvasScaleMode",
+      "nativeHeader": "Engine/Core/World/Components/UI/CanvasComponent.h",
       "members": [
         {
           "name": "ConstantPixelSize",
@@ -411,6 +573,7 @@
     {
       "managedType": "CanvasNavigationMode",
       "nativeType": "CanvasNavigationMode",
+      "nativeHeader": "Engine/Core/World/Components/UI/CanvasComponent.h",
       "members": [
         {
           "name": "Automatic",
@@ -425,6 +588,7 @@
     {
       "managedType": "UISelectableState",
       "nativeType": "UISelectableState",
+      "nativeHeader": "Engine/Core/World/Components/UI/UISelectableComponent.h",
       "members": [
         {
           "name": "Normal",
@@ -447,6 +611,7 @@
     {
       "managedType": "UIProgressFillDirection",
       "nativeType": "UIProgressFillDirection",
+      "nativeHeader": "Engine/Core/World/Components/UI/UIProgressComponent.h",
       "members": [
         {
           "name": "LeftToRight",
@@ -469,6 +634,7 @@
     {
       "managedType": "ExposureMode",
       "nativeType": "ExposureMode",
+      "nativeHeader": "Engine/Core/Rendering/RenderFeatures/RenderFeatureProfile.h",
       "members": [
         {
           "name": "Manual",
@@ -483,6 +649,7 @@
     {
       "managedType": "MeshRenderFlags",
       "nativeType": "MeshRenderFlags",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/MeshRendererComponent.h",
       "members": [
         {
           "name": "None",
@@ -521,6 +688,7 @@
     {
       "managedType": "ParticleSimulationTarget",
       "nativeType": "ParticleSimulationTarget",
+      "nativeHeader": "Engine/Core/Rendering/Particle/ParticleSystemSettings.h",
       "members": [
         {
           "name": "CPU",
@@ -535,6 +703,7 @@
     {
       "managedType": "ParticleForceFieldType",
       "nativeType": "ParticleForceFieldType",
+      "nativeHeader": "Engine/Core/Rendering/Particle/ParticleMotionSettings.h",
       "members": [
         {
           "name": "Attraction",
@@ -557,6 +726,7 @@
     {
       "managedType": "ParticleVectorFieldPreset",
       "nativeType": "ParticleVectorFieldPreset",
+      "nativeHeader": "Engine/Core/Rendering/Particle/ParticleMotionSettings.h",
       "members": [
         {
           "name": "Wind",
@@ -575,6 +745,7 @@
     {
       "managedType": "ParticleCollisionResponse",
       "nativeType": "ParticleCollisionResponse",
+      "nativeHeader": "Engine/Core/Rendering/Particle/ParticleMotionSettings.h",
       "members": [
         {
           "name": "Bounce",
@@ -593,6 +764,7 @@
     {
       "managedType": "ParticlePaintProjection",
       "nativeType": "ParticlePaintProjection",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ParticlePaintReceiverComponent.h",
       "members": [
         {
           "name": "UV",
@@ -607,6 +779,7 @@
     {
       "managedType": "OutlineExpansionMode",
       "nativeType": "OutlineExpansionMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/InvertedHullOutlineComponent.h",
       "members": [
         {
           "name": "NormalDirection",
@@ -621,6 +794,7 @@
     {
       "managedType": "OutlineWidthMode",
       "nativeType": "OutlineWidthMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/InvertedHullOutlineComponent.h",
       "members": [
         {
           "name": "ModelUnits",
@@ -635,6 +809,7 @@
     {
       "managedType": "ScreenSpaceOutlineVisibilityMode",
       "nativeType": "ScreenSpaceOutlineVisibilityMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ScreenSpaceOutlineComponent.h",
       "members": [
         {
           "name": "VisibleOnly",
@@ -645,6 +820,7 @@
     {
       "managedType": "ScreenSpaceOutlineRegionMode",
       "nativeType": "ScreenSpaceOutlineRegionMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ScreenSpaceOutlineComponent.h",
       "members": [
         {
           "name": "AllVisibleSilhouettes",
@@ -659,6 +835,7 @@
     {
       "managedType": "ScreenSpaceOutlineAlphaSource",
       "nativeType": "ScreenSpaceOutlineAlphaSource",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ScreenSpaceOutlineComponent.h",
       "members": [
         {
           "name": "TextureColor",
@@ -673,6 +850,7 @@
     {
       "managedType": "ScreenSpaceOutlineUIOcclusionMode",
       "nativeType": "ScreenSpaceOutlineUIOcclusionMode",
+      "nativeHeader": "Engine/Core/World/Components/Rendering/ScreenSpaceOutlineComponent.h",
       "members": [
         {
           "name": "RespectRenderOrder",
@@ -687,6 +865,7 @@
     {
       "managedType": "Dimension",
       "nativeType": "Dimension",
+      "nativeHeader": "Engine/Core/Foundation/Utility/Enum/DimensionType.h",
       "members": [
         {
           "name": "Type2D",
@@ -702,6 +881,7 @@
       "managedType": "EasingType",
       "nativeType": "EasingType",
       "emitManaged": false,
+      "nativeHeader": "Engine/Core/Foundation/Utility/Enum/Easing.h",
       "members": [
         {
           "name": "Linear",
@@ -816,6 +996,7 @@
     {
       "managedType": "AnimationWrapMode",
       "nativeType": "AnimationWrapMode",
+      "nativeHeader": "Engine/Core/Animation/Playback/AnimationPlaybackTypes.h",
       "members": [
         {
           "name": "UseClip",
@@ -838,6 +1019,7 @@
     {
       "managedType": "TimerMode",
       "nativeType": "TimerMode",
+      "nativeHeader": "Engine/Core/World/Components/Time/TimerComponent.h",
       "members": [
         {
           "name": "Seconds",
@@ -852,6 +1034,7 @@
     {
       "managedType": "TextCharAnimationOrder",
       "nativeType": "TextCharAnimationOrder",
+      "nativeHeader": "Engine/Core/World/Components/Animation/TextCharAnimationComponent.h",
       "members": [
         {
           "name": "Simultaneous",
@@ -882,6 +1065,7 @@
     {
       "managedType": "TextCharAnimationTiming",
       "nativeType": "TextCharAnimationTiming",
+      "nativeHeader": "Engine/Core/World/Components/Animation/TextCharAnimationComponent.h",
       "members": [
         {
           "name": "Interval",
@@ -896,6 +1080,7 @@
     {
       "managedType": "TextCharAnimationLines",
       "nativeType": "TextCharAnimationLines",
+      "nativeHeader": "Engine/Core/World/Components/Animation/TextCharAnimationComponent.h",
       "members": [
         {
           "name": "WholeText",
@@ -910,6 +1095,7 @@
     {
       "managedType": "TextCharAnimationRepeat",
       "nativeType": "TextCharAnimationRepeat",
+      "nativeHeader": "Engine/Core/World/Components/Animation/TextCharAnimationComponent.h",
       "members": [
         {
           "name": "Once",
@@ -928,6 +1114,7 @@
     {
       "managedType": "ParticleFieldShape",
       "nativeType": "ParticleFieldShape",
+      "nativeHeader": "Engine/Core/Rendering/Particle/ParticleMotionSettings.h",
       "members": [
         {
           "name": "Sphere",
@@ -1101,6 +1288,9 @@
           "access": "ReadOnly",
           "id": 16
         }
+      ],
+      "manualMembers": [
+        "timeSource"
       ]
     },
     {
@@ -1732,6 +1922,10 @@
           "access": "ReadWrite",
           "id": 19
         }
+      ],
+      "manualMembers": [
+        "navigationColumns",
+        "navigationRows"
       ]
     },
     {
@@ -1774,6 +1968,9 @@
           "access": "ReadWrite",
           "id": 3
         }
+      ],
+      "manualMembers": [
+        "shape"
       ]
     },
     {
@@ -1959,7 +2156,25 @@
           "kind": "Bool",
           "access": "ReadWrite",
           "id": 12
+        },
+        {
+          "managedName": "PlayInEditMode",
+          "nativeMember": "playInEditMode",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 13
+        },
+        {
+          "managedName": "DrawEmitterShape",
+          "nativeMember": "drawEmitterShape",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 14
         }
+      ],
+      "manualMembers": [
+        "renderSettings",
+        "settings"
       ]
     },
     {
@@ -2023,7 +2238,17 @@
           "enumType": "EasingType",
           "access": "ReadWrite",
           "id": 6
+        },
+        {
+          "managedName": "PlayInEditMode",
+          "nativeMember": "playInEditMode",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 7
         }
+      ],
+      "manualMembers": [
+        "timeSource"
       ]
     },
     {
@@ -2033,7 +2258,18 @@
       "nativeHeader": "Engine/Core/World/Components/Transform/HierarchyComponent.h",
       "exposure": "HandwrittenFacade",
       "managedSurface": "NEMEngine.Entity / NEMEngine.Transform (parent/child API)",
-      "reason": "親子関係は Entity/Transform facade(getParent/firstChild/nextSibling/setParent) で十分。raw wrapper 不要。"
+      "reason": "親子関係は Entity/Transform facade(getParent/firstChild/nextSibling/setParent) で十分。raw wrapper 不要。",
+      "manualMembers": [
+        "firstChild",
+        "lastChild",
+        "nextSibling",
+        "parent",
+        "prevSibling",
+        "siblingOrder"
+      ],
+      "internalMembers": [
+        "parentLocalFileID"
+      ]
     },
     {
       "id": 11,
@@ -2281,6 +2517,11 @@
           "access": "ReadWrite",
           "id": 12
         }
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock",
+        "renderSettings"
       ]
     },
     {
@@ -2372,7 +2613,36 @@
           "kind": "Bool",
           "access": "ReadWrite",
           "id": 12
+        },
+        {
+          "managedName": "EnableSharedMaterial",
+          "nativeMember": "enableSharedMaterial",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 13
+        },
+        {
+          "managedName": "SharedMaterial",
+          "nativeMember": "sharedMaterial",
+          "kind": "AssetRef",
+          "assetType": "Material",
+          "access": "ReadWrite",
+          "id": 14
+        },
+        {
+          "managedName": "EnableSubMeshViewSelection",
+          "nativeMember": "enableSubMeshViewSelection",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 15
         }
+      ],
+      "internalMembers": [
+        "mesh"
+      ],
+      "manualMembers": [
+        "propertyBlock",
+        "renderSettings"
       ]
     },
     {
@@ -2382,7 +2652,10 @@
       "nativeHeader": "Engine/Core/World/Components/Scene/NameComponent.h",
       "exposure": "HandwrittenFacade",
       "managedSurface": "NEMEngine.Entity.name",
-      "reason": "name surface は Entity facade(copyName/setName) と一致させる。raw component wrapper は作らない。"
+      "reason": "name surface は Entity facade(copyName/setName) と一致させる。raw component wrapper は作らない。",
+      "manualMembers": [
+        "name"
+      ]
     },
     {
       "id": 16,
@@ -2650,6 +2923,27 @@
           "kind": "Float",
           "access": "ReadWrite",
           "id": 44
+        },
+        {
+          "managedName": "DrawDebug",
+          "nativeMember": "common.drawDebug",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 45
+        },
+        {
+          "managedName": "EditorFrustumScale",
+          "nativeMember": "common.editorFrustumScale",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 46
+        },
+        {
+          "managedName": "AspectRatio",
+          "nativeMember": "common.aspectRatio",
+          "kind": "Float",
+          "access": "ReadOnly",
+          "id": 47
         }
       ]
     },
@@ -2948,6 +3242,20 @@
           "kind": "Bool",
           "access": "ReadWrite",
           "id": 48
+        },
+        {
+          "managedName": "EditorFrustumScale",
+          "nativeMember": "common.editorFrustumScale",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 49
+        },
+        {
+          "managedName": "AspectRatio",
+          "nativeMember": "common.aspectRatio",
+          "kind": "Float",
+          "access": "ReadOnly",
+          "id": 50
         }
       ]
     },
@@ -3214,7 +3522,20 @@
           "kind": "Bool",
           "access": "ReadWrite",
           "id": 46
+        },
+        {
+          "managedName": "RenderSpace",
+          "nativeMember": "renderSpace",
+          "kind": "Enum",
+          "enumType": "PrimitiveRenderSpace",
+          "access": "ReadOnly",
+          "id": 47
         }
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock",
+        "renderSettings"
       ]
     },
     {
@@ -3350,6 +3671,10 @@
           "access": "ReadWrite",
           "id": 1
         }
+      ],
+      "internalMembers": [
+        "hasPreviousWorldPosition",
+        "previousWorldPosition"
       ]
     },
     {
@@ -3485,6 +3810,10 @@
           "access": "ReadWrite",
           "id": 1
         }
+      ],
+      "internalMembers": [
+        "hasPreviousWorldPosition",
+        "previousWorldPosition"
       ]
     },
     {
@@ -3630,7 +3959,24 @@
           "kind": "Float",
           "access": "ReadWrite",
           "id": 4
+        },
+        {
+          "managedName": "PlayInEditMode",
+          "nativeMember": "playInEditMode",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 5
+        },
+        {
+          "managedName": "IsDisplayBone",
+          "nativeMember": "isDisplayBone",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 6
         }
+      ],
+      "manualMembers": [
+        "timeSource"
       ]
     },
     {
@@ -3682,6 +4028,10 @@
           "access": "ReadWrite",
           "id": 5
         }
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock"
       ]
     },
     {
@@ -3870,6 +4220,11 @@
           "access": "ReadWrite",
           "id": 5
         }
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock",
+        "renderSettings"
       ]
     },
     {
@@ -3996,7 +4351,19 @@
           "kind": "Float",
           "access": "ReadWrite",
           "id": 14
+        },
+        {
+          "managedName": "CharPivot",
+          "nativeMember": "charPivot",
+          "kind": "Vector2",
+          "access": "ReadWrite",
+          "id": 15
         }
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock",
+        "renderSettings"
       ]
     },
     {
@@ -4057,7 +4424,19 @@
       "managedSurface": "NEMEngine.Transform (Runtime/Transform.cs)",
       "reason": "hierarchy-aware な position/rotation/scale + parent/child API は手書き facade。generated binding 化しない。",
       "managedType": "Transform",
-      "managedFactory": true
+      "managedFactory": true,
+      "manualMembers": [
+        "dimension",
+        "ignoreParentRotation",
+        "ignoreParentScale",
+        "localPos",
+        "localRotation",
+        "localScale",
+        "worldMatrix"
+      ],
+      "internalMembers": [
+        "isDirty"
+      ]
     },
     {
       "id": 33,
@@ -4447,6 +4826,14 @@
           "access": "ReadWrite",
           "id": 2
         }
+      ],
+      "internalMembers": [
+        "prePos",
+        "preRotation",
+        "preScale"
+      ],
+      "manualMembers": [
+        "uvMatrix"
       ]
     },
     {
@@ -5050,6 +5437,21 @@
           "kind": "UInt",
           "access": "ReadWrite"
         }
+      ],
+      "internalMembers": [
+        "color",
+        "fadeFactor",
+        "hasLegacyUV",
+        "uvBias",
+        "uvCorrectionScaleOffset",
+        "uvCorrectionU",
+        "uvCorrectionV",
+        "uvRotation",
+        "uvScale"
+      ],
+      "manualMembers": [
+        "materialInstance",
+        "propertyBlock"
       ]
     },
     {
@@ -5063,7 +5465,10 @@
       "managedType": "Spline",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "properties": [],
+      "internalMembers": [
+        "handle"
+      ]
     },
     {
       "id": 66,
@@ -5329,6 +5734,9 @@
           "access": "ReadWrite",
           "id": 1
         }
+      ],
+      "manualMembers": [
+        "clearSerial"
       ]
     },
     {
@@ -5455,6 +5863,12 @@
           "access": "ReadOnly",
           "id": 15
         }
+      ],
+      "manualMembers": [
+        "binding",
+        "settings",
+        "target",
+        "timeSource"
       ]
     },
     {
@@ -5568,6 +5982,9 @@
           "access": "ReadOnly",
           "id": 13
         }
+      ],
+      "manualMembers": [
+        "timeSource"
       ]
     },
     {
@@ -5581,7 +5998,116 @@
       "managedType": "MotionAnimation",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "recordAccessor": "TryGetMotionAnimation",
+      "properties": [
+        {
+          "managedName": "CurrentPosition",
+          "nativeMember": "runtime.position",
+          "kind": "Vector3",
+          "access": "ReadOnly",
+          "id": 0
+        },
+        {
+          "managedName": "CurrentRotation",
+          "nativeMember": "runtime.rotation",
+          "kind": "Quaternion",
+          "access": "ReadOnly",
+          "id": 1
+        },
+        {
+          "managedName": "DeltaPosition",
+          "nativeMember": "runtime.deltaPosition",
+          "kind": "Vector3",
+          "access": "ReadOnly",
+          "id": 2
+        },
+        {
+          "managedName": "DeltaRotation",
+          "nativeMember": "runtime.deltaRotation",
+          "kind": "Quaternion",
+          "access": "ReadOnly",
+          "id": 3
+        },
+        {
+          "managedName": "IsPlaying",
+          "nativeMember": "runtime.playing",
+          "kind": "Bool",
+          "access": "ReadOnly",
+          "id": 4
+        },
+        {
+          "managedName": "IsPaused",
+          "nativeMember": "runtime.paused",
+          "kind": "Bool",
+          "access": "ReadOnly",
+          "id": 5
+        },
+        {
+          "managedName": "IsFinished",
+          "nativeMember": "runtime.finished",
+          "kind": "Bool",
+          "access": "ReadOnly",
+          "id": 6
+        },
+        {
+          "managedName": "CurrentTime",
+          "nativeMember": "runtime.time",
+          "kind": "Double",
+          "access": "ReadOnly",
+          "id": 7
+        },
+        {
+          "managedName": "Cycles",
+          "nativeMember": "runtime.cycles",
+          "kind": "ULong",
+          "access": "ReadOnly",
+          "visibility": "Internal",
+          "id": 8
+        },
+        {
+          "managedName": "Diagnostic",
+          "nativeMember": "runtime.diagnostic",
+          "kind": "String",
+          "access": "ReadOnly",
+          "visibility": "Internal",
+          "id": 9
+        }
+      ],
+      "settingsType": "MotionAnimationSettings",
+      "internalMembers": [
+        "handle"
+      ],
+      "manualMembers": [
+        "settings.angle",
+        "settings.applyPosition",
+        "settings.applyRotation",
+        "settings.autoApply",
+        "settings.axis",
+        "settings.cycleCount",
+        "settings.delay",
+        "settings.drawDebug",
+        "settings.duration",
+        "settings.easing",
+        "settings.enabled",
+        "settings.euler",
+        "settings.mode",
+        "settings.offset",
+        "settings.plane",
+        "settings.playInEditMode",
+        "settings.playOnStart",
+        "settings.repeat",
+        "settings.rotation",
+        "settings.rotationEdit",
+        "settings.segments",
+        "settings.speed",
+        "settings.spline",
+        "settings.splineEnd",
+        "settings.splineStart",
+        "settings.stoppingDistance",
+        "settings.target",
+        "settings.timeSource",
+        "settings.trackTarget"
+      ]
     },
     {
       "id": 73,
@@ -6034,6 +6560,9 @@
           "access": "ReadOnly",
           "id": 18
         }
+      ],
+      "manualMembers": [
+        "timeSource"
       ]
     },
     {
@@ -6047,7 +6576,77 @@
       "managedType": "TimelinePlayer",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "recordAccessor": "TryGetTimelinePlayer",
+      "properties": [
+        {
+          "managedName": "Timeline",
+          "nativeMember": "settings.timeline",
+          "kind": "AssetRef",
+          "assetType": "TimelineAsset",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "Enabled",
+          "nativeMember": "settings.enabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "PlayOnStart",
+          "nativeMember": "settings.playOnStart",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "PlayInEditMode",
+          "nativeMember": "settings.playInEditMode",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "Loop",
+          "nativeMember": "settings.loop",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 4
+        },
+        {
+          "managedName": "Priority",
+          "nativeMember": "settings.priority",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 5
+        },
+        {
+          "managedName": "PlaybackSpeed",
+          "nativeMember": "settings.speed",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 6
+        },
+        {
+          "managedName": "DelaySeconds",
+          "nativeMember": "settings.startDelay",
+          "kind": "Double",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 7
+        }
+      ],
+      "settingsType": "TimelinePlayerSettings",
+      "internalMembers": [
+        "handle"
+      ],
+      "manualMembers": [
+        "settings.bindings",
+        "settings.parameters",
+        "settings.timeSource"
+      ]
     },
     {
       "id": 77,
@@ -6060,7 +6659,138 @@
       "managedType": "TrailRenderer",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "recordAccessor": "TryGetTrailRenderer",
+      "trackSettings": true,
+      "properties": [
+        {
+          "managedName": "Mode",
+          "nativeMember": "settings.mode",
+          "kind": "Enum",
+          "enumType": "TrailMode",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "Alignment",
+          "nativeMember": "settings.alignment",
+          "kind": "Enum",
+          "enumType": "TrailAlignment",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "TextureMode",
+          "nativeMember": "settings.textureMode",
+          "kind": "Enum",
+          "enumType": "TrailTextureMode",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "Is2D",
+          "nativeMember": "settings.is2D",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "Time",
+          "nativeMember": "settings.lifetime",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 4
+        },
+        {
+          "managedName": "MinVertexDistance",
+          "nativeMember": "settings.minVertexDistance",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 5
+        },
+        {
+          "managedName": "Width",
+          "nativeMember": "settings.width",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 6
+        },
+        {
+          "managedName": "WidthMultiplier",
+          "nativeMember": "settings.widthMultiplier",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 7
+        },
+        {
+          "managedName": "Visible",
+          "nativeMember": "settings.visible",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 8
+        },
+        {
+          "managedName": "Layer",
+          "nativeMember": "settings.layer",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 9
+        },
+        {
+          "managedName": "Order",
+          "nativeMember": "settings.order",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 10
+        },
+        {
+          "managedName": "BlendMode",
+          "nativeMember": "settings.blendMode",
+          "kind": "Enum",
+          "enumType": "BlendMode",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 11
+        },
+        {
+          "managedName": "Queue",
+          "nativeMember": "settings.queue",
+          "kind": "Enum",
+          "enumType": "RenderPhase",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 12
+        },
+        {
+          "managedName": "RenderingLayerMask",
+          "nativeMember": "settings.renderingLayerMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 13
+        },
+        {
+          "managedName": "Material",
+          "nativeMember": "settings.material",
+          "kind": "AssetRef",
+          "assetType": "Material",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 14
+        }
+      ],
+      "settingsType": "TrailRendererSettings",
+      "internalMembers": [
+        "handle"
+      ],
+      "manualMembers": [
+        "settings.colorGradient",
+        "settings.emitting",
+        "settings.materialInstance",
+        "settings.renderSettings",
+        "settings.root",
+        "settings.timeSource",
+        "settings.tip",
+        "settings.widthCurve"
+      ]
     },
     {
       "id": 78,
@@ -6073,7 +6803,207 @@
       "managedType": "BeamRenderer",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "recordAccessor": "TryGetBeamRenderer",
+      "trackSettings": true,
+      "properties": [
+        {
+          "managedName": "Mode",
+          "nativeMember": "settings.mode",
+          "kind": "Enum",
+          "enumType": "BeamMode",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "Is2D",
+          "nativeMember": "settings.is2D",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "UseWidthCurve",
+          "nativeMember": "settings.useWidthCurve",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "Width",
+          "nativeMember": "settings.width",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "WidthMultiplier",
+          "nativeMember": "settings.widthMultiplier",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 4
+        },
+        {
+          "managedName": "Subdivisions",
+          "nativeMember": "settings.subdivisions",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 5
+        },
+        {
+          "managedName": "Amplitude",
+          "nativeMember": "settings.amplitude",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 6
+        },
+        {
+          "managedName": "Frequency",
+          "nativeMember": "settings.frequency",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 7
+        },
+        {
+          "managedName": "Seed",
+          "nativeMember": "settings.seed",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 8
+        },
+        {
+          "managedName": "BranchCount",
+          "nativeMember": "settings.branchCount",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 9
+        },
+        {
+          "managedName": "BranchLength",
+          "nativeMember": "settings.branchLength",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 10
+        },
+        {
+          "managedName": "BranchWidth",
+          "nativeMember": "settings.branchWidth",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 11
+        },
+        {
+          "managedName": "PlaybackMode",
+          "nativeMember": "settings.playbackMode",
+          "kind": "Enum",
+          "enumType": "BeamPlaybackMode",
+          "access": "ReadWrite",
+          "id": 12
+        },
+        {
+          "managedName": "Duration",
+          "nativeMember": "settings.duration",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 13
+        },
+        {
+          "managedName": "PlayOnStart",
+          "nativeMember": "settings.playOnStart",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 14
+        },
+        {
+          "managedName": "StopOnHit",
+          "nativeMember": "settings.stopOnHit",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 15
+        },
+        {
+          "managedName": "CollisionMask",
+          "nativeMember": "settings.collisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 16
+        },
+        {
+          "managedName": "TriggerInteraction",
+          "nativeMember": "settings.triggerInteraction",
+          "kind": "Enum",
+          "enumType": "QueryTriggerInteraction",
+          "access": "ReadWrite",
+          "id": 17
+        },
+        {
+          "managedName": "Visible",
+          "nativeMember": "settings.visible",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 18
+        },
+        {
+          "managedName": "RenderingLayerMask",
+          "nativeMember": "settings.renderingLayerMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 19
+        },
+        {
+          "managedName": "Layer",
+          "nativeMember": "settings.layer",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 20
+        },
+        {
+          "managedName": "Order",
+          "nativeMember": "settings.order",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 21
+        },
+        {
+          "managedName": "BlendMode",
+          "nativeMember": "settings.blendMode",
+          "kind": "Enum",
+          "enumType": "BlendMode",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 22
+        },
+        {
+          "managedName": "Queue",
+          "nativeMember": "settings.queue",
+          "kind": "Enum",
+          "enumType": "RenderPhase",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 23
+        },
+        {
+          "managedName": "Material",
+          "nativeMember": "settings.material",
+          "kind": "AssetRef",
+          "assetType": "Material",
+          "access": "ReadWrite",
+          "visibility": "Internal",
+          "id": 24
+        }
+      ],
+      "settingsType": "BeamRendererSettings",
+      "internalMembers": [
+        "handle"
+      ],
+      "manualMembers": [
+        "settings.end",
+        "settings.materialInstance",
+        "settings.renderSettings",
+        "settings.start",
+        "settings.timeSource",
+        "settings.waypoints",
+        "settings.widthCurve"
+      ]
     },
     {
       "id": 79,
@@ -6117,6 +7047,10 @@
           "visibility": "Internal",
           "id": 3
         }
+      ],
+      "manualMembers": [
+        "excludedSubMeshIDs",
+        "excludedSubMeshIndices"
       ]
     },
     {
@@ -6337,7 +7271,26 @@
           "kind": "Bool",
           "access": "ReadOnly",
           "id": 23
+        },
+        {
+          "managedName": "Diagnostic",
+          "nativeMember": "runtimeDiagnostic",
+          "kind": "String",
+          "access": "ReadOnly",
+          "id": 24
         }
+      ],
+      "settingsType": "TextCharAnimationSettings",
+      "manualMembers": [
+        "colorSource",
+        "rotationSource",
+        "scaleSource",
+        "sourceAssets",
+        "timeSource",
+        "translationSource"
+      ],
+      "internalMembers": [
+        "legacyClip"
       ]
     },
     {
@@ -6345,8 +7298,24 @@
       "registryName": "MaterialPaint",
       "nativeType": "MaterialPaintComponent",
       "nativeHeader": "Engine/Core/World/Components/Rendering/MaterialPaintComponent.h",
-      "exposure": "InternalOnly",
-      "reason": "エディターで編集した表面の塗り分けを保存する"
+      "exposure": "GeneratedBinding",
+      "reason": "エディターで編集した表面の塗り分けを保存する",
+      "managedSurface": "NEMEngine.MaterialPaint",
+      "managedType": "MaterialPaint",
+      "allowAdd": false,
+      "allowRemove": false,
+      "properties": [],
+      "internalMembers": [
+        "atlas",
+        "baseHeightTextures",
+        "geometryKey",
+        "projectionFromLocal",
+        "resolution"
+      ],
+      "manualMembers": [
+        "layers",
+        "mask"
+      ]
     },
     {
       "id": 82,
@@ -6359,7 +7328,156 @@
       "managedType": "Cloth",
       "allowAdd": true,
       "allowRemove": true,
-      "properties": []
+      "recordAccessor": "TryGetCloth",
+      "trackSettings": true,
+      "properties": [
+        {
+          "managedName": "Enabled",
+          "nativeMember": "settings.enabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 0
+        },
+        {
+          "managedName": "PlayInEditMode",
+          "nativeMember": "settings.playInEditMode",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 1
+        },
+        {
+          "managedName": "PinMode",
+          "nativeMember": "settings.pinMode",
+          "kind": "Enum",
+          "enumType": "ClothPinMode",
+          "access": "ReadWrite",
+          "id": 2
+        },
+        {
+          "managedName": "Edge",
+          "nativeMember": "settings.edge",
+          "kind": "Enum",
+          "enumType": "ClothEdge",
+          "access": "ReadWrite",
+          "id": 3
+        },
+        {
+          "managedName": "Fasteners",
+          "nativeMember": "settings.fasteners",
+          "kind": "Int",
+          "access": "ReadWrite",
+          "id": 4
+        },
+        {
+          "managedName": "FoldDepth",
+          "nativeMember": "settings.foldDepth",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 5
+        },
+        {
+          "managedName": "StretchCompliance",
+          "nativeMember": "settings.stretchCompliance",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 6
+        },
+        {
+          "managedName": "ShearCompliance",
+          "nativeMember": "settings.shearCompliance",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 7
+        },
+        {
+          "managedName": "BendCompliance",
+          "nativeMember": "settings.bendCompliance",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 8
+        },
+        {
+          "managedName": "Damping",
+          "nativeMember": "settings.damping",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 9
+        },
+        {
+          "managedName": "GravityScale",
+          "nativeMember": "settings.gravityScale",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 10
+        },
+        {
+          "managedName": "WindEnabled",
+          "nativeMember": "settings.windEnabled",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 11
+        },
+        {
+          "managedName": "ReceiveSceneWind",
+          "nativeMember": "settings.receiveSceneWind",
+          "kind": "Bool",
+          "access": "ReadWrite",
+          "id": 12
+        },
+        {
+          "managedName": "WindCollisionMask",
+          "nativeMember": "settings.windCollisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 13
+        },
+        {
+          "managedName": "WindStrength",
+          "nativeMember": "settings.windStrength",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 14
+        },
+        {
+          "managedName": "GustStrength",
+          "nativeMember": "settings.gustStrength",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 15
+        },
+        {
+          "managedName": "GustFrequency",
+          "nativeMember": "settings.gustFrequency",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 16
+        },
+        {
+          "managedName": "Thickness",
+          "nativeMember": "settings.thickness",
+          "kind": "Float",
+          "access": "ReadWrite",
+          "id": 17
+        },
+        {
+          "managedName": "CollisionMask",
+          "nativeMember": "settings.collisionMask",
+          "kind": "UInt",
+          "access": "ReadWrite",
+          "id": 18
+        },
+        {
+          "managedName": "WindDirection",
+          "nativeMember": "settings.windDirection",
+          "kind": "Vector3",
+          "access": "ReadWrite",
+          "id": 19
+        }
+      ],
+      "settingsType": "ClothSettings",
+      "internalMembers": [
+        "handle"
+      ]
     },
     {
       "id": 84,
@@ -6423,6 +7541,12 @@
           "access": "ReadWrite",
           "id": 6
         }
+      ],
+      "internalMembers": [
+        "bend"
+      ],
+      "manualMembers": [
+        "impulses"
       ]
     },
     {
@@ -6472,6 +7596,13 @@
           "access": "ReadWrite",
           "id": 4
         }
+      ],
+      "internalMembers": [
+        "bends"
+      ],
+      "manualMembers": [
+        "impulses",
+        "layers"
       ]
     },
     {
@@ -6901,6 +8032,9 @@
           "access": "ReadWrite",
           "id": 16
         }
+      ],
+      "manualMembers": [
+        "shape"
       ]
     }
   ]

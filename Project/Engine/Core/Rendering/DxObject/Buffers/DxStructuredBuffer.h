@@ -38,7 +38,7 @@ namespace Engine {
 		// 先頭からcount分のみをGPUへ転送する
 		void TransferData(const std::vector<T>& data, size_t count);
 		// 生ポインタから全要素をGPUへ転送する
-		void TransferData(const T* data, size_t count);
+		void TransferData(const T* data, size_t count, size_t offset = 0);
 
 		//--------- accessor -----------------------------------------------------
 
@@ -135,14 +135,14 @@ namespace Engine {
 	}
 
 	template<typename T>
-	inline void DxStructuredBuffer<T>::TransferData(const T* data, size_t count) {
+	inline void DxStructuredBuffer<T>::TransferData(const T* data, size_t count, size_t offset) {
 	
 		if (!mappedData_ || !data || count == 0) {
 			return;
 		}
 
-		if (count > capacity_) throw std::out_of_range("StructuredBufferの容量を超えています");
-		std::memcpy(mappedData_, data, sizeof(T) * count);
+		if (offset > capacity_ || count > capacity_ - offset) throw std::out_of_range("StructuredBufferの容量を超えています");
+		std::memcpy(mappedData_ + offset, data, sizeof(T) * count);
 	}
 
 	template<typename T>

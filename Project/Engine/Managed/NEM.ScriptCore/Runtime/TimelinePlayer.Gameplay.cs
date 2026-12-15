@@ -20,38 +20,24 @@ public sealed unsafe partial class TimelinePlayer {
             JsonSerializer.SerializeToNode(settings, TimelineTransfer.Options)!.AsObject());
     }
 
-    public TimelineAsset? Timeline {
-        get {
-            string text = ComponentSettingsTransfer.Read(native, ComponentType)["timeline"]?.GetValue<string>() ?? string.Empty;
-            AssetGUID id = AssetGUID.Parse(text);
-            return id.isValid ? new TimelineAsset(id) : null;
-        }
-        set => ComponentSettingsTransfer.Apply(native, ComponentType,
-            new JsonObject { ["timeline"] = value?.assetID.ToString() ?? string.Empty });
-    }
-
     public TimeSourceSettings TimeSource {
         get => ComponentTimeSource.Read(native, ComponentType);
         set => ComponentTimeSource.Apply(native, ComponentType, value);
     }
 
-    public bool Enabled { get => GetSettings().Enabled; set => Patch("enabled", value); }
-    public bool PlayOnStart { get => GetSettings().PlayOnStart; set => Patch("playOnStart", value); }
-    public bool PlayInEditMode { get => GetSettings().PlayInEditMode; set => Patch("playInEditMode", value); }
     public float Speed {
-        get => GetSettings().Speed;
+        get => PlaybackSpeed;
         set {
             if (!float.IsFinite(value) || value < 0) throw new ArgumentOutOfRangeException(nameof(value));
-            Patch("speed", value);
+            PlaybackSpeed = value;
         }
     }
-    public bool Loop { get => GetSettings().Loop; set => Patch("loop", value); }
-    public int Priority { get => GetSettings().Priority; set => Patch("priority", value); }
+
     public double StartDelay {
-        get => GetSettings().StartDelay;
+        get => DelaySeconds;
         set {
             if (!double.IsFinite(value) || value < 0) throw new ArgumentOutOfRangeException(nameof(value));
-            Patch("startDelay", value);
+            DelaySeconds = value;
         }
     }
 
@@ -186,6 +172,4 @@ public sealed unsafe partial class TimelinePlayer {
                 throw new ArgumentException("Timelineのパラメーター名または型が一致しません", nameof(name));
         }
     }
-    private void Patch<T>(string name, T value) => ComponentSettingsTransfer.Apply(native, ComponentType,
-        new JsonObject { [name] = JsonSerializer.SerializeToNode(value, TimelineTransfer.Options) });
 }

@@ -10,6 +10,7 @@ internal static unsafe class ParticleSettingsTests {
 
 	private static string saved = "";
 	private static bool cleared;
+	private static int copies;
 
 	internal static void Run() {
 		var alive = NativeAPI.IsAlive;
@@ -27,7 +28,9 @@ internal static unsafe class ParticleSettingsTests {
 			NativeEntity entity = new() { world = new() { index = 81, generation = 1 }, index = 1, generation = 2 };
 			var owner = GameObject.FromNative(entity)!;
 			var particles = ParticleSystem.FromEntity(owner);
+			copies = 0;
 			var settings = particles.GetSettings();
+			Check(copies == 1);
 			Check(settings.phases[0].name == "炎" && settings.source.renderer.localFileID.value == 0x42);
 			settings.source.kind = ParticleSourceKind.MeshSurface;
 			settings.emitter.emitCount = 8;
@@ -58,6 +61,9 @@ internal static unsafe class ParticleSettingsTests {
 			Check(value["feedback"]!["events"]![0]!["count"]!.GetValue<uint>() == 3 && settings.surface.lit);
 			Check(settings.emitter.emitCount == 8 && settings.emitter.speed == 2 && settings.phases[0].lifetime == 3);
 			Check(value["emitter"]!["pointDirection"]!["y"]!.GetValue<float>() == -1 && custom.start.y == 1 && custom.end.x == 1);
+			saved = new JsonObject { ["data"] = new string('x', 65536) }.ToJsonString();
+			copies = 0;
+			Check(particles.GetSettings().values["data"]!.GetValue<string>().Length == 65536 && copies == 2);
 			ParticlePaintReceiver.FromEntity(owner).Clear();
 			Check(cleared && Marshal.SizeOf<SplineControlPoint>() == 36 && Marshal.SizeOf<SplineSample>() == 28);
 		} finally {
@@ -75,6 +81,7 @@ internal static unsafe class ParticleSettingsTests {
 	private static ulong Instance(NativeEntity entity, int typeID) => 5;
 	[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
 	private static int Copy(NativeEntity entity, byte* buffer, int capacity, int* written) {
+		++copies;
 		byte[] bytes = Encoding.UTF8.GetBytes(saved);
 		*written = bytes.Length;
 		if (buffer == null || capacity < bytes.Length) return (int)ManagedStatus.BufferTooSmall;

@@ -494,6 +494,16 @@ namespace Engine {
 		static int32_t __cdecl WriteBeamEndpointCallback(ManagedNativeEntity, int32_t, int32_t, ManagedVector3, ManagedNativeEntity);
 		static int32_t __cdecl EditBeamWaypointsCallback(ManagedNativeEntity, int32_t, int32_t, int32_t);
 		static int32_t __cdecl GetBeamHitCallback(ManagedNativeEntity, ManagedRaycastHit*, int32_t*);
+		static int32_t __cdecl SetTextAnimationSourceCallback(ManagedNativeEntity, int32_t, ManagedNativeEntity, ManagedAssetGUID);
+		static int32_t __cdecl GetTextAnimationSourceCallback(ManagedNativeEntity, int32_t, ManagedNativeEntity*, ManagedAssetGUID*);
+		static int32_t __cdecl ConsumeMotionAnimationEventsCallback(ManagedNativeEntity, uint64_t*, int32_t, uint64_t*, uint64_t*);
+		static int32_t __cdecl FoliageInstanceCallback(ManagedNativeEntity, int32_t, int32_t, int32_t, ManagedVector3*, ManagedQuaternion*, float*);
+		static int32_t __cdecl FoliageLayerCallback(ManagedNativeEntity, int32_t, int32_t, ManagedAssetGUID*);
+		static int32_t __cdecl MotionAnimationCommandCallback(ManagedNativeEntity, int32_t, double);
+		static int32_t __cdecl GetScreenSizeCallback(int32_t*, int32_t*);
+		static int32_t __cdecl SiblingIndexCallback(ManagedNativeEntity, int32_t);
+		static int32_t __cdecl TransformDimensionCallback(ManagedNativeEntity, int32_t);
+		static int32_t __cdecl ReadComponentMatrixCallback(ManagedNativeEntity, int32_t, int32_t, float*);
 		static ManagedNativeEntity __cdecl GetTimelineBindingCallback(ManagedNativeEntity entity, const char* name);
 		static int32_t __cdecl SetTimelineBindingCallback(ManagedNativeEntity entity, const char* name, ManagedNativeEntity target);
 		static int32_t __cdecl GetTimelineParameterCallback(ManagedNativeEntity entity, const char* name, ManagedTimelineValue* output);

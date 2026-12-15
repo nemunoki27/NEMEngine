@@ -6,6 +6,7 @@
 //============================================================================
 #include <Engine/Editor/Tools/Core/EditorToolUI.h>
 // c++
+#include <chrono>
 #include <stdexcept>
 
 #include <Engine/Core/Rendering/DebugDraw/Lines/LineRenderer.h>
@@ -100,10 +101,15 @@ void Engine::EngineApplication::Init(GraphicsCore& graphicsCore) {
 
 	// アセットデータベース初期化
 	assetDatabase_.Init();
+	const auto conflictStart = std::chrono::steady_clock::now();
 	GitWorkspaceGuard::DiscoverConflicts(RuntimePaths::GetGameRoot());
 	GitWorkspaceGuard::ApplyConflictFilter(assetDatabase_);
 	gitConflictRevision_ = GitWorkspaceGuard::GetConflictRevision();
+	const auto indexStart = std::chrono::steady_clock::now();
 	assetDatabase_.RebuildMeta();
+	using Milliseconds = std::chrono::duration<double, std::milli>;
+	Logger::Output(LogType::Engine, "[EditorStartup] GitConflicts={:.1f}ms AssetDatabase={:.1f}ms",
+		Milliseconds(indexStart - conflictStart).count(), Milliseconds(std::chrono::steady_clock::now() - indexStart).count());
 	LoadActiveSceneConfig();
 
 	// フレームレート上限を設定ファイルから読み込む

@@ -22,6 +22,7 @@
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewTypes.h>
 #include <Engine/Core/Rendering/DebugDraw/Lines/SceneGridLayout.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxShaderCompiler.h>
+#include <Engine/Core/Rendering/Pipelines/Bind/RegistryAutoBindTable.h>
 #include <Engine/Core/Runtime/Paths/RuntimePaths.h>
 
 // c++
@@ -37,6 +38,44 @@
 #include <utility>
 
 namespace NEMTests {
+
+	bool TestRenderBufferLayout() {
+
+		using namespace Engine;
+		PipelineState pipeline;
+		RenderBufferRegistry registry;
+		RegistryAutoBindTable table;
+		registry.Register({ .alias = "gPreviousOcclusionDepthPyramid" });
+		registry.Register({ .alias = "gShadowLightIndices", .gpuAddress = 256 });
+		if (!table.Sync(pipeline, registry) || table.Sync(pipeline, registry)) return false;
+
+		// 同名のバッファを更新してもスロットは変わらない
+		const auto revision = registry.GetLayoutRevision();
+		registry.Register({ .alias = "gShadowLightIndices", .gpuAddress = 512 });
+		const auto* indices = registry.Find("gShadowLightIndices");
+		if (!indices || indices->gpuAddress != 512 || registry.GetLayoutRevision() != revision ||
+			table.Sync(pipeline, registry)) return false;
+
+		// シーン切替直後は前フレームの深度が消え、同じ登録数で照明結果が加わる
+		registry.Clear();
+		registry.Register({ .alias = "gReSTIRRadiance" });
+		registry.Register({ .alias = "gShadowLightIndices" });
+		if (!table.Sync(pipeline, registry)) return false;
+
+		registry.Clear();
+		registry.Register({ .alias = "gShadowLightIndices" });
+		registry.Register({ .alias = "gReSTIRRadiance" });
+		if (!table.Sync(pipeline, registry)) return false;
+
+		RenderBufferRegistry next;
+		next.Register({ .alias = "gShadowLightIndices" });
+		next.Register({ .alias = "gReSTIRRadiance" });
+		if (table.Sync(pipeline, next)) return false;
+		PipelineState other;
+		if (!table.Sync(other, next)) return false;
+		next.Clear();
+		return table.Sync(other, next) && !table.Sync(other, next);
+	}
 
 	bool TestSceneGridProjection() {
 
@@ -293,7 +332,20 @@ namespace NEMTests {
 		Engine::ShaderGraphArtifactCache::ApplyToMaterial(artifact, material);
 		const Engine::AssetID missingID{123, 456};
 		Engine::FindPass(material, Engine::MaterialPassKind::Transparent)->pipeline = missingID;
-		passed &= Engine::JsonAdapter::SaveCanonical(testRoot / "test.material.json", Engine::ToJson(material));
+		// 現行のGraphマテリアルは派生パスを保存しない
+		const auto graphDocument = Engine::ToJson(material);
+		passed &= graphDocument.contains("shader") && !graphDocument.contains("passes");
+		// 旧形式の派生IDも含めて依存先の除外を確認する
+		auto definition = material;
+		definition.shaderGraph = {};
+		definition.shader = {};
+		const auto passes = Engine::ToJson(definition).at("passes");
+		const auto saveMaterial = [&]() {
+			auto document = Engine::ToJson(material);
+			document["passes"] = passes;
+			return Engine::JsonAdapter::SaveCanonical(testRoot / "test.material.json", document);
+		};
+		passed &= saveMaterial();
 		const auto materialID = database.ImportOrGet(
 			Engine::RuntimePaths::ToAssetPath(testRoot / "test.material.json"), Engine::AssetType::Material);
 		database.RefreshDependencies(materialID);
@@ -312,7 +364,7 @@ namespace NEMTests {
 			[&](const auto& issue) { return issue.assetID == materialID && issue.referencedAssetID != missingID; });
 		// 元グラフが欠損していれば派生参照も再生成できない
 		material.shaderGraph = Engine::AssetID{123, 789};
-		passed &= Engine::JsonAdapter::SaveCanonical(testRoot / "test.material.json", Engine::ToJson(material));
+		passed &= saveMaterial();
 		database.RefreshDependencies(materialID);
 		const auto& missingDependencies = database.FindDependencies(materialID);
 		passed &= std::find(missingDependencies.begin(), missingDependencies.end(), artifact.opaqueShaderID) !=

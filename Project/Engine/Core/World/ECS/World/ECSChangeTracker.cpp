@@ -17,24 +17,12 @@ using namespace Engine;
 //============================================================================
 ComponentChangeChannel ECSChangeTracker::GetChangeChannels(const EntityArchetype& archetype) {
 
-	return CollectChannels(archetype, &ComponentTypeInfo::changeChannels);
+	return archetype.GetChangeChannels();
 }
 
 ComponentChangeChannel ECSChangeTracker::GetTransformChangeChannels(const EntityArchetype& archetype) {
 
-	return CollectChannels(archetype, &ComponentTypeInfo::transformChannels);
-}
-
-ComponentChangeChannel ECSChangeTracker::CollectChannels(const EntityArchetype& archetype,
-	ComponentChangeChannel ComponentTypeInfo::*channel) {
-
-	// 値変更と座標変更で同じ型一覧を集約する
-	ComponentChangeChannel channels = ComponentChangeChannel::None;
-	const auto& registry = ComponentTypeRegistry::GetInstance();
-	for (uint32_t typeID : archetype.GetTypes()) {
-		channels |= registry.GetInfo(typeID).*channel;
-	}
-	return channels;
+	return archetype.GetTransformChangeChannels();
 }
 
 void ECSChangeTracker::MarkDataModified() {
@@ -89,13 +77,14 @@ void ECSChangeTracker::MarkTransformConsumersModified(ComponentChangeChannel cha
 	if (HasComponentChangeChannel(channels, ComponentChangeChannel::Render)) {
 		IncrementRevision(renderTransformRevision_);
 
-		RenderTransformChangeBatch batch{};
-		batch.revision = renderTransformRevision_;
-		batch.entities.assign(changedTransforms.begin(), changedTransforms.end());
-		renderTransformChangeHistory_.emplace_back(std::move(batch));
-		while (kRenderTransformHistoryCount < renderTransformChangeHistory_.size()) {
+		// 履歴から外れる配列の容量を次の世代で使う
+		auto& batch = renderTransformChangeHistory_.emplace_back();
+		if (kRenderTransformHistoryCount < renderTransformChangeHistory_.size()) {
+			batch.entities.swap(renderTransformChangeHistory_.front().entities);
 			renderTransformChangeHistory_.pop_front();
 		}
+		batch.revision = renderTransformRevision_;
+		batch.entities.assign(changedTransforms.begin(), changedTransforms.end());
 	}
 	if (HasComponentChangeChannel(channels, ComponentChangeChannel::Lighting)) {
 		IncrementRevision(lightDataRevision_);
@@ -122,14 +111,14 @@ bool ECSChangeTracker::CollectRenderTransformChanges(uint64_t afterRevision, std
 		}
 		outEntities.insert(outEntities.end(), batch.entities.begin(), batch.entities.end());
 	}
-	// 複数世代で変更された同じEntityをまとめる
-	std::sort(outEntities.begin(), outEntities.end(),
-		[](const Entity& lhs, const Entity& rhs) {
-			if (lhs.index != rhs.index) {
-				return lhs.index < rhs.index;
-			}
-			return lhs.generation < rhs.generation;
-		});
+	const auto less = [](const Entity& lhs, const Entity& rhs) {
+		if (lhs.index != rhs.index) return lhs.index < rhs.index;
+		return lhs.generation < rhs.generation;
+	};
+	// 並びが変わらない連続更新ではソートを省く
+	if (!std::is_sorted(outEntities.begin(), outEntities.end(), less)) {
+		std::sort(outEntities.begin(), outEntities.end(), less);
+	}
 	outEntities.erase(std::unique(outEntities.begin(), outEntities.end()), outEntities.end());
 	return true;
 }

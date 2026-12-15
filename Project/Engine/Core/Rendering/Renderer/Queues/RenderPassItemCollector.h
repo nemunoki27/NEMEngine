@@ -28,6 +28,21 @@ namespace Engine {
 	// 1回のシーン実行中だけ使う、描画フェーズごとの一時バケット
 	struct RenderPassPhaseBuckets {
 
+		struct SortKey {
+			int32_t layer, order;
+			bool orderedUI;
+			uint32_t hierarchy;
+			int32_t queue;
+			float distance;
+
+			bool operator==(const SortKey&) const = default;
+		};
+
+		// ポインタは保持せず、入力順に対する並べ替えだけを再利用する
+		std::vector<SortKey> transparentKeys;
+		std::vector<size_t> transparentOrder;
+		std::vector<const RenderItem*> transparentScratch;
+
 		// 固定RenderPathのフェーズ数ぶんだけ配列で保持する
 		std::array<RenderPassItemList, kRenderPhaseCount> buckets{};
 

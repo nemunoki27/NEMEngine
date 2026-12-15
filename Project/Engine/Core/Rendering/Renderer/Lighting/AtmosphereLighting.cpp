@@ -49,10 +49,14 @@ const Engine::SkyAtmosphereComponent* Engine::AtmosphereLighting::Find(ECSWorld&
 	uint32_t cullingMask, Entity& owner, UUID sceneInstance) {
 
 	const SkyAtmosphereComponent* result = nullptr;
+	const auto scenes = SceneVisibility::Resolve(world).ForScene(sceneInstance);
+	int priority = 0;
 	world.ForEach<SkyAtmosphereComponent>([&](Entity entity, const SkyAtmosphereComponent& sky) {
-		if (result || !SceneObjectUtility::IsInScene(world, entity, sceneInstance) ||
+		const int candidate = scenes.Priority(SceneObjectUtility::GetSceneInstanceID(world, entity));
+		if (candidate <= priority ||
 			!RenderItemExtract::IsVisible(world, entity, sky.enabled) ||
 			(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) == 0) return;
+		priority = candidate;
 		result = &sky;
 		owner = entity;
 	});
@@ -67,10 +71,17 @@ Engine::Entity Engine::AtmosphereLighting::ResolveSun(ECSWorld& world, Entity ow
 	Entity sun = sky.sunEntity.Resolve(world, owner);
 	if (!sky.sunEntity.localFileID) {
 		const UUID sceneInstance = SceneObjectUtility::GetSceneInstanceID(world, owner);
+		const auto active = SceneVisibility::Resolve(world);
+		const auto scenes = active.Contains(sceneInstance) ? active : SceneVisibility{ sceneInstance };
+		int priority = 0;
 		world.ForEach<DirectionalLightComponent>([&](Entity entity, const auto& light) {
-			if (!sun.IsValid() && SceneObjectUtility::IsInScene(world, entity, sceneInstance) &&
+			const int candidate = scenes.Priority(SceneObjectUtility::GetSceneInstanceID(world, entity));
+			if (priority < candidate &&
 				LightExtract::IsVisible(world, entity, light.enabled) &&
-				(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) != 0) sun = entity;
+				(RenderItemExtract::GetVisibilityLayerMask(world, entity) & cullingMask) != 0) {
+				priority = candidate;
+				sun = entity;
+			}
 		});
 	}
 	return sun;

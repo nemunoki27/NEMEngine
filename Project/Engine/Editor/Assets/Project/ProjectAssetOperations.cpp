@@ -187,9 +187,10 @@ void Engine::ProjectFileQueue::Start(Prepared prepared, AssetDatabase& database,
 
 	prepared.structureRevision = database.GetStructureRevision();
 	prepared.contentRevision = database.GetContentRevision();
-	prepared.database = std::make_unique<AssetDatabase>(database);
+	prepared.source = std::make_unique<const AssetDatabase>(database);
 	worker_ = std::async(std::launch::async, [prepared = std::move(prepared), storage, execute]() mutable {
 		try {
+			prepared.database = std::make_unique<AssetDatabase>(*prepared.source);
 			if (execute) Execute(prepared, storage);
 			if (!prepared.completion.result.success) {
 				prepared.database.reset();

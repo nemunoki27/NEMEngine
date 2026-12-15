@@ -17,12 +17,16 @@ Engine::EntityArchetype::EntityArchetype(const EntitySignature& signature, const
 	signature_(signature), types_(types), chunkLayout_(EntityChunkLayout::Build(types)), lifetime_(std::move(lifetime)) {
 
 	// 型IDから列番号への対応表を作る
-	typeToColumn_.assign(ComponentTypeRegistry::GetInstance().GetComponentTypeCount(), kInvalidColumnIndex);
+	const auto& registry = ComponentTypeRegistry::GetInstance();
+	typeToColumn_.assign(registry.GetComponentTypeCount(), kInvalidColumnIndex);
 	for (uint32_t i = 0; i < static_cast<uint32_t>(types_.size()); ++i) {
 
 		Assert::Call(types_[i] < kMaxComponentTypes, "ComponentType IDが上限を超えています");
 		Assert::Call(i < kInvalidColumnIndex, "チャンク列数がuint16_tの範囲を超えています");
 		typeToColumn_[types_[i]] = static_cast<uint16_t>(i);
+		const auto& info = registry.GetInfo(types_[i]);
+		changeChannels_ |= info.changeChannels;
+		transformChannels_ |= info.transformChannels;
 	}
 }
 

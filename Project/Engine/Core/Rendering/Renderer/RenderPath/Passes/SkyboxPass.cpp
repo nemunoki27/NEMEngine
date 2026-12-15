@@ -110,7 +110,8 @@ void Engine::SkyboxPass::Execute(GraphicsCore& graphicsCore,
 	const auto* camera = context.view->FindCamera(RenderCameraDomain::Perspective);
 	if (!camera || !camera->valid) return;
 	const auto sky = SceneSkyboxResolver::Resolve(graphicsCore, context.assetDatabase, context.assetLibrary,
-		context.world, context.view->GetCullingMask(RenderCameraDomain::Perspective), false);
+		context.world, context.view->GetCullingMask(RenderCameraDomain::Perspective), false,
+		context.view->scenes.active);
 	if (!sky.found) return;
 
 	MultiRenderTarget* surface = context.resources->GetSceneMain();

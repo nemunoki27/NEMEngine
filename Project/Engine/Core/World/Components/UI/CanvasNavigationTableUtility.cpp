@@ -4,10 +4,10 @@
 //	include
 //============================================================================
 #include <Engine/Core/World/Components/UI/UISelectableComponent.h>
-#include <Engine/Core/World/Components/Transform/HierarchyComponent.h>
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Core/World/Scene/Utility/SceneObjectUtility.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
+#include <Engine/Core/World/Systems/Hierarchy/HierarchyUtility.h>
 
 // c++
 #include <algorithm>
@@ -102,22 +102,24 @@ bool Engine::SetCanvasNavigationCell(CanvasNavigationTable& table, size_t index,
 bool Engine::IsCanvasNavigationTarget(ECSWorld& world, const Entity& canvas, const Entity& target) {
 
 	// 同じCanvas配下の選択可能な対象だけを認める
-	if (!world.IsAlive(canvas) || !world.IsAlive(target) || canvas == target || !world.HasComponent<CanvasComponent>(canvas) ||
-		!world.HasComponent<UISelectableComponent>(target)) {
+	if (canvas == target || !world.TryGetComponentForBinding<CanvasComponent>(canvas) ||
+		!world.TryGetComponentForBinding<UISelectableComponent>(target)) {
 		return false;
 	}
 
+	const auto parents = HierarchyUtility::CollectPendingParents(world);
 	Entity current = target;
-	while (world.IsAlive(current)) {
+	size_t remaining = world.GetRecordCount();
+	while (world.IsAlive(current) && remaining-- > 0) {
 
 		if (current == canvas) {
 			return true;
 		}
-		if (current != target && world.HasComponent<CanvasComponent>(current)) {
+		if (current != target && world.TryGetComponentForBinding<CanvasComponent>(current)) {
 			return false;
 		}
-		const auto* hierarchy = world.TryGetComponent<HierarchyComponent>(current);
-		current = hierarchy ? hierarchy->parent : Entity::Null();
+		const auto it = parents.find(current.index);
+		current = it != parents.end() ? it->second : HierarchyUtility::GetParent(world, current);
 	}
 	return false;
 }
@@ -126,7 +128,8 @@ Engine::CanvasNavigationTableResult Engine::ResizeCanvasNavigationTable(
 	ECSWorld& world, const Entity& canvas, int32_t rows, int32_t columns) {
 
 	// 行列とBufferを確定するまで元の設定を保つ
-	if (!world.IsAlive(canvas) || !world.HasComponent<CanvasComponent>(canvas)) {
+	const auto* component = world.TryGetComponentForBinding<CanvasComponent>(canvas);
+	if (!component) {
 		return CanvasNavigationTableResult::InvalidCanvas;
 	}
 
@@ -135,7 +138,6 @@ Engine::CanvasNavigationTableResult Engine::ResizeCanvasNavigationTable(
 		return CanvasNavigationTableResult::InvalidSize;
 	}
 
-	const auto& component = world.GetComponent<CanvasComponent>(canvas);
 	const std::span<const CanvasNavigationCell> current = GetCanvasNavigationCells(world, canvas);
 	std::vector<UUID> resized;
 	try {
@@ -147,7 +149,7 @@ Engine::CanvasNavigationTableResult Engine::ResizeCanvasNavigationTable(
 	}
 
 	// ECSのセルを編集用と同じ行列規則で移す
-	CopyNavigationCells<CanvasNavigationCell>(current, component.navigationRows, component.navigationColumns, rows, columns,
+	CopyNavigationCells<CanvasNavigationCell>(current, component->navigationRows, component->navigationColumns, rows, columns,
 		resized, [](const CanvasNavigationCell& cell) { return cell.localFileID; });
 
 	try {
@@ -157,9 +159,10 @@ Engine::CanvasNavigationTableResult Engine::ResizeCanvasNavigationTable(
 	} catch (const std::length_error&) {
 		return CanvasNavigationTableResult::AllocationFailed;
 	}
-	auto& resizedComponent = world.GetComponent<CanvasComponent>(canvas);
-	resizedComponent.navigationRows = rows;
-	resizedComponent.navigationColumns = columns;
+	auto* resizedComponent = world.TryGetComponentForBinding<CanvasComponent>(canvas);
+	if (!resizedComponent) return CanvasNavigationTableResult::InvalidCanvas;
+	resizedComponent->navigationRows = rows;
+	resizedComponent->navigationColumns = columns;
 	world.MarkComponentModified<CanvasComponent>(canvas);
 	return CanvasNavigationTableResult::Success;
 }
@@ -169,24 +172,35 @@ Engine::CanvasNavigationTableResult Engine::GetCanvasNavigationCell(
 
 	// Canvasと同じSceneから参照先を解決する
 	outTarget = Entity::Null();
-	if (!world.IsAlive(canvas) || !world.HasComponent<CanvasComponent>(canvas)) {
+	const auto* component = world.TryGetComponentForBinding<CanvasComponent>(canvas);
+	if (!component) {
 		return CanvasNavigationTableResult::InvalidCanvas;
 	}
 
-	const auto& component = world.GetComponent<CanvasComponent>(canvas);
-	if (row < 0 || component.navigationRows <= row || column < 0 || component.navigationColumns <= column) {
+	if (row < 0 || component->navigationRows <= row || column < 0 || component->navigationColumns <= column) {
 		return CanvasNavigationTableResult::OutOfRange;
 	}
 	const size_t index =
-		static_cast<size_t>(row) * static_cast<size_t>(component.navigationColumns) + static_cast<size_t>(column);
+		static_cast<size_t>(row) * static_cast<size_t>(component->navigationColumns) + static_cast<size_t>(column);
 	const std::span<const CanvasNavigationCell> cells = GetCanvasNavigationCells(world, canvas);
 	if (cells.size() <= index || !cells[index].localFileID) {
 		return CanvasNavigationTableResult::Success;
 	}
 
-	const auto* sceneObject = world.TryGetComponent<SceneObjectComponent>(canvas);
-	outTarget = SceneObjectUtility::FindByLocalFileID(
-		world, sceneObject ? sceneObject->sceneInstanceID : UUID{}, cells[index].localFileID);
+	const auto* sceneObject = world.TryGetComponentForBinding<SceneObjectComponent>(canvas);
+	const UUID sceneID = sceneObject ? sceneObject->sceneInstanceID : UUID{};
+	const UUID localFileID = cells[index].localFileID;
+	outTarget = SceneObjectUtility::FindByLocalFileID(world, sceneID, localFileID);
+	if (!outTarget.IsValid() && !world.GetCommandBuffer().IsEmpty()) {
+		// 生成直後の対象はSceneObjectの通常走査に含まれない
+		world.ForEachAliveEntity([&](Entity entity) {
+			if (world.HasComponent<SceneObjectComponent>(entity)) return;
+			const auto* pending = world.TryGetComponentForBinding<SceneObjectComponent>(entity);
+			if (pending && pending->localFileID == localFileID && (!sceneID || sceneID == pending->sceneInstanceID)) {
+				outTarget = entity;
+			}
+		});
+	}
 	if (!IsCanvasNavigationTarget(world, canvas, outTarget)) {
 		outTarget = Entity::Null();
 	}
@@ -197,11 +211,11 @@ Engine::CanvasNavigationTableResult Engine::SetCanvasNavigationCell(
 	ECSWorld& world, const Entity& canvas, int32_t row, int32_t column, const Entity& target) {
 
 	// 範囲と所属を確認して選択遷移先を差し替える
-	if (!world.IsAlive(canvas) || !world.HasComponent<CanvasComponent>(canvas)) {
+	const auto* component = world.TryGetComponentForBinding<CanvasComponent>(canvas);
+	if (!component) {
 		return CanvasNavigationTableResult::InvalidCanvas;
 	}
-	const auto& component = world.GetComponent<CanvasComponent>(canvas);
-	if (row < 0 || component.navigationRows <= row || column < 0 || component.navigationColumns <= column) {
+	if (row < 0 || component->navigationRows <= row || column < 0 || component->navigationColumns <= column) {
 		return CanvasNavigationTableResult::OutOfRange;
 	}
 	if (target.IsValid() && !IsCanvasNavigationTarget(world, canvas, target)) {
@@ -210,14 +224,14 @@ Engine::CanvasNavigationTableResult Engine::SetCanvasNavigationCell(
 
 	std::span<CanvasNavigationCell> cells = GetCanvasNavigationCells(world, canvas);
 	const size_t index =
-		static_cast<size_t>(row) * static_cast<size_t>(component.navigationColumns) + static_cast<size_t>(column);
+		static_cast<size_t>(row) * static_cast<size_t>(component->navigationColumns) + static_cast<size_t>(column);
 	if (cells.size() <= index) {
 		return CanvasNavigationTableResult::OutOfRange;
 	}
 
 	UUID localFileID{};
 	if (target.IsValid()) {
-		const auto* sceneObject = world.TryGetComponent<SceneObjectComponent>(target);
+		const auto* sceneObject = world.TryGetComponentForBinding<SceneObjectComponent>(target);
 		if (!sceneObject || !sceneObject->localFileID) {
 			return CanvasNavigationTableResult::InvalidTarget;
 		}

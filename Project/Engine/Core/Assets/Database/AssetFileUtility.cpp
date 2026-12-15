@@ -8,11 +8,20 @@
 
 // c++
 #include <fstream>
-#include <iterator>
 #include <algorithm>
 #include <string_view>
 
 namespace Engine::AssetFileUtility {
+
+	bool ReadBytes(const std::filesystem::path& path, std::vector<uint8_t>& bytes, size_t limit) {
+
+		std::ifstream input(path, std::ios::binary | std::ios::ate);
+		const std::streamoff size = input.tellg();
+		if (size <= 0 || static_cast<std::streamoff>(limit) < size) return false;
+		bytes.resize(static_cast<size_t>(size));
+		input.seekg(0);
+		return input.read(reinterpret_cast<char*>(bytes.data()), size) && input.peek() == std::ifstream::traits_type::eof() && !input.bad();
+	}
 
 	nlohmann::json LoadJsonFileNoThrow(const std::filesystem::path& path) {
 
@@ -21,12 +30,12 @@ namespace Engine::AssetFileUtility {
 			ProductContentPack::ReadJson(path, data);
 			return data;
 		}
-		std::ifstream ifs(path, std::ios::binary);
-		if (!ifs.is_open()) {
-			return nlohmann::json{};
-		}
-		const std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-		return nlohmann::json::parse(content, nullptr, false);
+		// 走査中の.metaは一括で読み、巨大な文書だけストリームで解析する
+		std::vector<uint8_t> bytes;
+		if (ReadBytes(path, bytes, 1024u * 1024u)) return nlohmann::json::parse(bytes, nullptr, false);
+		std::ifstream input(path, std::ios::binary);
+		if (!input) return {};
+		return nlohmann::json::parse(input, nullptr, false);
 	}
 
 	bool IsExternalActorsDirectory(const std::filesystem::path& path) {

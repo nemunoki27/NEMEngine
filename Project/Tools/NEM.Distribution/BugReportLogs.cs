@@ -12,8 +12,9 @@ public static class BugReportLogs {
         yield return ("Launcher", launcherRoot, "Logs/launcher.log");
         if (project != null) {
             string root = Path.GetDirectoryName(Path.GetFullPath(project.Descriptor))!;
-            yield return ("Engine", root, "Saved/Logs/engine.log");
-            yield return ("Game", root, "Saved/Logs/gameLogic.log");
+            string output = ProjectLayout.IsOrganized(project.Descriptor) ? "Generated" : "Saved";
+            yield return ("Engine", root, output + "/Logs/engine.log");
+            yield return ("Game", root, output + "/Logs/gameLogic.log");
         }
     }
 

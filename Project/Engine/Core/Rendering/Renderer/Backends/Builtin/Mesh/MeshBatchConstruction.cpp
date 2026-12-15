@@ -404,7 +404,7 @@ void Engine::MeshBatchResources::BuildBatchData(const RenderDrawContext& drawCon
 			} else {
 
 				// 設定がなくてもSubMeshの要素数を揃える
-				subMeshParamScratch_.emplace_back(usesSharedMaterial ? renderer->propertyBlock : MaterialParameterSet{});
+				subMeshParamScratch_.emplace_back(renderer ? renderer->propertyBlock : MaterialParameterSet{});
 			}
 			if (sharedPlacement && data.localMatrix != Matrix4x4::Identity()) hasFoliageLocalTransform_ = true;
 			subMeshScratch_.emplace_back(data);

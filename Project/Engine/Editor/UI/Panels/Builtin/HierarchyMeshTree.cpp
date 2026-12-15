@@ -38,36 +38,25 @@ void Engine::HierarchyMeshTree::DrawSkinnedMeshNodes(const EditorPanelContext& c
 		return;
 	}
 
-	// このスキンメッシュへ親子付けされたエンティティをジョイントindexごとに集める
-	UUID skinnedLocalFileID{};
-	if (world.HasComponent<SceneObjectComponent>(entity)) {
-		skinnedLocalFileID = world.GetComponent<SceneObjectComponent>(entity).localFileID;
-	}
-	std::unordered_map<int32_t, std::vector<Entity>> attachedByJoint;
-	if (skinnedLocalFileID) {
-		world.ForEachAliveEntity([&](Entity other) {
-
-			if (!world.HasComponent<JointAttachmentComponent>(other)) {
-				return;
-			}
-			Entity attachedSkinned = Entity::Null();
-			Matrix4x4 jointSkeletonSpace{};
-			if (!JointAttachmentUtility::ResolveAttachedJoint(
-				world, other, attachedSkinned, jointSkeletonSpace) || attachedSkinned != entity) {
-				return;
-			}
-			const auto& attachment = world.GetComponent<JointAttachmentComponent>(other);
-			const int32_t jointIndex =
-				FindSkeletonJointIndex(skeleton, attachment.jointName);
-			if (0 <= jointIndex) {
-				attachedByJoint[jointIndex].emplace_back(other);
-			}
-			});
-	}
-
 	ImGui::PushID("SkinnedMeshRoot");
 	ImGui::Indent();
 	if (MyGUI::CollapsingHeader("Skinned Mesh", false)) {
+
+		// 展開中のメッシュへ接続した候補だけを解決する
+		std::unordered_map<int32_t, std::vector<Entity>> attachedByJoint;
+		const auto* scene = world.TryGetComponent<SceneObjectComponent>(entity);
+		if (scene && scene->localFileID) {
+			world.ForEach<JointAttachmentComponent>([&](Entity other, const JointAttachmentComponent& attachment) {
+
+				if (attachment.skinnedEntityLocalFileID != scene->localFileID) return;
+				Entity attachedSkinned = Entity::Null();
+				Matrix4x4 jointSkeletonSpace{};
+				if (!JointAttachmentUtility::ResolveAttachedJoint(
+					world, other, attachedSkinned, jointSkeletonSpace) || attachedSkinned != entity) return;
+				const int32_t jointIndex = FindSkeletonJointIndex(skeleton, attachment.jointName);
+				if (0 <= jointIndex) attachedByJoint[jointIndex].emplace_back(other);
+			});
+		}
 
 		ImGui::Indent();
 		// ルートジョイントから描画する、rootが無効なら親のいないジョイントを全て描く

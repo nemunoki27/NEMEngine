@@ -26,6 +26,7 @@ namespace Engine {
 		std::vector<MeshSubMeshPickRecord> pickRecords_{};
 		std::vector<uint32_t> pickRecordOffsets_{};
 		RenderFrameRequest lastRenderRequest_{};
-		const SceneInstance* lastActiveScene_ = nullptr;
+		UUID lastActiveSceneID_{};
+		uint64_t sceneRevision_ = 0;
 	};
 }

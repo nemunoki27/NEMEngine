@@ -268,6 +268,7 @@ int NEMTests::RunAllTests() {
 		return 18;
 	}
 	if (!RunTest("TestRendererLayerCulling", TestRendererLayerCulling) ||
+		!RunTest("TestRenderBufferLayout", TestRenderBufferLayout) ||
 		!RunTest("TestRenderCameraHistory", TestRenderCameraHistory) ||
 		!RunTest("TestSceneGridProjection", TestSceneGridProjection) ||
 		!RunTest("TestRenderTargetSizing", TestRenderTargetSizing) ||

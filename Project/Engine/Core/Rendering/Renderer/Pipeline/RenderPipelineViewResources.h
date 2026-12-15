@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewTypes.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderPassItemCollector.h>
 #include <Engine/Core/Rendering/Renderer/RenderPath/RenderPathResources.h>
 #include <Engine/Core/Rendering/Raytracing/RaytracingViewBufferSet.h>
 #include <Engine/Core/Rendering/Renderer/Lighting/GPU/ViewLightBufferSet.h>
@@ -45,6 +46,7 @@ namespace Engine {
 		uint64_t renderPassesGeneration = 1;
 		uint64_t renderPassesAssetRevision = UINT64_MAX;
 		std::shared_ptr<const RenderPassesAsset> renderPassesOverride;
+		RenderPassPhaseBuckets passBuckets{};
 		PerViewLightSet lightSet{};
 		ViewLightBufferSet lightBuffers{};
 

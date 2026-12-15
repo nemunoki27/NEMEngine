@@ -96,7 +96,9 @@ bool RenderAssetReloadService::ReloadMaterialDependencies(
 		if (!assetDatabase.RefreshDependencies(assetID)) {
 			return false;
 		}
-		for (AssetID dependency : assetDatabase.FindDependencies(assetID)) {
+		// 子の再読込で索引が更新されても走査範囲を保持する
+		const auto dependencies = assetDatabase.FindDependencies(assetID);
+		for (AssetID dependency : dependencies) {
 			if (!reloadDependency(dependency)) {
 				return false;
 			}
@@ -139,13 +141,12 @@ bool RenderAssetReloadService::ReloadMaterialDependencies(
 
 void RenderAssetReloadService::ReloadAsset(AssetDatabase& assetDatabase, AssetID assetID) {
 
-	const AssetMeta* meta = assetDatabase.Find(assetID);
-	if (!meta) {
+	// 依存先の変更で索引が切り替わるため、更新した後のmetaを参照する
+	if (!assetDatabase.RefreshDependencies(assetID)) {
 		return;
 	}
-
-	// JSONの参照先が変わった場合に備えて逆引き依存関係も更新する
-	if (!assetDatabase.RefreshDependencies(assetID)) {
+	const AssetMeta* meta = assetDatabase.Find(assetID);
+	if (!meta) {
 		return;
 	}
 	if (meta->type == AssetType::Material) {

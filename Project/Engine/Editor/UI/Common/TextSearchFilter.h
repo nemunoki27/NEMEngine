@@ -41,6 +41,7 @@ namespace Engine {
 		//--------- variables ----------------------------------------------------
 
 		std::string text_;
+		std::string normalized_;
 
 		//--------- functions ----------------------------------------------------
 
@@ -52,8 +53,12 @@ namespace Engine {
 	//	TextSearchFilter inlineMethods
 	//============================================================================
 
-	inline bool TextSearchFilter::IsActive() const { return !Normalize(text_).empty(); }
+	inline bool TextSearchFilter::IsActive() const { return !normalized_.empty(); }
 
-	inline void TextSearchFilter::Clear() { text_.clear(); }
+	inline void TextSearchFilter::Clear() {
+
+		text_.clear();
+		normalized_.clear();
+	}
 
 } // Engine

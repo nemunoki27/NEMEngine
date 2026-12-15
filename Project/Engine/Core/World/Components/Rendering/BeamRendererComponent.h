@@ -72,7 +72,11 @@ namespace Engine {
 	struct BeamRendererRecord {
 		BeamRendererSettings settings;
 		BeamRendererRuntime runtime;
+		RendererPropertyBlock propertyBlock{};
 		UUID owner{};
+
+		bool GetSettingsState() const { return settings.is2D; }
+		void OnSettingsChanged(bool was2D);
 	};
 	struct BeamRendererStorageTag;
 	using BeamRendererStorage = GenerationalPool<BeamRendererRecord, BeamRendererStorageTag>;

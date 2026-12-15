@@ -3,26 +3,66 @@
 //============================================================================
 //	include
 //============================================================================
+#include "ManagedScriptRuntime.h"
 #include "ManagedScriptUtility.h"
 #include <Engine/Core/World/Components/Animation/MotionAnimationComponent.h>
 #include <Engine/Core/World/Components/Transform/SplineComponent.h>
 
 // c++
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace Engine;
+
+namespace {
+
+	bool RequestMotionAnimation(MotionAnimationRuntime& runtime, int32_t command, double time) {
+
+		if (command < 1 || command > 9 || !std::isfinite(time) || time < 0) return false;
+		runtime.seekTime = time;
+		runtime.request = command;
+		return true;
+	}
+}
+
+int32_t ManagedScriptRuntime::MotionAnimationCommandCallback(ManagedNativeEntity entity, int32_t command, double time) {
+
+	auto* world = ResolveWorld(entity);
+	const auto target = ResolveEntity(entity);
+	if (!world || !world->IsAlive(target)) return 0;
+	auto* record = TryGetMotionAnimation(*world, target);
+	return record && RequestMotionAnimation(record->runtime, command, time);
+}
+
+int32_t ManagedScriptRuntime::ConsumeMotionAnimationEventsCallback(ManagedNativeEntity entity, uint64_t* segments,
+	int32_t capacity, uint64_t* cycles, uint64_t* completions) {
+
+	auto* world = ResolveWorld(entity);
+	const auto target = ResolveEntity(entity);
+	if (!cycles || !completions || capacity < 0 || !world || !world->IsAlive(target)) return -1;
+	auto* record = TryGetMotionAnimation(*world, target);
+	if (!record) return -1;
+	auto& runtime = record->runtime;
+	if (runtime.pendingSegments.size() > (std::numeric_limits<int32_t>::max)()) return -1;
+	const auto count = static_cast<int32_t>(runtime.pendingSegments.size());
+	if (count > capacity) return count;
+	if (count > 0) {
+		if (!segments) return -1;
+		std::copy(runtime.pendingSegments.begin(), runtime.pendingSegments.end(), segments);
+	}
+	*cycles = runtime.pendingCycles;
+	*completions = runtime.pendingCompletions;
+	runtime.pendingSegments.clear();
+	runtime.pendingCycles = runtime.pendingCompletions = 0;
+	return count;
+}
 
 bool Engine::ReadMotionAnimationSettings(ECSWorld& world, Entity entity, nlohmann::json& data) {
 
 	const auto* record = TryGetMotionAnimation(world, entity);
 	if (!record) return false;
 	data = record->settings;
-	const auto& runtime = record->runtime;
-	data["runtime"] = {{"time", runtime.time}, {"position", runtime.position.ToJson()}, {"rotation", runtime.rotation.ToJson()},
-		{"deltaPosition", runtime.deltaPosition.ToJson()}, {"deltaRotation", runtime.deltaRotation.ToJson()},
-		{"isPlaying", runtime.playing}, {"isPaused", runtime.paused}, {"isFinished", runtime.finished},
-		{"cycles", runtime.cycles}, {"diagnostic", runtime.diagnostic}};
-	data["events"] = {{"segments", runtime.pendingSegments}, {"cycles", runtime.pendingCycles}, {"completions", runtime.pendingCompletions}};
 	return true;
 }
 
@@ -31,18 +71,7 @@ bool Engine::ApplyMotionAnimationSettings(ECSWorld& world, Entity entity, const 
 	auto* record = TryGetMotionAnimation(world, entity);
 	if (!record) return false;
 	if (data.contains("command")) {
-		const int32_t request = data.at("command").get<int32_t>();
-		if (request < 1 || request > 10) return false;
-		if (request == 10) {
-			record->runtime.pendingSegments.clear();
-			record->runtime.pendingCycles = record->runtime.pendingCompletions = 0;
-			return true;
-		}
-		const double time = data.value("time", 0.0);
-		if (!std::isfinite(time) || time < 0) return false;
-		record->runtime.seekTime = time;
-		record->runtime.request = request;
-		return true;
+		return RequestMotionAnimation(record->runtime, data.at("command").get<int32_t>(), data.value("time", 0.0));
 	}
 	if (data.contains("targetNative") || data.contains("splineNative")) {
 		const bool spline = data.contains("splineNative");

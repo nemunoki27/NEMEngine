@@ -35,6 +35,31 @@ namespace Engine::HierarchyUtility {
 		return Entity::Null();
 	}
 
+	std::unordered_map<uint32_t, Entity> CollectPendingParents(ECSWorld& world) {
+
+		std::unordered_map<uint32_t, Entity> parents;
+		if (world.GetCommandBuffer().IsEmpty()) return parents;
+
+		std::vector<WorldCommand> commands;
+		world.GetCommandBuffer().CollectUnappliedCommands(commands);
+		for (const auto& command : commands) {
+			if (command.kind != WorldCommandKind::SetParent && command.kind != WorldCommandKind::CreateEntity) continue;
+			if (!world.IsAlive(command.target) || world.IsPendingDestroy(command.target)) continue;
+			const Entity parent = world.IsAlive(command.parent) ? command.parent : Entity::Null();
+			if (parent.IsValid() && world.IsPendingDestroy(parent)) continue;
+
+			// 先に予約された親変更を含めて循環を除外する
+			Entity current = parent;
+			size_t remaining = world.GetRecordCount();
+			while (current.IsValid() && current != command.target && remaining-- > 0) {
+				const auto it = parents.find(current.index);
+				current = it != parents.end() ? it->second : GetParent(world, current);
+			}
+			if (!current.IsValid()) parents[command.target.index] = parent;
+		}
+		return parents;
+	}
+
 	bool CanSetParent(const ECSWorld& world, Entity child, Entity parent) {
 
 		if (!world.IsAlive(child)) {
@@ -190,15 +215,28 @@ namespace Engine::HierarchyUtility {
 
 	std::vector<Entity> CollectLogicalSubtree(ECSWorld& world, Entity root) {
 
+		return CollectLogicalSubtree(world, root, false);
+	}
+
+	std::vector<Entity> CollectLogicalSubtree(ECSWorld& world, Entity root, bool includePending) {
+
 		std::vector<Entity> entities;
 		if (!world.IsAlive(root)) {
 			return entities;
 		}
 
+		std::unordered_map<uint32_t, Entity> parents;
+		std::unordered_multimap<uint32_t, Entity> children;
+		if (includePending) parents = CollectPendingParents(world);
+
 		// ジョイント接続先をシーンとローカルIDの組み合わせから引けるようにする
 		std::unordered_multimap<SceneEntityKey, Entity, SceneEntityKeyHash> attachedBySkinned;
 		attachedBySkinned.reserve(world.GetRecordCount());
 		world.ForEachAliveEntity([&](Entity entity) {
+			if (!parents.empty()) {
+				const auto it = parents.find(entity.index);
+				if (it != parents.end() && it->second.IsValid()) children.emplace(it->second.index, entity);
+			}
 			if (!world.HasComponent<JointAttachmentComponent>(entity) || !world.HasComponent<SceneObjectComponent>(entity)) {
 				return;
 			}
@@ -232,13 +270,17 @@ namespace Engine::HierarchyUtility {
 				}
 			}
 
+			if (!children.empty()) {
+				const auto [begin, end] = children.equal_range(entity.index);
+				for (auto it = begin; it != end; ++it) stack.emplace_back(it->second);
+			}
 			if (!world.HasComponent<HierarchyComponent>(entity)) {
 				continue;
 			}
 			Entity child = world.GetComponent<HierarchyComponent>(entity).firstChild;
 			while (world.IsAlive(child)) {
 
-				stack.emplace_back(child);
+				if (parents.empty() || !parents.contains(child.index)) stack.emplace_back(child);
 				child = world.HasComponent<HierarchyComponent>(child)
 							? world.GetComponent<HierarchyComponent>(child).nextSibling
 							: Entity::Null();

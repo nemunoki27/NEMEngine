@@ -8,9 +8,6 @@
 #include <Engine/Core/World/Components/Scene/SceneObjectComponent.h>
 #include <Engine/Core/Foundation/Math/AffineDecompose.h>
 
-// c++
-#include <algorithm>
-
 //============================================================================
 //	TransformSystem classMethods
 //============================================================================
@@ -32,6 +29,7 @@ void Engine::TransformSystem::OnWorldExit(ECSWorld& world, [[maybe_unused]] Syst
 	transformTypeID_ = 0;
 	dirtyTransforms_.clear();
 	queuedTransforms_.clear();
+	pendingTransforms_.clear();
 	changedTransforms_.clear();
 	stack_.clear();
 }
@@ -52,6 +50,18 @@ void Engine::TransformSystem::OnSceneInstancesChanged(
 	QueueExistingDirtyTransforms(world);
 }
 
+void Engine::TransformSystem::QueueTransform(Entity entity) {
+
+	if (!entity.IsValid()) return;
+	if (pendingTransforms_.size() <= entity.index) {
+		pendingTransforms_.resize(static_cast<size_t>(entity.index) + 1);
+	}
+	Entity& pending = pendingTransforms_[entity.index];
+	if (pending == entity) return;
+	queuedTransforms_.emplace_back(entity);
+	pending = entity;
+}
+
 void Engine::TransformSystem::OnComponentMutation(
 	[[maybe_unused]] ECSWorld& world, const Entity& entity, uint32_t typeID, ComponentMutationKind kind, void* userData) {
 
@@ -59,14 +69,14 @@ void Engine::TransformSystem::OnComponentMutation(
 	if (typeID != system->transformTypeID_ || kind == ComponentMutationKind::Removed) {
 		return;
 	}
-	system->queuedTransforms_.emplace_back(entity);
+	system->QueueTransform(entity);
 }
 
 void Engine::TransformSystem::QueueExistingDirtyTransforms(ECSWorld& world) {
 
 	world.ForEach<TransformComponent>([&](Entity entity, TransformComponent& transform) {
 		if (transform.isDirty) {
-			queuedTransforms_.emplace_back(entity);
+			QueueTransform(entity);
 		}
 	});
 }
@@ -157,18 +167,12 @@ void Engine::TransformSystem::UpdateTransforms(ECSWorld& world) {
 
 	dirtyTransforms_.clear();
 	dirtyTransforms_.swap(queuedTransforms_);
-	std::sort(dirtyTransforms_.begin(), dirtyTransforms_.end(), [](const Entity& lhs, const Entity& rhs) {
-		if (lhs.index != rhs.index) {
-			return lhs.index < rhs.index;
-		}
-		return lhs.generation < rhs.generation;
-	});
-	dirtyTransforms_.erase(std::unique(dirtyTransforms_.begin(), dirtyTransforms_.end()), dirtyTransforms_.end());
 
 	bool updated = false;
 	ComponentChangeChannel changedChannels = ComponentChangeChannel::None;
 	changedTransforms_.clear();
 	for (const Entity entity : dirtyTransforms_) {
+		pendingTransforms_[entity.index] = Entity::Null();
 
 		if (!world.IsAlive(entity) || !world.HasComponent<TransformComponent>(entity) ||
 			!world.HasComponent<HierarchyComponent>(entity) || !IsEntityActiveInHierarchy(world, entity)) {

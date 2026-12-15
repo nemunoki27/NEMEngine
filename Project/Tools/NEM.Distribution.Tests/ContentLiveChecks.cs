@@ -26,7 +26,7 @@ internal static class ContentLiveChecks {
             new ConsoleProgress(), default);
         string projectRoot = Path.GetDirectoryName(project.Descriptor)!;
         check(ProjectService.Read(project.Descriptor).EngineVersion == sample.EngineVersion &&
-            File.Exists(Path.Combine(projectRoot, "Scripts/GameScripts.csproj")) &&
+            File.Exists(ProjectLayout.Read(project.Descriptor).ScriptProject) &&
             File.Exists(Path.Combine(projectRoot, "ProjectSettings/Runtime/StartupScene.json")), "公開サンプルからプロジェクトを作成できません");
         string? assetID = Option("--content-asset");
         var asset = catalog.Assets.Where(item => assetID == null || item.ID == assetID)

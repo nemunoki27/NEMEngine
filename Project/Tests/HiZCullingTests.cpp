@@ -134,7 +134,7 @@ bool NEMTests::CheckDepthPyramidMips(ID3D12Device* device, ID3D12CommandQueue* q
 	constexpr std::array<uint32_t, 1> slots{0};
 	const FilterTestLayout layout{.inputSlots = slots, .constantRegister = 0, .mipOutputs = true};
 	FilterShaderCache cache;
-	constexpr uint32_t sizes[][2]{{8, 8}, {35, 17}, {64, 32}, {1, 33}, {34, 1}, {1, 1}};
+	constexpr uint32_t sizes[][2]{{8, 8}, {3, 3}, {9, 9}, {17, 15}, {35, 17}, {39, 39}, {64, 32}, {1, 33}, {34, 1}, {1, 1}};
 	for (const auto& size : sizes) {
 		FilterTestTexture source{size[0], size[1], DXGI_FORMAT_R32_FLOAT};
 		for (uint32_t y = 0; y < source.height; ++y) {
@@ -148,7 +148,8 @@ bool NEMTests::CheckDepthPyramidMips(ID3D12Device* device, ID3D12CommandQueue* q
 			std::vector<FilterTestTexture> expected{copy ? source : reduce(source)};
 			while (expected.size() < 4) {
 				const auto& mip = expected.back();
-				if ((mip.width == 1 && mip.height == 1) || (mip.width > 1 && (mip.width & 1)) || (mip.height > 1 && (mip.height & 1))) break;
+				if (mip.width == 1 && mip.height == 1) break;
+				if (expected.size() > 1 && ((mip.width > 1 && (mip.width & 1)) || (mip.height > 1 && (mip.height & 1)))) break;
 				expected.push_back(reduce(mip));
 			}
 			const auto& first = expected.front();

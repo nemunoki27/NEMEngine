@@ -23,6 +23,7 @@ namespace Engine {
 	static constexpr uint8_t kRaytracingMaskReflectionCaster = 1u << 1;
 	// ピックなど常に当てたいレイ用、全インスタンスで必ず立てる
 	static constexpr uint8_t kRaytracingMaskAlwaysHit = 1u << 2;
+	static constexpr uint8_t kRaytracingMaskAO = 1u << 3;
 
 	// 反射の命中時に使うMaterial Pass
 	struct RaytracingHitMaterial {

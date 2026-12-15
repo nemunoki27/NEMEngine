@@ -94,6 +94,8 @@ bool Engine::GameBuildManifest::Write(const GameBuildSettings& settings, AssetDa
 			{ "referenceID", ToString(warning.referenceID) }, { "path", warning.assetPath }, { "detail", warning.detail } });
 	}
 	manifest["projectPath"] = Algorithm::ConvertString(projectPath.generic_wstring());
+	manifest["gameScriptsProject"] = Algorithm::ConvertString(RuntimePaths::GetScriptProjectPath().generic_wstring());
+	manifest["managedBuildOutput"] = Algorithm::ConvertString((RuntimePaths::GetManagedRoot() / "Release").generic_wstring());
 	manifest["gameRoot"] = Algorithm::PathToUTF8(gameRoot);
 	const std::filesystem::path engineProjectRoot = RuntimePaths::GetEngineProjectRoot();
 	manifest["prebuiltRuntime"] = installed;

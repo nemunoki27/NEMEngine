@@ -150,6 +150,7 @@ try {
     using (File.Open(Path.Combine(engine, "engine.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
         Check(EngineValidation.IsInUse(engine), "エンジン使用中を検出しません");
     Check(!EngineValidation.IsInUse(engine), "エンジンのロックを解放していません");
+    ProjectLayoutChecks.Run(projects, project, engine, sdk, root, manifest, Check);
     await InstallationChecks.RunAsync(root, Check);
     if (args.Contains("--debugger") || args.Contains("--ide-context")) await VisualStudioDebuggerChecks.RunAsync(repository, root,
         args.FirstOrDefault(value => value.StartsWith("--release="))?[10..] ?? DistributionVersion.Current, args.Contains("--ide-context"), Check);

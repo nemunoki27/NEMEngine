@@ -1,6 +1,7 @@
 ﻿function Invoke-ProductCompilation {
     param([string]$projectPath, [string]$sourceRuntime, [string]$buildToolProject, [string]$buildToolExecutable,
-        [string]$gameScriptsProject, [bool]$prebuiltRuntime = $false, [string]$toolchainRoot = "")
+        [string]$gameScriptsProject, [bool]$prebuiltRuntime = $false, [string]$toolchainRoot = "",
+        [string]$managedBuildOutput = "")
 
     if (-not $prebuiltRuntime) {
         $msbuild = Get-MSBuildPath
@@ -18,7 +19,7 @@
         throw "The Release C# script build failed."
     }
 
-    $managedBuildOutput = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) "Managed\Release"
+    if (!$managedBuildOutput) { $managedBuildOutput = Join-Path ([System.IO.Path]::GetDirectoryName($projectPath)) "Managed\Release" }
     $gameScriptsDll = Join-Path $managedBuildOutput "GameScripts.dll"
     if (-not (Test-Path -LiteralPath $gameScriptsDll -PathType Leaf)) {
         throw "C# game scripts DLL not found: $gameScriptsDll"

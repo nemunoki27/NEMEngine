@@ -39,6 +39,10 @@ public static class ProductComponents {
                 animation.SetSettings(new SimpleAnimationSettings<float> { Start = 2, End = 8, Duration = 1, Speed = 0 });
                 animation.Seek(0.5f);
                 break;
+            case MotionAnimation movement:
+                movement.SetSettings(new MotionAnimationSettings { Offset = new Vector3(4, 0, 0), Duration = 1, Speed = 0 });
+                movement.Seek(0.5);
+                break;
             case BeamRenderer beam:
                 beam.Mode = BeamMode.Lightning;
                 beam.AddWaypoint(BeamEndpoint.Local(new Vector3(1, 2, 3)));
@@ -50,6 +54,13 @@ public static class ProductComponents {
                 trail.Clear();
                 trail.AddPosition(Vector3.zero);
                 trail.AddPosition(new Vector3(3, 0, 0));
+                var appearance = trail.GetAppearance();
+                appearance.WidthCurve.Clear();
+                for (int i = 0; i < 128; ++i) appearance.WidthCurve.AddKey(i / 127f, i);
+                trail.Width = 0.25f;
+                trail.SetAppearance(appearance);
+                if (trail.Width != 0.25f || trail.GetAppearance().WidthCurve.keys.Count != 128)
+                    throw new InvalidOperationException("Trail appearance");
                 if (trail.PositionCount < 2) throw new InvalidOperationException("Trail history");
                 trail.Clear();
                 break;
@@ -132,6 +143,12 @@ public static class ProductComponents {
                     throw new InvalidOperationException("Timer did not reach target");
                 if (current is SimpleAnimation animation && Math.Abs(animation.GetValue<float>() - 5) > 0.001f)
                     throw new InvalidOperationException("SimpleAnimation seek");
+                if (current is MotionAnimation movement) {
+                    var state = movement.GetState();
+                    if (state.Time != 0.5 || Math.Abs(state.Position.x - 2) > 0.001f ||
+                        state.Position != movement.CurrentPosition || movement.ConsumeEvents().Completions != 0)
+                        throw new InvalidOperationException("MotionAnimation seek");
+                }
                 if (current is CollisionComponent && (!Physics.Raycast(new Vector3(0, 0, -10),
                     Vector3.forward, out RaycastHit hit, 20) || hit.gameObject != owner))
                     throw new InvalidOperationException("Sphere raycast");

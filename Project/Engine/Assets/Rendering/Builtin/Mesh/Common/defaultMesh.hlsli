@@ -54,8 +54,15 @@ cbuffer MeshDrawConstants : register(b0, space1) {
 
 struct MeshDispatchPayload {
 
-	uint meshletIndices[32];
-	uint instanceIndices[32];
+	uint meshletBase;
+	uint instanceIndex;
+	uint packedOffsets[8];
+
+	uint ResolveMeshletIndex(uint index) {
+
+		const uint packed = packedOffsets[index >> 2u];
+		return meshletBase + ((packed >> ((index & 3u) * 8u)) & 0xffu);
+	}
 };
 
 cbuffer IndexedClusterDraw : register(b0, space30) {

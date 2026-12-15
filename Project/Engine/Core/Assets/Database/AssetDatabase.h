@@ -82,7 +82,7 @@ namespace Engine {
 		bool HasReferencers(AssetID id) const;
 		const std::vector<AssetDatabaseIssue>& GetIssues() const { return issues_; }
 		const std::string& GetLastRebuildError() const { return lastRebuildError_; }
-		const std::unordered_map<AssetID, AssetMeta>& GetAssets() const { return guidToMeta_; }
+		const std::unordered_map<AssetID, AssetMeta>& GetAssets() const { return index_->guidToMeta; }
 
 		// アセット集合の構造リビジョンを取得、RebuildMetaのたびに増えるので差分監視に使う
 		uint64_t GetStructureRevision() const { return structureRevision_; }
@@ -120,12 +120,14 @@ namespace Engine {
 		std::filesystem::path projectRoot_;
 		std::filesystem::path assetsRoot_;
 
-		// メタデータのマップ
-		std::unordered_map<AssetID, AssetMeta> guidToMeta_;
-		// 検索用に正規化したパスキーから識別IDへのマップ
-		std::unordered_map<std::string, AssetID> pathToGuid_;
-		// 逆引き参照(依存される側ID ->参照しているアセットID群)
-		std::unordered_map<AssetID, std::vector<AssetID>> referencersByGuid_;
+		struct Index {
+			std::unordered_map<AssetID, AssetMeta> guidToMeta;
+			std::unordered_map<std::string, AssetID> pathToGuid;
+			std::unordered_map<AssetID, std::vector<AssetID>> referencersByGuid;
+		};
+
+		// 非同期の編集準備では読み取り中の索引を共有する
+		std::shared_ptr<Index> index_ = std::make_shared<Index>();
 		// 構築時に検出した問題一覧
 		std::vector<AssetDatabaseIssue> issues_;
 		PathFilter deferredPaths_;
@@ -133,7 +135,8 @@ namespace Engine {
 		uint64_t structureRevision_ = 0;
 		// 個別の更新番号と索引全体の更新番号
 		uint64_t contentRevision_ = 0;
-		std::unordered_map<AssetID, uint64_t> contentRevisions_;
+		using ContentRevisions = std::unordered_map<AssetID, uint64_t>;
+		std::shared_ptr<ContentRevisions> contentRevisions_ = std::make_shared<ContentRevisions>();
 		// 直近の走査失敗と再検査する範囲
 		std::string lastRebuildError_;
 		std::vector<std::filesystem::path> scanRoots_;
@@ -141,6 +144,7 @@ namespace Engine {
 
 		//--------- functions ----------------------------------------------------
 
+		void DetachIndex();
 		// 検索用のパスキーでWindowsの大文字小文字差を吸収する、保存表記とは別
 		static std::string NormalizeLookupKey(const std::string& assetPath);
 		// アセットファイルのフルパスからメタファイルのフルパスを取得
@@ -148,16 +152,14 @@ namespace Engine {
 
 		// ファイル走査とUID索引の構築で重複や破損や孤立を検出する
 		bool RebuildDefaultRoots(bool recover);
-		bool RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover);
+		bool RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover, bool cacheDependencies);
 		void RebuildIndex(const std::vector<std::filesystem::path>& scanRoots);
 		// 索引構築後に依存関係・逆引き参照・参照診断を構築する
-		void RebuildDependencies();
+		void RebuildDependencies(bool cacheDependencies);
 		// 1つのアセットファイルを索引へ登録する
 		AssetID RegisterAssetFile(const std::filesystem::path& assetFullPath);
 		// 指定アセットの依存先を抽出する
 		std::vector<AssetID> ExtractDependencies(const AssetMeta& meta);
-		// 孤立した.metaを検出する
-		void DetectOrphanMeta(const std::vector<std::filesystem::path>& scanRoots);
 		// 診断を追加する
 		void AddIssue(AssetDatabaseIssue&& issue);
 	};

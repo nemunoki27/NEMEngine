@@ -194,8 +194,12 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 		device->CreateShaderResourceView(inPlace ? nullptr : sources[index].resource.Get(), &srv,
 			CD3DX12_CPU_DESCRIPTOR_HANDLE(heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), stride));
 	}
+	const uint32_t layers = layout && layout->structuredOutput ? layout->layers : 1u;
 	const auto outputSize = [&](uint32_t size, size_t index) {
 		return layout && layout->mipOutputs ? (std::max)(1u, size >> index) : size;
+	};
+	const auto outputHeight = [&](size_t index) {
+		return outputSize(height, index) * (index == 0 ? layers : 1u);
 	};
 	for (size_t index = 0; index < 4; ++index) {
 		const bool structured = layout && layout->structuredOutput && index == 0;
@@ -212,13 +216,13 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 			destination.bytes = source.bytes;
 			DxUtils::CreateReadbackBufferResource(device, destination.transfer, source.bytes);
 		} else if (index < outputFormats.size()) {
-			destinations[index] = CreateTexture(device, outputSize(width, index), outputSize(height, index), uav.Format, true, structured);
+			destinations[index] = CreateTexture(device, outputSize(width, index), outputHeight(index), uav.Format, true, structured);
 		}
 		if (structured && index < outputFormats.size()) {
 			uav.Format = DXGI_FORMAT_UNKNOWN;
 			uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
 			uav.Buffer = {};
-			uav.Buffer.NumElements = width * height;
+			uav.Buffer.NumElements = width * height * layers;
 			uav.Buffer.StructureByteStride = ComponentCount(outputFormats[index]) * 4u;
 		}
 		device->CreateUnorderedAccessView(destinations[index].resource.Get(), nullptr, &uav,
@@ -249,7 +253,7 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 		DxUtils::CreateReadbackBufferResource(device, timestamps, sizeof(uint64_t) * 2);
 		// 初回のパイプライン実行とキャッシュ準備を計測から外す
 		for (uint32_t iteration = 0; iteration < 32u; ++iteration) {
-			commands->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
+			commands->Dispatch((width + 7) / 8, (height + 7) / 8, layers);
 		}
 		const auto barrier = CD3DX12_RESOURCE_BARRIER::UAV(nullptr);
 		commands->ResourceBarrier(1, &barrier);
@@ -258,7 +262,7 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 	// 同じ入力で反復し提出や転送の時間を比較から外す
 	const uint32_t repetitions = gpuMs ? 32u : 1u;
 	for (uint32_t iteration = 0; iteration < repetitions; ++iteration) {
-		commands->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
+		commands->Dispatch((width + 7) / 8, (height + 7) / 8, layers);
 	}
 	if (gpuMs) {
 		commands->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 1);
@@ -289,7 +293,7 @@ std::vector<NEMTests::FilterTestTexture> NEMTests::RunFilterShader(ID3D12Device*
 	std::vector<FilterTestTexture> result;
 	for (size_t index = 0; index < outputFormats.size(); ++index) {
 		auto& target = destinations[index];
-		FilterTestTexture output{ outputSize(width, index), outputSize(height, index), outputFormats[index] };
+		FilterTestTexture output{ outputSize(width, index), outputHeight(index), outputFormats[index] };
 		const size_t rowValues = output.width * ComponentCount(output.format);
 		output.pixels.resize(rowValues * output.height);
 		const D3D12_RANGE range{ 0, static_cast<SIZE_T>(target.bytes) };

@@ -55,10 +55,10 @@ namespace Engine::UISelectableStyle {
 		return true;
 	}
 
-	void NotifyRendererMaterialModified(Engine::ECSWorld& world) {
+	void NotifyRendererMaterialModified(Engine::ECSWorld& world, Entity entity) {
 
 		// UI遷移は保存対象の編集ではないため描画キャッシュだけを更新する
-		world.MarkRenderDataModified();
+		world.MarkRenderDataModified(entity);
 	}
 
 	const Engine::UITransitionStyle& ResolveStyle( const Engine::UISelectableComponent& selectable,
@@ -90,7 +90,7 @@ namespace Engine::UISelectableStyle {
 	}
 
 	void ApplySelectableBaseVisual(Engine::ECSWorld& world, Engine::Entity entity,
-		Engine::UISelectableRuntimeComponent& runtime) {
+		Engine::UISelectableRuntimeComponent& runtime, const Engine::AssetID* textureOverride) {
 
 		if (!runtime.initialized) {
 			return;
@@ -109,9 +109,9 @@ namespace Engine::UISelectableStyle {
 				materialChanged |= parameters->erase(
 					Engine::MaterialParameterIDs::BaseColor) != 0;
 			}
-			if (runtime.hadBaseTexture) {
+			if (textureOverride || runtime.hadBaseTexture) {
 				Engine::MaterialParameterValue value{};
-				value.value = runtime.baseTexture;
+				value.value = textureOverride ? *textureOverride : runtime.baseTexture;
 				materialChanged |= SetMaterialParameter(*parameters,
 					Engine::MaterialParameterIDs::BaseColorTexture,
 					Engine::MaterialParameterNames::BaseColorTexture,
@@ -122,7 +122,7 @@ namespace Engine::UISelectableStyle {
 					Engine::MaterialParameterIDs::BaseColorTexture) != 0;
 			}
 			if (materialChanged) {
-				NotifyRendererMaterialModified(world);
+				NotifyRendererMaterialModified(world, entity);
 			}
 		}
 		if (auto* transform = world.TryGetComponent<Engine::TransformComponent>(entity)) {
@@ -240,20 +240,7 @@ namespace Engine::UISelectableStyle {
 		const Engine::UITransitionStyle& style =
 			ResolveStyle(selectable, runtime);
 		if (!style.animationEnabled) {
-			ApplySelectableBaseVisual(world, entry.entity, runtime);
-			if (style.overrideTexture) {
-				if (auto* parameters = ResolveMaterialParameters(world, entry.entity)) {
-					Engine::MaterialParameterValue value{};
-					value.value = style.texture;
-					if (SetMaterialParameter(*parameters,
-						Engine::MaterialParameterIDs::BaseColorTexture,
-						Engine::MaterialParameterNames::BaseColorTexture,
-						Engine::MaterialParameterSemantic::BaseColorTexture,
-						value)) {
-						NotifyRendererMaterialModified(world);
-					}
-				}
-			}
+			ApplySelectableBaseVisual(world, entry.entity, runtime, style.overrideTexture ? &style.texture : nullptr);
 			return;
 		}
 		auto colorSettings = style.colorAnimation;
@@ -307,7 +294,7 @@ namespace Engine::UISelectableStyle {
 					Engine::MaterialParameterIDs::BaseColorTexture) != 0;
 			}
 			if (materialChanged) {
-				NotifyRendererMaterialModified(world);
+				NotifyRendererMaterialModified(world, entry.entity);
 			}
 		}
 		if (auto* transform = world.TryGetComponent<Engine::TransformComponent>(entry.entity)) {

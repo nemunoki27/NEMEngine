@@ -58,7 +58,9 @@ public sealed partial class ProjectService {
                 sceneStorage = "Monolithic", assetsDirectory = "GameAssets", packagesDirectory = "Packages",
                 projectSettingsDirectory = "ProjectSettings"
             });
-            Bind(Path.Combine(stage, descriptorName), installed);
+            if (EngineValidation.Read(installed.Root).ProjectLayoutVersion >= 2)
+                new ProjectLayoutMigration(ProjectLayout.Read(Path.Combine(stage, descriptorName)), installed).Apply(null);
+            else Bind(Path.Combine(stage, descriptorName), installed);
             token.ThrowIfCancellationRequested();
             Directory.Move(stage, destination);
             published = true;
@@ -91,6 +93,7 @@ public sealed partial class ProjectService {
         string destination = DistributionStorage.Child(root, relative);
         if (Directory.Exists(source)) {
             string folder = relative.ToLowerInvariant() + "/";
+            if (folder is "projectsettings/recovery/" or "projectsettings/usersettings/") return;
             if (!folder.StartsWith("gameassets/shaders/", StringComparison.Ordinal) &&
                 !folder.StartsWith("gameassets/externalactors/", StringComparison.Ordinal)) Directory.CreateDirectory(destination);
             foreach (string entry in Directory.EnumerateFileSystemEntries(source))

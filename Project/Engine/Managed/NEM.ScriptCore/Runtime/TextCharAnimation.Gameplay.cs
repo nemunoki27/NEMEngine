@@ -1,11 +1,6 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-
 namespace NEMEngine;
 
-public sealed partial class TextCharAnimation {
-
-    private static readonly JsonSerializerOptions ReferenceOptions = new() { IncludeFields = true };
+public sealed unsafe partial class TextCharAnimation {
 
     public Object? TranslationSource { get => ReadSource(0); set => SetSource(0, value); }
     public Object? RotationSource { get => ReadSource(1); set => SetSource(1, value); }
@@ -13,8 +8,8 @@ public sealed partial class TextCharAnimation {
     public Object? ColorSource { get => ReadSource(3); set => SetSource(3, value); }
 
     public TimeSourceSettings TimeSource {
-        get => ComponentTimeSource.Read(native, 81);
-        set => ComponentTimeSource.Apply(native, 81, value);
+        get => ComponentTimeSource.Read(native, componentTypeID);
+        set => ComponentTimeSource.Apply(native, componentTypeID, value);
     }
 
     public float Interval {
@@ -49,32 +44,36 @@ public sealed partial class TextCharAnimation {
     }
 
     private Object? ReadSource(int slot) {
-        var reference = ComponentSettingsTransfer.Read(native, 81)["sources"]!.AsArray()[slot];
-        if (reference == null) return null;
-        if (reference["entity"] is JsonNode entity)
-            return GameObject.FromNative(entity.Deserialize<NativeEntity>(ReferenceOptions));
-        var id = AssetGUID.Parse(reference["asset"]?.GetValue<string>());
-        return reference["type"]?.GetValue<string>() switch {
-            "Prefab" => new Prefab(id),
-            "AnimationClip" => new AnimationClip(id),
-            _ => null
+        if (NativeAPI.GetTextAnimationSource == null) throw new NotSupportedException("TextCharAnimation APIが接続されていません");
+        NativeEntity entity;
+        AssetGUID asset;
+        return NativeAPI.GetTextAnimationSource(native, slot, &entity, &asset) switch {
+            0 => null,
+            1 => GameObject.FromNative(entity),
+            2 => new Prefab(asset),
+            3 => new AnimationClip(asset),
+            _ => throw new InvalidOperationException("文字アニメーションの参照先を取得できません")
         };
     }
 
     private void SetSource(int slot, Object? source) {
-        var patch = new JsonObject { ["sourceSlot"] = slot };
+        if (NativeAPI.SetTextAnimationSource == null) throw new NotSupportedException("TextCharAnimation APIが接続されていません");
+        NativeEntity target = NativeEntity.Null;
+        AssetGUID asset = AssetGUID.None;
         switch (source) {
             case null: break;
             case GameObject entity:
                 if (!entity) throw new ArgumentException("参照先のオブジェクトが見つかりません", nameof(source));
-                patch["entity"] = JsonSerializer.SerializeToNode(GameObject.RawNative(entity), ReferenceOptions);
+                target = GameObject.RawNative(entity);
                 break;
             case Prefab or AnimationClip:
-                patch["asset"] = ((Asset)source).assetID.ToString();
+                asset = ((Asset)source).assetID;
+                if (!asset.isValid) throw new ArgumentException("参照先のアセットが見つかりません", nameof(source));
                 break;
             default: throw new ArgumentException("GameObject、Prefab、AnimationClipを指定してください", nameof(source));
         }
-        ComponentSettingsTransfer.Apply(native, 81, patch);
+        if (NativeAPI.SetTextAnimationSource(native, slot, target, asset) == 0)
+            throw new InvalidOperationException("文字アニメーションの参照先を変更できません");
     }
 
     private static float ValidateSeconds(float seconds) {

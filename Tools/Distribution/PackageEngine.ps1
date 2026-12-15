@@ -58,6 +58,7 @@ if ($ToolchainRoot) {
     if (!$sdk) { throw '配布用の .NET 10 SDK (x64) が見つかりません。.NET 10 SDKをインストールするか、-ToolchainRoot で場所を指定してください' }
 }
 $sdkVersion = $sdk.Name
+$launcherVersion = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LauncherVersion.props') -Raw)).Project.PropertyGroup.Version
 $ToolchainRoot = $sdk.Parent.Parent.FullName
 $dotnet = Join-Path $ToolchainRoot 'dotnet.exe'
 if ($BaseUrl -and ([uri]$BaseUrl).Scheme -ne 'https') { throw '配布URLはHTTPSで指定してください' }
@@ -218,7 +219,7 @@ try {
     })
     Write-Utf8Json (Join-Path $packageRoot 'engine.json') ([ordered]@{
         schemaVersion = 1; version = $Version; platform = 'win-x64'; buildID = [guid]::NewGuid().ToString('N');
-        toolchainVersion = $sdkVersion; editor = 'Editor/Develop/NEMEditor.exe'; projectTool = 'Tools/ProjectTool/NEM.ProjectTool.dll'; files = $files
+        projectLayoutVersion = 2; toolchainVersion = $sdkVersion; editor = 'Editor/Develop/NEMEditor.exe'; projectTool = 'Tools/ProjectTool/NEM.ProjectTool.dll'; files = $files
     })
     $engineInfo = New-PackageInfo $packageRoot "nemengine-$Version-win-x64" "releases/$Version/engine.zip"
     $sdkStage = Join-Path $stage 'Toolchain'
@@ -228,7 +229,8 @@ try {
     Copy-PackageDirectory (Join-Path $ToolchainRoot "sdk/$sdkVersion") (Join-Path $sdkStage "sdk/$sdkVersion")
     foreach ($relative in @('host/fxr', 'shared/Microsoft.NETCore.App', 'shared/Microsoft.AspNetCore.App', 'shared/Microsoft.WindowsDesktop.App', 'packs', 'sdk-manifests')) {
         $source = Join-Path $ToolchainRoot $relative
-        if (!(Test-Path -LiteralPath $source)) { continue }
+        $required = $relative -in 'host/fxr','shared/Microsoft.NETCore.App'
+        if (!$required -and !(Test-Path -LiteralPath $source)) { continue }
         if ($relative -eq 'sdk-manifests') {
             foreach ($folder in Get-ChildItem -LiteralPath $source -Directory | Where-Object Name -like '10.*') {
                 Copy-PackageDirectory $folder.FullName (Join-Path $sdkStage "$relative/$($folder.Name)")
@@ -244,12 +246,13 @@ try {
             }
             continue
         }
-        $selected = Get-ChildItem -LiteralPath $source -Directory | Where-Object Name -match '^10\.0\.\d+$' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        $selected = Find-DotNetRuntimeDirectory $source '10.0.0' -HostFxr:($relative -eq 'host/fxr')
+        if (!$selected -and $required) { throw "配布用の.NETランタイムがありません: $source" }
         if ($selected) { Copy-PackageDirectory $selected.FullName (Join-Path $sdkStage "$relative/$($selected.Name)") }
     }
     $toolchainInfo = New-PackageInfo $sdkStage "dotnet-$sdkVersion-win-x64" "toolchains/dotnet-$sdkVersion-win-x64.zip" $true
     Write-Utf8Json (Join-Path $archiveRoot "release-$Version.json") ([ordered]@{
-        version = $Version; notes = 'エンジンデフォルト'; minimumLauncherVersion = '0.1.11'; toolchainVersion = $sdkVersion; engine = $engineInfo; toolchain = $toolchainInfo
+        version = $Version; notes = 'エンジンデフォルト'; minimumLauncherVersion = $launcherVersion; toolchainVersion = $sdkVersion; engine = $engineInfo; toolchain = $toolchainInfo
     })
     # アーカイブと検証情報を一組で公開する
     Move-Item -LiteralPath $archiveRoot -Destination $releaseDirectory

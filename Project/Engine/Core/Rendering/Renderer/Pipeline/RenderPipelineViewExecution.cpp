@@ -222,10 +222,14 @@ void RenderPipelineRunner::ResolveViews(const RenderFrameRequest& request) {
 			break;
 		}
 	}
+	const auto scenes = SceneVisibility::Resolve(request.sceneInstances, request.activeSceneInstanceID);
+	gameViewState_.view.scenes = scenes;
+	sceneViewState_.view.scenes = scenes;
 	gameViewState_.view.historyWorldRevision = historyWorldRevision_;
 	sceneViewState_.view.historyWorldRevision = historyWorldRevision_;
 	std::unordered_set<std::string> activeViews{};
 	for (ResolvedRenderView& cameraView : gameCameraViews_) {
+		cameraView.scenes = scenes;
 		cameraView.historyWorldRevision = historyWorldRevision_;
 		if (cameraView.valid) activeViews.emplace(cameraView.GetHistoryKey());
 	}

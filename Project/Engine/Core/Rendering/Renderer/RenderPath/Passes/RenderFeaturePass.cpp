@@ -305,10 +305,15 @@ void Engine::RenderFeaturePass::ExecuteWithSharedOutputs(GraphicsCore& graphicsC
 							*deps_.assetLibrary, *deps_.pipelineCache, selectionDesc)) return;
 					}
 					queue->jobs.Transition(commands, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+					auto& profiler = GPUFrameProfiler::GetInstance();
+					if (profiler.AreDetailsEnabled()) {
+						queue->arguments.Transition(commands, D3D12_RESOURCE_STATE_COPY_SOURCE);
+						profiler.ReadDispatchCount(commandList, "GI/UpdateJobs", queue->arguments.GetResource());
+					}
 					queue->arguments.Transition(commands, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
 					desc.indirectSignature = queue->signature;
 					desc.indirectArguments = queue->arguments.GetResource();
-				gpuProfile.emplace(commandList, profileName, pass.id.value);
+					gpuProfile.emplace(commandList, profileName, pass.id.value);
 				}
 				if (!deps_.postProcessExecutor->Execute(
 						graphicsCore, RenderFrameRequest{}, context, *deps_.assetLibrary, *deps_.pipelineCache, desc)) {

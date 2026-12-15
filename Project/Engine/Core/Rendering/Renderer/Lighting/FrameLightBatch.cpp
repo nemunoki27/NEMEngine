@@ -1,6 +1,9 @@
 #include "FrameLightBatch.h"
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 
+// c++
+#include <algorithm>
+
 //============================================================================
 //	FrameLightBatch classMethods
 //============================================================================
@@ -104,10 +107,15 @@ void Engine::FrameLightBatch::Clear() {
 
 void Engine::FrameLightBatch::Sort() {
 
-	std::sort(directionalLights_.begin(), directionalLights_.end(), LightItemLess<DirectionalLightItem>);
-	std::sort(pointLights_.begin(), pointLights_.end(), LightItemLess<PointLightItem>);
-	std::sort(rectLights_.begin(), rectLights_.end(), LightItemLess<RectLightItem>);
-	std::sort(spotLights_.begin(), spotLights_.end(), LightItemLess<SpotLightItem>);
+	const auto sortLights = []<typename T>(std::vector<T>& lights) {
+		if (!std::is_sorted(lights.begin(), lights.end(), LightItemLess<T>)) {
+			std::sort(lights.begin(), lights.end(), LightItemLess<T>);
+		}
+	};
+	sortLights(directionalLights_);
+	sortLights(pointLights_);
+	sortLights(rectLights_);
+	sortLights(spotLights_);
 }
 
 void Engine::FrameLightBatch::SetSource(const ECSWorld* world, uint64_t revision,

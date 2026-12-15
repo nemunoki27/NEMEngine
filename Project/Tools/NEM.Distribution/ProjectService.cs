@@ -33,18 +33,19 @@ public sealed partial class ProjectService(LauncherStore store) {
         if (project.EngineVersion != manifest.Version || engine.Version != manifest.Version)
             throw new InvalidDataException("指定されたエンジンと使用版が一致しません");
         if (!File.Exists(Path.Combine(engine.ToolchainRoot, "dotnet.exe"))) throw new IOException("C#ツールチェーンを修復してください");
-        string root = Path.GetDirectoryName(project.Descriptor)!;
-        string bindings = Path.Combine(root, "Library", "EngineBinding.props");
+        var layout = ProjectLayout.Read(descriptor);
+        layout.RequireSupported(manifest);
+        string bindings = Path.Combine(layout.Library, "EngineBinding.props");
         Directory.CreateDirectory(Path.GetDirectoryName(bindings)!);
         var document = new XDocument(new XElement("Project", new XElement("PropertyGroup",
             new XElement("NEMEngineRoot", Path.GetFullPath(engine.Root)),
             new XElement("NEMToolchainRoot", Path.GetFullPath(engine.ToolchainRoot)))));
         DistributionStorage.WriteText(bindings, document.ToString());
-        string solution = Path.Combine(root, Path.GetFileNameWithoutExtension(descriptor) + ".slnx");
+        string solution = layout.Solution;
         DistributionStorage.WriteText(solution, new XDocument(new XElement("Solution",
-            new XElement("Project", new XAttribute("Path", "Scripts/GameScripts.csproj")))).ToString());
+            new XElement("Project", new XAttribute("Path", Path.GetRelativePath(layout.Output, layout.ScriptProject).Replace('\\', '/'))))).ToString());
         // VisualStudioのSDK探索も同じ配布版へ固定する
-        DistributionStorage.Write(Path.Combine(root, "global.json"), new {
+        DistributionStorage.Write(Path.Combine(layout.Output, "global.json"), new {
             sdk = new { version = manifest.ToolchainVersion, rollForward = "disable", allowPrerelease = false,
                 paths = new[] { Path.GetFullPath(engine.ToolchainRoot) } }
         });
@@ -52,7 +53,7 @@ public sealed partial class ProjectService(LauncherStore store) {
 
     public int StartEditor(ProjectEntry project) {
         if (IsRunning(project.Descriptor)) {
-            using var session = new FileStream(Path.Combine(Path.GetDirectoryName(project.Descriptor)!, "Library", "EditorSession.lock"),
+            using var session = new FileStream(ProjectLayout.Read(project.Descriptor).Session,
                 FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var reader = new StreamReader(session);
             if (int.TryParse(reader.ReadToEnd(), out int processID)) {
@@ -85,7 +86,7 @@ public sealed partial class ProjectService(LauncherStore store) {
     }
 
     public static bool IsRunning(string descriptor) {
-        string session = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(descriptor))!, "Library", "EditorSession.lock");
+        string session = ProjectLayout.Read(descriptor).Session;
         if (!File.Exists(session)) return false;
         try { using var file = File.Open(session, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return false; }
         catch (IOException) { return true; }
@@ -94,7 +95,7 @@ public sealed partial class ProjectService(LauncherStore store) {
     public void ChangeVersion(ProjectEntry project, string version) {
         if (IsRunning(project.Descriptor)) throw new IOException("保存してEditorを終了してから使用版を変更してください");
         var target = store.Resolve(version);
-        EngineValidation.Read(target.Root);
+        ProjectLayout.Read(project.Descriptor).RequireSupported(EngineValidation.Read(target.Root));
         string root = Path.GetDirectoryName(project.Descriptor)!;
         string parent = Path.GetDirectoryName(root)!;
         string backup = DistributionStorage.Child(parent, Path.GetFileName(root) + ".backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));

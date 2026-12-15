@@ -4,10 +4,12 @@
 //	include
 //============================================================================
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
+#include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
 
 // c++
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -16,7 +18,7 @@ namespace {
 
 	bool HasSameSubMeshLayout(const SubMeshMaterial& a, const SubMeshMaterial& b) {
 
-		return a.name == b.name && a.stableID == b.stableID && a.sourceSubMeshIndex == b.sourceSubMeshIndex &&
+		return a.name == b.name && (!b.stableID || a.stableID == b.stableID) && a.sourceSubMeshIndex == b.sourceSubMeshIndex &&
 			a.visible == b.visible && a.material == b.material && a.surfaceMode == b.surfaceMode &&
 			a.sourceSurfaceMode == b.sourceSurfaceMode && a.alphaCutoff == b.alphaCutoff && a.uvPos == b.uvPos &&
 			a.uvRotation == b.uvRotation && a.uvScale == b.uvScale && a.localPos == b.localPos &&
@@ -83,6 +85,13 @@ void Engine::MeshRendererComponent::OnAdded(
 
 	if (!world.HasBuffer<SubMeshMaterial>(entity)) {
 		world.AddBuffer<SubMeshMaterial>(entity);
+		const auto* filter = std::as_const(world).TryGetComponent<MeshFilterComponent>(entity);
+		if (filter && filter->procedural && GetMeshSubMeshes(world, entity).empty()) {
+			SubMeshMaterial surface;
+			surface.name = "Surface";
+			surface.stableID = UUID::New();
+			SetMeshSubMeshes(world, entity, std::span(&surface, 1));
+		}
 	}
 }
 
@@ -115,6 +124,10 @@ void Engine::MeshRendererComponent::DeserializeECS(
 		for (const nlohmann::json& subMeshJson : in["subMeshes"]) {
 			subMeshes.emplace_back(subMeshJson.get<SubMeshMaterial>());
 		}
+	}
+	if (subMeshes.empty()) {
+		const auto* filter = std::as_const(world).TryGetComponent<MeshFilterComponent>(entity);
+		if (filter && filter->procedural) subMeshes.emplace_back().name = "Surface";
 	}
 	SetMeshSubMeshes(world, entity, subMeshes);
 }
@@ -241,13 +254,11 @@ std::span<const Engine::SubMeshMaterial> Engine::GetMeshSubMeshes(
 Engine::MaterialParameterSet Engine::ResolveMeshMaterialParameters(const MeshRendererComponent* renderer,
 	const SubMeshMaterial& subMesh) {
 
-	if (renderer && renderer->HasSharedMaterial()) return renderer->propertyBlock;
+	const auto& block = renderer && subMesh.propertyBlock.empty() ? renderer->propertyBlock : subMesh.propertyBlock;
+	if ((renderer && renderer->HasSharedMaterial()) || subMesh.materialInstance.empty()) return block;
+	if (block.empty()) return subMesh.materialInstance;
 	MaterialParameterSet parameters = subMesh.materialInstance;
-	if (!subMesh.propertyBlock.empty()) {
-		parameters.MergeFrom(subMesh.propertyBlock);
-	} else if (renderer && !renderer->propertyBlock.empty()) {
-		parameters.MergeFrom(renderer->propertyBlock);
-	}
+	parameters.MergeFrom(block);
 	return parameters;
 }
 
@@ -255,7 +266,7 @@ bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,
 	uint32_t subMeshIndex, const SubMeshMaterial& subMesh) {
 
 	DynamicBuffer<SubMeshMaterial> buffer =
-		world.TryGetBuffer<SubMeshMaterial>(entity);
+		world.TryGetBufferForBinding<SubMeshMaterial>(entity);
 	if (!buffer.IsValid() || buffer.GetSize() <= subMeshIndex) {
 		return false;
 	}
@@ -269,7 +280,9 @@ bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,
 			return true;
 		}
 	}
+	const UUID previousID = current.stableID;
 	current = subMesh;
+	if (!current.stableID) current.stableID = previousID ? previousID : UUID::New();
 	world.MarkComponentModified<SubMeshMaterial>(entity);
 	return true;
 }
@@ -278,6 +291,19 @@ void Engine::SetMeshSubMeshes(ECSWorld& world, const Entity& entity,
 	std::span<const SubMeshMaterial> subMeshes) {
 
 	const auto current = GetMeshSubMeshes(world, entity);
+	// 旧データと生成直後のSurfaceも編集前にIDを確定する
+	std::vector<SubMeshMaterial> normalized;
+	if (std::ranges::any_of(subMeshes, [](const auto& item) { return !item.stableID; })) {
+		normalized.assign(subMeshes.begin(), subMeshes.end());
+		for (size_t i = 0; i < normalized.size(); ++i) {
+			auto& item = normalized[i];
+			if (item.stableID) continue;
+			const bool sameSlot = i < current.size() && current[i].name == item.name &&
+				current[i].sourceSubMeshIndex == item.sourceSubMeshIndex && current[i].stableID;
+			item.stableID = sameSlot ? current[i].stableID : UUID::New();
+		}
+		subMeshes = normalized;
+	}
 	if (current.size() == subMeshes.size() && std::ranges::equal(current, subMeshes,
 		[](const SubMeshMaterial& a, const SubMeshMaterial& b) {
 			return HasSameSubMeshLayout(a, b) && HasSameTextureParameters(a.materialInstance, b.materialInstance);

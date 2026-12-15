@@ -36,7 +36,8 @@ void Select(uint3 dispatchID : SV_DispatchThreadID) {
 	bool valid=cacheFrame!=0u;
 	if(layoutChanged!=0u) valid=valid && FindGIProbe(cell,n,true,uint(brick.w)-1u,previous);
 	uint2 source=GIProbeTexel(previous,n);
-	float marker=gHistoryColor.Load(int3(source,0)).a;
+	float4 firstFace=gHistoryColor.Load(int3(source,0));
+	float marker=firstFace.a;
 	valid=valid && GIProbeFaceTag(marker)==CellTag(cell);
 	uint4 masks=asuint(gGIProbeBricks[capacity+slot/2u]);
 	bool changed=lightingChanged!=0 || (masks[word]&bit)!=0;
@@ -48,8 +49,10 @@ void Select(uint3 dispatchID : SV_DispatchThreadID) {
 		uint revision=any(gMaterialPaintScene[0].xy!=0u) ? 0u : directRevision;
 		bool reuse=valid && previous==probe && revision!=0u && gGIProbeUpdateFrames[probe].y==revision;
 		gGIProbeUpdateFrames[probe]=uint2(cacheFrame,revision);
-		uint index;
-		InterlockedAdd(gGIUpdateArguments[0],1u,index);
+		uint count=WaveActiveCountBits(true);
+		uint index=0;
+		if(WaveIsFirstLane()) InterlockedAdd(gGIUpdateArguments[0],count,index);
+		index=WaveReadLaneFirst(index)+WavePrefixCountBits(true);
 		gGIUpdateJobs[index]=probe | (previous<<15u) | (uint(valid && !changed)<<30u) | (uint(reuse)<<31u);
 	} else {
 		uint age=cacheFrame-gGIProbeUpdateFrames[probe].x;
@@ -57,7 +60,7 @@ void Select(uint3 dispatchID : SV_DispatchThreadID) {
 		if(age>2u && copyAllMoments==0u) return;
 		[unroll] for(uint face=0;face<6u;++face) {
 			uint2 f=uint2(face,0);
-			float4 history=gHistoryColor.Load(int3(source+f,0));
+			float4 history=face==0u ? firstFace : gHistoryColor.Load(int3(source+f,0));
 			gDestColor[dest+f]=float4(history.rgb,-abs(history.a));
 			// 直前に更新した面だけを反対側の履歴へ同期する
 			if(marker>0 || copyAllMoments!=0u) {

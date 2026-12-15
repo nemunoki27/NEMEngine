@@ -9,6 +9,7 @@
 void Engine::ViewLightBufferSet::UpdateShadowFilters(const PerViewLightSet& lightSet,
 	const RaytracingSceneBuilder* scene) {
 
+	if (!data_.hasExclusions_ && shadowFilterData_.empty()) return;
 	shadowFilterScratch_.assign(static_cast<size_t>(lightSet.GetTotalCount()) * 2u, 0u);
 	uint32_t index = 0;
 	const auto append = [&](const auto& lights) {
@@ -27,10 +28,14 @@ void Engine::ViewLightBufferSet::UpdateShadowFilters(const PerViewLightSet& ligh
 			++index;
 		}
 	};
-	append(lightSet.directionalLights);
-	append(lightSet.pointLights);
-	append(lightSet.spotLights);
-	append(lightSet.rectLights);
+	if (data_.hasExclusions_) {
+		append(lightSet.directionalLights);
+		append(lightSet.pointLights);
+		append(lightSet.spotLights);
+		append(lightSet.rectLights);
+	} else {
+		shadowFilterScratch_.clear();
+	}
 	if (shadowFilterScratch_ != shadowFilterData_) {
 		shadowFilterData_.swap(shadowFilterScratch_);
 		++data_.dataSerial_;

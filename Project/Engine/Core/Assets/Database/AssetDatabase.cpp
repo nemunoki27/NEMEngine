@@ -18,6 +18,7 @@
 
 // c++
 #include <algorithm>
+#include <chrono>
 #include <iterator>
 #include <optional>
 #include <system_error>
@@ -38,6 +39,12 @@ Engine::AssetDatabase::CacheLifetime& Engine::AssetDatabase::CacheLifetime::oper
 
 	identity = std::make_shared<const uint8_t>(0);
 	return *this;
+}
+
+void Engine::AssetDatabase::DetachIndex() {
+
+	// コピー先が書き換える直前にだけ分離する
+	if (index_.use_count() != 1) index_ = std::make_shared<Index>(*index_);
 }
 
 bool Engine::AssetDatabase::Init() {
@@ -71,28 +78,26 @@ bool Engine::AssetDatabase::RebuildDefaultRoots(bool recover) {
 	for (const ResolvedPackage& package : RuntimePaths::GetPackages()) {
 		scanRoots.emplace_back(package.root);
 	}
-	return RebuildMeta(scanRoots, recover);
+	return RebuildMeta(scanRoots, recover, true);
 }
 
 bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>& scanRoots) {
 
-	return RebuildMeta(scanRoots, true);
+	return RebuildMeta(scanRoots, true, false);
 }
 
-bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover) {
+bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>& scanRoots, bool recover, bool cacheDependencies) {
 
 	if (ProductContentPack::IsMounted()) {
 		AssetDatabase candidate;
-		candidate.guidToMeta_.reserve(ProductContentPack::Assets().size());
-		candidate.pathToGuid_.reserve(ProductContentPack::Assets().size());
+		candidate.index_->guidToMeta.reserve(ProductContentPack::Assets().size());
+		candidate.index_->pathToGuid.reserve(ProductContentPack::Assets().size());
 		for (const AssetMeta& asset : ProductContentPack::Assets()) {
-			candidate.guidToMeta_.emplace(asset.guid, asset);
-			candidate.pathToGuid_.emplace(NormalizeLookupKey(asset.assetPath), asset.guid);
-			for (const AssetID dependency : asset.dependencies) candidate.referencersByGuid_[dependency].push_back(asset.guid);
+			candidate.index_->guidToMeta.emplace(asset.guid, asset);
+			candidate.index_->pathToGuid.emplace(NormalizeLookupKey(asset.assetPath), asset.guid);
+			for (const AssetID dependency : asset.dependencies) candidate.index_->referencersByGuid[dependency].push_back(asset.guid);
 		}
-		guidToMeta_.swap(candidate.guidToMeta_);
-		pathToGuid_.swap(candidate.pathToGuid_);
-		referencersByGuid_.swap(candidate.referencersByGuid_);
+		index_.swap(candidate.index_);
 		issues_.clear();
 		lastRebuildError_.clear();
 		++structureRevision_;
@@ -123,28 +128,32 @@ bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>
 	try {
 		candidate.scanRoots_ = scanRoots;
 		candidate.buildingIndex_ = true;
-		candidate.guidToMeta_.reserve((std::max<size_t>)(256, guidToMeta_.size()));
+		candidate.index_->guidToMeta.reserve((std::max<size_t>)(256, index_->guidToMeta.size()));
+		const auto start = std::chrono::steady_clock::now();
 		candidate.RebuildIndex(scanRoots);
 		// 編集中のペイントとUndoが参照するキャッシュを引き継ぐ
-		for (const auto& [id, meta] : guidToMeta_) {
+		for (const auto& [id, meta] : index_->guidToMeta) {
 			if (meta.assetPath.starts_with("Library/PaintData/") && !candidate.Find(id) &&
 				std::filesystem::is_regular_file(ResolveAssetPath(meta.assetPath))) {
-				candidate.guidToMeta_.emplace(id, meta);
-				candidate.pathToGuid_.emplace(NormalizeLookupKey(meta.assetPath), id);
+				candidate.index_->guidToMeta.emplace(id, meta);
+				candidate.index_->pathToGuid.emplace(NormalizeLookupKey(meta.assetPath), id);
 			}
 		}
-		candidate.DetectOrphanMeta(scanRoots);
-		candidate.RebuildDependencies();
+		const auto indexed = std::chrono::steady_clock::now();
+		candidate.RebuildDependencies(cacheDependencies);
 		AssetMaintenance::DetectFontAtlasReferences(candidate, candidate.issues_);
+		if (cacheDependencies) {
+			using Milliseconds = std::chrono::duration<double, std::milli>;
+			Logger::Output(LogType::Engine, "[AssetDatabase] Index={:.1f}ms Dependencies={:.1f}ms",
+				Milliseconds(indexed - start).count(), Milliseconds(std::chrono::steady_clock::now() - indexed).count());
+		}
 	} catch (const std::exception& error) {
 		lastRebuildError_ = error.what();
 		Logger::Output(LogType::Engine, spdlog::level::err,
 			"[AssetDatabase] 索引の更新に失敗しました 旧索引を保持します 詳細={}", lastRebuildError_);
 		return false;
 	}
-	guidToMeta_.swap(candidate.guidToMeta_);
-	pathToGuid_.swap(candidate.pathToGuid_);
-	referencersByGuid_.swap(candidate.referencersByGuid_);
+	index_.swap(candidate.index_);
 	issues_.swap(candidate.issues_);
 	scanRoots_.swap(candidate.scanRoots_);
 	lastRebuildError_.clear();
@@ -170,7 +179,7 @@ bool Engine::AssetDatabase::RebuildMeta(const std::vector<std::filesystem::path>
 		}
 	}
 	Logger::Output(LogType::Engine,
-		"[AssetDatabase] 再構築が完了しました Asset数={} 問題数={} GUID重複={} 孤立Meta={} 参照欠損={}", guidToMeta_.size(),
+		"[AssetDatabase] 再構築が完了しました Asset数={} 問題数={} GUID重複={} 孤立Meta={} 参照欠損={}", index_->guidToMeta.size(),
 		issues_.size(), duplicateCount, orphanCount, missingCount);
 
 	constexpr size_t kMaxDetailLog = 16;
@@ -197,6 +206,7 @@ void Engine::AssetDatabase::RebuildIndex(const std::vector<std::filesystem::path
 		}
 
 		std::vector<std::filesystem::path> legacyPaint;
+		std::unordered_map<std::filesystem::path, std::string> directories;
 		auto it = std::filesystem::recursive_directory_iterator(scanRoot);
 		const std::filesystem::recursive_directory_iterator end{};
 
@@ -213,19 +223,32 @@ void Engine::AssetDatabase::RebuildIndex(const std::vector<std::filesystem::path
 			}
 
 			const std::filesystem::path fullPath = it->path();
-			if (IsPathDeferred(fullPath)) continue;
 			const std::string filename = Algorithm::PathToUTF8(fullPath.filename());
 			// .metaは索引対象外
-			if (Algorithm::EndsWith(filename, ".meta") || filename.find(".meta.") != std::string::npos) {
+			if (filename.find(".meta.") != std::string::npos) continue;
+			if (Algorithm::EndsWith(filename, ".meta")) {
+				AssetMaintenance::DetectOrphanMeta(fullPath, issues_);
 				continue;
 			}
+			if (IsPathDeferred(fullPath)) continue;
 
 			if (Algorithm::ToLower(Algorithm::PathToUTF8(fullPath.extension())) == ".paintmaterial" &&
 				RuntimePaths::ToAssetPath(fullPath).starts_with("GameAssets/")) {
 				legacyPaint.push_back(fullPath);
 				continue;
 			}
-			if (!RegisterAssetFile(fullPath)) {
+			// 同じディレクトリの論理パスは一度だけ解決する。リンクは個別に解決する
+			std::string assetPath;
+			const auto directory = fullPath.parent_path();
+			if (it->is_symlink()) {
+				assetPath = RuntimePaths::ToAssetPath(fullPath);
+			} else if (const auto found = directories.find(directory); found != directories.end()) {
+				assetPath = found->second + filename;
+			} else {
+				assetPath = RuntimePaths::ToAssetPath(fullPath);
+				if (assetPath.ends_with(filename)) directories.emplace(directory, assetPath.substr(0, assetPath.size() - filename.size()));
+			}
+			if (assetPath.empty() || !ImportOrGet(assetPath, AssetTypeResolver::GuessByPath(fullPath))) {
 				throw std::runtime_error("Asset registration failed: " + Algorithm::PathToUTF8(fullPath));
 			}
 		}
@@ -252,7 +275,7 @@ Engine::AssetID Engine::AssetDatabase::ImportOrGet(const std::string& assetPath,
 	const std::string lookupKey = NormalizeLookupKey(assetPath);
 
 	// 既に索引にあるなら返し、別表記の同一キー衝突はDuplicatePathとして検出する
-	if (auto it = pathToGuid_.find(lookupKey); it != pathToGuid_.end()) {
+	if (auto it = index_->pathToGuid.find(lookupKey); it != index_->pathToGuid.end()) {
 
 		const AssetMeta* existing = Find(it->second);
 		if (existing && guessedType != AssetType::Unknown && guessedType != AssetType::DefaultAsset &&
@@ -290,7 +313,8 @@ Engine::AssetID Engine::AssetDatabase::ImportOrGet(const std::string& assetPath,
 
 	if (std::filesystem::exists(metaFull)) {
 
-		if (!ReadMetaFile(metaFull, meta)) {
+		const bool read = buildingIndex_ ? AssetMetaStorage::ReadMetaFile(metaFull, meta, assetPath) : ReadMetaFile(metaFull, meta);
+		if (!read) {
 
 			// 壊れた.metaは静かに新UIDで上書きせず診断に残してスキップする
 			AddIssue({AssetDatabaseIssueType::CorruptMeta, {}, {}, AssetType::Unknown, AssetType::Unknown, assetPath,
@@ -355,8 +379,8 @@ Engine::AssetID Engine::AssetDatabase::ImportOrGet(const std::string& assetPath,
 	}
 
 	// 重複UIDは後勝ち上書きせず、両方のパスを診断に残す
-	if (auto existing = guidToMeta_.find(meta.guid);
-		existing != guidToMeta_.end() && existing->second.assetPath != meta.assetPath) {
+	if (auto existing = index_->guidToMeta.find(meta.guid);
+		existing != index_->guidToMeta.end() && existing->second.assetPath != meta.assetPath) {
 
 		AddIssue({AssetDatabaseIssueType::DuplicateGuid, meta.guid, {}, AssetType::Unknown, AssetType::Unknown,
 			existing->second.assetPath, meta.assetPath, "duplicate guid"});
@@ -365,68 +389,84 @@ Engine::AssetID Engine::AssetDatabase::ImportOrGet(const std::string& assetPath,
 		return {};
 	}
 
+	DetachIndex();
 	const AssetID guid = meta.guid;
-	guidToMeta_.emplace(guid, std::move(meta));
+	index_->guidToMeta.emplace(guid, std::move(meta));
 	try {
-		pathToGuid_.emplace(lookupKey, guid);
+		index_->pathToGuid.emplace(lookupKey, guid);
 		if (!buildingIndex_) {
 			if (!RefreshDependencies(guid)) {
-				pathToGuid_.erase(lookupKey);
-				guidToMeta_.erase(guid);
+				index_->pathToGuid.erase(lookupKey);
+				index_->guidToMeta.erase(guid);
 				return {};
 			}
 			++structureRevision_;
 		}
 	} catch (...) {
-		pathToGuid_.erase(lookupKey);
-		guidToMeta_.erase(guid);
+		index_->pathToGuid.erase(lookupKey);
+		index_->guidToMeta.erase(guid);
 		throw;
 	}
 	return guid;
 }
 
-void Engine::AssetDatabase::RebuildDependencies() {
+void Engine::AssetDatabase::RebuildDependencies(bool cacheDependencies) {
+
+	std::optional<AssetDependencyResolver::ScanCache> cache;
+	if (cacheDependencies && !RuntimePaths::IsProductBuild()) {
+		cache.emplace(RuntimePaths::GetSavedPath("Cache/AssetDatabase/references.bin"));
+	}
 
 	// 先に全アセットの依存先を確定させる(走査順で未登録扱いにしないため)
-	for (auto& [id, meta] : guidToMeta_) {
-		meta.dependencies = ExtractDependencies(meta);
+	for (auto& [id, meta] : index_->guidToMeta) {
+		meta.dependencies = AssetDependencyResolver::ExtractDependencies(*this, meta, issues_, cache ? &*cache : nullptr);
+	}
+
+	if (cache) {
+		if (!cache->Save()) Logger::Output(LogType::Engine, spdlog::level::warn, "[AssetDatabase] 依存関係のキャッシュを保存できません");
+		Logger::Output(LogType::Engine, "[AssetDatabase] 依存関係の再利用数={}", cache->GetHitCount());
 	}
 
 	// 依存先が出そろってから逆引きを張る
-	for (const auto& [id, meta] : guidToMeta_) {
+	for (const auto& [id, meta] : index_->guidToMeta) {
 		for (const AssetID dependency : meta.dependencies) {
-			referencersByGuid_[dependency].emplace_back(id);
+			index_->referencersByGuid[dependency].emplace_back(id);
 		}
 	}
 }
 
 bool Engine::AssetDatabase::RefreshDependencies(AssetID id) {
 
-	auto found = guidToMeta_.find(id);
-	if (found == guidToMeta_.end()) {
+	const auto* current = Find(id);
+	if (!current) {
 		return false;
 	}
 
 	try {
 		// 新しい依存集合を完成させてから逆引きと同時に公開する
 		std::vector<AssetDatabaseIssue> nextIssues;
-		auto dependencies = AssetDependencyResolver::ExtractDependencies(*this, found->second, nextIssues);
-		auto referencerMap = referencersByGuid_;
-		for (AssetID dependency : found->second.dependencies) {
-			auto referencers = referencerMap.find(dependency);
-			if (referencers == referencerMap.end()) {
-				continue;
+		auto dependencies = AssetDependencyResolver::ExtractDependencies(*this, *current, nextIssues);
+		const bool changed = current->dependencies != dependencies;
+		decltype(index_->referencersByGuid) referencerMap;
+		if (changed) {
+			DetachIndex();
+			referencerMap = index_->referencersByGuid;
+			for (AssetID dependency : index_->guidToMeta.at(id).dependencies) {
+				auto referencers = referencerMap.find(dependency);
+				if (referencers == referencerMap.end()) {
+					continue;
+				}
+				std::erase(referencers->second, id);
+				if (referencers->second.empty()) {
+					referencerMap.erase(referencers);
+				}
 			}
-			std::erase(referencers->second, id);
-			if (referencers->second.empty()) {
-				referencerMap.erase(referencers);
-			}
-		}
 
-		for (AssetID dependency : dependencies) {
-			auto& referencers = referencerMap[dependency];
-			if (std::find(referencers.begin(), referencers.end(), id) == referencers.end()) {
-				referencers.emplace_back(id);
+			for (AssetID dependency : dependencies) {
+				auto& referencers = referencerMap[dependency];
+				if (std::find(referencers.begin(), referencers.end(), id) == referencers.end()) {
+					referencers.emplace_back(id);
+				}
 			}
 		}
 		issues_.reserve(issues_.size() + nextIssues.size());
@@ -437,8 +477,12 @@ bool Engine::AssetDatabase::RefreshDependencies(AssetID id) {
 		for (auto& issue : nextIssues) {
 			issues_.emplace_back(std::move(issue));
 		}
-		found->second.dependencies.swap(dependencies);
-		referencersByGuid_.swap(referencerMap);
+		if (changed) {
+			index_->guidToMeta.at(id).dependencies.swap(dependencies);
+			index_->referencersByGuid.swap(referencerMap);
+			// 旧参照を持つ非同期処理の公開を防ぐ
+			++contentRevision_;
+		}
 		return true;
 	} catch (const std::exception& error) {
 
@@ -450,16 +494,17 @@ bool Engine::AssetDatabase::RefreshDependencies(AssetID id) {
 
 void Engine::AssetDatabase::NotifyContentChanged(AssetID id) {
 
-	if (guidToMeta_.contains(id)) {
-		++contentRevisions_[id];
+	if (index_->guidToMeta.contains(id)) {
+		if (contentRevisions_.use_count() != 1) contentRevisions_ = std::make_shared<ContentRevisions>(*contentRevisions_);
+		++(*contentRevisions_)[id];
 		++contentRevision_;
 	}
 }
 
 uint64_t Engine::AssetDatabase::GetContentRevision(AssetID id) const {
 
-	const auto found = contentRevisions_.find(id);
-	return found == contentRevisions_.end() ? 0 : found->second;
+	const auto found = contentRevisions_->find(id);
+	return found == contentRevisions_->end() ? 0 : found->second;
 }
 
 bool Engine::AssetDatabase::UpdateImporterSettings(AssetID id, const nlohmann::json& settings, uint32_t importerVersion) {
@@ -467,22 +512,25 @@ bool Engine::AssetDatabase::UpdateImporterSettings(AssetID id, const nlohmann::j
 	if (!settings.is_object() || importerVersion == 0) {
 		return false;
 	}
-	auto found = guidToMeta_.find(id);
-	if (found == guidToMeta_.end()) {
+	const auto* current = Find(id);
+	if (!current) {
 		return false;
 	}
 
 	// 保存する候補を作り、成功するまで公開値を変更しない
-	AssetMeta candidate = found->second;
+	AssetMeta candidate = *current;
 	candidate.importerSettings = settings;
 	candidate.importerVersion = importerVersion;
 
+	// settingsが索引の値を直接参照していても、複製前の借用を持ち越さない
+	DetachIndex();
 	const std::filesystem::path fullPath = ResolveAssetPath(candidate.assetPath);
 	if (!WriteMetaFile(MetaPathOf(fullPath), candidate)) {
 		return false;
 	}
-	found->second.importerSettings.swap(candidate.importerSettings);
-	found->second.importerVersion = importerVersion;
+	auto& stored = index_->guidToMeta.at(id);
+	stored.importerSettings.swap(candidate.importerSettings);
+	stored.importerVersion = importerVersion;
 	++structureRevision_;
 	return true;
 }
@@ -518,9 +566,4 @@ bool Engine::AssetDatabase::WriteMetaFile(const std::filesystem::path& metaFullP
 std::vector<Engine::AssetID> Engine::AssetDatabase::ExtractDependencies(const AssetMeta& meta) {
 
 	return AssetDependencyResolver::ExtractDependencies(*this, meta, issues_);
-}
-
-void Engine::AssetDatabase::DetectOrphanMeta(const std::vector<std::filesystem::path>& scanRoots) {
-
-	AssetMaintenance::DetectOrphanMeta(scanRoots, issues_);
 }

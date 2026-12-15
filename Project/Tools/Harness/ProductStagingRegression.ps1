@@ -75,12 +75,15 @@ if ($settings.activeScene -ne $manifest.startupScene) { throw '起動Sceneが変
 $gameSettings = Get-Content (Join-Path $stage 'ProjectSettings\Runtime\Game.json') -Raw | ConvertFrom-Json
 if ($gameSettings.gameWidth -ne 1280 -or $gameSettings.gameHeight -ne 720) { throw 'ゲーム画像サイズが変化しました' }
 $dotnet = Join-Path $root 'Toolchain'
-foreach ($relative in 'host/fxr/10.0.1/hostfxr.dll', 'shared/Microsoft.NETCore.App/10.0.1/coreclr.dll',
+foreach ($relative in 'host/fxr/10.0.1/hostfxr.dll', 'host/fxr/11.0.1/hostfxr.dll', 'shared/Microsoft.NETCore.App/10.0.1/coreclr.dll',
     'shared/Microsoft.NETCore.App/10.0.1/README.txt', 'shared/Microsoft.NETCore.App/10.0.1/fr/System.resources.dll', 'shared/Microsoft.NETCore.App/10.0.1/fr/Nested.md', 'shared/Microsoft.NETCore.App/10.0.1/createdump.exe', 'shared/Microsoft.NETCore.App/10.0.1/mscordbi.dll', 'shared/Microsoft.NETCore.App/10.0.1/.version', 'shared/Microsoft.NETCore.App/8.0.1/coreclr.dll', 'sdk/10.0.100/sdk.dll', 'LICENSE.txt', 'ThirdPartyNotices.txt') {
     $file = Get-ChildPath $dotnet $relative
     New-Item -ItemType Directory -Path (Split-Path -Parent $file) -Force | Out-Null
     [IO.File]::WriteAllText($file, $relative)
 }
+$fxr = Join-Path $dotnet 'host/fxr'
+if ((Find-DotNetRuntimeDirectory $fxr '10.0.2' -HostFxr).Name -ne '11.0.1') { throw '新しいhostfxrを選択できません' }
+if (Find-DotNetRuntimeDirectory $fxr '10.0.2') { throw '共有ランタイムの系列が変わりました' }
 Write-Utf8Json (Join-Path $stage 'Managed/NEM.ScriptCore.runtimeconfig.json') @{
     runtimeOptions = @{ framework = @{ name = 'Microsoft.NETCore.App'; version = '10.0.0' } }
 }

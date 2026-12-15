@@ -175,9 +175,7 @@ void Engine::AssetDocumentPublication::SwapDatabaseState(AssetDatabase& database
 	}
 	database.projectRoot_.swap(prepared.projectRoot_);
 	database.assetsRoot_.swap(prepared.assetsRoot_);
-	database.guidToMeta_.swap(prepared.guidToMeta_);
-	database.pathToGuid_.swap(prepared.pathToGuid_);
-	database.referencersByGuid_.swap(prepared.referencersByGuid_);
+	database.index_.swap(prepared.index_);
 	database.issues_.swap(prepared.issues_);
 	std::swap(database.structureRevision_, prepared.structureRevision_);
 	std::swap(database.contentRevision_, prepared.contentRevision_);

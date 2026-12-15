@@ -8,7 +8,7 @@ namespace NEMEngine;
 //============================================================================
 public sealed class CameraRenderingSettings : SettingsObject {
 
-	private readonly JsonObject originalReflection;
+	private JsonObject originalReflection;
 
 	internal CameraRenderingSettings(JsonObject values) : base(values) {
 		originalReflection = GetReflectionParameters();
@@ -26,6 +26,7 @@ public sealed class CameraRenderingSettings : SettingsObject {
 		var reflection = settings.GetReflectionParameters();
 		if (!JsonNode.DeepEquals(settings.originalReflection, reflection)) {
 			GraphicsSettings.Change(0, new JsonObject { ["reflectionParameters"] = reflection });
+			settings.originalReflection = reflection;
 		}
 	}
 	public RenderPassesSettings? renderPasses => values["renderPasses"] is JsonObject passes ? new(passes) : null;
@@ -51,6 +52,10 @@ public sealed class CameraRenderingSettings : SettingsObject {
 }
 
 public sealed partial class PerspectiveCamera {
+
+	public System.Numerics.Matrix4x4 ViewMatrix => Transform.ReadMatrix(native, componentTypeID, 0);
+	public System.Numerics.Matrix4x4 ProjectionMatrix => Transform.ReadMatrix(native, componentTypeID, 1);
+	public System.Numerics.Matrix4x4 ViewProjectionMatrix => Transform.ReadMatrix(native, componentTypeID, 2);
 
 	[Obsolete("GraphicsSettings.GetSettings().rayTracingReflections を使用してください")]
 	public bool ReflectionEnabled {
@@ -98,6 +103,10 @@ public sealed partial class PerspectiveCamera {
 }
 
 public sealed partial class OrthographicCamera {
+
+	public System.Numerics.Matrix4x4 ViewMatrix => Transform.ReadMatrix(native, componentTypeID, 0);
+	public System.Numerics.Matrix4x4 ProjectionMatrix => Transform.ReadMatrix(native, componentTypeID, 1);
+	public System.Numerics.Matrix4x4 ViewProjectionMatrix => Transform.ReadMatrix(native, componentTypeID, 2);
 
 	[Obsolete("GraphicsSettings.GetSettings().rayTracingReflections を使用してください")]
 	public bool ReflectionEnabled {

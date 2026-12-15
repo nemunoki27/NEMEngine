@@ -12,6 +12,12 @@
       "formerNames": [],
       "fields": [
         {
+          "fieldId": "06e974f3-077d-46fb-be75-2c75fafa5fcc",
+          "name": "prompt",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
           "fieldId": "15ea7bcb-812c-41fd-a5a5-862a2b4b395c",
           "name": "timerDisplay",
           "type": "NEMEngine.GameObject",
@@ -24,8 +30,32 @@
           "formerNames": []
         },
         {
+          "fieldId": "3ea9eef7-bd78-43fa-a574-d0607bff3560",
+          "name": "titleScene",
+          "type": "NEMEngine.SceneAsset?",
+          "formerNames": []
+        },
+        {
+          "fieldId": "79661012-996a-4fab-8a73-636942da5e86",
+          "name": "goalLabel",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
           "fieldId": "9315eebd-33a7-4b52-9b6b-4ea621492b55",
           "name": "goalPoint",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "cd8c25e4-ff63-485a-805b-ea7792a61a3d",
+          "name": "sessionRoot",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "cdbb8913-4d10-4a03-9e21-bf5a022607c0",
+          "name": "layout",
           "type": "NEMEngine.GameObject",
           "formerNames": []
         },

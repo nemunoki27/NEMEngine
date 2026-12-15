@@ -54,6 +54,8 @@ namespace Engine {
 			std::vector<std::filesystem::path> watchedPaths;
 			PublishedAssetChanges::FileVersions versions;
 			uint64_t structureRevision = 0, contentRevision = 0;
+			// 編集中に切り離された索引もメインスレッドで回収する
+			std::unique_ptr<const AssetDatabase> source;
 			std::unique_ptr<AssetDatabase> database;
 		};
 

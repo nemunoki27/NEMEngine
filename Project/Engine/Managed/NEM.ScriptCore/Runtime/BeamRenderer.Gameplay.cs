@@ -2,9 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace NEMEngine;
 
-public enum BeamMode { Beam, Lightning }
 public enum BeamEndpointMode { Local, World, Object }
-public enum BeamPlaybackMode { Continuous, OneShot }
 
 public readonly record struct BeamEndpoint(BeamEndpointMode Mode, Vector3 Position, GameObject? Object = null) {
 
@@ -33,136 +31,7 @@ public sealed unsafe partial class BeamRenderer {
 
 	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Beam);
 
-
-	public BeamMode Mode {
-		get => Enum.Parse<BeamMode>(Read<string>("mode"));
-		set => Write("mode", value.ToString());
-	}
-
-	public bool Is2D {
-		get => Read<bool>("is2D");
-		set => Write("is2D", value);
-	}
-
-	public bool UseWidthCurve {
-		get => Read<bool>("useWidthCurve");
-		set => Write("useWidthCurve", value);
-	}
-
-	public float Width {
-		get => Read<float>("width");
-		set => Write("width", value);
-	}
-
-	public float WidthMultiplier {
-		get => Read<float>("widthMultiplier");
-		set => Write("widthMultiplier", value);
-	}
-
-	public int Subdivisions {
-		get => Read<int>("subdivisions");
-		set => Write("subdivisions", value);
-	}
-
-	public float Amplitude {
-		get => Read<float>("amplitude");
-		set => Write("amplitude", value);
-	}
-
-	public float Frequency {
-		get => Read<float>("frequency");
-		set => Write("frequency", value);
-	}
-
-	public uint Seed {
-		get => Read<uint>("seed");
-		set => Write("seed", value);
-	}
-
-	public int BranchCount {
-		get => Read<int>("branchCount");
-		set => Write("branchCount", value);
-	}
-
-	public float BranchLength {
-		get => Read<float>("branchLength");
-		set => Write("branchLength", value);
-	}
-
-	public float BranchWidth {
-		get => Read<float>("branchWidth");
-		set => Write("branchWidth", value);
-	}
-
-	public BeamPlaybackMode PlaybackMode {
-		get => Enum.Parse<BeamPlaybackMode>(Read<string>("playbackMode"));
-		set => Write("playbackMode", value.ToString());
-	}
-
-	public float Duration {
-		get => Read<float>("duration");
-		set => Write("duration", value);
-	}
-
-	public bool PlayOnStart {
-		get => Read<bool>("playOnStart");
-		set => Write("playOnStart", value);
-	}
-
-	public bool StopOnHit {
-		get => Read<bool>("stopOnHit");
-		set => Write("stopOnHit", value);
-	}
-
-	public uint CollisionMask {
-		get => Read<uint>("collisionMask");
-		set => Write("collisionMask", value);
-	}
-
-	public QueryTriggerInteraction TriggerInteraction {
-		get => Enum.Parse<QueryTriggerInteraction>(Read<string>("triggerInteraction"));
-		set => Write("triggerInteraction", value.ToString());
-	}
-
-	public bool Visible {
-		get => Read<bool>("visible");
-		set => Write("visible", value);
-	}
-
-	public uint RenderingLayerMask {
-		get => Read<uint>("renderingLayerMask");
-		set => Write("renderingLayerMask", value);
-	}
-
-	public int Layer {
-		get => Read<int>("layer");
-		set => Write("layer", value);
-	}
-
-	public int Order {
-		get => Read<int>("order");
-		set => Write("order", value);
-	}
-
-	internal BlendMode BlendMode {
-		get => Enum.Parse<BlendMode>(Read<string>("blendMode"));
-		set => Write("blendMode", value.ToString());
-	}
-
-	internal RenderPhase Queue {
-		get => Enum.Parse<RenderPhase>(Read<string>("queue"));
-		set => Write("queue", value.ToString());
-	}
-
 	internal MaterialInstance MaterialInstance => new(gameObject, RendererMaterialTarget.Beam);
-
-	internal Material? Material {
-		get {
-			var id = AssetGUID.Parse(Read<string>("material"));
-			return id.isValid ? new Material(id) : null;
-		}
-		set => Write("material", value?.assetID.ToString() ?? "");
-	}
 
 	public TimeSourceSettings TimeSource {
 		get => ComponentTimeSource.Read(native, componentTypeID);
@@ -229,8 +98,4 @@ public sealed unsafe partial class BeamRenderer {
 		if (result < 0) throw new InvalidOperationException("BeamRendererを取得できません");
 		return result;
 	}
-
-	private T Read<T>(string key) => ComponentSettingsTransfer.Read(native, componentTypeID)[key]!.GetValue<T>();
-	private void Write<T>(string key, T value) =>
-		ComponentSettingsTransfer.Apply(native, componentTypeID, new JsonObject { [key] = JsonValue.Create(value) });
 }

@@ -25,22 +25,10 @@ namespace {
 
 		const auto& previous = record.settings;
 		PreserveTimeSourceRuntime(previous.timeSource, next.timeSource);
-		if (switchingDimension && previous.is2D != next.is2D && previous.end.mode == next.end.mode &&
-			previous.end.position == next.end.position && next.end.mode == BeamEndpointMode::Local) {
-			const Vector3 forward(0, 0, 3), right(3, 0, 0);
-			if (next.is2D && next.end.position == forward) next.end.position = right;
-			if (!next.is2D && next.end.position == right) next.end.position = forward;
-		}
-		next.subdivisions = std::clamp(next.subdivisions, 1, 256);
-		next.branchCount = std::clamp(next.branchCount, 0, 64);
-		next.frequency = std::clamp(next.frequency, 0.0f, 240.0f);
-		next.amplitude = (std::max)(0.0f, next.amplitude);
-		next.branchLength = (std::max)(0.0f, next.branchLength);
-		next.branchWidth = (std::max)(0.0f, next.branchWidth);
-		next.width = (std::max)(0.0f, next.width);
-		next.widthMultiplier = (std::max)(0.0f, next.widthMultiplier);
-		next.duration = (std::max)(0.0f, next.duration);
+		const bool was2D = switchingDimension && previous.end.mode == next.end.mode &&
+			previous.end.position == next.end.position ? previous.is2D : next.is2D;
 		record.settings = std::move(next);
+		record.OnSettingsChanged(was2D);
 	}
 
 	BeamRendererSettings CloneSettings(const BeamRendererRecord* record) {
@@ -59,9 +47,28 @@ namespace {
 		auto* record = storage.TryGet(component.handle);
 		const auto owner = world.GetUUID(entity);
 		if (record && record->owner == owner) return *record;
-		component.handle = storage.Emplace(BeamRendererRecord{CloneSettings(record), {}, owner});
+		component.handle = storage.Emplace(BeamRendererRecord{.settings = CloneSettings(record), .owner = owner});
 		return *storage.TryGet(component.handle);
 	}
+}
+
+void BeamRendererRecord::OnSettingsChanged(bool was2D) {
+
+	if (was2D != settings.is2D && settings.end.mode == BeamEndpointMode::Local) {
+		const Vector3 forward(0, 0, 3), right(3, 0, 0);
+		if (settings.is2D && settings.end.position == forward) settings.end.position = right;
+		if (!settings.is2D && settings.end.position == right) settings.end.position = forward;
+	}
+	settings.subdivisions = std::clamp(settings.subdivisions, 1, 256);
+	settings.branchCount = std::clamp(settings.branchCount, 0, 64);
+	settings.frequency = std::clamp(settings.frequency, 0.0f, 240.0f);
+	settings.amplitude = (std::max)(0.0f, settings.amplitude);
+	settings.branchLength = (std::max)(0.0f, settings.branchLength);
+	settings.branchWidth = (std::max)(0.0f, settings.branchWidth);
+	settings.width = (std::max)(0.0f, settings.width);
+	settings.widthMultiplier = (std::max)(0.0f, settings.widthMultiplier);
+	settings.duration = (std::max)(0.0f, settings.duration);
+	settings.renderingLayerMask &= kRenderingLayerMaskBits;
 }
 
 BeamRendererSettings::BeamRendererSettings() : material(BuiltinAssets::Materials::DefaultBeam) {
@@ -167,7 +174,7 @@ void BeamRendererComponent::CloneStorage(const ECSWorld& sourceWorld, ECSWorld& 
 	const auto* storage = sourceWorld.GetStorage().TryGet<BeamRendererStorage>();
 	const auto* record = storage ? storage->TryGet(source.handle) : nullptr;
 	destination.handle = destinationWorld.GetStorage().Get<BeamRendererStorage>().Emplace(
-		BeamRendererRecord{CloneSettings(record), {}, destinationWorld.GetUUID(owner)});
+		BeamRendererRecord{.settings = CloneSettings(record), .owner = destinationWorld.GetUUID(owner)});
 }
 
 void BeamRendererComponent::DeserializeECS(ECSWorld& world, const Entity& owner, const nlohmann::json& in, BeamRendererComponent& component) {

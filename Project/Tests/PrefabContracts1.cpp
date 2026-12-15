@@ -233,6 +233,10 @@ namespace NEMTests {
 			data.rootParentSceneLocalFileID = {};
 			const UUID localID = targetWorld.GetComponent<PrefabLinkComponent>(child).prefabLocalFileID;
 			const UUID canonical = targetWorld.GetComponent<SceneObjectComponent>(child).localFileID;
+			// Inspectorが差分の対象をUUIDから直接解決できる
+			passed &= std::ranges::any_of(data.stableUUIDMap, [&](const auto& pair) {
+				return pair.first == localID && targetWorld.FindByUUID(pair.second) == child;
+			});
 			auto legacy = ToJson(data);
 			legacy["EntityMap"].push_back({{"P", ToString(localID)}, {"S", ToString(UUID{999})}});
 			nlohmann::json scene = {{"PrefabInstances", nlohmann::json::array({legacy})},

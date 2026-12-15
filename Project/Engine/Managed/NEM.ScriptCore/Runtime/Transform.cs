@@ -1,3 +1,5 @@
+using Matrix4x4 = System.Numerics.Matrix4x4;
+
 namespace NEMEngine;
 
 // Transform 操作の基準空間。Self は自身の回転(ローカル軸)、World はワールド軸。
@@ -5,6 +7,11 @@ public enum Space {
 
     Self,
     World
+}
+
+public sealed partial class UVTransform {
+
+    public Matrix4x4 UVMatrix => Transform.ReadMatrix(native, componentTypeID, 0);
 }
 
 // Transform facade。owner GameObject の opaque handle だけを持ち、native Transform pointer は保持しない。
@@ -151,23 +158,42 @@ public sealed class Transform : Component, IComponentRef<Transform> {
         rotation = Quaternion.LookRotation(Vector3.Normalize(direction), new Vector3(0.0f, 1.0f, 0.0f));
     }
 
-    // position を world 空間の point として変換する（lossyScale → world 回転 → world 位置）。
-    public Vector3 TransformPoint(Vector3 point) {
-        // 親 scale の影響を含む近似 lossyScale を成分積で適用する
-        Vector3 scaled = point * lossyScale;
-        return position + rotation * scaled;
+
+    public unsafe Dimension dimension {
+        get => (Dimension)NativeAPI.TransformDimension(native, -1);
+        set {
+            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (NativeAPI.TransformDimension(native, (int)value) < 0) throw new MissingReferenceException("Transformがありません");
+        }
     }
 
-    // world point をこの Transform のローカル空間へ戻す。
-    public Vector3 InverseTransformPoint(Vector3 point) {
-        Vector3 local = Quaternion.Inverse(rotation) * (point - position);
-        Vector3 scale = lossyScale;
-        // ゼロ scale 成分は 0 のまま返す（0 除算回避）
-        return new Vector3(
-            scale.x != 0.0f ? local.x / scale.x : 0.0f,
-            scale.y != 0.0f ? local.y / scale.y : 0.0f,
-            scale.z != 0.0f ? local.z / scale.z : 0.0f);
+    public unsafe int GetSiblingIndex() => NativeAPI.SiblingIndex(native, -1);
+    public unsafe void SetSiblingIndex(int index) {
+        if (index < 0) throw new ArgumentOutOfRangeException(nameof(index));
+        if (NativeAPI.SiblingIndex(native, index) < 0) throw new InvalidOperationException("Hierarchyがありません");
     }
+    public void SetAsFirstSibling() => SetSiblingIndex(0);
+    public void SetAsLastSibling() => SetSiblingIndex(int.MaxValue);
+
+    internal static unsafe Matrix4x4 ReadMatrix(NativeEntity entity, int type, int index) {
+        Matrix4x4 matrix = default;
+        if (NativeAPI.ReadComponentMatrix == null) throw new NotSupportedException("行列APIが接続されていません");
+        if (NativeAPI.ReadComponentMatrix(entity, type, index, &matrix.M11) == 0)
+            throw new InvalidOperationException("行列を取得できません");
+        return matrix;
+    }
+
+    public Matrix4x4 localToWorldMatrix => ReadMatrix(native, componentTypeID, 0);
+    public Matrix4x4 worldToLocalMatrix => Matrix4x4.Invert(localToWorldMatrix, out var inverse) ? inverse : default;
+
+    // 親の非均一な拡縮で生じるせん断も含めて変換する
+    private static Vector3 MultiplyPoint(Vector3 point, Matrix4x4 matrix) {
+        var result = System.Numerics.Vector3.Transform(new(point.x, point.y, point.z), matrix);
+        return new(result.X, result.Y, result.Z);
+    }
+
+    public Vector3 TransformPoint(Vector3 point) => MultiplyPoint(point, localToWorldMatrix);
+    public Vector3 InverseTransformPoint(Vector3 point) => MultiplyPoint(point, worldToLocalMatrix);
 
     // direction を world 回転で写す（位置・scale の影響は受けない）。
     public Vector3 TransformDirection(Vector3 direction) {

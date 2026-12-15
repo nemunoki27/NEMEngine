@@ -141,19 +141,16 @@ public sealed class GameObject : Object, IEquatable<GameObject> {
 
     // 指定componentを返す。未attach / invalidはnull
     public T? GetComponent<T>() where T : class {
-        EnsureAlive();
+        if (!objectAlive) return null;
         if (ComponentKind<T>.isScript) {
-            return HostBridge.FindScriptAs<T>(checkedNative);
+            return HostBridge.FindScriptAs<T>(native);
         }
         if (ComponentKind<T>.typeID < 0) {
-            var matches = new List<T>();
-            AppendComponents(matches);
-            return matches.Count == 0 ? null : matches[0];
+            ValidateComponentType<T>();
+            return GeneratedComponentTypeMap.Find<T>(this) ??
+                (ComponentKind<T>.matchesScript ? HostBridge.FindScriptAs<T>(native) : null);
         }
-        if (!NativeEntityAPI.ReadHasComponent(checkedNative, ComponentKind<T>.typeID)) {
-            return null;
-        }
-        return ComponentKind<T>.CreateWrapper(this);
+        return NativeEntityAPI.ReadHasComponent(native, ComponentKind<T>.typeID) ? ComponentKind<T>.CreateWrapper(this) : null;
     }
 
     // 持っていればtrueでoutへ返す。未attachはfalse
@@ -164,29 +161,34 @@ public sealed class GameObject : Object, IEquatable<GameObject> {
 
     // 指定componentを持つか。invalid GameObjectは常にfalse
     public bool HasComponent<T>() where T : class {
-        return GetComponent<T>() != null;
+        return ComponentKind<T>.typeID >= 0
+            ? objectAlive && NativeEntityAPI.ReadHasComponent(native, ComponentKind<T>.typeID)
+            : GetComponent<T>() is not null;
     }
 
     // 追加予約を含め、直後から読み書きできるComponentを返す
     public T AddComponent<T>() where T : Component {
         EnsureAlive();
         if (ComponentKind<T>.isScript) {
-            return HostBridge.AttachScriptAs<T>(checkedNative) ??
+            return HostBridge.AttachScriptAs<T>(native) ??
                 throw new InvalidOperationException($"{typeof(T).Name}を追加できません");
         }
         if (ComponentKind<T>.typeID < 0) {
             throw new ArgumentException($"{typeof(T).Name}は追加可能なComponentではありません");
         }
-        NativeEntityAPI.EnqueueAddComponent(checkedNative, ComponentKind<T>.typeID);
+        NativeEntityAPI.EnqueueAddComponent(native, ComponentKind<T>.typeID);
         T? component = ComponentKind<T>.CreateWrapper(this);
-        if (component == null) { throw new InvalidOperationException($"{typeof(T).Name}を追加できません"); }
+        if (component is null || !component.objectAlive) { throw new InvalidOperationException($"{typeof(T).Name}を追加できません"); }
         return component;
     }
 
     // component削除。同じく遅延適用（missing removeは安全にno-op）
     public void RemoveComponent<T>() where T : Component {
-        if (isValid && !ComponentKind<T>.isScript && ComponentKind<T>.typeID >= 0) {
-            NativeEntityAPI.EnqueueRemoveComponent(checkedNative, ComponentKind<T>.typeID);
+        if (!objectAlive) return;
+        if (ComponentKind<T>.isScript) {
+            HostBridge.FindScriptAs<T>(native)?.EnqueueDestroy();
+        } else if (ComponentKind<T>.typeID >= 0) {
+            NativeEntityAPI.EnqueueRemoveComponent(native, ComponentKind<T>.typeID);
         }
     }
 
@@ -271,12 +273,16 @@ public sealed class GameObject : Object, IEquatable<GameObject> {
         AppendComponents(results);
     }
 
-    private void AppendComponents<T>(List<T> results) where T : class {
+    private static void ValidateComponentType<T>() where T : class {
         if (!typeof(T).IsInterface && !typeof(Component).IsAssignableFrom(typeof(T))) {
             throw new ArgumentException($"{typeof(T).Name}はComponentまたはinterfaceではありません");
         }
-        GeneratedComponentTypeMap.Append(this, results);
-        HostBridge.AppendScriptsAs(checkedNative, results);
+    }
+
+    private void AppendComponents<T>(List<T> results) where T : class {
+        ValidateComponentType<T>();
+        if (!ComponentKind<T>.isScript) GeneratedComponentTypeMap.Find(this, results);
+        if (ComponentKind<T>.matchesScript) HostBridge.AppendScriptsAs(native, results);
     }
 
     public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : class {

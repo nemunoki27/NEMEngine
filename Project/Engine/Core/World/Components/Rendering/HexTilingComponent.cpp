@@ -39,15 +39,16 @@ namespace {
 //============================================================================
 bool Engine::IsHexTilingSubMeshEnabled(const HexTilingComponent& component, const SubMeshMaterial& subMesh, uint32_t index) {
 
-	if (subMesh.stableID) {
-		return !std::binary_search(component.excludedSubMeshIDs.begin(), component.excludedSubMeshIDs.end(), subMesh.stableID.value);
-	}
+	// 旧データの除外位置はID採番後も有効にする
+	if (subMesh.stableID && std::binary_search(component.excludedSubMeshIDs.begin(),
+		component.excludedSubMeshIDs.end(), subMesh.stableID.value)) return false;
 	return !std::binary_search(component.excludedSubMeshIndices.begin(), component.excludedSubMeshIndices.end(), index);
 }
 
 void Engine::SetHexTilingSubMeshEnabled(HexTilingComponent& component, const SubMeshMaterial& subMesh, uint32_t index, bool enabled) {
 
 	if (subMesh.stableID) {
+		SetExcluded(component.excludedSubMeshIndices, index, false);
 		SetExcluded(component.excludedSubMeshIDs, subMesh.stableID.value, !enabled);
 	} else {
 		SetExcluded(component.excludedSubMeshIndices, index, !enabled);

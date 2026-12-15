@@ -42,7 +42,11 @@ internal static class ContentDistributionChecks {
         check(!File.Exists(Path.Combine(game, "template.json")), "配布元の情報をゲームへコピーしました");
         check(File.ReadAllText(Path.Combine(game, "ProjectSettings/Runtime/StartupScene.json")).Contains("11111111111111111111111111111111"), "開始シーンを保存しません");
         check(File.ReadAllText(Path.Combine(game, "ProjectSettings/Runtime/FrameRate.json")) == files["ProjectSettings/Runtime/FrameRate.json"], "共有設定へスナップショットを重ねていません");
+        string manifest = Path.Combine(store.Resolve("1.2.3").Root, "engine.json");
+        DistributionStorage.Write(manifest, DistributionStorage.Read<EngineManifest>(manifest) with { ProjectLayoutVersion = 2 });
         var second = await service.CreateSampleAsync("Sample2", projects, "1.2.3", sample, client, null, default);
+        check(File.Exists(ProjectLayout.Read(second.Descriptor).ScriptProject) && ProjectLayout.IsOrganized(second.Descriptor),
+            "サンプルのプロジェクト構成を更新できません");
         check(second.ProjectGUID != project.ProjectGUID && requests == 1, "プロジェクトGUIDを再利用したか、取得済みZIPを再取得しました");
         await Reject(() => service.CreateSampleAsync("WrongEngine", projects, "1.2.3", sample with { EngineVersion = "1.2.4" }, client, null, default), check);
         check(requests == 1 && !Directory.Exists(Path.Combine(projects, "WrongEngine")), "非対応版でも取得またはプロジェクト作成しました");
@@ -64,7 +68,7 @@ internal static class ContentDistributionChecks {
         byte[] packageZIP = MakeZIP(packageFiles);
         using var packageClient = new HttpClient(new Reply(_ => new(HttpStatusCode.OK) { Content = new ByteArrayContent(packageZIP) }));
         var packageProject = await service.CreateSampleAsync("PackageScene", projects, "1.2.3", sample with { Package = Package(packageZIP, packageFiles) }, packageClient, null, default);
-        check(File.Exists(Path.Combine(Path.GetDirectoryName(packageProject.Descriptor)!, "Packages/Stage/Scenes/Main.scene.json")),
+        check(File.Exists(Path.Combine(Path.GetDirectoryName(packageProject.Descriptor)!, "ProjectSettings/Packages/Stage/Scenes/Main.scene.json")),
             "Package内の開始シーンを利用できません");
 
         string output = Path.Combine(directory, "保存したアセット.zip");

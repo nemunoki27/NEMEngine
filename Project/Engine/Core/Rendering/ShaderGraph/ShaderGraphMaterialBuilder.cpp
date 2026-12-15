@@ -132,6 +132,14 @@ namespace Engine::ShaderGraphMaterialBuilder {
 
 		// Graphの描画設定をMaterialへ引き継ぐ
 		material.shaderGraph = graphID;
+		// 外部関数、サブグラフ、屈折入力は背景を使う可能性がある
+		material.graphSkipsSceneColor = graph.domain == ShaderGraphDomain::Surface &&
+			std::none_of(graph.nodes.begin(), graph.nodes.end(), [](const auto& node) {
+				return node.kind == ShaderGraphNodeKind::SceneColor || node.kind == ShaderGraphNodeKind::SceneDepth ||
+					node.kind == ShaderGraphNodeKind::CustomFunction || node.kind == ShaderGraphNodeKind::SubGraph;
+			}) && std::none_of(graph.links.begin(), graph.links.end(), [&](const auto& link) {
+				return link.inputNode == graph.outputNode && link.inputSlot == 10u;
+			});
 		material.graphPreservesMeshPosition = !graph.vertexOutputNode || std::none_of(graph.links.begin(), graph.links.end(), [&](const auto& link) {
 			return link.inputNode == graph.vertexOutputNode && link.inputSlot == 0u;
 		});

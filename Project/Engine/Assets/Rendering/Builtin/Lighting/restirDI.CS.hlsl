@@ -31,6 +31,9 @@ cbuffer ReSTIRParameters : register(b1) {
 	float shadowMaxDistance;
 	uint softShadowSampleCount;
 	uint radianceHistoryLimit;
+	uint changedLightCount;
+	float4 changedLightBounds[64];
+	uint4 changedLightIndices[16];
 };
 #include "inlineShadowCommon.hlsli"
 #define NEM_RESTIR_SHADE
@@ -389,6 +392,66 @@ bool SameReceiver(ReSTIRReservoir stored, ReSTIRReservoir surface) {
 		(stored.material & 0x7fffffffu) == surface.material;
 }
 
+uint ChangedLightAt(uint i) {
+	return changedLightIndices[i >> 2u][i & 3u];
+}
+
+bool IsChangingLight(uint index) {
+	// 点、スポット、矩形の順に登録したグローバル番号を検索する
+	uint first = 0u, last = changedLightCount;
+	[loop]
+	while (first < last) {
+		uint mid = (first + last) >> 1u;
+		uint light = ChangedLightAt(mid);
+		if (light == index) return true;
+		if (light < index) first = mid + 1u;
+		else last = mid;
+	}
+	return false;
+}
+
+void ResolveExact(uint2 pixel, uint address, ReSTIRReservoir surface, Receiver receiver, bool reuse) {
+	ReSTIRReservoir stored = (ReSTIRReservoir)0;
+	if (reuse) stored = gReSTIROutput[address];
+	bool same = reuse && SameReceiver(stored, surface);
+	if (same && changedLightCount == 0u) return;
+
+	// 全候補評価ではリザーバの未使用領域を固定光源のRGBに使う
+	float3 fixedLight = same ? float3(asfloat(stored.sampleCount), stored.weight, stored.target) : 0.0f;
+	float3 radiance = fixedLight;
+	float3 normal = ReceiverNormal(surface);
+	DILightList list = (DILightList)0;
+	if (!same) list = ResolveDILights(pixel, surface.position);
+	uint count = same ? changedLightCount : list.count;
+	bool affected = false;
+	[loop]
+	for (uint i = 0u; i < count; ++i) {
+		uint index;
+		if (same) {
+			float4 bounds = changedLightBounds[i];
+			float3 delta = surface.position - bounds.xyz;
+			if (dot(delta, delta) > bounds.w) continue;
+			affected = true;
+			index = ChangedLightAt(i);
+		} else {
+			index = DILightAt(list, i);
+		}
+		float3 contribution = EvaluateLocalLight(index, surface.position, normal, receiver.V,
+			receiver.albedo, receiver.metallic, receiver.roughness, receiver.F0,
+			surface.flags, softShadowSampleCount != 0u, pixel);
+		radiance += contribution;
+		if (!same && !IsChangingLight(index)) fixedLight += contribution;
+	}
+	if (same && !affected) return;
+	if (!same) {
+		surface.sampleCount = asuint(fixedLight.r);
+		surface.weight = fixedLight.g;
+		surface.target = fixedLight.b;
+		gReSTIROutput[address] = surface;
+	}
+	gReSTIRRadianceOut[address] = PackReSTIRRadiance(radiance, 1.0f);
+}
+
 void ResolveStable(uint2 pixel, uint address, bool exact, bool reuse) {
 	ReSTIRReservoir surface = (ReSTIRReservoir)0;
 	surface.flags = gFlags.Load(int3(pixel, 0));
@@ -401,10 +464,7 @@ void ResolveStable(uint2 pixel, uint address, bool exact, bool reuse) {
 	Receiver receiver = LoadReceiver(pixel, surface.position);
 	SetReceiver(pixel, receiver, surface);
 	if (exact) {
-		if (reuse && SameReceiver(gReSTIROutput[address], surface)) return;
-		gReSTIROutput[address] = surface;
-		gReSTIRRadianceOut[address] = PackReSTIRRadiance(
-			ShadeDirect(ResolveDILights(pixel, surface.position), surface, receiver, pixel), 1.0f);
+		ResolveExact(pixel, address, surface, receiver, reuse);
 		return;
 	}
 	bool same = SameReceiver(gReSTIRInput[address], surface);

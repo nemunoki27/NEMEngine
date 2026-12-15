@@ -22,6 +22,7 @@ groupshared float4 sharedPosition[144];
 groupshared float3 sharedNormal[144];
 groupshared float2 sharedRaw[144];
 groupshared uint sharedTemporalUniform;
+groupshared uint sharedTemporalActive;
 
 groupshared float4 sharedSpatialPosition[144];
 groupshared float3 sharedSpatialNormal[144];
@@ -70,6 +71,21 @@ void temporal(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID
 
 	// 周囲二画素の位置と標本をGroup内で共有する
 	uint threadIndex = groupThread.y * 8u + groupThread.x;
+	// 先頭のライトは次フレームの面情報を出力する
+	if (dispatchID.z != 0u) {
+		if (threadIndex == 0u) sharedTemporalActive = 0u;
+		bool valid = all(dispatchID.xy < shadowSize) && dispatchID.z < shadowLightCount;
+		uint rawOffset = GetShadowOffset(dispatchID.xy, dispatchID.z);
+		float2 center = valid ? gShadowRaw[rawOffset] : 0.0f.xx;
+		bool needed = WaveActiveAnyTrue(center.y != 0.0f);
+		GroupMemoryBarrierWithGroupSync();
+		if (needed && WaveIsFirstLane()) InterlockedOr(sharedTemporalActive, 1u);
+		GroupMemoryBarrierWithGroupSync();
+		if (sharedTemporalActive == 0u) {
+			if (valid) gShadowOutput[rawOffset] = EncodeShadowValue(float2(center.x, PackShadowHistory(0.0f, 1.0f)));
+			return;
+		}
+	}
 	bool uniformRaw = true;
 	float localOcclusion = 0.0f;
 	const float maximumPosition = sqrt(3.402823466e38f) * 0.125f;
@@ -88,7 +104,8 @@ void temporal(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID
 	}
 	if (threadIndex == 0u) sharedTemporalUniform = 1u;
 	GroupMemoryBarrierWithGroupSync();
-	if (!uniformRaw || localOcclusion != sharedRaw[0].x) InterlockedAnd(sharedTemporalUniform, 0u);
+	bool mixed = WaveActiveAnyTrue(!uniformRaw || localOcclusion != sharedRaw[0].x);
+	if (mixed && WaveIsFirstLane()) InterlockedAnd(sharedTemporalUniform, 0u);
 	GroupMemoryBarrierWithGroupSync();
 
 	uint2 pixel = dispatchID.xy;
@@ -226,7 +243,8 @@ void spatial(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID,
 
 		if (threadIndex == 0u) sharedSpatialActive = 0u;
 		GroupMemoryBarrierWithGroupSync();
-		if (active) InterlockedOr(sharedSpatialActive, 1u);
+		bool waveActive = WaveActiveAnyTrue(active);
+		if (waveActive && WaveIsFirstLane()) InterlockedOr(sharedSpatialActive, 1u);
 		GroupMemoryBarrierWithGroupSync();
 		// 半影のないGroupでは周辺の影も読み込まない
 		if (sharedSpatialActive != 0u) {
@@ -241,7 +259,8 @@ void spatial(uint3 dispatchID : SV_DispatchThreadID, uint3 groupID : SV_GroupID,
 				sharedSpatialShadow[index] = shadow;
 				different = different || (shadow & 0xffe0ffffu) != reference;
 			}
-			if (different) InterlockedOr(sharedSpatialActive, 2u);
+			bool waveMixed = WaveActiveAnyTrue(different);
+			if (waveMixed && WaveIsFirstLane()) InterlockedOr(sharedSpatialActive, 2u);
 			GroupMemoryBarrierWithGroupSync();
 			if (sharedSpatialActive == 3u) {
 

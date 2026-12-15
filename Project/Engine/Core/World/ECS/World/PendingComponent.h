@@ -38,6 +38,8 @@ namespace Engine {
 
 		const ComponentTypeInfo& GetInfo() const { return info_; }
 		uint64_t GetInstanceID() const { return instanceID_; }
+		uint64_t GetOwnerInstanceID() const { return ownerInstanceID_; }
+		void SetOwnerInstanceID(uint64_t ownerInstanceID) { ownerInstanceID_ = ownerInstanceID; }
 		void* GetData() { return value_ ? value_->data.GetData() : nullptr; }
 		const void* GetData() const { return value_ ? value_->data.GetData() : nullptr; }
 	private:
@@ -64,6 +66,7 @@ namespace Engine {
 
 		const ComponentTypeInfo& info_;
 		uint64_t instanceID_;
+		uint64_t ownerInstanceID_ = 0;
 		std::shared_ptr<ValueState> value_;
 	};
 }

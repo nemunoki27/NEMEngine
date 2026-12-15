@@ -94,7 +94,7 @@ namespace {
 					}
 				} else {
 					alignas(16) std::array<uint8_t, 16> original{}, value{}, result{};
-					int size = kind == "Vector2" ? 8 : (kind == "Vector3" || kind == "Color3") ? 12 :
+					int size = (kind == "Vector2" || kind == "Double" || kind == "Long" || kind == "ULong") ? 8 : (kind == "Vector3" || kind == "Color3") ? 12 :
 						(kind == "Vector4" || kind == "Color4" || kind == "Quaternion" || kind == "AssetRef" || kind == "EntityRef" || kind == "SceneEntityRef") ? 16 : 4;
 					valid = GetComponentProperty(native, type, id, original.data(), size) == ManagedStatus::Ok;
 					value = original;
@@ -103,6 +103,8 @@ namespace {
 						else if (kind == "Float" || kind.starts_with("Vector") || kind.starts_with("Color")) {
 							for (int offset = 0; offset < size; offset += 4) { const float number = 0.375f; std::memcpy(value.data() + offset, &number, 4); }
 						} else if (kind == "Int" || kind == "UInt") { const uint32_t number = 3; std::memcpy(value.data(), &number, 4); }
+						else if (kind == "Double") { const double number = 0.375; std::memcpy(value.data(), &number, 8); }
+						else if (kind == "ULong" || kind == "Long") { const uint64_t number = 0x100000003ULL; std::memcpy(value.data(), &number, 8); }
 						else if (kind == "AssetRef") { const ManagedAssetGUID asset{0x12345678, 0xABCDEF}; std::memcpy(value.data(), &asset, 16); }
 						valid &= SetComponentProperty(native, type, id, value.data(), size) == ManagedStatus::Ok;
 						valid &= GetComponentProperty(native, type, id, result.data(), size) == ManagedStatus::Ok;
@@ -122,7 +124,7 @@ namespace {
 		}
 		registry.Unregister(handle);
 		std::cout << "Runtime API binding fields checked: " << checked << '\n';
-		return passed && checked > 300;
+		return passed && checked >= 754;
 	}
 
 	// 予約中のComponentへ設定した値が追加後も残るか確認する

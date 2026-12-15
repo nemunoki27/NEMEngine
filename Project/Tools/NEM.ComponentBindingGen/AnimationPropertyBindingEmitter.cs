@@ -8,6 +8,7 @@ internal static class AnimationPropertyBindingEmitter {
     internal static void Emit(StringBuilder output, List<ComponentModel> components) {
         output.Append("\tvoid RegisterAnimationProperties(AnimationPropertyRegistry& registry) {\n");
         foreach (var component in components) {
+            if (!string.IsNullOrEmpty(component.RecordAccessor)) continue;
             foreach (var property in component.Properties) {
                 if (property.ReadOnly || property.Visibility != "Public" || property.NativeMember.StartsWith("runtime") ||
                     property.Kind is not ("Float" or "Int" or "Vector2" or "Vector3" or "Vector4" or "Color3" or "Color4" or "Quaternion") ||

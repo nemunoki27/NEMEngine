@@ -99,6 +99,7 @@ void Engine::HierarchySystem::RebuildRuntimeLinks(ECSWorld& world, const std::ve
 
 	// 階層全体のアクティブ状態を親子連動で再計算
 	RefreshAllActiveStates(world, scope);
+	world.MarkDataModified();
 }
 
 void Engine::HierarchySystem::RefreshAllActiveStates(ECSWorld& world, const std::vector<Entity>& scope) {
@@ -222,6 +223,7 @@ void Engine::HierarchySystem::SetParent(ECSWorld& world, const Entity& child, co
 	MarkTransformSubtreeDirty(world, child);
 	// アクティブ状態も再評価
 	RefreshActiveTree(world, child);
+	world.MarkDataModified();
 }
 
 void Engine::HierarchySystem::Detach(ECSWorld& world, const Entity& child) {

@@ -127,8 +127,7 @@ namespace Engine {
 			return 0;
 		}
 		const Entity resolved = ResolveEntity(entity);
-		if (!world->IsAlive(resolved) ||
-			!world->HasComponent<CanvasComponent>(resolved) ||
+		if (!world->TryGetComponentForBinding<CanvasComponent>(resolved) ||
 			!IsCanvasBindingCategoryValid(action, device)) {
 			return 0;
 		}
@@ -162,8 +161,7 @@ namespace Engine {
 			return;
 		}
 		const Entity resolved = ResolveEntity(entity);
-		if (!world->IsAlive(resolved) ||
-			!world->HasComponent<CanvasComponent>(resolved)) {
+		if (!world->TryGetComponentForBinding<CanvasComponent>(resolved)) {
 			return;
 		}
 
@@ -220,13 +218,12 @@ namespace Engine {
 
 		ECSWorld* world = ResolveWorld(entity);
 		const Entity resolved = ResolveEntity(entity);
-		if (!world || !world->IsAlive(resolved) ||
-			!world->HasComponent<CanvasComponent>(resolved)) {
+		const auto* canvas = world ? world->TryGetComponentForBinding<CanvasComponent>(resolved) : nullptr;
+		if (!canvas) {
 			return static_cast<int32_t>(CanvasNavigationTableResult::InvalidCanvas);
 		}
-		const auto& canvas = world->GetComponent<CanvasComponent>(resolved);
-		*outRows = canvas.navigationRows;
-		*outColumns = canvas.navigationColumns;
+		*outRows = canvas->navigationRows;
+		*outColumns = canvas->navigationColumns;
 		return static_cast<int32_t>(CanvasNavigationTableResult::Success);
 	}
 
@@ -296,8 +293,7 @@ namespace Engine {
 
 		ECSWorld* world = ResolveWorld(entity);
 		const Entity resolved = ResolveEntity(entity);
-		if (!world || !world->IsAlive(resolved) ||
-			!world->HasComponent<CanvasComponent>(resolved)) {
+		if (!world || !world->TryGetComponentForBinding<CanvasComponent>(resolved)) {
 			return 0;
 		}
 

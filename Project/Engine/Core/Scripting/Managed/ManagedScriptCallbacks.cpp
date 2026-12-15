@@ -234,6 +234,16 @@ Engine::ManagedNativeAPITable Engine::ManagedScriptRuntime::CreateNativeCallback
 	callbacks.writeBeamEndpoint = &ManagedScriptRuntime::WriteBeamEndpointCallback;
 	callbacks.editBeamWaypoints = &ManagedScriptRuntime::EditBeamWaypointsCallback;
 	callbacks.getBeamHit = &ManagedScriptRuntime::GetBeamHitCallback;
+	callbacks.setTextAnimationSource = &ManagedScriptRuntime::SetTextAnimationSourceCallback;
+	callbacks.getTextAnimationSource = &ManagedScriptRuntime::GetTextAnimationSourceCallback;
+	callbacks.consumeMotionAnimationEvents = &ManagedScriptRuntime::ConsumeMotionAnimationEventsCallback;
+	callbacks.foliageInstance = &ManagedScriptRuntime::FoliageInstanceCallback;
+	callbacks.foliageLayer = &ManagedScriptRuntime::FoliageLayerCallback;
+	callbacks.motionAnimationCommand = &ManagedScriptRuntime::MotionAnimationCommandCallback;
+	callbacks.getScreenSize = &ManagedScriptRuntime::GetScreenSizeCallback;
+	callbacks.siblingIndex = &ManagedScriptRuntime::SiblingIndexCallback;
+	callbacks.transformDimension = &ManagedScriptRuntime::TransformDimensionCallback;
+	callbacks.readComponentMatrix = &ManagedScriptRuntime::ReadComponentMatrixCallback;
 	callbacks.getTimelineBinding = &ManagedScriptRuntime::GetTimelineBindingCallback;
 	callbacks.setTimelineBinding = &ManagedScriptRuntime::SetTimelineBindingCallback;
 	callbacks.getTimelineParameter = &ManagedScriptRuntime::GetTimelineParameterCallback;
