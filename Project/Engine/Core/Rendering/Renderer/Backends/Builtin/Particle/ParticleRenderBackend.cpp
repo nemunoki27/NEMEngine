@@ -114,9 +114,7 @@ void Engine::ParticleRenderBackend::DrawTrails(const RenderDrawContext& context,
 	const bool is2D = item->cameraDomain == RenderCameraDomain::Orthographic;
 	const AssetID geometry = is2D ? BuiltinAssets::Pipelines::ParticleTrail2D : BuiltinAssets::Pipelines::ParticleTrail;
 	MaterialPassBinding pass = *resolvedPass.pass;
-	const MaterialParameterSet* instance = trail ? &trail->propertyBlock.Resolve(trail->settings.materialInstance) :
-		(beam ? &beam->propertyBlock.Resolve(beam->settings.materialInstance) : nullptr);
-	if (instance && pass.pipeline == BuiltinAssets::Pipelines::ParticleTrail) pass.pipeline = geometry;
+	if ((trail || beam) && pass.pipeline == BuiltinAssets::Pipelines::ParticleTrail) pass.pipeline = geometry;
 	const PipelineState* pipelineState = BackendDrawCommon::ResolveComposedGraphicsPipeline(
 		context, pass, geometry, desiredKind, &variant);
 	if (!pipelineState) {
@@ -127,15 +125,20 @@ void Engine::ParticleRenderBackend::DrawTrails(const RenderDrawContext& context,
 		return BackendDrawCommon::ResolveMaterialTextureIndex(
 			context, semantic, textureAssetID);
 	};
-	const MaterialParameterSet* parameters = &resolvedPass.material->parameters;
-	MaterialParameterSet mergedParameters{};
-	if (instance && !instance->empty()) {
-		mergedParameters = *parameters;
-		mergedParameters.MergeFrom(*instance);
-		parameters = &mergedParameters;
+	MaterialParameterSet trailInstance;
+	const MaterialParameterSet* instance = &trailInstance;
+	if (trail) {
+		instance = &trail->propertyBlock.Resolve(trail->settings.materialInstance, trail->settings.materialOverrides);
+	} else if (beam) {
+		instance = &beam->propertyBlock.Resolve(beam->settings.materialInstance, beam->settings.materialOverrides);
+	} else if (emitter) {
+		BuildPhaseMaterialInstance(*item, emitter->renderSettings, emitter->renderSettings.trail.materialSettings,
+			*resolvedPass.material, trailInstance);
 	}
+	MaterialParameterSet scratch;
+	if (trail || beam) instance = &ResolveRendererParameters(*resolvedPass.material, *instance, scratch);
 	const ParticleCustomParameterLayout customLayout = BuildParticleCustomParameterLayout(
-		pipelineState->GetGraphicsReflection(), parameters, resolveTexture);
+		pipelineState->GetGraphicsReflection(), *resolvedPass.material, *instance, resolveTexture);
 	if (trail) ParticleTrailDataBuilder::Build(*trail, item->blendMode, customLayout, trailDataScratch_);
 	else if (beam) {
 		const auto* uv = item->world->TryGetComponent<UVTransformComponent>(item->entity);
@@ -193,23 +196,7 @@ void Engine::ParticleRenderBackend::DrawTrails(const RenderDrawContext& context,
 		RootBindingCommand::SetGraphicsSRV(commandList, perDrawBindCache_.Get(customParametersSRVSlot_),
 			resources.GetTrailCustomParametersGPUAddress(), {});
 	}
-	if (resolvedPass.material) {
-
-		MaterialParameterSet trailInstance{};
-		if (emitter) {
-			BuildPhaseMaterialInstance(
-				emitter->renderSettings.trail.materialSettings,
-				trailInstance);
-		}
-		if (emitter) {
-			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item->world), item->entity)) {
-				if (!runtime->materialPropertyBlock.empty()) trailInstance.MergeFrom(runtime->materialPropertyBlock);
-			}
-		}
-		BindMaterial(context, *pipelineState, *resolvedPass.material,
-			instance ? instance : (trailInstance.empty() ? nullptr : &trailInstance),
-			commandList);
-	}
+	BindMaterial(context, *pipelineState, *resolvedPass.material, instance->empty() ? nullptr : instance, commandList);
 
 	if (context.vertexCounter) context.vertexCounter->Add(4, resources.GetTrailSegmentCount());
 	if (variant && variant->kind == PipelineVariantKind::GraphicsMesh) {
@@ -282,6 +269,7 @@ void Engine::ParticleRenderBackend::DrawBatch(const RenderDrawContext& context,
 			settings.phaseMaterialSettings.size()), static_cast<size_t>(1));
 		std::vector<BackendDrawCommon::ResolvedMaterialPass> phasePasses(phaseCount);
 		std::vector<ParticleCustomParameterLayout> customLayouts(phaseCount);
+		std::vector<MaterialParameterSet> phaseInstances(phaseCount);
 		const auto resolveTexture = [&context](MaterialParameterSemantic semantic,
 			const AssetID& textureAssetID) {
 			return BackendDrawCommon::ResolveMaterialTextureIndex(
@@ -295,14 +283,13 @@ void Engine::ParticleRenderBackend::DrawBatch(const RenderDrawContext& context,
 			if (!ResolveParticlePass(context, phaseMaterial, is2D, phasePasses[phaseIndex])) {
 				continue;
 			}
-			const PipelineState* reflectionPipeline = BackendDrawCommon::ResolveGraphicsPipeline(
-				context, *phasePasses[phaseIndex].pass);
+			const auto& phasePass = phasePasses[phaseIndex];
+			BuildPhaseMaterialInstance(*item, settings, GetPhaseMaterialSettings(settings, phaseIndex),
+				*phasePass.material, phaseInstances[phaseIndex]);
+			const PipelineState* reflectionPipeline = BackendDrawCommon::ResolveGraphicsPipeline(context, *phasePass.pass);
 			if (reflectionPipeline) {
 				customLayouts[phaseIndex] = BuildParticleCustomParameterLayout(
-					reflectionPipeline->GetGraphicsReflection(),
-					phasePasses[phaseIndex].material ?
-						&phasePasses[phaseIndex].material->parameters : nullptr,
-					resolveTexture);
+					reflectionPipeline->GetGraphicsReflection(), *phasePass.material, phaseInstances[phaseIndex], resolveTexture);
 			}
 		}
 
@@ -353,13 +340,7 @@ void Engine::ParticleRenderBackend::DrawBatch(const RenderDrawContext& context,
 				instanceOffset += instanceCount;
 				continue;
 			}
-			MaterialParameterSet phaseInstance{};
-			BuildPhaseMaterialInstance(
-				GetPhaseMaterialSettings(settings, phaseIndex),
-				phaseInstance);
-			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item->world), item->entity)) {
-				if (!runtime->materialPropertyBlock.empty()) phaseInstance.MergeFrom(runtime->materialPropertyBlock);
-			}
+			const auto& phaseInstance = phaseInstances[phaseIndex];
 			const MaterialParameterSet* phaseInstancePtr =
 				phaseInstance.empty() ? nullptr : &phaseInstance;
 			const D3D12_GPU_VIRTUAL_ADDRESS geometryAddress = resources.GetGeometryGPUAddress() +

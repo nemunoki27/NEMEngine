@@ -57,6 +57,7 @@ std::string Engine::BuildShaderGraphNodePreviewPipelineKey(const ShaderGraphNode
 		metadata = Algorithm::MixHash(metadata, parameter.isColor);
 		metadata = Algorithm::MixHash(metadata, parameter.isTexture);
 		metadata = Algorithm::MixHash(metadata, parameter.exposed);
+		metadata = Algorithm::MixHash(metadata, parameter.perInstance);
 	}
 	return output.pixelHLSL + std::format("\n// sampler {:016x} metadata {:016x}\n",
 		HashPipelineStaticSamplerOverrides(&samplers), metadata);

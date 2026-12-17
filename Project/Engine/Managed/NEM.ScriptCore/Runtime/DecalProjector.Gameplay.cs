@@ -7,11 +7,6 @@ public sealed partial class DecalProjector {
 
 	internal override RendererMaterialAccess GetMaterialAccess() => new(native, RendererMaterialTarget.Decal);
 
-    public Color4 color {
-        get => MaterialInstance.TryGetColor("color", out var value) ? value : Color4.white;
-        set => MaterialInstance.SetColor("color", value);
-    }
-
     public float fadeFactor {
         get => MaterialInstance.TryGetFloat("opacity", out var value) ? value : 1.0f;
         set => MaterialInstance.SetFloat("opacity", value);

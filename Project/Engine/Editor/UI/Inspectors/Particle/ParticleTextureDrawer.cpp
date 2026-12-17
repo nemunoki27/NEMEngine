@@ -44,7 +44,7 @@ bool Engine::ParticleTextureDrawer::Draw(const EditorPanelContext& context,
 		return changed;
 	}
 	// Shaderが公開するTextureだけを名前で対応付ける
-	for (const ShaderResourceBinding& texture : CollectMaterialTextures(*reflection)) {
+	for (const ShaderResourceBinding& texture : CollectMaterialTextures(*reflection, material->usesGraphParameters)) {
 		if (texture.name == "particleNormalTexture") continue;
 		ImGui::PushID(texture.name.c_str());
 		AssetID textureID{};

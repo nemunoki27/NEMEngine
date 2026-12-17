@@ -208,8 +208,8 @@ namespace Engine::ShaderGraphStageSource {
 				  "originalWorldTangent) * vertex.tangentSign, originalWorldNormal);\n" +
 				  BuildObjectInputAssignments("instance.worldMatrix", "0.0f.xxx", "0.0f.xxx") +
 				  BuildSphereBoundsAssignments("geometryBounds.xyz", "geometryBounds.w", "instance.worldMatrix") +
-				  "\tgraphInput.vertexID = vertexID;\n"
-				  "\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n"
+				  "\tgraphInput.vertexID = vertexID;\n" +
+				  context.BuildPlanarParameterAssignment("instance") +
 				  "\tShaderGraphPrimitive2DVertexResult result;\n";
 		source += context.GetEvaluationStatements();
 		source += "\tresult.position = " + position.code + ";\n";
@@ -266,8 +266,8 @@ namespace Engine::ShaderGraphStageSource {
 			"\tgraphInput.screenPosition = ShaderGraphRasterPositionFromClip(mul(worldPosition, shaderGraphWorldToClip), graphInput.viewport);\n"
 			"\tgraphInput.vertexColor = 1.0f.xxxx;\n"
 			"\tgraphInput.tangentToWorld = float3x3(T, cross(graphInput.worldNormal, T), graphInput.worldNormal);\n"
-			"\tgraphInput.vertexID = vertexID;\n"
-			"\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n";
+			"\tgraphInput.vertexID = vertexID;\n" +
+			context.BuildPlanarParameterAssignment("gPSInstances[instanceID]");
 		source += context.GetEvaluationStatements();
 		source += "\tfloat4 position = float4(" + position.code + ", 1.0f);\n"
 			"\tworldPosition = mul(position, instance.worldMatrix);\n"

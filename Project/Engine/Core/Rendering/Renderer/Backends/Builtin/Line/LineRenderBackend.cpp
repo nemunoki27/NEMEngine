@@ -5,6 +5,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
+#include <Engine/Core/Rendering/Materials/MaterialParameterLayout.h>
 #include <Engine/Core/Rendering/DxObject/Core/DxCommand.h>
 #include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
 #include <Engine/Core/Rendering/Renderer/Backends/Common/BackendDrawCommon.h>
@@ -24,7 +25,7 @@ void Engine::LineRenderBackend::BeginFrame([[maybe_unused]] GraphicsCore& graphi
 	BeginFrameCommon();
 }
 
-void Engine::LineRenderBackend::AppendPolyline(const RenderItem& item, const LineRenderPayload& payload) {
+void Engine::LineRenderBackend::AppendPolyline(const RenderItem& item, const LineRenderPayload& payload, const Color4* color) {
 
 	// 点を頂点へ変換する、ワールド絶対でなければitem.worldMatrixで変換する
 	auto toVertex = [&](const LinePoint& point) {
@@ -39,6 +40,7 @@ void Engine::LineRenderBackend::AppendPolyline(const RenderItem& item, const Lin
 		}
 		vertex.thickness = point.thickness;
 		vertex.color = point.color;
+		if (color) vertex.color *= *color;
 		return vertex;
 		};
 
@@ -88,6 +90,10 @@ void Engine::LineRenderBackend::DrawBatch(const RenderDrawContext& context,
 		return;
 	}
 
+	const bool useVertexColor = !FindConstantBuffer(pipelineState->GetGraphicsReflection(), MaterialParameterCBuffer::kSurface);
+	if (!useVertexColor && BackendDrawCommon::DrawSplitMaterialBatch<LineRenderPayload>(context, items,
+		[&](auto batch) { DrawBatch(context, batch); })) return;
+
 	// 全アイテムのポリラインを線分リストへ展開する
 	lineScratch_.clear();
 	for (const RenderItem* item : items) {
@@ -96,7 +102,13 @@ void Engine::LineRenderBackend::DrawBatch(const RenderDrawContext& context,
 		if (!payload || payload->pointCount < 2 || payload->points == nullptr) {
 			continue;
 		}
-		AppendPolyline(*item, *payload);
+		if (useVertexColor && payload->materialInstance && resolvedPass.material &&
+			(!payload->materialInstance->empty() || !resolvedPass.material->parameters.empty())) {
+			const Color4 color = ResolveRendererBaseColor(resolvedPass.material->parameters, *payload->materialInstance);
+			AppendPolyline(*item, *payload, &color);
+		} else {
+			AppendPolyline(*item, *payload, nullptr);
+		}
 	}
 	if (lineScratch_.empty()) {
 		return;
@@ -127,18 +139,12 @@ void Engine::LineRenderBackend::DrawBatch(const RenderDrawContext& context,
 			RootBindingCommand::SetGraphicsCBV(commandList, perDrawBindCache_.Get(viewCBVSlot_),
 				resources.GetViewGPUAddress());
 		}
-		// overrides持ちはCanBatchで単独描画になるので先頭の上書きを使う
-		const LineRenderPayload* firstPayload = context.batch->GetPayload<LineRenderPayload>(*items.front());
 		if (resolvedPass.material) {
-			BackendDrawCommon::BindReflectedMaterialParameters(context, materialParamBinder_, *pipelineState,
-				*resolvedPass.material, firstPayload ? firstPayload->materialInstance : nullptr,
-				perDrawBindCache_, materialParamsCBVSlot_, commandList);
-		}
-		// space2のマテリアルテクスチャをreflection駆動でバインドする
-		if (resolvedPass.material) {
-			BackendDrawCommon::BindMaterialTextures(context, *pipelineState, materialParamBinder_,
-				*resolvedPass.material, commandList,
-				firstPayload ? firstPayload->materialInstance : nullptr);
+			const auto* first = context.batch->GetPayload<LineRenderPayload>(*items.front());
+			MaterialParameterSet scratch;
+			const auto* parameters = BackendDrawCommon::ResolveBatchParameters(resolvedPass.material,
+				first ? first->materialInstance : nullptr, useVertexColor, scratch);
+			BindMaterial(context, *pipelineState, *resolvedPass.material, parameters, commandList);
 		}
 	}
 

@@ -68,6 +68,8 @@ void Engine::PrimitiveRendererInspectorDrawer::DrawFields(const EditorPanelConte
 		return MyGUI::AssetReferenceField("Material", draft.material,
 			context.editorContext->assetDatabase, { AssetType::Material }, setting);
 		});
+	PushEditResult(materialParameterDrawer_.DrawOverrides(context, draft.material,
+		EffectiveDefaultMaterial(context, draft), draft.materialOverrides, draft.materialInstance), anyItemActive);
 	DrawField(anyItemActive, [&]() {
 		ValueEditResult result{};
 		if (!MyGUI::BeginPropertyRow("Shape")) return result;

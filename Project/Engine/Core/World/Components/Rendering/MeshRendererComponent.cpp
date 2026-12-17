@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Core/World/Components/Rendering/MeshFilterComponent.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
@@ -25,24 +26,10 @@ namespace {
 			a.localRotation == b.localRotation && a.localScale == b.localScale && a.sourcePivot == b.sourcePivot;
 	}
 
-	bool HasSameTextureParameters(const MaterialParameterSet& a, const MaterialParameterSet& b) {
-
-		const auto matches = [](const MaterialParameterSet& source, const MaterialParameterSet& destination) {
-			for (const auto& record : source.GetRecords()) {
-				const auto* asset = std::get_if<AssetID>(&record.namedValue.second.value);
-				if (!asset) continue;
-				const auto* value = destination.Find(record.id);
-				const auto* other = value ? std::get_if<AssetID>(&value->value) : nullptr;
-				if (!other || *asset != *other) return false;
-			}
-			return true;
-		};
-		return matches(a, b) && matches(b, a);
-	}
-
 	void ReadMeshRendererSettings(const nlohmann::json& in,
 		Engine::MeshRendererComponent& component) {
 
+		Engine::ReadRendererOverrides(in, component.materialOverrides);
 		component.mesh = Engine::ParseAssetID(in, "mesh");
 		component.material = Engine::ParseAssetID(in, "material");
 		component.enableSharedMaterial = in.value("enableSharedMaterial", false);
@@ -61,6 +48,7 @@ namespace {
 	void WriteMeshRendererSettings(nlohmann::json& out,
 		const Engine::MeshRendererComponent& component) {
 
+		Engine::WriteRendererOverrides(out, component.materialOverrides);
 		out["mesh"] = Engine::ToAssetReferenceJson(component.mesh);
 		out["material"] = Engine::ToAssetReferenceJson(component.material);
 		out["enableSharedMaterial"] = component.enableSharedMaterial;
@@ -154,6 +142,7 @@ void Engine::from_json(const nlohmann::json& in, SubMeshMaterial& subMeshMateria
 	subMeshMaterial.alphaCutoff = std::clamp(in.value("alphaCutoff", 0.5f), 0.0f, 1.0f);
 
 	// reflection駆動のパラメータ上書きを読む
+	Engine::ReadRendererOverrides(in, subMeshMaterial.materialOverrides);
 	ReadMaterialInstance(
 		in.value("materialInstance", nlohmann::json::array()),
 		subMeshMaterial.materialInstance);
@@ -182,6 +171,7 @@ void Engine::to_json(nlohmann::json& out, const SubMeshMaterial& subMeshMaterial
 	out["alphaCutoff"] = subMeshMaterial.alphaCutoff;
 
 	// reflection駆動のパラメータ上書きを書き出す
+	Engine::WriteRendererOverrides(out, subMeshMaterial.materialOverrides);
 	out["materialInstance"] =
 		WriteMaterialInstance(subMeshMaterial.materialInstance);
 
@@ -221,7 +211,8 @@ void Engine::WriteMeshRenderFlags(nlohmann::json& out, MeshRenderFlags flags) {
 
 bool Engine::MeshRendererComponent::operator==(const MeshRendererComponent& other) const {
 
-	return mesh == other.mesh && material == other.material && layer == other.layer && order == other.order &&
+	return materialOverrides.GetContentHash() == other.materialOverrides.GetContentHash() &&
+		mesh == other.mesh && material == other.material && layer == other.layer && order == other.order &&
 		enableSharedMaterial == other.enableSharedMaterial && sharedMaterial == other.sharedMaterial &&
 		enableSubMeshViewSelection == other.enableSubMeshViewSelection &&
 		visible == other.visible && renderSettings == other.renderSettings && blendMode == other.blendMode &&
@@ -254,10 +245,16 @@ std::span<const Engine::SubMeshMaterial> Engine::GetMeshSubMeshes(
 Engine::MaterialParameterSet Engine::ResolveMeshMaterialParameters(const MeshRendererComponent* renderer,
 	const SubMeshMaterial& subMesh) {
 
+	const bool shared = renderer && renderer->HasSharedMaterial();
 	const auto& block = renderer && subMesh.propertyBlock.empty() ? renderer->propertyBlock : subMesh.propertyBlock;
-	if ((renderer && renderer->HasSharedMaterial()) || subMesh.materialInstance.empty()) return block;
-	if (block.empty()) return subMesh.materialInstance;
-	MaterialParameterSet parameters = subMesh.materialInstance;
+	const bool whole = renderer && !renderer->materialOverrides.empty();
+	const bool local = !shared && !subMesh.materialOverrides.empty();
+	if (!whole && !local && (shared || subMesh.materialInstance.empty())) return block;
+
+	MaterialParameterSet parameters;
+	if (!shared) parameters = subMesh.materialInstance;
+	if (whole) parameters.Apply(renderer->materialOverrides);
+	if (local) parameters.Apply(subMesh.materialOverrides);
 	parameters.MergeFrom(block);
 	return parameters;
 }
@@ -273,9 +270,12 @@ bool Engine::SetMeshSubMesh(ECSWorld& world, const Entity& entity,
 
 	auto& current = buffer.GetSpan()[subMeshIndex];
 	if (HasSameSubMeshLayout(current, subMesh)) {
-		if (current.materialInstance.GetContentHash() == subMesh.materialInstance.GetContentHash()) return true;
-		if (HasSameTextureParameters(current.materialInstance, subMesh.materialInstance)) {
+		if (current.materialInstance.GetContentHash() == subMesh.materialInstance.GetContentHash() &&
+			current.materialOverrides.GetContentHash() == subMesh.materialOverrides.GetContentHash()) return true;
+		if (MaterialParameterLookup::HasSameTextures(current.materialInstance, subMesh.materialInstance) &&
+			MaterialParameterLookup::HasSameTextures(current.materialOverrides.parameters, subMesh.materialOverrides.parameters)) {
 			current.materialInstance = subMesh.materialInstance;
+			current.materialOverrides = subMesh.materialOverrides;
 			world.MarkMeshMaterialModified(entity);
 			return true;
 		}
@@ -306,12 +306,15 @@ void Engine::SetMeshSubMeshes(ECSWorld& world, const Entity& entity,
 	}
 	if (current.size() == subMeshes.size() && std::ranges::equal(current, subMeshes,
 		[](const SubMeshMaterial& a, const SubMeshMaterial& b) {
-			return HasSameSubMeshLayout(a, b) && HasSameTextureParameters(a.materialInstance, b.materialInstance);
+			return HasSameSubMeshLayout(a, b) && MaterialParameterLookup::HasSameTextures(a.materialInstance, b.materialInstance) &&
+				MaterialParameterLookup::HasSameTextures(a.materialOverrides.parameters, b.materialOverrides.parameters);
 		})) {
 		bool changed = false;
 		for (size_t i = 0; i < current.size(); ++i) {
-			if (current[i].materialInstance.GetContentHash() == subMeshes[i].materialInstance.GetContentHash()) continue;
+			if (current[i].materialInstance.GetContentHash() == subMeshes[i].materialInstance.GetContentHash() &&
+				current[i].materialOverrides.GetContentHash() == subMeshes[i].materialOverrides.GetContentHash()) continue;
 			current[i].materialInstance = subMeshes[i].materialInstance;
+			current[i].materialOverrides = subMeshes[i].materialOverrides;
 			changed = true;
 		}
 		if (changed) world.MarkMeshMaterialModified(entity);

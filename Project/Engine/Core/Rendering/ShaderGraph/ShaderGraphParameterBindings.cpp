@@ -27,6 +27,7 @@ namespace Engine::ShaderGraphStageSource {
 				.isColor = parameter.type == ShaderGraphValueType::Color,
 				.isTexture = parameter.type == ShaderGraphValueType::Texture2D,
 				.exposed = parameter.exposed && parameter.scope != ShaderGraphParameterScope::Global,
+				.perInstance = parameter.exposed && parameter.scope == ShaderGraphParameterScope::PerInstance,
 				.valueType = valueType,
 				.componentCount = (std::max)(1u, ComponentCount(parameter.type)),
 			});

@@ -68,6 +68,7 @@ void Engine::to_json(nlohmann::json& out, const TrailRendererSettings& s) {
 		{"root", s.root}, {"tip", s.tip}, {"widthCurve", s.widthCurve.channel}, {"colorGradient", s.colorGradient.channels},
 		{"timeSource", s.timeSource}, {"material", ToAssetReferenceJson(s.material)}, {"materialInstance", WriteMaterialInstance(s.materialInstance)},
 		{"renderingLayerMask", s.renderingLayerMask}};
+	Engine::WriteRendererOverrides(out, s.materialOverrides);
 	WriteRenderCommonFields(out, s.layer, s.order, s.visible, s.blendMode, s.queue);
 }
 
@@ -90,6 +91,7 @@ void Engine::from_json(const nlohmann::json& in, TrailRendererSettings& s) {
 		for (size_t i = 0; i < 4; ++i) ReadCurveChannel(it->at(i), s.colorGradient.channels[i], true);
 	}
 	if (in.contains("material")) s.material = ParseAssetID(in, "material");
+	Engine::ReadRendererOverrides(in, s.materialOverrides);
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), s.materialInstance);
 	ReadRenderCommonFields(in, s.layer, s.order, s.visible, s.blendMode, s.queue);
 	s.renderingLayerMask = in.value("renderingLayerMask", s.renderingLayerMask) & kRenderingLayerMaskBits;

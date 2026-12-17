@@ -39,9 +39,11 @@ void Engine::TextBatchResources::CreateQuadBuffers(
 	QuadGeometry::CreateBuffers(device, uploadService, vertexBuffer_, indexBuffer_);
 }
 
-void Engine::TextBatchResources::UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain) {
+void Engine::TextBatchResources::UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain, bool useInstanceColor) {
 
-	view_.Upload(BuildViewConstants(view, cameraDomain));
+	TextViewConstants constants = BuildViewConstants(view, cameraDomain);
+	constants.useInstanceColor = useInstanceColor ? 1u : 0u;
+	view_.Upload(constants);
 }
 
 Engine::TextViewConstants Engine::TextBatchResources::BuildViewConstants(

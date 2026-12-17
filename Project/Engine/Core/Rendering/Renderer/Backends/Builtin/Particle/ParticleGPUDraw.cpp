@@ -173,20 +173,15 @@ void ParticleRenderBackend::DrawGPU(const RenderDrawContext& context, const Rend
 			srv("gGPUViewKeys", data.indices);
 			srv("gGPUViewCounts", data.counts);
 			srv("gGPUModuleStatesRead", data.moduleStates);
+			const auto& phaseMaterial = ParticleDrawPreparation::GetPhaseMaterialSettings(settings, phase);
 			MaterialParameterSet overrides;
-			ParticleDrawPreparation::BuildPhaseMaterialInstance(ParticleDrawPreparation::GetPhaseMaterialSettings(settings, phase), overrides);
-			if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item.world), item.entity)) {
-				if (!runtime->materialPropertyBlock.empty()) overrides.MergeFrom(runtime->materialPropertyBlock);
-			}
+			ParticleDrawPreparation::BuildPhaseMaterialInstance(item, settings, phaseMaterial, *material.material, overrides);
 			BindMaterial(context, *pipeline, *material.material, overrides.empty() ? nullptr : &overrides, commands);
 			const ParticleCustomDataSettings customData = phase < settings.phaseCustomData.size() ?
 				settings.phaseCustomData[phase] : ParticleCustomDataSettings{};
-			BindGPUSurface(context, item, settings, *pipeline, customData.enabled,
-				ParticleDrawPreparation::ResolveNormalTexture(settings,
-					ParticleDrawPreparation::GetPhaseMaterialSettings(settings, phase), *material.material), commands);
+			BindGPUSurface(context, item, settings, *pipeline, customData.enabled, *material.material, overrides, commands);
 			try {
-				BindGPUMaterialCurves(context, settings, material, *pipeline, phase,
-					ParticleDrawPreparation::GetPhaseMaterialSettings(settings, phase), customData, commands);
+				BindGPUMaterialCurves(context, settings, material, *pipeline, phase, overrides, phaseMaterial, customData, commands);
 			} catch (const std::exception& error) {
 				state.Reject(error.what());
 				return;

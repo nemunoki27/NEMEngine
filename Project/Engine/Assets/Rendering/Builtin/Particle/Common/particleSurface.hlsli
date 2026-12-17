@@ -23,6 +23,7 @@ cbuffer ParticleSurfaceConstants : register(b5) {
 	float4 particleSurfaceParameters;
 	uint particleRenderingLayerMask;
 	uint3 _particleSurfacePadding;
+	float4 particleMaterialColor;
 };
 
 cbuffer DirectionalShadowConstants : register(b3, space7) {

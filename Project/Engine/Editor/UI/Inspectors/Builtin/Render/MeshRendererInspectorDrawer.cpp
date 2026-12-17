@@ -28,6 +28,7 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	// ドラフトコンポーネントを参照
 	auto& draft = GetDraft();
 	previewSubMeshIndex_ = UINT32_MAX;
+	previewMaterialValues_ = false;
 
 
 	// 現在のメッシュに合わせてサブメッシュ配列を整える
@@ -66,6 +67,16 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	if (subMeshDraft_.empty()) {
 		DrawField(anyItemActive, [&]() { return DrawMaterialSlot(context, "Material", draft.material); });
 	}
+
+	const auto* surface = !draft.HasSharedMaterial() && subMeshDraft_.size() == 1 ? &subMeshDraft_.front() : nullptr;
+	const auto materialID = draft.HasSharedMaterial() ? draft.sharedMaterial :
+		(surface && surface->material ? surface->material : draft.material);
+	const MaterialParameterSet empty{};
+	const auto edit = materialParameterDrawer_.DrawOverrides(context, materialID,
+		InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Mesh),
+		draft.materialOverrides, surface ? surface->materialInstance : empty);
+	previewMaterialValues_ = edit.valueChanged && !edit.editFinished;
+	PushEditResult(edit, anyItemActive);
 
 	if (MyGUI::CollapsingHeader("Lighting", false)) {
 		ImGui::Indent();
@@ -115,7 +126,7 @@ void Engine::MeshRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 				}
 			}
 			DrawSubMeshFields(context, world, entity, subMesh, anyItemActive);
-			if (context.editorContext && context.editorContext->assetDatabase &&
+			if (!draft.HasSharedMaterial() && context.editorContext && context.editorContext->assetDatabase &&
 				static_cast<size_t>(index) < cachedSubMeshLayout_.size() &&
 				ImGui::Button("Extract Material", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f))) {
 				auto material = MeshSubMeshAuthoring::BuildImportedMaterial(cachedSubMeshLayout_[index]);
@@ -154,6 +165,11 @@ void Engine::MeshRendererInspectorDrawer::ApplyPreview(
 	}
 
 	// サブメッシュ選択中も表示と描画レイヤーの共通項目を反映する
+	if (previewMaterialValues_) {
+		world.GetComponent<MeshRendererComponent>(entity).materialOverrides = previewComponent.materialOverrides;
+		world.MarkMeshMaterialModified(entity);
+		return;
+	}
 	if (world.GetComponent<MeshRendererComponent>(entity) != previewComponent) {
 		SerializedComponentInspectorDrawer<MeshRendererComponent>::ApplyPreview(world, entity, previewComponent);
 	}
@@ -168,6 +184,10 @@ void Engine::MeshRendererInspectorDrawer::ApplyPreview(
 void Engine::MeshRendererInspectorDrawer::OnSyncDraftFromWorld(
 	ECSWorld& world, const Entity& entity, [[maybe_unused]] const MeshRendererComponent& component) {
 
+	if (previewMaterialValues_ && selectionWorld_ == &world && selectedOwner_ == entity) {
+		previewMaterialValues_ = false;
+		return;
+	}
 	const std::span<const SubMeshMaterial> subMeshes = GetMeshSubMeshes(world, entity);
 	subMeshDraft_.assign(subMeshes.begin(), subMeshes.end());
 }
@@ -305,6 +325,8 @@ void Engine::MeshRendererInspectorDrawer::DrawSubMeshFields(const EditorPanelCon
 
 	ImGui::Separator();
 
+	const auto& renderer = GetDraft();
+	ImGui::BeginDisabled(renderer.HasSharedMaterial());
 	DrawField(anyItemActive, [&]() {
 		const auto result = DrawMaterialSlot(context, "Material", subMesh.material,
 			subMesh.name.empty() || cachedSubMeshLayout_.empty() ? nullptr : subMesh.name.c_str());
@@ -314,6 +336,13 @@ void Engine::MeshRendererInspectorDrawer::DrawSubMeshFields(const EditorPanelCon
 		}
 		return result;
 		});
+
+	ImGui::EndDisabled();
+	if (!renderer.HasSharedMaterial()) {
+		PushEditResult(materialParameterDrawer_.DrawOverrides(context, subMesh.material,
+			renderer.material ? renderer.material : InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Mesh),
+			subMesh.materialOverrides, subMesh.materialInstance, &renderer.materialOverrides), anyItemActive);
+	}
 
 	// パラメータ
 	{

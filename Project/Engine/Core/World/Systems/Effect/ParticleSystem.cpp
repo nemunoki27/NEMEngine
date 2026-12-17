@@ -100,7 +100,8 @@ void Engine::ParticleSystem::Update(ECSWorld& world, SystemContext& context) {
 
 			// 無効なEntityとComponentの補助線は表示しない
 			const bool drawEmitterShape = active && component.enabled && component.drawEmitterShape;
-			const auto settings = GetParticleSystemSettings(world, entity);
+			const auto snapshot = GetParticleSimulationSettings(world, entity);
+			const auto& settings = snapshot.settings;
 			const bool preview = context.mode == WorldMode::Edit && canPlay && component.enabled &&
 				!runtime->instance.emissionStopped;
 			bool finished = false;
@@ -132,6 +133,7 @@ void Engine::ParticleSystem::Update(ECSWorld& world, SystemContext& context) {
 					parentSettings, useAssetParentSettings, deltaTime, updateSimulation, emissionEnabled,
 					drawEmitterShape, component.simulationTarget);
 			}
+			snapshot.ApplyMaterial(runtime->instance.emitter.renderSettings);
 			if (finished && (!preview || !runtime->paused)) {
 
 				runtime->playing = false;

@@ -112,8 +112,14 @@ Engine::ShadowSceneStamp Engine::ShadowSceneStampCache::Build(GraphicsCore& grap
 			}
 			if (item.backendID == RenderBackendID::Mesh && item.world && cache.entities.insert({ item.world, item.entity }).second) {
 
+				const auto* renderer = item.world->TryGetComponent<MeshRendererComponent>(item.entity);
+				if (renderer && (HasRenderTexture(renderer->materialOverrides.parameters, context.assetDatabase) ||
+					HasRenderTexture(renderer->propertyBlock, context.assetDatabase))) cache.reusable = false;
 				for (const auto& subMesh : GetMeshSubMeshes(*item.world, item.entity)) {
-					if (HasRenderTexture(subMesh.materialInstance, context.assetDatabase)) cache.reusable = false;
+					if (renderer && renderer->HasSharedMaterial()) break;
+					if (HasRenderTexture(subMesh.materialInstance, context.assetDatabase) ||
+						HasRenderTexture(subMesh.materialOverrides.parameters, context.assetDatabase) ||
+						HasRenderTexture(subMesh.propertyBlock, context.assetDatabase)) cache.reusable = false;
 				}
 				const auto* payload = deps.renderBatch->GetPayload<MeshRenderPayload>(item);
 				if (payload) cache.meshes.push_back({item.world, item.entity, item.world->GetLifetime(), payload->mesh});

@@ -63,6 +63,7 @@ namespace Engine {
 		ShaderStage stageMask = ShaderStage::None;
 		D3D_SHADER_INPUT_TYPE rawType{};
 		bool exposed = true;
+		bool perInstance = false;
 	};
 	// シェーダー入力セマンティクスの情報
 	struct ShaderInputSemantic {
@@ -102,6 +103,7 @@ namespace Engine {
 		// Bindless番号をTextureアセットとして編集するか
 		bool isTexture = false;
 		bool exposed = true;
+		bool perInstance = false;
 	};
 	// 定数バッファの情報
 	struct ShaderConstantBufferInfo {

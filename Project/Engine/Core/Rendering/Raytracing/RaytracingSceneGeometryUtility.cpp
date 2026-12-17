@@ -13,11 +13,20 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <variant>
 
 //============================================================================
 //	RaytracingSceneGeometryUtility namespaceMethods
 //============================================================================
 namespace Engine::RaytracingSceneGeometryUtility {
+
+	float ResolveMaterialAlphaClip(const MaterialAsset& material, const MaterialParameterSet& overrides) {
+
+		const auto* alpha = overrides.Find(MaterialParameterIDs::AlphaClip);
+		if (!alpha) alpha = material.parameters.Find(MaterialParameterIDs::AlphaClip);
+		const auto* threshold = alpha ? std::get_if<float>(&alpha->value) : nullptr;
+		return threshold ? *threshold : 0.5f;
+	}
 
 	void CollectRenderTextureParameters(const MaterialParameterSet& parameters, const AssetDatabase& database,
 		std::unordered_set<AssetID>& inputs) {

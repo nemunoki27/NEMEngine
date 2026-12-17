@@ -96,11 +96,13 @@ namespace Engine {
 
 		// Camera固有の深度と表面設定を描画へ渡す
 		void BindGPUSurface(const RenderDrawContext& context, const RenderItem& item, const ParticleRenderSettings& settings,
-			const PipelineState& pipeline, bool customDataAvailable, AssetID normalTexture, ID3D12GraphicsCommandList* commands);
+			const PipelineState& pipeline, bool customDataAvailable, const MaterialAsset& material,
+			const MaterialParameterSet& instance, ID3D12GraphicsCommandList* commands);
 		// PhaseのMaterial曲線を描画へ渡す
 		void BindGPUMaterialCurves(const RenderDrawContext& context, const ParticleRenderSettings& settings,
 			const BackendDrawCommon::ResolvedMaterialPass& material, const PipelineState& pipeline, uint32_t phase,
-			const ParticlePhaseMaterialSettings& phaseMaterial, const ParticleCustomDataSettings& customData,
+			const MaterialParameterSet& instance, const ParticlePhaseMaterialSettings& phaseMaterial,
+			const ParticleCustomDataSettings& customData,
 			ID3D12GraphicsCommandList* commands);
 		// GPUが持つ粒子を間接描画する
 		void DrawGPU(const RenderDrawContext& context, const RenderItem& item, const ParticleEmitterRuntime& emitter);

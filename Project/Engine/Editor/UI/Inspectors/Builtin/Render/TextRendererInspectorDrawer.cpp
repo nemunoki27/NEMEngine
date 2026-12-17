@@ -35,6 +35,9 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		return MyGUI::AssetReferenceField("Material", draft.material,
 			context.editorContext->assetDatabase, { AssetType::Material }, setting);
 		});
+	const auto materialEdit = materialParameterDrawer_.DrawOverrides(context, draft.material,
+		InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Text), draft.materialOverrides, draft.materialInstance);
+	PushEditResult(materialEdit, anyItemActive);
 
 	//============================================================================
 	//	アセットファイル
@@ -144,7 +147,8 @@ void Engine::TextRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 		}
 	}
 	ImGui::Unindent();
-	textOnlyPreview_ = textChanged && !otherFieldChanged;
+	textOnlyPreview_ = textChanged && !otherFieldChanged && !materialEdit.valueChanged;
+	materialOnlyPreview_ = materialEdit.valueChanged && !textChanged && !otherFieldChanged;
 }
 
 void Engine::TextRendererInspectorDrawer::OnSyncDraftFromWorld(
@@ -169,6 +173,11 @@ void Engine::TextRendererInspectorDrawer::ApplyPreview(
 
 	if (!world.IsAlive(entity) ||
 		!world.HasComponent<TextRendererComponent>(entity)) {
+		return;
+	}
+	if (materialOnlyPreview_) {
+		world.GetComponent<TextRendererComponent>(entity).materialOverrides = previewComponent.materialOverrides;
+		world.MarkComponentModified<TextRendererComponent>(entity);
 		return;
 	}
 	if (textOnlyPreview_) {

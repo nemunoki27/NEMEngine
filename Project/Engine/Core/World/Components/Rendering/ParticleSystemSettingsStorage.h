@@ -19,6 +19,20 @@ namespace Engine {
 		UUID owner{};
 		uint64_t revision = 1;
 		TimeSourceSettings timeSource{};
+		// 再生中の設定は保持して、見た目だけを差し替える
+		std::shared_ptr<ParticleSystemSettings> materialEdit;
+
+		std::shared_ptr<const ParticleSystemSettings> GetCurrent() const {
+			return materialEdit ? materialEdit : value;
+		}
+	};
+
+	struct ParticleSimulationSettingsSnapshot {
+
+		std::shared_ptr<const ParticleSystemSettings> settings;
+		std::shared_ptr<const ParticleSystemSettings> materialEdit;
+
+		void ApplyMaterial(ParticleRenderSettings& destination) const;
 	};
 	struct ParticleSystemSettingsStorageTag;
 	using ParticleSystemSettingsStorage = GenerationalPool<ParticleSystemSettingsRecord, ParticleSystemSettingsStorageTag>;
@@ -33,4 +47,6 @@ namespace Engine {
 	std::shared_ptr<const ParticleSystemSettings> GetParticleSystemSettings(const ECSWorld& world, const Entity& entity);
 	// 検証済みの設定を所有元だけへ適用する
 	void SetParticleSystemSettings(ECSWorld& world, const Entity& entity, const ParticleSystemSettings& settings);
+	ParticleSimulationSettingsSnapshot GetParticleSimulationSettings(const ECSWorld& world, const Entity& entity);
+	bool SetParticleSystemMaterialOverrides(ECSWorld& world, const Entity& entity, const RendererMaterialOverrides& overrides);
 }

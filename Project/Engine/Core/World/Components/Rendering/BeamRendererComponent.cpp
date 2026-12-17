@@ -101,6 +101,7 @@ void Engine::to_json(nlohmann::json& out, const BeamRendererSettings& s) {
 		{"widthCurve", s.widthCurve.channel},
 		{"timeSource", s.timeSource}, {"material", ToAssetReferenceJson(s.material)}, {"materialInstance", WriteMaterialInstance(s.materialInstance)},
 		{"renderingLayerMask", s.renderingLayerMask}};
+	Engine::WriteRendererOverrides(out, s.materialOverrides);
 	WriteRenderCommonFields(out, s.layer, s.order, s.visible, s.blendMode, s.queue);
 }
 
@@ -131,6 +132,7 @@ void Engine::from_json(const nlohmann::json& in, BeamRendererSettings& s) {
 	s.timeSource = in.value("timeSource", s.timeSource);
 	if (in.contains("widthCurve")) ReadCurveChannel(in.at("widthCurve"), s.widthCurve.channel, true);
 	if (in.contains("material")) s.material = ParseAssetID(in, "material");
+	Engine::ReadRendererOverrides(in, s.materialOverrides);
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), s.materialInstance);
 	if (!s.material || (s.material == BuiltinAssets::Materials::DefaultTrail && in.contains("colorGradient"))) s.material = BuiltinAssets::Materials::DefaultBeam;
 	if (s.material == BuiltinAssets::Materials::DefaultBeam) {

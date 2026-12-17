@@ -43,6 +43,7 @@ namespace Engine {
 		bool isColor = false;
 		bool isTexture = false;
 		bool exposed = true;
+		bool perInstance = false;
 		D3D_SHADER_VARIABLE_TYPE valueType = D3D_SVT_VOID;
 		uint32_t componentCount = 0;
 	};

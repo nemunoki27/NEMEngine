@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include "ParticleDrawPreparation.h"
 #include <Engine/Core/Rendering/Pipelines/Bind/RootBindingCommandHelper.h>
 #include <Engine/Core/Rendering/Renderer/Views/RenderViewTypes.h>
 #include <Engine/Core/Rendering/Particle/ParticleSystemSettings.h>
@@ -30,8 +31,9 @@ namespace {
 		Vector4 parameters{};
 		uint32_t renderingLayerMask = 0x00FFFFFFu;
 		uint32_t padding[3]{};
+		Color4 materialColor = Color4::White();
 	};
-	static_assert(sizeof(ParticleSurfaceConstants) == 208);
+	static_assert(sizeof(ParticleSurfaceConstants) == 224);
 
 	struct ParticleShadowFallbackConstants {
 
@@ -45,15 +47,19 @@ namespace {
 }
 
 void ParticleRenderBackend::BindGPUSurface(const RenderDrawContext& context, const RenderItem& item,
-	const ParticleRenderSettings& settings, const PipelineState& pipeline, bool customDataAvailable, AssetID normalTexture,
-	ID3D12GraphicsCommandList* commands) {
+	const ParticleRenderSettings& settings, const PipelineState& pipeline, bool customDataAvailable, const MaterialAsset& material,
+	const MaterialParameterSet& instance, ID3D12GraphicsCommandList* commands) {
 
 	const auto* surfaceBinding = pipeline.FindBindingByName("ParticleSurfaceConstants", ShaderBindingKind::CBV);
 	if (!surfaceBinding) return;
 	auto& platform = context.graphicsCore->GetDXObject();
 	const auto& surface = settings.surface;
 	const auto* camera = context.view->FindCamera(item.cameraDomain);
+	const auto normalTexture = ParticleDrawPreparation::ResolveNormalTexture(settings, instance, material);
 	ParticleSurfaceConstants constants;
+	if (!material.usesGraphParameters && !material.shaderGraph) {
+		constants.materialColor = ResolveRendererBaseColor(material.parameters, instance);
+	}
 	constants.renderingLayerMask = item.renderingLayerMask;
 	constants.inverseViewProjection = camera->matrices.inverseProjectionMatrix * camera->matrices.inverseViewMatrix;
 	constants.cameraView = camera->matrices.viewMatrix;
@@ -105,7 +111,8 @@ void ParticleRenderBackend::BindGPUSurface(const RenderDrawContext& context, con
 
 void ParticleRenderBackend::BindGPUMaterialCurves(const RenderDrawContext& context, const ParticleRenderSettings& settings,
 	const BackendDrawCommon::ResolvedMaterialPass& material, const PipelineState& pipeline, uint32_t phase,
-	const ParticlePhaseMaterialSettings& phaseMaterial, const ParticleCustomDataSettings& customData,
+	const MaterialParameterSet& instance, const ParticlePhaseMaterialSettings& phaseMaterial,
+	const ParticleCustomDataSettings& customData,
 	ID3D12GraphicsCommandList* commands) {
 
 	if (!material.material->shaderGraph) return;
@@ -113,12 +120,14 @@ void ParticleRenderBackend::BindGPUMaterialCurves(const RenderDrawContext& conte
 		!pipeline.FindBindingByName("gParticleMaterialCurveHeaders", ShaderBindingKind::SRV) &&
 		!pipeline.FindBindingByName("gParticleMaterialCurveSamples", ShaderBindingKind::SRV)) return;
 	auto& platform = context.graphicsCore->GetDXObject();
-	const auto layout = BuildParticleCustomParameterLayout(pipeline.GetGraphicsReflection(), &material.material->parameters,
+	const auto layout = BuildParticleCustomParameterLayout(pipeline.GetGraphicsReflection(), *material.material, instance,
 		[&](MaterialParameterSemantic semantic, const AssetID& id) {
 			return BackendDrawCommon::ResolveMaterialTextureIndex(context, semantic, id);
 		});
 	uint64_t revision = context.pipelineCache->GetContentRevision() ^ (*context.assetLibrary->GetMaterialRevision() << 32);
 	Algorithm::HashCombine(revision, context.assetLibrary->GetMaterialPreviewRevision(material.materialID));
+	// 個別指定で曲線の対象が変わった時だけ再作成する
+	for (const auto& variable : layout.variables) Algorithm::HashCombine(revision, variable.offset);
 	const auto& curves = materialCurveCache_.Get(settings, material.materialID, phase, revision, layout, phaseMaterial, customData);
 	const auto upload = [&](const char* name, const auto& values) {
 		const auto* binding = pipeline.FindBindingByName(name, ShaderBindingKind::SRV);

@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include "MaterialParameterHash.h"
+#include <Engine/Core/Rendering/Assets/MaterialAsset.h>
 #include <Engine/Core/Foundation/Utility/Algorithm/HashUtility.h>
 
 // c++
@@ -31,19 +32,129 @@ namespace {
 		}
 		return static_cast<decltype(&*position)>(nullptr);
 	}
+
+	const Engine::MaterialParameterRecord* BaseColorRecord(const Engine::MaterialParameterSet& values) {
+
+		for (const auto& record : values.GetRecords()) {
+			if (record.semantic == Engine::MaterialParameterSemantic::BaseColor ||
+				record.id == Engine::MaterialParameterIDs::BaseColor) return &record;
+		}
+		return nullptr;
+	}
+
+	Engine::Color4 ReadColor(const Engine::MaterialParameterValue& value) {
+
+		if (const auto* color = std::get_if<Engine::Color4>(&value.value)) return *color;
+		if (const auto* v = std::get_if<Engine::Vector4>(&value.value)) return {v->x, v->y, v->z, v->w};
+		return Engine::Color4::White();
+	}
+
+	Engine::Color4 MultiplyColor(const Engine::Color4& a, const Engine::Color4& b) {
+
+		return {a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a};
+	}
 }
 
-//============================================================================
-//	RendererPropertyBlock classMethods
-//============================================================================
-const Engine::MaterialParameterSet& Engine::RendererPropertyBlock::Resolve(const MaterialParameterSet& instance) const {
+uint64_t Engine::RendererMaterialOverrides::GetContentHash() const {
 
-	if (values.empty()) return instance;
-	if (instance.empty()) return values;
-	const auto instanceHash = instance.GetContentHash();
+	uint64_t hash = parameters.GetContentHash();
+	if (colorMode == RendererColorMode::Inherit) return hash;
+	hash = Algorithm::MixHash(hash, static_cast<uint64_t>(colorMode));
+	hash = Algorithm::MixHash(hash, colorID.value);
+	return Algorithm::MixHash(hash, MaterialParameterHash::HashValue(MaterialParameterValue{.value = color}));
+}
+
+void Engine::MaterialParameterSet::Apply(const RendererMaterialOverrides& overrides) {
+
+	if (overrides.empty()) return;
+	for (const auto& record : overrides.parameters.GetRecords()) {
+		Set(record.id, record.namedValue.first, record.semantic, record.namedValue.second);
+		FindRecord(record.id)->rendererOverride = true;
+	}
+	if (overrides.colorMode != RendererColorMode::Inherit) {
+		const auto* previous = BaseColorRecord(*this);
+		const auto id = overrides.colorID ? overrides.colorID :
+			(previous ? previous->id : MaterialParameterIDs::BaseColor);
+		bool multiply = overrides.colorMode == RendererColorMode::Multiply;
+		Color4 color = overrides.color;
+		if (previous && previous->id == id && multiply) {
+			color = MultiplyColor(ReadColor(previous->namedValue.second), color);
+			multiply = previous->multiply;
+		}
+		if (previous && previous->id != id) erase(previous->id);
+		Set(id, MaterialParameterNames::BaseColor, MaterialParameterSemantic::BaseColor, {.value = color});
+		auto* record = FindRecord(id);
+		record->rendererOverride = true;
+		record->multiply = multiply;
+	}
+	EnsureData().needsResolution = true;
+}
+
+Engine::Color4 Engine::ResolveRendererBaseColor(const MaterialParameterSet& defaults,
+	const MaterialParameterSet& values) {
+
+	const auto* instance = BaseColorRecord(values);
+	if (instance && !instance->multiply && instance->id == MaterialParameterIDs::BaseColor) {
+		return ReadColor(instance->namedValue.second);
+	}
+	const auto* base = BaseColorRecord(defaults);
+	if (base && !instance) {
+		const auto* local = values.Find(base->id);
+		if (!local) local = values.FindByName(base->namedValue.first);
+		if (local) return ReadColor(*local);
+	}
+	const Color4 inherited = base ? ReadColor(base->namedValue.second) : Color4::White();
+	if (!instance || (instance->rendererOverride && instance->id != MaterialParameterIDs::BaseColor &&
+		(!base || base->id != instance->id))) return inherited;
+	const Color4 color = ReadColor(instance->namedValue.second);
+	return instance->multiply ? MultiplyColor(inherited, color) : color;
+}
+
+const Engine::MaterialParameterSet& Engine::ResolveRendererParameters(const MaterialAsset& material,
+	const MaterialParameterSet& values, MaterialParameterSet& scratch) {
+
+	if (!values.NeedsResolution()) return values;
+	const bool graph = material.usesGraphParameters || material.shaderGraph;
+	bool copied = false;
+	for (const auto& record : values.GetRecords()) {
+		if (!record.rendererOverride) continue;
+		const bool baseColor = record.semantic == MaterialParameterSemantic::BaseColor;
+		const auto* base = graph && baseColor && record.id == MaterialParameterIDs::BaseColor ?
+			BaseColorRecord(material.parameters) : nullptr;
+		const auto id = base ? base->id : record.id;
+		const bool allowed = !graph || std::find(material.perInstanceParameters.begin(),
+			material.perInstanceParameters.end(), id) != material.perInstanceParameters.end();
+		const auto* source = material.parameters.Find(id);
+		const bool vectorColor = baseColor && source && std::holds_alternative<Vector4>(source->value);
+		const bool stale = !allowed || (source && source->value.index() != record.namedValue.second.value.index() &&
+			!vectorColor && !(baseColor && std::holds_alternative<Color4>(source->value)));
+		if (!stale && !record.multiply && !vectorColor && id == record.id) continue;
+		if (!copied) {
+			scratch = values;
+			copied = true;
+		}
+		if (stale || id != record.id) scratch.erase(record.id);
+		if (stale || (id != record.id && values.Find(id))) continue;
+		const Color4 color = ResolveRendererBaseColor(material.parameters, values);
+		MaterialParameterValue value{.value = color};
+		if (vectorColor) value.value = Vector4(color.r, color.g, color.b, color.a);
+		scratch.Set(id, base ? base->namedValue.first : record.namedValue.first, record.semantic, value);
+	}
+	return copied ? scratch : values;
+}
+
+const Engine::MaterialParameterSet& Engine::RendererPropertyBlock::Resolve(
+	const MaterialParameterSet& instance, const RendererMaterialOverrides& overrides) const {
+
+	if (overrides.empty()) {
+		if (values.empty()) return instance;
+		if (instance.empty()) return values;
+	}
+	const auto instanceHash = Algorithm::MixHash(instance.GetContentHash(), overrides.GetContentHash());
 	const auto blockHash = values.GetContentHash();
 	if (instanceHash != instanceHash_ || blockHash != blockHash_ || resolved_.empty()) {
 		resolved_ = instance;
+		resolved_.Apply(overrides);
 		resolved_.MergeFrom(values);
 		instanceHash_ = instanceHash;
 		blockHash_ = blockHash;
@@ -68,7 +179,11 @@ Engine::MaterialParameterSet& Engine::MaterialParameterSet::operator=(const Mate
 	if (this == &other) {
 		return *this;
 	}
-	data_ = other.data_ ? std::make_unique<Data>(*other.data_) : nullptr;
+	if (!other.data_) {
+		data_.reset();
+	} else {
+		EnsureData() = *other.data_;
+	}
 	return *this;
 }
 
@@ -174,6 +289,8 @@ void Engine::MaterialParameterSet::Set(std::string_view name, const MaterialPara
 	if (MaterialParameterRecord* record = FindRecord(id, name)) {
 
 		// 値を更新して内容Hashを失効する
+		record->rendererOverride = false;
+		record->multiply = false;
 		record->namedValue.second = value;
 		Touch();
 		return;
@@ -193,6 +310,8 @@ void Engine::MaterialParameterSet::Set(
 		// 安定IDを維持して名前と用途と値を更新する
 		record->namedValue.first = name;
 		record->semantic = semantic;
+		record->rendererOverride = false;
+		record->multiply = false;
 		record->namedValue.second = value;
 		Touch();
 		return;
@@ -304,6 +423,13 @@ std::span<const Engine::MaterialParameterRecord> Engine::MaterialParameterSet::G
 		std::span<const MaterialParameterRecord>{};
 }
 
+uint64_t Engine::MaterialParameterSet::GetBatchHashWithoutBaseColor() const {
+
+	if (!data_) return 0;
+	if (data_->contentHashDirty) GetContentHash();
+	return data_->batchHash;
+}
+
 uint64_t Engine::MaterialParameterSet::GetContentHash() const {
 
 	if (!data_) {
@@ -316,12 +442,23 @@ uint64_t Engine::MaterialParameterSet::GetContentHash() const {
 
 	// IDと用途と名前と値を順番に混ぜる
 	uint64_t hash = static_cast<uint64_t>(data_->records.size());
+	uint64_t batchHash = 0;
 	for (const MaterialParameterRecord& record : data_->records) {
 		hash = Algorithm::MixHash(hash, record.id.value);
 		hash = Algorithm::MixHash(hash, static_cast<uint64_t>(record.semantic));
 		hash = Algorithm::MixHashString(hash, record.namedValue.first);
-		hash = Algorithm::MixHash(hash, MaterialParameterHash::HashValue(record.namedValue.second));
+		const uint64_t valueHash = MaterialParameterHash::HashValue(record.namedValue.second);
+		hash = Algorithm::MixHash(hash, valueHash);
+		if (record.rendererOverride) hash = Algorithm::MixHash(hash, record.multiply ? 2u : 1u);
+		if ((record.semantic == MaterialParameterSemantic::BaseColor || record.id == MaterialParameterIDs::BaseColor) &&
+			(std::holds_alternative<Color4>(record.namedValue.second.value) ||
+				std::holds_alternative<Vector4>(record.namedValue.second.value))) continue;
+		batchHash = Algorithm::MixHash(batchHash, record.id.value);
+		batchHash = Algorithm::MixHash(batchHash, static_cast<uint64_t>(record.semantic));
+		batchHash = Algorithm::MixHash(batchHash, valueHash);
+		if (record.rendererOverride) batchHash = Algorithm::MixHash(batchHash, 1u);
 	}
+	data_->batchHash = batchHash;
 	data_->contentHash = hash;
 	data_->contentHashDirty = false;
 	return hash;

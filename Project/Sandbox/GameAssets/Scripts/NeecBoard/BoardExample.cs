@@ -17,6 +17,7 @@ public sealed class BoardExample : MonoBehaviour {
     [SerializeField] private SceneAsset? titleScene = null;
 
     private BoardSession session = null!;
+    private BoardResult result = null!;
     private NeecBoard board = null!;
     private readonly BoardRace race = new();
     private TextRenderer? timerText;
@@ -32,6 +33,7 @@ public sealed class BoardExample : MonoBehaviour {
 
     private void Start() {
         session = sessionRoot.GetComponent<BoardSession>()!.Open(layout, timerDisplay);
+        result = gameObject.GetComponent<BoardResult>()!;
         board = session.Board;
         timerText = timerDisplay?.GetComponent<TextRenderer>();
         if (timerText != null) timerText.Text = BoardRace.FormatTime(0);
@@ -50,7 +52,23 @@ public sealed class BoardExample : MonoBehaviour {
             if (race.Cancel()) Debug.Log("基板との接続が切れたため計測を中断しました");
         }
 
-        if (ready && session.Pressed()) OnSwitchPressed();
+        bool pressed = ready && session.Pressed();
+        if (result.IsVisible) {
+            if (result.IsComplete && pressed) session.ChangeScene(titleScene);
+            result.Advance(Time.unscaledDeltaTime);
+            if (ready) UpdateLed();
+            SetPrompt(!result.IsComplete ? "" : ready ? "PRESS SWITCH TO TITLE" : session.ConnectionMessage);
+            return;
+        }
+
+        if (pressed && race.State == BoardRace.Stage.Finished) {
+            timerDisplay.SetActive(false);
+            goalLabel.SetActive(false);
+            SetPrompt("");
+            result.Show(session.Ranking);
+            return;
+        }
+        if (pressed) OnSwitchPressed();
         long now = Stopwatch.GetTimestamp();
         UpdatePlayer(race.Advance(now, out bool finished));
         long elapsed = race.ElapsedCentiseconds(now);
@@ -59,6 +77,7 @@ public sealed class BoardExample : MonoBehaviour {
             timerText.Text = BoardRace.FormatTime(elapsed);
         }
         if (finished) {
+            session.Ranking.Record(elapsed);
             goalLabel.SetActive(true);
             Debug.Log($"ゴール {BoardRace.FormatTime(elapsed)}");
         }
@@ -66,8 +85,12 @@ public sealed class BoardExample : MonoBehaviour {
         string text = !ready ? session.ConnectionMessage : race.State switch {
             BoardRace.Stage.Ready => "PRESS SWITCH TO START",
             BoardRace.Stage.Running => "",
-            _ => "PRESS SWITCH TO TITLE"
+            _ => "PRESS SWITCH FOR RESULTS"
         };
+        SetPrompt(text);
+    }
+
+    private void SetPrompt(string text) {
         if (displayed != text) {
             displayed = text;
             message.Text = text;
@@ -106,9 +129,7 @@ public sealed class BoardExample : MonoBehaviour {
         if (race.State == BoardRace.Stage.Ready) {
             race.Start(Stopwatch.GetTimestamp());
             Debug.Log("スタート");
-        } else if (race.State == BoardRace.Stage.Finished) {
-            session.ChangeScene(titleScene);
-        } else if (board.SetServoAngle(BoardRace.StartAngle)) {
+        } else if (race.State == BoardRace.Stage.Running && board.SetServoAngle(BoardRace.StartAngle)) {
             race.Reset();
         }
     }

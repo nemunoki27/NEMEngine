@@ -3,6 +3,12 @@
 #include "TestRunner.h"
 
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/BeamRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
+#include <Engine/Core/World/Components/Rendering/LineRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/SpriteRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
 #include <Engine/Core/Scripting/Managed/Generated/ManagedComponentBindings.generated.h>
 #include <Engine/Core/Scripting/Managed/ManagedScriptUtility.h>
 
@@ -31,6 +37,7 @@
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Raytracing/RaytracingMaterialResolver.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Assets/Database/AssetDependencyScanner.h>
 #include <Engine/Core/Assets/Database/AssetMetaStorage.h>
 #include <Engine/Core/Rendering/Shaders/ShaderCookStorage.h>
 #include <Engine/Core/Scripting/Managed/ManagedWorldRegistry.h>
@@ -53,6 +60,96 @@
 #include <utility>
 
 namespace {
+
+	bool TestRendererMaterialOverrides() {
+
+		using namespace Engine;
+		MaterialAsset material;
+		const Color4 base{0.5f, 1.0f, 0.25f, 0.5f};
+		const Color4 tint{0.5f, 0.5f, 1.0f, 0.5f};
+		const Color4 product{0.25f, 0.5f, 0.25f, 0.25f};
+		material.parameters.Set("color", {.value = base});
+		MeshRendererComponent mesh;
+		SubMeshMaterial slot;
+		MaterialParameterSet scratch;
+		const auto read = [&]() {
+			const auto params = ResolveMeshMaterialParameters(&mesh, slot);
+			return ResolveRendererBaseColor(material.parameters, ResolveRendererParameters(material, params, scratch));
+		};
+		if (read() != base) return false;
+		auto& whole = mesh.materialOverrides;
+		whole.colorMode = RendererColorMode::Multiply;
+		whole.color = tint;
+		if (read() != product) return false;
+		slot.materialOverrides.colorMode = RendererColorMode::Override;
+		slot.materialOverrides.color = base;
+		if (read() != base) return false;
+		mesh.enableSharedMaterial = true;
+		mesh.sharedMaterial = AssetID::New();
+		if (read() != product) return false;
+		mesh.enableSharedMaterial = false;
+		if (read() != base) return false;
+		mesh.propertyBlock.Set("color", {.value = tint});
+		if (read() != tint) return false;
+		mesh.propertyBlock.clear();
+
+		const auto texture = AssetID::New();
+		whole.parameters.Set("baseColorTexture", {.value = texture});
+		slot.materialOverrides.parameters.Set("baseColorTexture", {.value = AssetID{}});
+		const auto params = ResolveMeshMaterialParameters(&mesh, slot);
+		const auto* value = params.Find(MaterialParameterIDs::BaseColorTexture);
+		if (!value || std::get<AssetID>(value->value)) return false;
+		nlohmann::json data;
+		SerializeMeshRenderer(mesh, std::span(&slot, 1), data);
+		const auto saved = nlohmann::json::parse(data.dump());
+		AssetDependencyScanner::IDReferences ids;
+		AssetDependencyScanner::PathReferences paths;
+		AssetDependencyScanner::ScanReferences(saved, ids, paths);
+		if (!ids.contains(texture) || !ids.contains(mesh.sharedMaterial)) return false;
+		if (saved.get<MeshRendererComponent>().materialOverrides.GetContentHash() != whole.GetContentHash() ||
+			saved.at("subMeshes").at(0).get<SubMeshMaterial>().materialOverrides.GetContentHash() !=
+				slot.materialOverrides.GetContentHash()) return false;
+
+		const auto roundTrip = [&]<class Renderer>() {
+			Renderer renderer;
+			renderer.materialOverrides = whole;
+			const nlohmann::json document = renderer;
+			const auto restored = nlohmann::json::parse(document.dump()).get<Renderer>();
+			return restored.materialOverrides.GetContentHash() == whole.GetContentHash();
+		};
+		if (!roundTrip.operator()<SpriteRendererComponent>() || !roundTrip.operator()<TextRendererComponent>() ||
+			!roundTrip.operator()<PrimitiveRendererComponent>() || !roundTrip.operator()<LineRendererComponent>() ||
+			!roundTrip.operator()<BeamRendererSettings>() || !roundTrip.operator()<TrailRendererSettings>() ||
+			!roundTrip.operator()<DecalProjectorComponent>()) return false;
+
+		RendererPropertyBlock block;
+		MaterialParameterSet empty;
+		whole.parameters.clear();
+		const auto& initial = block.Resolve(empty, whole);
+		if (initial.GetBatchHashWithoutBaseColor() != empty.GetBatchHashWithoutBaseColor()) return false;
+		const auto hash = initial.GetContentHash();
+		whole.colorMode = RendererColorMode::Override;
+		if (block.Resolve(empty, whole).GetContentHash() == hash) return false;
+		whole.parameters.Set("baseColorTexture", {.value = texture});
+		if (!block.Resolve(empty, whole).GetBatchHashWithoutBaseColor()) return false;
+
+		// Graphの公開設定を変更した場合は保存済みの個別値を無効にする
+		const auto graphID = MaterialParameterID::FromUUID(Engine::UUID::New());
+		material.parameters.clear();
+		material.parameters.Set(graphID, "Tint", MaterialParameterSemantic::BaseColor, {.value = base});
+		material.usesGraphParameters = true;
+		whole.parameters.clear();
+		whole.colorMode = RendererColorMode::Multiply;
+		slot.materialOverrides = {};
+		if (read() != base) return false;
+		material.perInstanceParameters.push_back(graphID);
+		if (read() != product) return false;
+		whole.colorID = graphID;
+		if (read() != product) return false;
+		whole = {};
+		WriteRendererOverrides(data, whole);
+		return !data.contains("materialOverrides");
+	}
 
 	bool TestUnclippedMeshDepth() {
 
@@ -274,6 +371,7 @@ namespace NEMTests {
 
 	bool TestMaterialParameters() {
 
+		if (!RunTest("TestRendererMaterialOverrides", TestRendererMaterialOverrides)) return false;
 		if (!RunTest("TestUnclippedMeshDepth", TestUnclippedMeshDepth)) {
 			return false;
 		}
@@ -426,7 +524,7 @@ namespace NEMTests {
 			return false;
 		}
 
-		// Shader GraphのUUID由来IDへ名前指定の実行時値を重ねられることを確認する
+		// Shader GraphのEngine::UUID由来IDへ名前指定の実行時値を重ねられることを確認する
 		const Engine::MaterialParameterID graphParameterID{
 			0x94d20ddddf0f9c93ull };
 		// コピー用のIDが小文字16桁で先頭の0を保持することを確認する

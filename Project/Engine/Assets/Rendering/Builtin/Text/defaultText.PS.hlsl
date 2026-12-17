@@ -60,7 +60,7 @@ PSOutput EvaluateTextColor(VSOutput input, PSInstance instance) {
 		msdf = gAtlas.Sample(gSampler, input.texcoord).rgb;
 	}
 	float4 transformedUV = mul(float4(input.materialTexcoord, 0.0f, 1.0f), instance.uvMatrix);
-	float4 fillColor = baseColorTexture.Sample(gSampler, transformedUV.xy) * color;
+	float4 fillColor = baseColorTexture.Sample(gSampler, transformedUV.xy) * (useInstanceColor != 0u ? instance.instanceColor : color);
 	float signedDistance = Median(msdf.r, msdf.g, msdf.b) - 0.5f;
 	float screenRange = ComputeScreenPxRange(input.texcoord, instance.pxRange, instance.atlasSize);
 	float screenPxDistance = screenRange * signedDistance;

@@ -71,7 +71,7 @@ namespace {
 		material.materialParams.x = (point0.source.alphaReference + point1.source.alphaReference) * 0.5f;
 		material.materialParams.z =
 			static_cast<float>(blendMode);
-		material.materialColor = Engine::Color4::White();
+		material.materialColor = customLayout.materialColor;
 		material.velocityAge.w = (point0.source.age + point1.source.age) * 0.5f;
 		material.lifetimeRandom = Engine::Vector4(settings.trail.pointLifetime, materialT, 0, 0);
 		material.particleColor = Engine::Vector4((point0.source.color.r + point1.source.color.r) * 0.5f,
@@ -154,6 +154,7 @@ void Engine::ParticleTrailDataBuilder::Build(const TrailRendererRecord& trail, B
 					const float midAge = (t + age(next)) * 0.5f;
 					ParticleMaterialData material{};
 					material.materialParams.z = static_cast<float>(blendMode);
+					material.materialColor = customLayout.materialColor;
 					const float dt = static_cast<float>(next.time - sample.time);
 					const auto velocity = 1e-6f < dt ? (center(next) - point.position) / dt : Vector3::AnyInit(0.0f);
 					material.velocityAge = Vector4(velocity.x, velocity.y, velocity.z, midAge * settings.lifetime);

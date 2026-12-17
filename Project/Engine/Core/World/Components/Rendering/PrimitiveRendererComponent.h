@@ -187,6 +187,7 @@ namespace Engine {
 		AssetID material{};
 		// エンティティごとのマテリアルパラメータ
 		MaterialInstanceParameters materialInstance{};
+		RendererMaterialOverrides materialOverrides{};
 		RendererPropertyBlock propertyBlock{};
 
 		// 描画レイヤー

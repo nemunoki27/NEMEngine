@@ -169,6 +169,7 @@ void Engine::from_json(const nlohmann::json& in, PrimitiveRendererComponent& com
 		in.value("renderSpace", "Screen2D")).value_or(PrimitiveRenderSpace::Screen2D);
 
 	component.material = ParseAssetID(in, "material");
+	Engine::ReadRendererOverrides(in, component.materialOverrides);
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), component.materialInstance);
 
 	ReadRenderCommonFields(in, component.layer, component.order, component.visible, component.blendMode, component.queue);
@@ -200,6 +201,7 @@ void Engine::to_json(nlohmann::json& out, const PrimitiveRendererComponent& comp
 	out["renderSpace"] = EnumAdapter<PrimitiveRenderSpace>::ToString(component.renderSpace);
 
 	out["material"] = ToAssetReferenceJson(component.material);
+	Engine::WriteRendererOverrides(out, component.materialOverrides);
 	out["materialInstance"] = WriteMaterialInstance(component.materialInstance);
 
 	WriteRenderCommonFields(out, component.layer, component.order, component.visible, component.blendMode, component.queue);

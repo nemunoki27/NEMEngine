@@ -20,6 +20,6 @@ namespace Engine::ParticleMaterialResolver {
 	const ShaderReflectionInfo* FindParticleMaterialReflection(
 		const EditorPanelContext& context, const MaterialAsset& material);
 	bool ValidateParticleMaterialSelection(const EditorPanelContext& context, AssetID materialID, std::string& outMessage);
-	std::vector<ShaderConstantBufferVariable> CollectMaterialParameters(const ShaderReflectionInfo& reflection);
-	std::vector<ShaderResourceBinding> CollectMaterialTextures(const ShaderReflectionInfo& reflection);
+	std::vector<ShaderConstantBufferVariable> CollectMaterialParameters(const ShaderReflectionInfo& reflection, bool perInstanceOnly);
+	std::vector<ShaderResourceBinding> CollectMaterialTextures(const ShaderReflectionInfo& reflection, bool perInstanceOnly);
 }

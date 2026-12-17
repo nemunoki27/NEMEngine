@@ -20,7 +20,7 @@ namespace {
 		const Engine::UUID owner = world.GetUUID(entity);
 		if (current && current->owner == owner) return *current;
 		// 値コピーで追加された場合も、設定の変更先を分ける
-		auto value = current ? current->value : std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings());
+		auto value = current ? current->GetCurrent() : std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings());
 		const auto timeSource = current ? current->timeSource : TimeSourceSettings{};
 		component.settings = storage.Emplace(ParticleSystemSettingsRecord{std::move(value), owner, 1, timeSource});
 		return *storage.TryGet(component.settings);
@@ -48,7 +48,7 @@ void ParticleSystemComponent::CloneStorage(const ECSWorld& sourceWorld, ECSWorld
 	destination.settings = ParticleSystemSettingsHandle::Null();
 	const auto* storage = sourceWorld.GetStorage().TryGet<ParticleSystemSettingsStorage>();
 	const auto* record = storage ? storage->TryGet(source.settings) : nullptr;
-	auto value = record ? record->value : std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings());
+	auto value = record ? record->GetCurrent() : std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings());
 	destination.settings = destinationWorld.GetStorage().Get<ParticleSystemSettingsStorage>().Emplace(
 		ParticleSystemSettingsRecord{std::move(value), destinationWorld.GetUUID(entity), record ? record->revision : 1,
 			record ? record->timeSource : TimeSourceSettings{}});
@@ -73,6 +73,7 @@ void ParticleSystemComponent::DeserializeECS(ECSWorld& world, const Entity& enti
 	replacement.settings = component.settings;
 	component = replacement;
 	record.value = std::move(settings);
+	record.materialEdit.reset();
 	++record.revision;
 }
 
@@ -83,7 +84,7 @@ void ParticleSystemComponent::SerializeECS(const ECSWorld& world, [[maybe_unused
 	const auto* storage = world.GetStorage().TryGet<ParticleSystemSettingsStorage>();
 	const auto* record = storage ? storage->TryGet(component.settings) : nullptr;
 	if (!record) throw std::logic_error("ParticleSystemの保存設定が見つかりません");
-	out["settings"] = ToJson(*record->value);
+	out["settings"] = ToJson(*record->GetCurrent());
 	out["timeSource"] = record->timeSource;
 }
 
@@ -92,7 +93,7 @@ std::shared_ptr<const ParticleSystemSettings> Engine::GetParticleSystemSettings(
 	const auto* component = world.TryGetComponentForBinding<ParticleSystemComponent>(entity);
 	const auto* storage = world.GetStorage().TryGet<ParticleSystemSettingsStorage>();
 	const auto* record = component && storage ? storage->TryGet(component->settings) : nullptr;
-	return record ? record->value : component ? std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings()) : nullptr;
+	return record ? record->GetCurrent() : component ? std::make_shared<const ParticleSystemSettings>(MakeDefaultParticleSystemSettings()) : nullptr;
 }
 
 void Engine::SetParticleSystemSettings(ECSWorld& world, const Entity& entity, const ParticleSystemSettings& settings) {
@@ -103,10 +104,55 @@ void Engine::SetParticleSystemSettings(ECSWorld& world, const Entity& entity, co
 	if (!component) throw std::invalid_argument("ParticleSystemがありません");
 	auto& record = EnsureSettings(world, entity, *component);
 	TrackPendingStorage<ParticleSystemComponent, ParticleSystemSettingsStorage>(world, entity, &ParticleSystemComponent::settings);
-	if (ToJson(*record.value) == ToJson(checked)) return;
+	auto previous = ToJson(*record.GetCurrent());
+	auto next = ToJson(checked);
+	previous.erase("materialOverrides");
+	next.erase("materialOverrides");
+	if (previous == next) {
+		SetParticleSystemMaterialOverrides(world, entity, checked.materialOverrides);
+		return;
+	}
+	record.materialEdit.reset();
 	record.value = std::make_shared<const ParticleSystemSettings>(std::move(checked));
 	++record.revision;
 	world.MarkComponentModified<ParticleSystemComponent>(entity);
+}
+
+ParticleSimulationSettingsSnapshot Engine::GetParticleSimulationSettings(const ECSWorld& world, const Entity& entity) {
+
+	const auto* component = world.TryGetComponentForBinding<ParticleSystemComponent>(entity);
+	const auto* storage = world.GetStorage().TryGet<ParticleSystemSettingsStorage>();
+	const auto* record = component && storage ? storage->TryGet(component->settings) : nullptr;
+	if (record) return {record->value, record->materialEdit};
+	return {GetParticleSystemSettings(world, entity), {}};
+}
+
+void ParticleSimulationSettingsSnapshot::ApplyMaterial(ParticleRenderSettings& destination) const {
+
+	if (materialEdit && destination.materialOverrides.GetContentHash() != materialEdit->materialOverrides.GetContentHash()) {
+		destination.materialOverrides = materialEdit->materialOverrides;
+	}
+}
+
+bool Engine::SetParticleSystemMaterialOverrides(ECSWorld& world, const Entity& entity,
+	const RendererMaterialOverrides& overrides) {
+
+	auto* component = world.TryGetComponentForBinding<ParticleSystemComponent>(entity);
+	if (!component) return false;
+	auto& record = EnsureSettings(world, entity, *component);
+	TrackPendingStorage<ParticleSystemComponent, ParticleSystemSettingsStorage>(world, entity, &ParticleSystemComponent::settings);
+	if (record.GetCurrent()->materialOverrides.GetContentHash() == overrides.GetContentHash()) return true;
+	// 外部に貸し出した設定は変更しない
+	if (!record.materialEdit || record.materialEdit.use_count() != 1) {
+		record.materialEdit = std::make_shared<ParticleSystemSettings>(*record.value);
+	}
+	record.materialEdit->materialOverrides = overrides;
+	++record.revision;
+	if (auto* runtime = TryGetParticleSystemRuntime(world, entity)) {
+		runtime->instance.emitter.renderSettings.materialOverrides = overrides;
+	}
+	world.MarkComponentModified<ParticleSystemComponent>(entity);
+	return true;
 }
 
 TimeSourceSettings Engine::GetParticleSystemTimeSource(const ECSWorld& world, const Entity& entity) {

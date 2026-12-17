@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Core/Rendering/Renderer/Backends/Core/IRenderBackend.h>
+#include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
 #include <Engine/Core/Rendering/Core/RenderingCore.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Assets/MaterialAsset.h>
@@ -23,7 +24,9 @@
 // c++
 #include <filesystem>
 #include <initializer_list>
+#include <span>
 #include <string_view>
+#include <variant>
 
 //============================================================================
 //	BackendDrawCommon namespace
@@ -37,6 +40,55 @@ namespace Engine::BackendDrawCommon {
 		const MaterialAsset* material = nullptr;
 		const MaterialPassBinding* pass = nullptr;
 	};
+
+	inline bool SupportsInstanceColor(const PipelineState& pipeline, size_t count, const MaterialParameterSet* first) {
+
+		if (count == 1 && (!first || first->empty())) return false;
+		if (const auto* view = FindConstantBuffer(pipeline.GetGraphicsReflection(), "ViewConstants")) {
+			for (const auto& variable : view->variables) {
+				if (variable.used && variable.name == "useInstanceColor") return true;
+			}
+		}
+		return false;
+	}
+
+	// 色のみ上書きした場合は既定のマテリアル定数とテクスチャをそのまま再利用する
+	inline const MaterialParameterSet* ResolveBatchParameters(const MaterialAsset* material,
+		const MaterialParameterSet* values, bool useInstanceColor, MaterialParameterSet& scratch) {
+
+		if (!material || !values || values->empty()) return nullptr;
+		if (useInstanceColor && values->size() == 1) {
+			const auto& record = values->GetRecords().front();
+			const auto& value = record.namedValue.second.value;
+			if (record.semantic == MaterialParameterSemantic::BaseColor &&
+				(std::holds_alternative<Color4>(value) || std::holds_alternative<Vector4>(value))) return nullptr;
+		}
+		return &ResolveRendererParameters(*material, *values, scratch);
+	}
+
+	// カスタムシェーダーがインスタンス色を参照しない場合は従来どおり全パラメータで分割する
+	template<class Payload, class Draw>
+	bool DrawSplitMaterialBatch(const RenderDrawContext& context, std::span<const RenderItem* const> items,
+		Draw&& draw) {
+
+		if (items.size() < 2) return false;
+		const auto hash = [&](const RenderItem* item) -> uint64_t {
+			const auto* payload = context.batch->GetPayload<Payload>(*item);
+			return payload && payload->materialInstance ? payload->materialInstance->GetContentHash() : 0;
+		};
+		size_t first = 0;
+		uint64_t current = hash(items.front());
+		for (size_t index = 1; index < items.size(); ++index) {
+			const uint64_t next = hash(items[index]);
+			if (current == next) continue;
+			draw(items.subspan(first, index - first));
+			first = index;
+			current = next;
+		}
+		if (first == 0) return false;
+		draw(items.subspan(first));
+		return true;
+	}
 
 	// 指定したマテリアルパスを探す
 	const MaterialPassBinding* FindFirstPass(const MaterialAsset& material,

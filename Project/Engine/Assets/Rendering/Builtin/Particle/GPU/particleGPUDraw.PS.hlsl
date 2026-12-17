@@ -4,7 +4,7 @@
 Texture2D<float4> baseColorTexture : register(t0, space2);
 
 ParticleGPUPixelOutput main(ParticleGPUVertexOutput input) {
-	float4 color = baseColorTexture.Sample(gSampler, input.uv) * input.color;
+	float4 color = baseColorTexture.Sample(gSampler, input.uv) * input.color * particleMaterialColor;
 	clip(color.a - input.alphaReference);
 	color.a *= ParticleSoftFade(input.position, input.worldPosition);
 	float3 N = ParticleSurfaceNormal(input.uv, input.normal, input.tangent, input.worldPosition);

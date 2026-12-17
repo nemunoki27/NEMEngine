@@ -33,7 +33,7 @@ namespace Engine {
 		void UploadSubMeshMaterialParams(const MaterialAsset* material, const MaterialParameterLayout& layout,
 			const RenderDrawContext& drawContext, ID3D12Device* device, SRVDescriptor* srvDescriptor,
 			std::span<const MaterialParameterSet> parameters, std::span<const uint64_t> generations,
-			uint64_t parameterGeneration, bool& usesFallbackTexture);
+			uint64_t parameterGeneration);
 		// 所有するBufferとDescriptorを解放する
 		void Release(SRVDescriptor* srvDescriptor);
 		// パラメータの再構築を要求する
@@ -57,7 +57,10 @@ namespace Engine {
 		// Passの転送先とMaterial値の更新世代
 		struct SubMeshMaterialParamBuffer {
 
+			enum class TextureState : uint8_t { None, Bound, Pending };
+			std::vector<TextureState> textureStates;
 			std::vector<std::vector<TextureOwnership>> textureOwnerships;
+			bool pendingTextures = false;
 
 			DxFrameMappedUploadBuffer buffer{};
 			std::array<D3D12_GPU_DESCRIPTOR_HANDLE,

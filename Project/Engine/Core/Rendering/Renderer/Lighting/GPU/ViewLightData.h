@@ -50,6 +50,8 @@ namespace Engine {
 			uint32_t minZ = 0;
 			uint32_t maxZ = 0;
 			uint32_t lightIndex = 0;
+
+			bool operator==(const ClusterBoundsScratch&) const = default;
 		};
 
 		//--------- variables ----------------------------------------------------
@@ -60,6 +62,8 @@ namespace Engine {
 		};
 		struct PendingLights {
 			LightRange point, spot, rect;
+			uint32_t firstHeader = UINT32_MAX;
+			uint32_t firstIndex = UINT32_MAX;
 		};
 		std::array<PendingLights, kGraphicsFrameContextCount> pending_{};
 		LocalLightChanges changes_{};
@@ -71,11 +75,11 @@ namespace Engine {
 		std::vector<SpotLightGPU> spotScratch_{};
 		std::vector<LightClusterHeaderGPU> clusterHeaderScratch_{};
 		std::vector<uint32_t> clusterLightIndexScratch_{};
-		std::vector<uint32_t> clusterCountScratch_{};
-		std::vector<uint32_t> clusterCursorScratch_{};
+		static constexpr uint32_t kZSliceCount = 16;
+		std::array<uint32_t, kZSliceCount> clusterPeaks_{};
+		uint32_t clusterStride_ = 0;
 		std::vector<ClusterBoundsScratch> clusterBoundsScratch_{};
-		std::vector<uint32_t> clusterWorkerCursorScratch_{};
-		std::vector<uint32_t> clusterWorkerIndicesScratch_{};
+		std::vector<ClusterBoundsScratch> previousClusterBounds_{};
 		LightCountsGPU lightCountsScratch_{};
 		LightClusterConstantsGPU clusterConstantsScratch_{};
 

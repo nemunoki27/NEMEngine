@@ -9,6 +9,7 @@ struct PSInstance {
 	float4x4 uvMatrix;
 	ShineHighlightData shine;
 	uint2 entity;
+	float4 instanceColor;
 };
 cbuffer ViewConstants : register(b0) {
 
@@ -16,7 +17,8 @@ cbuffer ViewConstants : register(b0) {
 	float4x4 unjitteredViewProjection;
 	float4x4 previousViewProjection;
 	float materialPadding;
-	float3 _viewPad;
+	uint useInstanceColor;
+	float2 _viewPad;
 };
 
 struct VSOutput {

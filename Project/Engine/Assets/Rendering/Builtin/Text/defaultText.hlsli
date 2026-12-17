@@ -7,7 +7,8 @@ cbuffer ViewConstants : register(b0) {
 
 	float4x4 viewProjection;
 	float2 referenceToRenderScale;
-	float2 viewPadding;
+	uint useInstanceColor;
+	float viewPadding;
 };
 
 struct VSOutput {
@@ -44,5 +45,6 @@ struct PSInstance {
 	float4 charColor;
 	uint entityIndex;
 	uint entityGeneration;
+	float4 instanceColor;
 };
 StructuredBuffer<PSInstance> gPSInstances : register(t2);

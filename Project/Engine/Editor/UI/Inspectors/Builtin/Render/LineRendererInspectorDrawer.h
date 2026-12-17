@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 #include <Engine/Core/World/Components/Rendering/LineRendererComponent.h>
 
 // c++
@@ -30,9 +31,11 @@ namespace Engine {
 		//============================================================================
 
 		//--------- variables ----------------------------------------------------
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 
 		// DynamicBufferから分離した編集中の点列
 		std::vector<LinePoint> pointDraft_{};
+		bool pointsChanged_ = false;
 
 		//--------- functions ----------------------------------------------------
 

@@ -33,6 +33,7 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		const auto entityRevision = record.primitive ? 0 : world.GetMeshMaterialRevision(record.key.entity);
 		const auto previewRevision = assetLibrary.GetMaterialPreviewRevision(record.material);
 		if (record.revision == entityRevision && record.previewRevision == previewRevision) continue;
+		if (assetLibrary.GetMaterialPreviewStateRevision(record.material) > record.previewRevision) return false;
 		const auto* material = assetLibrary.LoadMaterial(record.material);
 		if (!material || (record.hasFoliageOverrides && record.revision != entityRevision)) return false;
 		const auto* renderer = world.TryGetComponent<MeshRendererComponent>(record.key.entity);
@@ -41,8 +42,14 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		if (!record.primitive && !record.hasFoliageOverrides && renderer) {
 			const auto slots = GetMeshSubMeshes(world, record.key.entity);
 			if (record.slot < slots.size()) resolvedOverrides = ResolveMeshMaterialParameters(renderer, slots[record.slot]);
-			else resolvedOverrides = renderer->propertyBlock;
+			else resolvedOverrides = ResolveMeshMaterialParameters(renderer, {});
 			overrides = &resolvedOverrides;
+		}
+		MaterialParameterSet scratch;
+		overrides = &ResolveRendererParameters(*material, *overrides, scratch);
+		if (record.previewRevision != previewRevision) {
+			CollectRenderTextureParameters(material->parameters, assetDatabase, state.renderTextureInputs);
+			CollectRenderTextureParameters(*overrides, assetDatabase, state.renderTextureInputs);
 		}
 		const auto& geometry = result.sceneGeometryScratch_[record.geometry];
 		const auto& previous = result.sceneSubMeshScratch_[geometry.subMeshDataIndex];
@@ -52,12 +59,10 @@ bool Engine::RaytracingSceneBuilder::RefreshMeshMaterials(GraphicsCore& graphics
 		update.previewRevision = previewRevision;
 		update.values = state.materialResolver.BuildSubMeshData(graphicsCore, assetDatabase, *material, overrides, previous.uvMatrix);
 		update.values._materialPad = previous._materialPad;
-		if (record.primitive || record.hasFoliageOverrides || (renderer && renderer->HasSharedMaterial())) {
-			const auto* alpha = overrides->Find(MaterialParameterIDs::AlphaClip);
-			if (!alpha) alpha = material->parameters.Find(MaterialParameterIDs::AlphaClip);
-			const auto* threshold = alpha ? std::get_if<float>(&alpha->value) : nullptr;
-			if (threshold) update.values._materialPad = (previous._materialPad & 0xffff0000u) |
-				static_cast<uint32_t>(std::clamp(*threshold, 0.0f, 1.0f) * 65535.0f);
+		if (record.useMaterialAlphaClip) {
+			const float threshold = ResolveMaterialAlphaClip(*material, *overrides);
+			update.values._materialPad = (previous._materialPad & 0xffff0000u) |
+				static_cast<uint32_t>(std::clamp(threshold, 0.0f, 1.0f) * 65535.0f);
 		}
 		update.values.renderGroupIndex = previous.renderGroupIndex;
 		update.values.localMatrix = previous.localMatrix;

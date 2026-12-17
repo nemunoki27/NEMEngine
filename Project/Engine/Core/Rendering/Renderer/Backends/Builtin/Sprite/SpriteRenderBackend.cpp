@@ -106,12 +106,6 @@ void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
 
 	GraphicsCore& graphicsCore = *context.graphicsCore;
 
-	// バッチ描画に使用するリソースを取得する
-	SpriteBatchResources& resources = resourcePool_.Acquire(graphicsCore,
-		[](SpriteBatchResources& resource, GraphicsCore& core) {
-			resource.Init(core);
-		});
-
 	// マテリアルパスを解決する
 	BackendDrawCommon::ResolvedMaterialPass sourcePass{};
 	if (!BackendDrawCommon::ResolveMaterialPass(
@@ -157,11 +151,25 @@ void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
 		return;
 	}
 
+	const auto* values = firstPayload ? firstPayload->materialInstance : nullptr;
+	const bool useInstanceColor = bindingMaterial &&
+		BackendDrawCommon::SupportsInstanceColor(*pipelineState, items.size(), values);
+	if (!useInstanceColor && BackendDrawCommon::DrawSplitMaterialBatch<SpriteRenderPayload>(context, items,
+		[&](auto batch) { DrawBatch(context, batch); })) return;
+	MaterialParameterSet scratch;
+	const auto* parameters = BackendDrawCommon::ResolveBatchParameters(bindingMaterial, values, useInstanceColor, scratch);
+
+	// バッチ描画に使用するリソースを取得する
+	SpriteBatchResources& resources = resourcePool_.Acquire(graphicsCore,
+		[](SpriteBatchResources& resource, GraphicsCore& core) {
+			resource.Init(core);
+		});
+
 	// GPUリソースの更新
 	const auto previousViewProjection = cameraHistory_.Update(context.historyView ? *context.historyView : *context.view,
 		items.front()->cameraDomain, GraphicsFrameState::GetFrameSerial());
-	resources.UpdateView(*context.view, items.front()->cameraDomain, previousViewProjection);
-	resources.UploadInstances(context, items, transformHistory_);
+	resources.UpdateView(*context.view, items.front()->cameraDomain, previousViewProjection, useInstanceColor);
+	resources.UploadInstances(context, items, transformHistory_, useInstanceColor ? &bindingMaterial->parameters : nullptr);
 
 	// パイプラインを設定
 	ID3D12GraphicsCommandList* commandList = BackendDrawCommon::SetupGraphicsPipeline(
@@ -193,17 +201,8 @@ void Engine::SpriteRenderBackend::DrawBatch(const RenderDrawContext& context,
 			RootBindingCommand::SetGraphicsSRV(commandList, perDrawBindCache_.Get(psInstSRVSlot_),
 				resources.GetInstancePSGPUAddress(), {});
 		}
-		// overrides持ちはCanBatchで単独描画になるので先頭の上書きを使う
 		if (bindingMaterial) {
-			BackendDrawCommon::BindReflectedMaterialParameters(context, materialParamBinder_, *pipelineState,
-				*bindingMaterial, firstPayload ? firstPayload->materialInstance : nullptr,
-				perDrawBindCache_, materialParamsCBVSlot_, commandList);
-		}
-		// space2のマテリアルテクスチャをreflection駆動でバインドする
-		if (bindingMaterial) {
-			BackendDrawCommon::BindMaterialTextures(context, *pipelineState, materialParamBinder_,
-				*bindingMaterial, commandList,
-				firstPayload ? firstPayload->materialInstance : nullptr);
+			BindMaterial(context, *pipelineState, *bindingMaterial, parameters, commandList);
 		}
 		if (perDrawBindCache_.Has(outlineMaskCBVSlot_)) {
 

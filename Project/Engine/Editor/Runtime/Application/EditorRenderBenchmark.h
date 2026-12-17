@@ -89,6 +89,9 @@ namespace Engine {
 		std::map<std::string, std::vector<double>> captureTimes_;
 		// 画像比較時だけScene内の時刻を固定する
 		bool freezeAnimation_ = false;
+		bool measureSceneMotion_ = false;
+		float sceneOriginX_ = 0.0f;
+		float sceneOriginYaw_ = 0.0f;
 		// 切替後の読込とフレーム安定を待つ
 		uint32_t phase_ = 0;
 		uint32_t phaseCount_ = 3;

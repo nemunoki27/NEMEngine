@@ -3,6 +3,7 @@
 //============================================================================
 //	include
 //============================================================================
+#include <Engine/Core/Assets/RenderComponentTypes.h>
 #include <Engine/Core/Foundation/Utility/Enum/EnumAdapter.h>
 #include <Engine/Core/Rendering/Particle/Emitter/Base/ParticleEmitterShapeRegistry.h>
 
@@ -87,6 +88,7 @@ namespace {
 			from_json(*it, group.cube);
 		}
 		group.model = ParseAssetID(groupJson, "model");
+		ReadRendererOverrides(groupJson, group.materialOverrides);
 		group.material = ParseAssetID(groupJson, "material");
 		group.blendMode =
 			EnumAdapter<BlendMode>::FromString(groupJson.value("blendMode", "Add")).value_or(BlendMode::Add);
@@ -258,6 +260,7 @@ nlohmann::json Engine::ToJson(const ParticleSystemSettings& group) {
 	groupJson["hemisphere"] = group.hemisphere;
 	groupJson["cube"] = group.cube;
 	groupJson["model"] = ToAssetReferenceJson(group.model);
+	WriteRendererOverrides(groupJson, group.materialOverrides);
 	groupJson["material"] = ToAssetReferenceJson(group.material);
 	groupJson["blendMode"] = EnumAdapter<BlendMode>::ToString(group.blendMode);
 	groupJson["queue"] = std::string(ToString(group.queue));

@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 #include <Engine/Core/World/Components/Rendering/DecalProjectorComponent.h>
 
 namespace Engine {
@@ -20,6 +21,7 @@ namespace Engine {
 
 		DecalProjectorInspectorDrawer() : SerializedComponentInspectorDrawer("DecalProjector", "DecalProjector") {}
 	private:
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 		//========================================================================
 		//	private Methods
 		//========================================================================

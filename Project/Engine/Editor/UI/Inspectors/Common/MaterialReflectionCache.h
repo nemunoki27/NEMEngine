@@ -9,12 +9,12 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 namespace Engine {
 
 	struct EditorPanelContext;
 	struct ShaderReflectionInfo;
-	struct ShaderConstantBufferVariable;
 
 	//============================================================================
 	//	MaterialReflectionCache class
@@ -29,12 +29,19 @@ namespace Engine {
 		// Materialの既定値と描画用reflectionを解決する
 		const ShaderReflectionInfo* EnsureReflection(const EditorPanelContext& context,
 			AssetID materialID, AssetID defaultMaterialID);
-		// InstanceのIDと用途を優先して実効値を解決する
-		MaterialParameterValue ResolveValue(const MaterialInstanceParameters& parameters,
-			const ShaderConstantBufferVariable& var) const;
 
 		//--------- accessor -----------------------------------------------------
 
+		struct OverrideFields {
+
+			MaterialParameterSet defaults;
+			std::vector<MaterialParameterID> parameters;
+			MaterialParameterID colorID{};
+			const ShaderReflectionInfo* reflection = nullptr;
+			bool initialized = false;
+		};
+
+		OverrideFields* GetOverrideFields() { return current_ ? &current_->overrides : nullptr; }
 		const MaterialAsset& GetMaterial() const;
 		const std::vector<MaterialParameterID>* GetGraphParameters() const;
 	private:
@@ -50,6 +57,7 @@ namespace Engine {
 		struct Entry {
 
 			MaterialAsset material{};
+			OverrideFields overrides;
 			std::vector<MaterialParameterID> graphParameters;
 			uint64_t materialRevision = 0;
 			uint64_t graphRevision = 0;
@@ -59,6 +67,6 @@ namespace Engine {
 			bool valid = false;
 		};
 		std::unordered_map<AssetID, Entry> entries_;
-		const Entry* current_ = nullptr;
+		Entry* current_ = nullptr;
 	};
 }

@@ -69,7 +69,7 @@ namespace {
 bool Engine::RenderColorPrecisionPolicy::HasBoundedPrimitiveColors(const PrimitiveRendererComponent& renderer) {
 
 	if (IsPrimitiveScreen2D(renderer) || renderer.blendMode != BlendMode::Normal) return false;
-	if (const auto* value = renderer.propertyBlock.Resolve(renderer.materialInstance).Find(MaterialParameterIDs::BaseColor)) {
+	if (const auto* value = renderer.propertyBlock.Resolve(renderer.materialInstance, renderer.materialOverrides).Find(MaterialParameterIDs::BaseColor)) {
 		const auto* color = std::get_if<Color4>(&value->value);
 		if (!color || !IsBoundedColor(*color, 16.0f, true)) return false;
 	}
@@ -124,9 +124,16 @@ DXGI_FORMAT Engine::RenderColorPrecisionPolicy::Resolve(GraphicsCore& graphics, 
 		}
 		if (item.backendID == RenderBackendID::Mesh && item.world) {
 			const auto* renderer = item.world->TryGetComponent<MeshRendererComponent>(item.entity);
-			if (renderer && !IsBounded(graphics, database, renderer->propertyBlock)) return format_;
+			const auto bounded = [&](const RendererMaterialOverrides& overrides) {
+				const float limit = overrides.colorMode == RendererColorMode::Multiply ? 1.0f : 16.0f;
+				return (overrides.colorMode == RendererColorMode::Inherit || IsBoundedColor(overrides.color, limit, false)) &&
+					IsBounded(graphics, database, overrides.parameters);
+			};
+			if (renderer && (!bounded(renderer->materialOverrides) ||
+				!IsBounded(graphics, database, renderer->propertyBlock))) return format_;
+			if (renderer && renderer->HasSharedMaterial()) continue;
 			for (const auto& subMesh : GetMeshSubMeshes(*item.world, item.entity)) {
-				if (!IsBounded(graphics, database, subMesh.materialInstance) ||
+				if (!bounded(subMesh.materialOverrides) || !IsBounded(graphics, database, subMesh.materialInstance) ||
 					!IsBounded(graphics, database, subMesh.propertyBlock)) return format_;
 			}
 		}

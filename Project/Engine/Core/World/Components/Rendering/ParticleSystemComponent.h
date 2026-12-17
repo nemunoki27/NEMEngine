@@ -15,6 +15,7 @@
 // c++
 #include <unordered_map>
 #include <vector>
+#include <optional>
 #include <random>
 
 namespace Engine {
@@ -112,6 +113,7 @@ namespace Engine {
 		std::shared_ptr<ParticleSimulationReplay> previewReplay;
 		ParticleInstanceState instance{};
 		MaterialParameterSet materialPropertyBlock;
+		std::optional<RendererMaterialOverrides> materialOverrides;
 		std::vector<ParticleSystemCommand> commands{};
 	};
 

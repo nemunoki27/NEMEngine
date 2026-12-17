@@ -104,7 +104,7 @@ uint32_t Engine::MeshBatchResources::RefreshMaterialParameters() {
 			if (!authoring && !renderer) continue;
 			const uint32_t destination = instance.subMeshDataOffset + local;
 			auto& previous = subMeshParamScratch_[destination];
-			auto values = authoring ? ResolveMeshMaterialParameters(renderer, *authoring) : renderer->propertyBlock;
+			auto values = authoring ? ResolveMeshMaterialParameters(renderer, *authoring) : ResolveMeshMaterialParameters(renderer, {});
 			// 表面方式から決まるクリップしきい値だけを保持する
 			const bool fixedClip = authoring && (!renderer || !renderer->HasSharedMaterial()) &&
 				((!authoring->material && (!renderer || !renderer->material)) || authoring->surfaceMode != MaterialSurfaceMode::Auto);

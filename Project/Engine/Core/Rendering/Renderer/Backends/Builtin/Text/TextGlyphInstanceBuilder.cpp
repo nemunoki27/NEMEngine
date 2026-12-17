@@ -7,7 +7,8 @@ namespace Engine::TextGlyphInstanceBuilder {
 		const Engine::TextLayoutRuntimeComponent& cache, std::span<const Engine::TextLayoutGlyph> glyphs,
 		std::span<const Engine::TextCharTransform> charTransforms, std::span<const Engine::TextCharAnimationPose> animationPoses,
 		const Engine::Matrix4x4& worldMatrix, const Engine::Matrix4x4& uvMatrix, const Engine::ShineHighlightData& shine,
-		std::vector<Engine::TextVSInstanceData>& outVS, std::vector<Engine::TextPSInstanceData>& outPS) {
+		std::vector<Engine::TextVSInstanceData>& outVS, std::vector<Engine::TextPSInstanceData>& outPS,
+		const Color4& instanceColor) {
 
 		if (!cache.valid || glyphs.empty()) {
 			return;
@@ -48,6 +49,7 @@ namespace Engine::TextGlyphInstanceBuilder {
 			ps.pxRange = cache.pxRange;
 			ps.uvMatrix = uvMatrix;
 			ps.shine = shine;
+			ps.instanceColor = instanceColor;
 			ps.entityIndex = entity.index;
 			ps.entityGeneration = entity.generation;
 			if (animation) ps.charColor = animation->color;

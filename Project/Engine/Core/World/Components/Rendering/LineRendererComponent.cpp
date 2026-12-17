@@ -18,6 +18,7 @@ namespace {
 		Engine::LineRendererComponent& component) {
 
 		component.material = Engine::ParseAssetID(in, "material");
+		Engine::ReadRendererOverrides(in, component.materialOverrides);
 		Engine::ReadMaterialInstance(
 			in.value("materialInstance", nlohmann::json::object()),
 			component.materialInstance);
@@ -41,6 +42,7 @@ namespace {
 		const Engine::LineRendererComponent& component) {
 
 		out["material"] = Engine::ToAssetReferenceJson(component.material);
+		Engine::WriteRendererOverrides(out, component.materialOverrides);
 		out["materialInstance"] =
 			Engine::WriteMaterialInstance(component.materialInstance);
 		out["loop"] = component.loop;

@@ -11,6 +11,7 @@
 void Engine::from_json(const nlohmann::json& in, SpriteRendererComponent& component) {
 
 	component.material = ParseAssetID(in, "material");
+	Engine::ReadRendererOverrides(in, component.materialOverrides);
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), component.materialInstance);
 	component.size = Vector2::FromJson(in.value("size", nlohmann::json()));
 	component.pivot = Vector2::FromJson(in.value("pivot", nlohmann::json()));
@@ -23,6 +24,7 @@ void Engine::from_json(const nlohmann::json& in, SpriteRendererComponent& compon
 void Engine::to_json(nlohmann::json& out, const SpriteRendererComponent& component) {
 
 	out["material"] = ToAssetReferenceJson(component.material);
+	Engine::WriteRendererOverrides(out, component.materialOverrides);
 	out["materialInstance"] = WriteMaterialInstance(component.materialInstance);
 	out["size"] = component.size.ToJson();
 	out["pivot"] = component.pivot.ToJson();

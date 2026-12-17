@@ -13,5 +13,6 @@ namespace Engine::TextGlyphInstanceBuilder {
 		std::span<const TextLayoutGlyph> glyphs, std::span<const TextCharTransform> charTransforms,
 		std::span<const TextCharAnimationPose> animationPoses,
 		const Matrix4x4& worldMatrix, const Matrix4x4& uvMatrix, const ShineHighlightData& shine,
-		std::vector<TextVSInstanceData>& outVS, std::vector<TextPSInstanceData>& outPS);
+		std::vector<TextVSInstanceData>& outVS, std::vector<TextPSInstanceData>& outPS,
+		const Color4& instanceColor = Color4::White());
 }

@@ -35,6 +35,7 @@ namespace {
 			found->isColor |= sourceVariable.isColor;
 			found->isTexture |= sourceVariable.isTexture;
 			found->exposed &= sourceVariable.exposed;
+			found->perInstance |= sourceVariable.perInstance;
 			found->size = (std::max)(found->size, sourceVariable.size);
 			found->declaredComponentCount = (std::max)(found->declaredComponentCount, sourceVariable.declaredComponentCount);
 			found->declaredByteSize = (std::max)(found->declaredByteSize, sourceVariable.declaredByteSize);
@@ -128,6 +129,7 @@ void Engine::MergeShaderReflection(ShaderReflectionInfo& target, const ShaderRef
 		if (found != target.resources.end()) {
 			found->stageMask |= resource.stageMask;
 			found->exposed &= resource.exposed;
+			found->perInstance |= resource.perInstance;
 			// 0は非有界配列なので固定長との統合でも非有界を維持する
 			found->bindCount = found->bindCount == 0 || resource.bindCount == 0 ?
 				0 : (std::max)(found->bindCount, resource.bindCount);

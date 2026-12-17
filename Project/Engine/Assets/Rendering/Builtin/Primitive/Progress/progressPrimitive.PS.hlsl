@@ -70,7 +70,8 @@ PSOutput main(VSOutput input) {
 
 	const HexTilingData hex = BuildHexTiling(input.texcoord, input.hexTiling);
 	PSOutput output;
-	output.color = SamplePrimitiveMaterialTexture(baseColorTexture, gSampler, hex, unassignedMaterialTextureMask, 0u) * color;
+	output.color = SamplePrimitiveMaterialTexture(baseColorTexture, gSampler, hex, unassignedMaterialTextureMask, 0u) *
+		(useInstanceColor != 0u ? gInstances[input.instanceID].instanceColor : color);
 	output.color = ApplyShineHighlight(output.color, input.shineUV, gInstances[input.instanceID].shine);
 	return output;
 }

@@ -85,6 +85,7 @@ bool Engine::FromJson(const nlohmann::json& data, ShaderAsset& outAsset) {
 			parameter.isTexture =
 				item.value("isTexture", false);
 			parameter.exposed = item.value("exposed", true);
+			parameter.perInstance = item.value("perInstance", false);
 			parameter.valueType = item.value("valueType", D3D_SVT_VOID);
 			parameter.componentCount = item.value("componentCount", 0u);
 			if (!parameter.shaderName.empty() &&
@@ -127,6 +128,7 @@ nlohmann::json Engine::ToJson(const ShaderAsset& asset) {
 			{ "isColor", parameter.isColor },
 			{ "isTexture", parameter.isTexture },
 			{ "exposed", parameter.exposed },
+			{ "perInstance", parameter.perInstance },
 			{ "valueType", parameter.valueType },
 			{ "componentCount", parameter.componentCount },
 			});
@@ -225,6 +227,7 @@ void Engine::ApplyShaderParameterMetadata(
 		variable.isColor |= metadata->isColor;
 		variable.isTexture |= metadata->isTexture;
 		variable.exposed = metadata->exposed;
+		variable.perInstance = metadata->perInstance;
 		if (!metadata->displayName.empty()) {
 			variable.name = metadata->displayName;
 		}
@@ -264,6 +267,7 @@ void Engine::ApplyShaderParameterMetadata(
 		resource.parameterID = metadata->id;
 		resource.semantic = metadata->semantic;
 		resource.exposed = metadata->exposed;
+		resource.perInstance = metadata->perInstance;
 	}
 	for (const auto& parameter : asset.parameters) {
 		std::erase(reflection.hiddenParameters, parameter.id);

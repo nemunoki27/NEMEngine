@@ -21,6 +21,10 @@
 
 namespace Engine {
 
+	struct MaterialAsset;
+	struct RendererMaterialOverrides;
+	enum class RendererColorMode : uint8_t { Inherit, Multiply, Override };
+
 	//============================================================================
 	//	MaterialParameter structures
 	//============================================================================
@@ -150,6 +154,8 @@ namespace Engine {
 
 		MaterialParameterID id{}; // 安定した検索ID
 		MaterialParameterSemantic semantic = MaterialParameterSemantic::None; // 標準用途
+		bool rendererOverride = false;
+		bool multiply = false;
 		std::pair<std::string, MaterialParameterValue> namedValue{}; // 表示名と設定値
 	};
 
@@ -209,6 +215,8 @@ namespace Engine {
 			MaterialParameterSemantic semantic, const MaterialParameterValue& value);
 		// 同名の既存安定IDを維持したまま別のパラメータ集合で上書きする
 		void MergeFrom(const MaterialParameterSet& overrides);
+		void Apply(const RendererMaterialOverrides& overrides);
+		bool NeedsResolution() const { return data_ && data_->needsResolution; }
 		// 標準Semanticから設定済みパラメータを検索する
 		const MaterialParameterValue* Find(MaterialParameterSemantic semantic) const;
 		// 安定IDから設定済みパラメータを検索する
@@ -228,6 +236,7 @@ namespace Engine {
 		std::span<const MaterialParameterRecord> GetRecords() const;
 		uint64_t GetRevision() const { return data_ ? data_->revision : 0; }
 		uint64_t GetContentHash() const;
+		uint64_t GetBatchHashWithoutBaseColor() const;
 		const MaterialParameterSet& Get() const { return *this; }
 	private:
 		//========================================================================
@@ -240,7 +249,9 @@ namespace Engine {
 		struct Data {
 
 			std::vector<MaterialParameterRecord> records{}; // ID順の設定値
+			bool needsResolution = false;
 			uint64_t revision = 1; // 値を更新した世代
+			mutable uint64_t batchHash = 0;
 			mutable uint64_t contentHash = 0; // 計算済みの内容Hash
 			mutable bool contentHashDirty = true; // 内容Hashの再計算が必要か
 		};
@@ -266,12 +277,29 @@ namespace Engine {
 
 	};
 
+	// Rendererにはマテリアルから変更した項目だけを保存する
+	struct RendererMaterialOverrides {
+
+		RendererColorMode colorMode = RendererColorMode::Inherit;
+		Color4 color = Color4::White();
+		MaterialParameterID colorID{};
+		MaterialParameterSet parameters{};
+
+		bool empty() const { return colorMode == RendererColorMode::Inherit && parameters.empty(); }
+		uint64_t GetContentHash() const;
+	};
+
+	Color4 ResolveRendererBaseColor(const MaterialParameterSet& defaults, const MaterialParameterSet& values);
+	const MaterialParameterSet& ResolveRendererParameters(const MaterialAsset& material,
+		const MaterialParameterSet& values, MaterialParameterSet& scratch);
+
 	// 描画時だけ保存済みの設定に一時値を重ねる
 	struct RendererPropertyBlock {
 
 		MaterialParameterSet values{};
 
-		const MaterialParameterSet& Resolve(const MaterialParameterSet& instance) const;
+		const MaterialParameterSet& Resolve(const MaterialParameterSet& instance,
+			const RendererMaterialOverrides& overrides = {}) const;
 	private:
 		mutable MaterialParameterSet resolved_{};
 		mutable uint64_t instanceHash_ = 0;

@@ -45,10 +45,11 @@ void Engine::SpriteBatchResources::CreateQuadBuffers(
 }
 
 void Engine::SpriteBatchResources::UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain,
-	const Matrix4x4& previousViewProjection) {
+	const Matrix4x4& previousViewProjection, bool useInstanceColor) {
 
 	// 定数バッファにビュー行列を転送する
 	SpriteViewConstants constants{};
+	constants.useInstanceColor = useInstanceColor ? 1u : 0u;
 	if (const ResolvedCameraView* camera = view.FindCamera(cameraDomain)) {
 
 		constants.viewProjection = camera->matrices.viewProjectionMatrix;
@@ -58,7 +59,8 @@ void Engine::SpriteBatchResources::UpdateView(const ResolvedRenderView& view, Re
 	view_.Upload(constants);
 }
 
-void Engine::SpriteBatchResources::UploadInstances(const RenderDrawContext& context, const std::span<const RenderItem* const>& items, RenderTransformHistory& history) {
+void Engine::SpriteBatchResources::UploadInstances(const RenderDrawContext& context, std::span<const RenderItem* const> items,
+	RenderTransformHistory& history, const MaterialParameterSet* defaults) {
 
 	// 描画アイテムからインスタンスデータを構築する
 	const auto& view = *context.view;
@@ -71,6 +73,10 @@ void Engine::SpriteBatchResources::UploadInstances(const RenderDrawContext& cont
 	if (psScratch_.capacity() < items.size()) {
 		psScratch_.reserve(items.size());
 	}
+	const auto historyKey = view.GetHistoryKey();
+	const auto frameSerial = GraphicsFrameState::GetFrameSerial();
+	const MaterialParameterSet empty;
+	const auto inherited = defaults ? ResolveRendererBaseColor(*defaults, empty) : Color4::White();
 	for (const RenderItem* item : items) {
 
 		const SpriteRenderPayload* payload = batch.GetPayload<SpriteRenderPayload>(*item);
@@ -80,22 +86,21 @@ void Engine::SpriteBatchResources::UploadInstances(const RenderDrawContext& cont
 
 		// VS
 		{
-			SpriteVSInstanceData instance{};
+			auto& instance = vsScratch_.emplace_back();
 			instance.worldMatrix = RenderBillboard::ResolveWorldMatrix(*item, view);
-			instance.previousWorldMatrix = history.Update(view.GetHistoryKey(), {item->world, item->entity},
-				0, GraphicsFrameState::GetFrameSerial(), instance.worldMatrix);
+			instance.previousWorldMatrix = history.Update(historyKey, {item->world, item->entity},
+				0, frameSerial, instance.worldMatrix);
 			instance.size = payload->size;
 			instance.pivot = payload->pivot;
-			// インスタンスデータを追加する
-			vsScratch_.emplace_back(instance);
 		}
 		// PS
 		{
-			SpritePSInstanceData instance{};
+			auto& instance = psScratch_.emplace_back();
 			instance.uvMatrix = payload->uvMatrix;
 			instance.entity = item->entity;
+			instance.instanceColor = defaults && payload->materialInstance && !payload->materialInstance->empty() ?
+				ResolveRendererBaseColor(*defaults, *payload->materialInstance) : inherited;
 			instance.shine = ResolveShineHighlight(context, *item);
-			psScratch_.emplace_back(instance);
 		}
 	}
 

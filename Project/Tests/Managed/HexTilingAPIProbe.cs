@@ -14,6 +14,17 @@ public sealed class HexTilingAPIProbe : MonoBehaviour {
 			var target = GameObject.Find("HexMesh") ?? throw new InvalidOperationException("検証用モデルがありません");
 			var renderer = target.GetComponent<MeshRenderer>() ?? throw new InvalidOperationException("描画設定がありません");
 			var shared = renderer.sharedMaterial ?? throw new InvalidOperationException("共通マテリアルがありません");
+			var inherited = renderer.color;
+			var tint = new Color4(0.25f, 0.5f, 1f, 0.75f);
+			renderer.color = tint;
+			if (renderer.colorMode != RendererColorMode.Override || !renderer.color.Equals(tint) || renderer.sharedMaterial?.assetID != shared.assetID)
+				throw new InvalidOperationException("色設定が個別の上書きになっていません");
+			renderer.colorMode = RendererColorMode.Multiply;
+			renderer.color = tint;
+			if (renderer.colorMode != RendererColorMode.Multiply || !renderer.color.Equals(tint))
+				throw new InvalidOperationException("乗算色を設定できません");
+			renderer.colorMode = RendererColorMode.Inherit;
+			if (!renderer.color.Equals(inherited)) throw new InvalidOperationException("マテリアルの元の色に戻りません");
 			var materials = renderer.materials;
 			if (materials.Length != 2 || materials[0]?.assetID == materials[1]?.assetID)
 				throw new InvalidOperationException("個別スロットを生成できません");
@@ -26,6 +37,15 @@ public sealed class HexTilingAPIProbe : MonoBehaviour {
 			var block = new MaterialPropertyBlock();
 			block.SetFloat("roughness", 0.8f);
 			renderer.SetPropertyBlock(block);
+			block.SetFloat("roughness", 0.7f);
+			block.SetFloat("metallic", 0.6f);
+			renderer.SetPropertyBlock(block);
+			block.SetFloat("roughness", 0.8f);
+			renderer.SetPropertyBlock(block);
+			renderer.GetPropertyBlock(block);
+			if (block.GetFloat("roughness") != 0.8f || block.GetFloat("metallic") != 0.6f)
+				throw new InvalidOperationException("既存の上書きを更新できません");
+			block.Clear();
 			block.SetFloat("roughness", 0.2f);
 			renderer.SetPropertyBlock(block, 1);
 			renderer.SetSubMesh(1, slot);
@@ -55,11 +75,23 @@ public sealed class HexTilingAPIProbe : MonoBehaviour {
 			decal.fadeFactor = 0.35f;
 			block.Clear();
 			block.SetFloat("opacity", 0.5f);
+			block.SetInt("signed", -17);
+			block.SetUInt("unsigned", uint.MaxValue);
+			block.SetBool("enabled", true);
+			block.SetVector("uv", new Vector2(2, 3));
+			block.SetVector("offset", new Vector3(4, 5, 6));
+			block.SetVector("vector", new Vector4(7, 8, 9, 10));
+			block.SetColor("色", tint);
+			block.SetTexture("map", null);
 			for (int index = 0; index < 32; ++index) block.SetFloat("test" + index, index);
 			decal.SetPropertyBlock(block);
 			block.Clear();
 			decal.GetPropertyBlock(block);
 			if (block.GetFloat("test31") != 31f) throw new InvalidOperationException("一括転送した値を取得できません");
+			if (block.GetInt("signed") != -17 || block.GetUInt("unsigned") != uint.MaxValue || !block.GetBool("enabled") ||
+				block.GetVector("uv").y != 3 || block.GetVector("offset").z != 6 || block.GetVector("vector").w != 10 ||
+				!block.GetColor("色").Equals(tint) || block.GetTexture("map") != null)
+				throw new InvalidOperationException("マテリアルの転送で値が変化しました");
 			decal.SetPropertyBlock(null);
 			decal.GetPropertyBlock(block);
 			if (!block.isEmpty || decal.fadeFactor != 0.35f) throw new InvalidOperationException("デカールの元の設定が失われました");

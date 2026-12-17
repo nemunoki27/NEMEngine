@@ -33,6 +33,11 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 	auto& settings = settingsEditor_.GetDraft();
 	ParticleEmitterDrawer emitter(settingsEditor_, status_);
 	bool changed = emitter.DrawMaterialFields(context, settings);
+	const auto defaultMaterial = settings.space == PrimitiveRenderSpace::Screen2D ?
+		BuiltinAssets::Materials::DefaultParticle2D : BuiltinAssets::Materials::DefaultParticle;
+	const auto materialEdit = materialParameterDrawer_.DrawOverrides(context, settings.material, defaultMaterial,
+		settings.materialOverrides);
+	PushEditResult(materialEdit, anyItemActive);
 	DrawField(anyItemActive, [&] {
 		if (draft.useUnscaledTime) timeSourceDraft_.mode = TimeSourceMode::Unscaled;
 		auto result = DrawTimeSourceField(context, world, entity, timeSourceDraft_);
@@ -103,6 +108,7 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 		if (gpu) changed |= ParticleFeedbackDrawer::Draw(context, world, entity, settings.feedback);
 		ImGui::EndTabBar();
 	}
+	materialPreview_ = materialEdit.valueChanged && !changed;
 	const bool active = ImGui::IsAnyItemActive();
 	PushEditResult({.valueChanged = changed, .anyItemActive = active, .editFinished = changed && !active}, anyItemActive);
 	if (!status_.empty()) MyGUI::Text("Configuration Status", status_);
@@ -145,6 +151,10 @@ void Engine::ParticleSystemInspectorDrawer::DrawFields(
 void Engine::ParticleSystemInspectorDrawer::OnSyncDraftFromWorld(ECSWorld& world,
 	const Entity& entity, [[maybe_unused]] const ParticleSystemComponent& component) {
 
+	if (materialPreview_) {
+		materialPreview_ = false;
+		return;
+	}
 	timeSourceDraft_ = GetParticleSystemTimeSource(world, entity);
 	const auto settings = GetParticleSystemSettings(world, entity);
 	settingsEditor_.GetDraft() = settings ? *settings : MakeDefaultParticleSystemSettings();
@@ -162,6 +172,10 @@ void Engine::ParticleSystemInspectorDrawer::ApplyPreview(ECSWorld& world,
 	const Entity& entity, const ParticleSystemComponent& component) {
 
 	// 現在のWorldが持つ設定ハンドルを保つ
+	if (materialPreview_) {
+		SetParticleSystemMaterialOverrides(world, entity, settingsEditor_.GetDraft().materialOverrides);
+		return;
+	}
 	auto& destination = world.GetComponent<ParticleSystemComponent>(entity);
 	const auto handle = destination.settings;
 	destination = component;

@@ -14,6 +14,7 @@ public sealed class BoardSession : MonoBehaviour {
     private bool released;
 
     internal NeecBoard Board { get; } = new();
+    internal BoardRanking Ranking { get; } = new();
 
     internal BoardSession Open(GameObject layout, GameObject? timer = null) {
         FitScreen(layout.transform, timer);

@@ -12,6 +12,7 @@
 
 // c++
 #include <algorithm>
+#include <variant>
 
 namespace {
 
@@ -48,8 +49,10 @@ Engine::MeshSubMeshShaderData Engine::RaytracingMaterialResolver::BuildSubMeshDa
 		MaterialParameterSemantic semantic, const Color4& fallback) {
 
 		const MaterialParameterValue* value = resolveValue(id, semantic);
-		const Color4* color = value ? std::get_if<Color4>(&value->value) : nullptr;
-		return color ? *color : fallback;
+		if (!value) return fallback;
+		if (const auto* color = std::get_if<Color4>(&value->value)) return *color;
+		if (const auto* vector = std::get_if<Vector4>(&value->value)) return Color4(vector->x, vector->y, vector->z, vector->w);
+		return fallback;
 	};
 	const auto resolveFloat = [&](MaterialParameterID id,
 		MaterialParameterSemantic semantic, float fallback) {

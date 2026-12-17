@@ -95,6 +95,7 @@ namespace Engine {
 
 		// 描画に使用するマテリアル
 		AssetID material{};
+		RendererMaterialOverrides materialOverrides{};
 		// ブレンドモード
 		BlendMode blendMode = BlendMode::Add;
 		// 描画キュー
@@ -127,6 +128,7 @@ namespace Engine {
 		AssetID model{};
 		// 描画に使用するマテリアル
 		AssetID material{};
+		RendererMaterialOverrides materialOverrides{};
 		// ブレンドモード
 		BlendMode blendMode = BlendMode::Add;
 		// 描画キュー

@@ -20,6 +20,7 @@ namespace Engine {
 
 	// front
 	class GraphicsCore;
+	class MaterialParameterSet;
 
 	//============================================================================
 	//	SpriteBatchResources structures
@@ -37,8 +38,10 @@ namespace Engine {
 		Matrix4x4 unjitteredViewProjection = Matrix4x4::Identity();
 		Matrix4x4 previousViewProjection = Matrix4x4::Identity();
 		float materialPadding = 0.0f;
-		float _viewPad[3]{};
+		uint32_t useInstanceColor = 0;
+		float _viewPad[2]{};
 	};
+	static_assert(sizeof(SpriteViewConstants) == 208);
 	// 頂点シェーダインスタンスデータ
 	struct SpriteVSInstanceData {
 
@@ -58,7 +61,9 @@ namespace Engine {
 		Matrix4x4 uvMatrix = Matrix4x4::Identity();
 		ShineHighlightData shine{};
 		Entity entity{};
+		Color4 instanceColor = Color4::White();
 	};
+	static_assert(sizeof(SpritePSInstanceData) == 136);
 
 	//============================================================================
 	//	SpriteBatchResources class
@@ -77,8 +82,10 @@ namespace Engine {
 		void Init(GraphicsCore& graphicsCore);
 
 		// データ更新
-		void UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain, const Matrix4x4& previousViewProjection);
-		void UploadInstances(const RenderDrawContext& context, const std::span<const RenderItem* const>& items, RenderTransformHistory& history);
+		void UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain, const Matrix4x4& previousViewProjection,
+			bool useInstanceColor);
+		void UploadInstances(const RenderDrawContext& context, std::span<const RenderItem* const> items,
+			RenderTransformHistory& history, const MaterialParameterSet* defaults);
 
 		//--------- accessor -----------------------------------------------------
 

@@ -16,7 +16,8 @@ cbuffer ViewConstants : register(b0) {
 	uint frameSerial;
 	float materialPadding;
 	uint unassignedMaterialTextureMask;
-	float2 _viewPad;
+	uint useInstanceColor;
+	float _viewPad;
 	float4 geometryBounds;
 	float4 planarUVBounds;
 };
@@ -30,7 +31,7 @@ struct PrimitiveInstance {
 	float4x4 uvMatrix;
 	float4 shapeParams0;
 	float4 shapeParams1;
-	float4 topColor;
+	float4 instanceColor;
 	float4 centerColor;
 	float4 bottomColor;
 	uint flags;

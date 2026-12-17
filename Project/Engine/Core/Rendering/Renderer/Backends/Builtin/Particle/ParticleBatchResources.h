@@ -30,6 +30,7 @@ namespace Engine {
 	struct ParticleCustomParameterLayout {
 
 		uint32_t stride = 0;
+		Color4 materialColor = Color4::White();
 		std::vector<ShaderConstantBufferVariable> variables{};
 		std::vector<uint8_t> defaultData{};
 		std::vector<TextureOwnership> textureOwnerships;

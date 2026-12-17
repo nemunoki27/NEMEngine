@@ -4,13 +4,27 @@
 //	include
 //============================================================================
 #include <Engine/Editor/Core/EditorState.h>
+#include <Engine/Core/Assets/RenderComponentTypes.h>
 #include <Engine/Core/World/Components/Transform/TransformComponent.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
+#include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/Components/Rendering/TextRendererComponent.h>
 #include <Engine/Core/World/Components/UI/UIProgressComponent.h>
 #include <Engine/Core/World/Components/UI/UISelectableComponent.h>
 
 namespace {
+
+	bool SameFieldsExcept(const nlohmann::json& before, const nlohmann::json& after, const char* name) {
+
+		if (!before.is_object() || !after.is_object() ||
+			before.size() - before.count(name) != after.size() - after.count(name)) return false;
+		for (auto field = before.begin(); field != before.end(); ++field) {
+			if (field.key() == name) continue;
+			const auto other = after.find(field.key());
+			if (other == after.end() || *other != *field) return false;
+		}
+		return true;
+	}
 
 	bool IsTextOnlyEdit(const nlohmann::json& before, const nlohmann::json& after) {
 
@@ -19,12 +33,7 @@ namespace {
 		const auto afterText = after.find("text");
 		if (beforeText == before.end() || afterText == after.end() || !beforeText->is_string() || !afterText->is_string() ||
 			*beforeText == *afterText) return false;
-		for (auto field = before.begin(); field != before.end(); ++field) {
-			if (field == beforeText) continue;
-			const auto other = after.find(field.key());
-			if (other == after.end() || *other != *field) return false;
-		}
-		return true;
+		return SameFieldsExcept(before, after, "text");
 	}
 }
 
@@ -84,6 +93,14 @@ bool Engine::SetSerializedComponentCommand::Apply(EditorCommandContext& context,
 
 	if (textOnly_) {
 		if (!SetTextRendererText(*world, target, data.at("text").get_ref<const std::string&>())) return false;
+	} else if (typeName_ == "ParticleSystem" && world->HasComponent<ParticleSystemComponent>(target) &&
+		beforeData_.contains("settings") && afterData_.contains("settings") &&
+		SameFieldsExcept(beforeData_, afterData_, "settings") &&
+		SameFieldsExcept(beforeData_.at("settings"), afterData_.at("settings"), "materialOverrides")) {
+
+		RendererMaterialOverrides overrides;
+		ReadRendererOverrides(data.at("settings"), overrides);
+		if (!SetParticleSystemMaterialOverrides(*world, target, overrides)) return false;
 	} else if (typeName_ == "MeshRenderer" && world->HasComponent<MeshRendererComponent>(target)) {
 
 		auto edited = world->GetComponent<MeshRendererComponent>(target);

@@ -132,6 +132,8 @@ namespace Engine::ShaderGraphMaterialBuilder {
 
 		// Graphの描画設定をMaterialへ引き継ぐ
 		material.shaderGraph = graphID;
+		material.usesGraphParameters = true;
+		material.perInstanceParameters = ShaderGraphParameterDefaults::CollectExposed(graph, true);
 		// 外部関数、サブグラフ、屈折入力は背景を使う可能性がある
 		material.graphSkipsSceneColor = graph.domain == ShaderGraphDomain::Surface &&
 			std::none_of(graph.nodes.begin(), graph.nodes.end(), [](const auto& node) {

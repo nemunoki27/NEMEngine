@@ -1,5 +1,7 @@
 namespace NEMEngine;
 
+public enum RendererColorMode { Inherit, Multiply, Override }
+
 // 描画コンポーネントでマテリアル操作を共有する
 public abstract class Renderer : Component {
 
@@ -7,6 +9,17 @@ public abstract class Renderer : Component {
 
 	public virtual int sortingLayerID { get => 0; set => throw new NotSupportedException($"{GetType().Name} は sortingLayerID に対応していません"); }
 	public virtual int sortingOrder { get => 0; set => throw new NotSupportedException($"{GetType().Name} は sortingOrder に対応していません"); }
+
+	public RendererColorMode colorMode {
+		get => GetMaterialAccess().ReadColorMode();
+		set => GetMaterialAccess().WriteColorMode(value);
+	}
+
+	// 継承中に色を直接指定すると、そのRendererだけの上書きに切り替える
+	public Color4 color {
+		get => GetMaterialAccess().ReadColor();
+		set => GetMaterialAccess().WriteColor(value);
+	}
 
 	public Material? material { get => GetMaterialAccess().Read(0, true); set => GetMaterialAccess().Write(0, value); }
 	public Material? sharedMaterial { get => GetMaterialAccess().Read(0, false); set => GetMaterialAccess().Write(0, value); }

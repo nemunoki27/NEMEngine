@@ -239,8 +239,8 @@ namespace Engine::ShaderGraphStageSource {
 					  "input.uvBasis);\n";
 		}
 		source += BuildPlanarInputSource(target);
-		source +=
-				  "\tShaderGraphSurface graph = EvaluateShaderGraphSurface(graphInput, GetShaderGraphParameters());\n"
+		source += context.BuildPlanarParameterAssignment(sprite || text ? "instance" : "gInstances[input.instanceID]");
+		source += "\tShaderGraphSurface graph = EvaluateShaderGraphSurface(graphInput, graphParameters);\n"
 				  "\tfloat alpha = graph.baseColor.a * graph.opacity;\n";
 		if (text) {
 			source += "\tfloat3 msdf = gAtlas.Sample(gSampler, input.texcoord).rgb;\n"
@@ -368,8 +368,8 @@ namespace Engine::ShaderGraphStageSource {
 					  "input.uvBasis);\n";
 		}
 		source += BuildPlanarInputSource(target);
-		source +=
-				  "\tShaderGraphSurface graph = EvaluateShaderGraphSurface(graphInput, GetShaderGraphParameters());\n"
+		source += context.BuildPlanarParameterAssignment(sprite ? "instance" : "gInstances[input.instanceID]");
+		source += "\tShaderGraphSurface graph = EvaluateShaderGraphSurface(graphInput, graphParameters);\n"
 				  "\tfloat alpha = graph.baseColor.a * graph.opacity;\n"
 				  "\tclip(alpha - max(graph.alphaClip, gMaskConstants.alphaThreshold));\n"
 				  "\treturn gMaskConstants.styleID;\n"

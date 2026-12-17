@@ -20,6 +20,7 @@ namespace Engine {
 
 		AssetID material{};
 		MaterialInstanceParameters materialInstance{};
+		RendererMaterialOverrides materialOverrides{};
 		RendererPropertyBlock propertyBlock{};
 		bool enabled = true;
 		// TransformのScaleを掛けるローカル寸法

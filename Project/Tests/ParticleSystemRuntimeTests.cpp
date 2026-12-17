@@ -276,6 +276,16 @@ namespace {
 			auto* runtime = TryGetParticleSystemRuntime(world, entity);
 			if (!runtime || !runtime->instance.randomInitialized || !runtime->instance.oneShot) return false;
 			const auto seed = runtime->instance.randomSeed;
+			const auto simulation = GetParticleSimulationSettings(world, entity).settings;
+			RendererMaterialOverrides overrides;
+			overrides.colorMode = RendererColorMode::Multiply;
+			overrides.color = Color4(.5f, 1, 1, 1);
+			if (!SetParticleSystemMaterialOverrides(world, entity, overrides)) return false;
+			const auto pinned = GetParticleSystemSettings(world, entity);
+			overrides.color.r = .75f;
+			if (!SetParticleSystemMaterialOverrides(world, entity, overrides) || !pinned ||
+				pinned->materialOverrides.color.r != .5f || !simulation->materialOverrides.empty() ||
+				GetParticleSimulationSettings(world, entity).settings != simulation) return false;
 			const auto step = [&](int direction) {
 				runtime->previewStep = direction;
 				system.Update(world, context);
@@ -295,6 +305,8 @@ namespace {
 			if (std::abs(runtime->previewTime - 1.0 / 60) > 1e-8) return false;
 			step(1);
 			if (runtime->previewTime != time || runtime->instance.randomSeed != seed || emitter.nextParticleID != 2) return false;
+			if (emitter.renderSettings.materialOverrides.color != overrides.color ||
+				emitter.renderSettings.materialOverrides.colorMode != RendererColorMode::Multiply) return false;
 			if (target == ParticleSimulationTarget::CPU) {
 				if (emitter.particles.size() != 2 || emitter.particles[0].age != age || emitter.particles[0].worldPos != position) return false;
 			} else if (!emitter.gpu || emitter.gpu->pending.empty() || emitter.gpu->pending.back().randomSequence != 2) return false;
@@ -451,10 +463,15 @@ namespace {
 		world.AddComponent<ParticleSystemComponent>(source);
 		auto settings = MakeSettings();
 		SetParticleSystemSettings(world, source, settings);
+		RendererMaterialOverrides overrides;
+		overrides.colorMode = RendererColorMode::Override;
+		overrides.color = Color4(1, .5f, .5f, 1);
+		if (!SetParticleSystemMaterialOverrides(world, source, overrides)) return false;
 		nlohmann::json saved;
 		if (!world.SerializeComponentToJson(source, "ParticleSystem", saved)) return false;
 		const Entity duplicate = world.CreateEntity();
 		if (!world.AddComponentFromJson(duplicate, "ParticleSystem", saved)) return false;
+		if (GetParticleSystemSettings(world, duplicate)->materialOverrides.GetContentHash() != overrides.GetContentHash()) return false;
 		settings.emitter.maxParticles = 91;
 		SetParticleSystemSettings(world, duplicate, settings);
 		if (GetParticleSystemSettings(world, source)->emitter.maxParticles == 91) return false;

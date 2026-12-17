@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 #include <Engine/Core/World/Components/Rendering/MeshRendererComponent.h>
 #include <Engine/Core/Rendering/Meshes/MeshSubMeshAuthoring.h>
 
@@ -32,6 +33,7 @@ namespace Engine {
 		//============================================================================
 
 		//--------- variables ----------------------------------------------------
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 
 		// メッシュアセットのキャッシュ
 		AssetID cachedMeshAssetID_{};
@@ -56,6 +58,7 @@ namespace Engine {
 		std::vector<SubMeshMaterial> subMeshDraft_{};
 		// 単一サブメッシュ編集中はDynamicBuffer全体の再構築を避ける
 		uint32_t previewSubMeshIndex_ = UINT32_MAX;
+		bool previewMaterialValues_ = false;
 
 		//--------- functions ----------------------------------------------------
 

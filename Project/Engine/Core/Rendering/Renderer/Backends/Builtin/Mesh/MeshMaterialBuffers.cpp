@@ -42,6 +42,7 @@ void Engine::MeshMaterialBuffers::ReleaseSubMeshMaterialParamBuffer(
 	buffer.buffer.Release();
 	buffer.handles = {};
 	buffer.packedScratch.clear();
+	buffer.textureStates.clear();
 	buffer.textureOwnerships.clear();
 	buffer.sourceGenerations.clear();
 	buffer.packedSourceGeneration = 0;
@@ -60,7 +61,7 @@ void Engine::MeshMaterialBuffers::ReleaseSubMeshMaterialParamBuffer(
 void Engine::MeshMaterialBuffers::UploadSubMeshMaterialParams(const MaterialAsset* material,
 	const MaterialParameterLayout& layout, const RenderDrawContext& drawContext, ID3D12Device* device, SRVDescriptor* srvDescriptor,
 	std::span<const MaterialParameterSet> parameters, std::span<const uint64_t> generations,
-	uint64_t parameterGeneration, bool& usesFallbackTexture) {
+	uint64_t parameterGeneration) {
 
 
 	FrameProfiler::ScopedSample total(FrameProfiler::Category::MeshBatchUpload);
@@ -100,16 +101,18 @@ void Engine::MeshMaterialBuffers::UploadSubMeshMaterialParams(const MaterialAsse
 		GetSubMeshMaterialParamBuffer(drawContext.passKind, referencesTarget ? writingTexture : AssetID{});
 	buffer.available = false;
 
-	bool usedFallbackTexture = false;
+	using TextureState = SubMeshMaterialParamBuffer::TextureState;
 	uint32_t ownershipElement = 0;
 
 	// Textureの用途に合わせてGPU番号を解決
-	auto resolveTexture = [&](MaterialParameterSemantic semantic,
+	const auto resolveTexture = [&](MaterialParameterSemantic semantic,
 		const AssetID& id) {
 
 		const MaterialParameterBufferBuilder::TextureResolveResult result =
 			BackendDrawCommon::ResolveMaterialTextureIndex(drawContext, semantic, id);
-		usedFallbackTexture |= !result.cacheable;
+		auto& state = buffer.textureStates[ownershipElement];
+		if (!result.cacheable) state = TextureState::Pending;
+		else if (id && state == TextureState::None) state = TextureState::Bound;
 		if (result.ownership) buffer.textureOwnerships[ownershipElement].push_back(result.ownership);
 		return result;
 		};
@@ -125,10 +128,11 @@ void Engine::MeshMaterialBuffers::UploadSubMeshMaterialParams(const MaterialAsse
 	const uint64_t materialHash = material ?
 		material->parameters.GetContentHash() : 0;
 	const uint64_t textureRevision = BackendDrawCommon::GetMaterialTextureRevision(drawContext);
-	const bool rebuildPacked = buffer.textureRevision != textureRevision || buffer.dirty || buffer.layoutHash != layoutHash ||
+	const bool texturesChanged = buffer.textureRevision != textureRevision;
+	const bool rebuildPacked = buffer.dirty || buffer.layoutHash != layoutHash ||
 		buffer.materialHash != materialHash || buffer.material != material ||
 		buffer.sourceGenerations.size() != elementCount;
-	if (rebuildPacked || buffer.packedSourceGeneration != parameterGeneration) {
+	if (rebuildPacked || texturesChanged || buffer.pendingTextures || buffer.packedSourceGeneration != parameterGeneration) {
 		FrameProfiler::ScopedSample build(FrameProfiler::Category::MeshMaterialBuild);
 		if (rebuildPacked) {
 			buffer.packedScratch.assign(static_cast<size_t>(stride) * elementCount, 0);
@@ -136,37 +140,40 @@ void Engine::MeshMaterialBuffers::UploadSubMeshMaterialParams(const MaterialAsse
 			buffer.elementGenerations.resize(elementCount);
 			buffer.textureOwnerships.clear();
 			buffer.textureOwnerships.resize(elementCount);
+			buffer.textureStates.resize(elementCount);
 		}
-		bool changed = false;
+		buffer.pendingTextures = false;
+		const MaterialParameterBufferBuilder::TextureResolver resolver = resolveTexture;
+		MaterialParameterSet scratch;
+		std::array<uint8_t, 256> smallElement{};
 		for (uint32_t i = 0; i < elementCount; ++i) {
-			if (!rebuildPacked && buffer.sourceGenerations[i] == generations[i]) { continue; }
+			auto& state = buffer.textureStates[i];
+			const bool retry = state == TextureState::Pending || (texturesChanged && state == TextureState::Bound);
+			if (!rebuildPacked && !retry && buffer.sourceGenerations[i] == generations[i]) continue;
+			state = TextureState::None;
 			// 変更した要素の所有だけを差し替える
 			ownershipElement = i;
 			buffer.textureOwnerships[i].clear();
 			const size_t offset = static_cast<size_t>(stride) * i;
-			// 小さい要素はスタック上で構築
-			std::array<uint8_t, 16> smallElement{};
 			const std::span<uint8_t> destination(buffer.packedScratch.data() + offset, stride);
-			const std::span<uint8_t> element = stride < smallElement.size() ?
-				std::span<uint8_t>(smallElement) : destination;
+			const std::span<uint8_t> element = stride <= smallElement.size() && (!rebuildPacked || stride < 16) ?
+				std::span<uint8_t>(smallElement).first((std::max)(stride, 16u)) : destination;
+			const auto& values = material ? ResolveRendererParameters(*material, parameters[i], scratch) : parameters[i];
 			MaterialParameterBufferBuilder::BuildElementInto(
-				element, defaults, parameters[i], layout, resolveTexture);
-			if (stride < smallElement.size()) {
+				element, defaults, values, layout, resolver);
+			buffer.pendingTextures |= state == TextureState::Pending;
+			buffer.sourceGenerations[i] = generations[i];
+			if (element.data() != destination.data()) {
+				if (!rebuildPacked && !std::memcmp(destination.data(), element.data(), stride)) continue;
 				std::memcpy(destination.data(), element.data(), stride);
 			}
-			buffer.sourceGenerations[i] = generations[i];
 			buffer.elementGenerations[i] = ++buffer.dataGeneration;
-			changed = true;
 		}
-		if (changed) {
-			buffer.layoutHash = layoutHash;
-			buffer.materialHash = materialHash;
-			buffer.textureRevision = textureRevision;
-			buffer.material = material;
-			// 読込中のテクスチャだけは次回も再解決する
-			buffer.dirty = usedFallbackTexture;
-			usesFallbackTexture |= usedFallbackTexture;
-		}
+		buffer.layoutHash = layoutHash;
+		buffer.materialHash = materialHash;
+		buffer.textureRevision = textureRevision;
+		buffer.material = material;
+		buffer.dirty = false;
 		buffer.packedSourceGeneration = parameterGeneration;
 	}
 

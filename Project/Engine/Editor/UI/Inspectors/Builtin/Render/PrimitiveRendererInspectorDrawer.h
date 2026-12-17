@@ -5,13 +5,9 @@
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
-#include <Engine/Editor/UI/Inspectors/Common/MaterialReflectionCache.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 
 namespace Engine {
-
-	// front
-	struct ShaderReflectionInfo;
-	struct ShaderConstantBufferVariable;
 
 	//============================================================================
 	//	PrimitiveRendererInspectorDrawer class
@@ -34,7 +30,7 @@ namespace Engine {
 		//--------- variables ----------------------------------------------------
 
 		// マテリアル既定値とreflection解決のためのキャッシュ
-		MaterialReflectionCache materialReflection_;
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 
 		//--------- functions ----------------------------------------------------
 
@@ -42,7 +38,5 @@ namespace Engine {
 		void DrawFields(const EditorPanelContext& context, ECSWorld& world,
 			const Entity& entity, bool& anyItemActive) override;
 
-		// シェーダーreflection駆動でマテリアルパラメータを編集する
-		void DrawReflectedParameters(const EditorPanelContext& context, PrimitiveRendererComponent& draft, bool& anyItemActive);
 	};
 } // Engine

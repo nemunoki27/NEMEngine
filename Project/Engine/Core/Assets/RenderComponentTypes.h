@@ -95,6 +95,9 @@ namespace Engine {
 	nlohmann::json WriteMaterialInstance(
 		const MaterialInstanceParameters& overrides);
 
+	void ReadRendererOverrides(const nlohmann::json& in, RendererMaterialOverrides& overrides);
+	void WriteRendererOverrides(nlohmann::json& out, const RendererMaterialOverrides& overrides);
+
 	// RenderPhaseの文字列変換、JSON保存やデバッグ表示に使う
 	std::string_view ToString(RenderPhase phase);
 	bool TryParseRenderPhase(std::string_view value, RenderPhase& outPhase);

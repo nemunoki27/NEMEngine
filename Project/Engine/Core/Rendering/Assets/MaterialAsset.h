@@ -135,6 +135,9 @@ namespace Engine {
 		std::shared_ptr<const DecalGraphProgram> paintGraph;
 		// 元Graphの再生成時に保持する公開値
 		std::vector<MaterialParameterID> graphOverrides;
+		// Cook後もRendererから個別に指定できる値を識別する
+		bool usesGraphParameters = false;
+		std::vector<MaterialParameterID> perInstanceParameters;
 	};
 
 	// json変換

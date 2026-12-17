@@ -210,6 +210,24 @@ std::string ShaderGraphExpressionCompiler::BuildMaterialParameterGetter() const 
 	return source;
 }
 
+// 2Dの頂点・色・輪郭で同じインスタンス色を評価する
+std::string ShaderGraphExpressionCompiler::BuildPlanarParameterAssignment(std::string_view instance) const {
+
+	std::string source = "\tShaderGraphParameters graphParameters = GetShaderGraphParameters();\n";
+	const ShaderGraphParameter* color = nullptr;
+	for (const ShaderGraphParameter& parameter : graph_.parameters) {
+		if (parameter.semantic != MaterialParameterSemantic::BaseColor) continue;
+		if (color) return source;
+		color = &parameter;
+	}
+	if (color && color->exposed && color->scope == ShaderGraphParameterScope::PerInstance &&
+		(color->type == ShaderGraphValueType::Color || color->type == ShaderGraphValueType::Float4)) {
+		source += "\tif (useInstanceColor != 0u) graphParameters." + parameterFields_.at(color->id.value) +
+			" = " + std::string(instance) + ".instanceColor;\n";
+	}
+	return source;
+}
+
 // 外部関数の宣言を生成する
 std::string ShaderGraphExpressionCompiler::BuildCustomFunctionDeclarations() const {
 

@@ -1,7 +1,7 @@
 using System.Text;
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace NEMEngine;
 
@@ -113,50 +113,85 @@ public static class MaterialParameterIDs {
 // Rendererへの一時的なマテリアル上書きをまとめる
 public sealed class MaterialPropertyBlock {
 
-	private JsonArray values = new();
-	private readonly Dictionary<string, JsonObject> records = new(StringComparer.Ordinal);
-	private byte[]? encoded;
+	// 型付きの値の直後にUTF-8名を置く。既存項目は値の領域だけを書き換える。
+	private static readonly int valueSize = Unsafe.SizeOf<NativeMaterialParameterValue>();
+	private readonly Dictionary<string, int> offsets = new(StringComparer.Ordinal);
+	private byte[] data = [];
+	private int length;
 
-	internal byte[] Encode() => isEmpty ? [] : encoded ??= JsonSerializer.SerializeToUtf8Bytes(values);
+	internal ReadOnlySpan<byte> Encoded => data.AsSpan(0, length);
 
-	internal void Decode(ReadOnlySpan<byte> data) {
-		values = JsonNode.Parse(data)?.AsArray() ?? new JsonArray();
-		records.Clear();
-		foreach (var entry in values.OfType<JsonObject>()) records[entry["name"]!.GetValue<string>()] = entry;
-		encoded = null;
+	private bool HasSameLayout(ReadOnlySpan<byte> source) {
+		if (length != source.Length) return false;
+		int offset = 0;
+		while (offset < length) {
+			var value = MemoryMarshal.Read<NativeMaterialParameterValue>(data.AsSpan(offset));
+			if (value.reserved != MemoryMarshal.Read<NativeMaterialParameterValue>(source[offset..]).reserved) return false;
+			offset += valueSize;
+			if (!source.Slice(offset, value.reserved).SequenceEqual(data.AsSpan(offset, value.reserved))) return false;
+			offset += value.reserved;
+		}
+		return true;
 	}
 
-	public bool isEmpty => values.Count == 0;
+	internal void Decode(ReadOnlySpan<byte> source) {
+		if (Encoded.SequenceEqual(source)) return;
+		if (HasSameLayout(source)) {
+			source.CopyTo(data);
+			return;
+		}
+		Clear();
+		EnsureCapacity(source.Length);
+		source.CopyTo(data);
+		while (length < source.Length) {
+			var value = MemoryMarshal.Read<NativeMaterialParameterValue>(source[length..]);
+			int nameStart = length + valueSize;
+			if (value.reserved <= 0 || source.Length - nameStart < value.reserved)
+				throw new InvalidOperationException("マテリアルプロパティ名の長さが不正です");
+			offsets.Add(Encoding.UTF8.GetString(source.Slice(nameStart, value.reserved)), length);
+			length = nameStart + value.reserved;
+		}
+	}
+
+	public bool isEmpty => length == 0;
 	public void Clear() {
-		values.Clear();
-		records.Clear();
-		encoded = null;
+		offsets.Clear();
+		length = 0;
 	}
-	public void SetFloat(string name, float value) => Set(name, FloatValue(value));
-	public void SetInt(string name, int value) => Set(name, JsonValue.Create(value));
-	public void SetUInt(string name, uint value) => Set(name, new JsonObject { ["valueType"] = "uint", ["value"] = value });
-	public void SetBool(string name, bool value) => Set(name, JsonValue.Create(value));
-	public void SetVector(string name, Vector2 value) => Set(name, new JsonArray(value.x, value.y));
-	public void SetVector(string name, Vector3 value) => Set(name, new JsonArray(value.x, value.y, value.z));
-	public void SetVector(string name, Vector4 value) => Set(name, new JsonArray(value.x, value.y, value.z, value.w));
-	public void SetColor(string name, Color4 value) => Set(name,
-		new JsonObject { ["r"] = value.r, ["g"] = value.g, ["b"] = value.b, ["a"] = value.a });
-	public void SetTexture(string name, Texture? value) => Set(name, JsonValue.Create(value?.assetID.ToString() ?? ""));
 
-	public float GetFloat(string name) => ReadValue<float>(Read(name));
-	public int GetInt(string name) => ReadValue<int>(Read(name));
-	public uint GetUInt(string name) => Read(name) is JsonObject data ? ReadValue<uint>(data["value"]) : 0u;
-	public bool GetBool(string name) => ReadValue<bool>(Read(name));
+	public void SetFloat(string name, float value) {
+		if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
+		Set(name, new() { type = NativeMaterialParameterValueType.Float, x = value });
+	}
+	public void SetInt(string name, int value) => Set(name, new() { type = NativeMaterialParameterValueType.Int, intValue = value });
+	public void SetUInt(string name, uint value) => Set(name, new() { type = NativeMaterialParameterValueType.UInt, uintValue = value });
+	public void SetBool(string name, bool value) => Set(name, new() { type = NativeMaterialParameterValueType.Bool, intValue = value ? 1 : 0 });
+	public void SetVector(string name, Vector2 value) =>
+		Set(name, new() { type = NativeMaterialParameterValueType.Vector2, x = value.x, y = value.y });
+	public void SetVector(string name, Vector3 value) =>
+		Set(name, new() { type = NativeMaterialParameterValueType.Vector3, x = value.x, y = value.y, z = value.z });
+	public void SetVector(string name, Vector4 value) =>
+		Set(name, new() { type = NativeMaterialParameterValueType.Vector4, x = value.x, y = value.y, z = value.z, w = value.w });
+	public void SetColor(string name, Color4 value) =>
+		Set(name, new() { type = NativeMaterialParameterValueType.Color, x = value.r, y = value.g, z = value.b, w = value.a });
+	public void SetTexture(string name, Texture? value) =>
+		Set(name, new() { type = NativeMaterialParameterValueType.Texture, assetID = value?.assetID ?? AssetGUID.None });
+
+	public float GetFloat(string name) => Read(name, NativeMaterialParameterValueType.Float).x;
+	public int GetInt(string name) => Read(name, NativeMaterialParameterValueType.Int).intValue;
+	public uint GetUInt(string name) => Read(name, NativeMaterialParameterValueType.UInt).uintValue;
+	public bool GetBool(string name) => Read(name, NativeMaterialParameterValueType.Bool).intValue != 0;
 	public Vector4 GetVector(string name) {
-		return Read(name) is JsonArray value ? new Vector4(ReadComponent(value, 0), ReadComponent(value, 1),
-			ReadComponent(value, 2), ReadComponent(value, 3)) : new Vector4(0, 0, 0, 0);
+		var value = Read(name);
+		return value.type is NativeMaterialParameterValueType.Vector2 or NativeMaterialParameterValueType.Vector3 or NativeMaterialParameterValueType.Vector4
+			? new Vector4(value.x, value.y, value.z, value.w) : default;
 	}
 	public Color4 GetColor(string name) {
-		return Read(name) is JsonObject value && value.ContainsKey("r") ? new Color4(ReadValue<float>(value["r"]),
-			ReadValue<float>(value["g"]), ReadValue<float>(value["b"]), ReadValue<float>(value["a"])) : new Color4(0, 0, 0, 0);
+		var value = Read(name, NativeMaterialParameterValueType.Color);
+		return new Color4(value.x, value.y, value.z, value.w);
 	}
 	public Texture? GetTexture(string name) {
-		AssetGUID id = AssetGUID.Parse(ReadValue<string?>(Read(name)));
+		var id = Read(name, NativeMaterialParameterValueType.Texture).assetID;
 		return id.isValid ? new Texture(id) : null;
 	}
 
@@ -171,29 +206,34 @@ public sealed class MaterialPropertyBlock {
 	public void SetTexture(int nameID, Texture? value) => SetTexture(Shader.GetPropertyName(nameID), value);
 	public Texture? GetTexture(int nameID) => GetTexture(Shader.GetPropertyName(nameID));
 
-	private void Set(string name, JsonNode? value) {
+	private void EnsureCapacity(int size) {
+		if (data.Length < size) Array.Resize(ref data, Math.Max(size, Math.Max(64, data.Length * 2)));
+	}
+
+	private void Set(string name, NativeMaterialParameterValue value) {
 		ArgumentException.ThrowIfNullOrEmpty(name);
 		name = Material.ResolvePropertyName(name);
-		var record = Find(name);
-		if (record == null) {
-			record = new JsonObject { ["name"] = name };
-			values.Add(record);
-			records.Add(name, record);
+		if (offsets.TryGetValue(name, out int offset)) {
+			value.reserved = MemoryMarshal.Read<NativeMaterialParameterValue>(data.AsSpan(offset)).reserved;
+		} else {
+			offset = length;
+			int bytes = Encoding.UTF8.GetByteCount(name);
+			int end = checked(offset + valueSize + bytes);
+			EnsureCapacity(end);
+			value.reserved = Encoding.UTF8.GetBytes(name, data.AsSpan(offset + valueSize));
+			offsets.Add(name, offset);
+			length = end;
 		}
-		record["value"] = value;
-		encoded = null;
+		MemoryMarshal.Write(data.AsSpan(offset), in value);
 	}
-	private JsonObject? Find(string name) => records.GetValueOrDefault(name);
-	private JsonNode? Read(string name) => Find(Material.ResolvePropertyName(name))?["value"];
-	private static float ReadComponent(JsonArray value, int index) => index < value.Count ? ReadValue<float>(value[index]) : 0f;
 
-	private static T ReadValue<T>(JsonNode? node) =>
-		node is JsonValue value && value.TryGetValue<T>(out var result) ? result : default!;
-	private static JsonNode FloatValue(float value) {
-		if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
-		string number = value.ToString("R", CultureInfo.InvariantCulture);
-		if (!number.Contains('.') && !number.Contains('E')) number += ".0";
-		return JsonNode.Parse(number)!;
+	private NativeMaterialParameterValue Read(string name) =>
+		offsets.TryGetValue(Material.ResolvePropertyName(name), out int offset)
+			? MemoryMarshal.Read<NativeMaterialParameterValue>(data.AsSpan(offset)) : default;
+
+	private NativeMaterialParameterValue Read(string name, NativeMaterialParameterValueType type) {
+		var value = Read(name);
+		return value.type == type ? value : default;
 	}
 }
 

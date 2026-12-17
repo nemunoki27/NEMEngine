@@ -36,7 +36,7 @@ PSOutput main(VSOutput input) {
 	float4 textureColor = baseColorTexture.Sample(gSampler, transformUV.xy);
 
 	PSOutput output;
-	output.color = ApplyShineHighlight(textureColor * color, input.texcoord, instance.shine);
+	output.color = ApplyShineHighlight(textureColor * (useInstanceColor != 0u ? instance.instanceColor : color), input.texcoord, instance.shine);
 
 	return output;
 }

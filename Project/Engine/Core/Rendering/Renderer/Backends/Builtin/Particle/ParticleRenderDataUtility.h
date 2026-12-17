@@ -18,7 +18,7 @@ namespace Engine {
 
 	// PSのStructuredBuffer reflectionから可変パラメータレイアウトを作る
 	ParticleCustomParameterLayout BuildParticleCustomParameterLayout(
-		const ShaderReflectionInfo& reflection, const MaterialParameterSet* defaults,
+		const ShaderReflectionInfo& reflection, const MaterialAsset& material, const MaterialParameterSet& instance,
 		const MaterialParameterBufferBuilder::TextureResolver& resolveTexture);
 	// 可変パラメータへモジュールの数値を書き込む
 	void WriteParticleCustomParameter(std::span<uint8_t> data,

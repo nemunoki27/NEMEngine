@@ -54,8 +54,10 @@ void Engine::SpriteRendererInspectorDrawer::DrawFields(const EditorPanelContext&
 	//============================================================================
 	{
 		const AssetID defaultMaterialID = InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Sprite);
+		PushEditResult(materialParameterDrawer_.DrawOverrides(context, draft.material, defaultMaterialID,
+			draft.materialOverrides, draft.materialInstance), anyItemActive);
 		const AssetID baseColorTexture = materialParameterDrawer_.ResolveTextureParameter(context,
-			draft.material, defaultMaterialID, draft.materialInstance, kBaseColorTextureParameter);
+			draft.material, defaultMaterialID, draft.materialInstance, draft.materialOverrides.parameters, kBaseColorTextureParameter);
 
 		DrawField(anyItemActive, [&]() {
 			PropertyRowButton button{ "Re Resolution", static_cast<bool>(baseColorTexture) };

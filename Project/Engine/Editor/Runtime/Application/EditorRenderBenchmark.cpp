@@ -155,6 +155,15 @@ void Engine::EditorRenderBenchmark::Init(GraphicsCore& graphicsCore) {
 		report_["animationFrameRate"] = std::clamp(std::wcstoul(setting, nullptr, 10), 1ul, 240ul);
 	}
 	InitComparisonConditions();
+	measureSceneMotion_ = GetEnvironmentVariableW(L"NEM_RENDER_BENCHMARK_SCENE_MOTION", setting, 32) == 1 && setting[0] == L'1';
+	if (measureSceneMotion_) {
+		if (!GetEnvironmentVariableW(L"NEM_RENDER_BENCHMARK_PHASE_COUNT", setting, 32)) phaseCount_ = 8u;
+		report_["phaseCount"] = phaseCount_;
+		const auto& transform = application_->editorManager_.GetSceneViewCameraState().transform3D;
+		sceneOriginX_ = transform.pos.x;
+		sceneOriginYaw_ = transform.rotation.y;
+		report_["comparison"] = "SceneCameraMotion";
+	}
 	BeginPhase(graphicsCore);
 }
 
@@ -202,11 +211,13 @@ void Engine::EditorRenderBenchmark::BeginPhase(GraphicsCore& graphicsCore) {
 		features_->ApplyRuntimePreferences(preferences);
 	}
 	// 同じSceneで機能の切替前後を計測
-	features_->SetAllowMeshShader(sceneSequence_.empty() && !report_.contains("ambientOcclusionSequence") &&
+	const bool compareMeshShader = sceneSequence_.empty() && !report_.contains("ambientOcclusionSequence") &&
 		!report_.contains("shadowSequence") && !report_.contains("transformSequence") &&
 		!report_.contains("frameContextSequence") && !report_.contains("displayOutputSequence") &&
 		!report_.contains("antialiasingSequence") && !report_.contains("objectEdits") &&
-		!report_.contains("materialDrag") ? phase_ != 1 : originalMeshShader_);
+		!report_.contains("materialDrag");
+	const bool meshShader = compareMeshShader ? phase_ != 1 : originalMeshShader_;
+	features_->SetAllowMeshShader(measureSceneMotion_ ? phase_ < 4u : meshShader);
 	warmFrames_ = 0;
 	frames_ = nlohmann::json::array();
 	capturedIntervalCount_ = 0;
@@ -242,6 +253,13 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 				});
 			}
 		}
+	}
+	// 描画速度に依存せず静止、移動、回転、両方の順に同じ経路を通る
+	if (measureSceneMotion_) {
+		auto& transform = application_->editorManager_.GetSceneViewCameraState().transform3D;
+		const float offset = std::sin(static_cast<float>(frames_.size()) * 0.0314159265f);
+		transform.pos.x = sceneOriginX_ + ((phase_ & 1u) ? 90.0f * offset : 0.0f);
+		transform.rotation.y = sceneOriginYaw_ + ((phase_ & 2u) ? 24.0f * offset : 0.0f);
 	}
 	// 移動確認は隔離したEditorのGame Cameraだけへ適用
 	if (const auto name = report_.find("sceneViewCamera"); name != report_.end()) {
@@ -523,6 +541,11 @@ void Engine::EditorRenderBenchmark::Tick(GraphicsCore& graphicsCore, float delta
 		sample["details"].push_back({ { "name", detail.name }, { "ms", detail.milliseconds }, { "viewID", detail.viewID } });
 	}
 	ApplyMaterialDrag();
+	if (measureSceneMotion_) {
+		const auto& transform = application_->editorManager_.GetSceneViewCameraState().transform3D;
+		sample["sceneX"] = transform.pos.x;
+		sample["sceneYaw"] = transform.rotation.y;
+	}
 	frames_.push_back(std::move(sample));
 	if (frames_.size() <= captureFrameCount_) {
 		const auto prefix = std::to_string(frames_.size()) + "-";
@@ -591,6 +614,11 @@ void Engine::EditorRenderBenchmark::Finalize() {
 	}
 	if (features_) {
 		features_->SetAllowMeshShader(originalMeshShader_);
+	}
+	if (measureSceneMotion_) {
+		auto& transform = application_->editorManager_.GetSceneViewCameraState().transform3D;
+		transform.pos.x = sceneOriginX_;
+		transform.rotation.y = sceneOriginYaw_;
 	}
 	RestoreDisplayOutput();
 	RestoreAntialiasing();

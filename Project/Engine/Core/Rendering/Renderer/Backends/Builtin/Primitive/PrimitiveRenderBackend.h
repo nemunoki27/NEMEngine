@@ -13,6 +13,7 @@
 
 // c++
 #include <array>
+#include <vector>
 
 namespace Engine {
 
@@ -52,6 +53,7 @@ namespace Engine {
 		bool geometryManagerInitialized_ = false;
 
 		FrameBatchResourcePool<PrimitiveBatchResources> resourcePool_;
+		std::vector<PrimitiveInstanceData> instanceScratch_;
 		RenderCameraHistory cameraHistory_{};
 
 		PipelineBindingCache::SlotID meshConstantsCBVSlot_ = PipelineBindingCache::kInvalidSlot;
@@ -66,6 +68,6 @@ namespace Engine {
 
 		// バッチのインスタンスデータを集める
 		void CollectInstances(const RenderDrawContext& context, std::span<const RenderItem* const> items,
-			std::vector<PrimitiveInstanceData>& outInstances) const;
+			std::vector<PrimitiveInstanceData>& outInstances, const MaterialParameterSet* defaults) const;
 	};
 } // Engine

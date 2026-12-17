@@ -7,6 +7,7 @@ void Engine::from_json(const nlohmann::json& in, DecalProjectorComponent& compon
 
 	// Materialと投影範囲を復元する
 	component.material = ParseAssetID(in, "material");
+	Engine::ReadRendererOverrides(in, component.materialOverrides);
 	ReadMaterialInstance(in.value("materialInstance", nlohmann::json::object()), component.materialInstance);
 	component.enabled = in.value("enabled", component.enabled);
 	component.size = Vector3::FromJson(in.value("size", component.size.ToJson()));
@@ -35,6 +36,7 @@ void Engine::to_json(nlohmann::json& out, const DecalProjectorComponent& compone
 	// 実行中の経過時間を含めず編集値だけを保存する
 	out = nlohmann::json::object();
 	out["material"] = ToAssetReferenceJson(component.material);
+	Engine::WriteRendererOverrides(out, component.materialOverrides);
 	out["materialInstance"] = WriteMaterialInstance(component.materialInstance);
 	out["enabled"] = component.enabled;
 	out["size"] = component.size.ToJson();

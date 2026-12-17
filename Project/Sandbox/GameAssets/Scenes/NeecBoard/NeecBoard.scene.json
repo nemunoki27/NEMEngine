@@ -1250,6 +1250,61 @@
                                 }
                             }
                         }
+                    },
+                    {
+                        "enabled": true,
+                        "lastKnownTypeName": "NeecSample.BoardResult",
+                        "scriptAsset": "4b3429c25ffebb1f29437c466f12f447",
+                        "scriptSlotId": "3a5fd16d4333c4da",
+                        "scriptTypeId": "8f98e231-12e1-4f2f-aeea-1944b3292e83",
+                        "serializedFields": {
+                            "fields": {
+                                "0cdc6572-fcf4-41fb-b0c3-842d2dba28d3": {
+                                    "value": {
+                                        "kind": "Scene",
+                                        "localFileId": "03cecddd6be261d9",
+                                        "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
+                                    }
+                                },
+                                "3b10617f-c7eb-4064-8ff5-c26498cfa89b": {
+                                    "value": 160
+                                },
+                                "96bb281c-6cc3-4eea-a806-b8ff4df58aee": {
+                                    "value": {
+                                        "kind": "Scene",
+                                        "localFileId": "2aad1cb7b8130b87",
+                                        "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
+                                    }
+                                },
+                                "ccf89e58-c01d-4321-9a37-e31d82a51347": {
+                                    "value": {
+                                        "kind": "Scene",
+                                        "localFileId": "224958eeb59f9c6f",
+                                        "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
+                                    }
+                                },
+                                "d0e063ca-bb2e-4d63-af53-2ccbf11f7e1c": {
+                                    "value": 0.2
+                                },
+                                "e10cf93c-bdf1-4bb6-afcb-9eacf923c355": {
+                                    "value": {
+                                        "kind": "Scene",
+                                        "localFileId": "53c5d8520ccd1840",
+                                        "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
+                                    }
+                                },
+                                "e9559245-9924-4678-9f76-10fd676f5e14": {
+                                    "value": {
+                                        "kind": "Scene",
+                                        "localFileId": "40e6eac1f7b7c267",
+                                        "sourceAsset": "1ebea61fdcae25eb80a57b4bb27d76ad"
+                                    }
+                                },
+                                "efc6c7a3-ffa4-403a-9a0d-82810c038133": {
+                                    "value": 0.3
+                                }
+                            }
+                        }
                     }
                 ],
                 "Transform": {
@@ -1794,6 +1849,1419 @@
                 }
             },
             "LocalFileID": "1ae987970cccb880"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "4b4d46579180920e",
+                    "siblingOrder": 3
+                },
+                "Name": {
+                    "name": "Result Panel"
+                },
+                "SceneObject": {
+                    "activeSelf": false,
+                    "layer": 0,
+                    "localFileId": "40e6eac1f7b7c267",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 952,
+                        "y": 520.5,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.006,
+                                "g": 0.016,
+                                "b": 0.038,
+                                "a": 0.78
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 4096,
+                        "y": 4096
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "40e6eac1f7b7c267"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "40e6eac1f7b7c267",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Result Heading"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "2aad1cb7b8130b87",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 0,
+                        "y": -380,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 103,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "RESULT",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "2aad1cb7b8130b87"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "40e6eac1f7b7c267",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Result Time"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "03cecddd6be261d9",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 0,
+                        "y": -276,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 54,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 0.39,
+                                "b": 0.033,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "TIME   00:00",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "03cecddd6be261d9"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "40e6eac1f7b7c267",
+                    "siblingOrder": 2
+                },
+                "Name": {
+                    "name": "Ranking Rows"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "53c5d8520ccd1840",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                }
+            },
+            "LocalFileID": "53c5d8520ccd1840"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "53c5d8520ccd1840",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "1st"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "8a26e7f307083c02",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 199,
+                        "y": -171,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 52,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "--:--",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "8a26e7f307083c02"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "8a26e7f307083c02",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Rank"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "447458e3b3716f09",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -421,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 48,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 0.68,
+                                "b": 0.13,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "1st",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "447458e3b3716f09"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "8a26e7f307083c02",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Row Background"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "e462337b1897a51d",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -199,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 1,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.009,
+                                "g": 0.02,
+                                "b": 0.043,
+                                "a": 0.84
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "e462337b1897a51d"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "53c5d8520ccd1840",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "2nd"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "2c4f82bdb6f4d5ac",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 199,
+                        "y": -83,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 52,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "--:--",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "2c4f82bdb6f4d5ac"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "2c4f82bdb6f4d5ac",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Rank"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "6bf5266b05e60615",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -421,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 48,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.72,
+                                "g": 0.82,
+                                "b": 0.95,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "2nd",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "6bf5266b05e60615"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "2c4f82bdb6f4d5ac",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Row Background"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "4c0d11bc9406b779",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -199,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 1,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.009,
+                                "g": 0.02,
+                                "b": 0.043,
+                                "a": 0.84
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "4c0d11bc9406b779"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "53c5d8520ccd1840",
+                    "siblingOrder": 2
+                },
+                "Name": {
+                    "name": "3rd"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "5159bf07cb9f4e1f",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 199,
+                        "y": 5,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 52,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "--:--",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "5159bf07cb9f4e1f"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "5159bf07cb9f4e1f",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Rank"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "8992349eb631e34d",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -421,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 48,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.92,
+                                "g": 0.41,
+                                "b": 0.18,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "3rd",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "8992349eb631e34d"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "5159bf07cb9f4e1f",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Row Background"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "20a61be940247ce9",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -199,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 1,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.009,
+                                "g": 0.02,
+                                "b": 0.043,
+                                "a": 0.84
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "20a61be940247ce9"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "53c5d8520ccd1840",
+                    "siblingOrder": 3
+                },
+                "Name": {
+                    "name": "4th"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "700cacc1f53ccc02",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 199,
+                        "y": 93,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 52,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "--:--",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "700cacc1f53ccc02"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "700cacc1f53ccc02",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Rank"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "63d6472fc66933de",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -421,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 48,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "4th",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "63d6472fc66933de"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "700cacc1f53ccc02",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Row Background"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "734fcd2d87f00a89",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -199,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 1,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.009,
+                                "g": 0.02,
+                                "b": 0.043,
+                                "a": 0.84
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "734fcd2d87f00a89"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "53c5d8520ccd1840",
+                    "siblingOrder": 4
+                },
+                "Name": {
+                    "name": "5th"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "9bc205f5a8dc8d8a",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 199,
+                        "y": 181,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 52,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "--:--",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "9bc205f5a8dc8d8a"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "9bc205f5a8dc8d8a",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Rank"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "367fc5262f59fc40",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -421,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "TextRenderer": {
+                    "charPivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "charSpacing": 0,
+                    "charTransforms": [],
+                    "dimension": 0,
+                    "font": "c4f158fab92cfcf265eaa1407b4aa1a4",
+                    "fontSize": 48,
+                    "layer": 0,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 1,
+                                "b": 1,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "order": 4,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1,
+                    "text": "5th",
+                    "uvPerCharacter": true,
+                    "visible": true,
+                    "worldScale": 0.009999999776482582
+                }
+            },
+            "LocalFileID": "367fc5262f59fc40"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "9bc205f5a8dc8d8a",
+                    "siblingOrder": 1
+                },
+                "Name": {
+                    "name": "Row Background"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "668d62cde7c2471d",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -199,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 1,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.009,
+                                "g": 0.02,
+                                "b": 0.043,
+                                "a": 0.84
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "668d62cde7c2471d"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "40e6eac1f7b7c267",
+                    "siblingOrder": 3
+                },
+                "Name": {
+                    "name": "Current Record"
+                },
+                "SceneObject": {
+                    "activeSelf": false,
+                    "layer": 0,
+                    "localFileId": "224958eeb59f9c6f",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": 0,
+                        "y": -171,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 2,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 0.8,
+                                "g": 0.205,
+                                "b": 0.014,
+                                "a": 0.39
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 728,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "224958eeb59f9c6f"
+        },
+        {
+            "Components": {
+                "Hierarchy": {
+                    "parentLocalFileID": "224958eeb59f9c6f",
+                    "siblingOrder": 0
+                },
+                "Name": {
+                    "name": "Record Accent"
+                },
+                "SceneObject": {
+                    "activeSelf": true,
+                    "layer": 0,
+                    "localFileId": "7193df06bdd06127",
+                    "tag": "Untagged"
+                },
+                "Transform": {
+                    "dimension": 0,
+                    "localPos": {
+                        "x": -360,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localRotation": {
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "localScale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "SpriteRenderer": {
+                    "visible": true,
+                    "layer": 0,
+                    "order": 3,
+                    "material": "",
+                    "materialInstance": [
+                        {
+                            "name": "color",
+                            "semantic": "BaseColor",
+                            "value": {
+                                "r": 1,
+                                "g": 0.39,
+                                "b": 0.033,
+                                "a": 1
+                            }
+                        }
+                    ],
+                    "size": {
+                        "x": 8,
+                        "y": 78
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "renderingLayerMask": 1
+                }
+            },
+            "LocalFileID": "7193df06bdd06127"
         }
     ],
     "Header": {

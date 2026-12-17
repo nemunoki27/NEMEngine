@@ -1,9 +1,44 @@
+using System.Buffers;
+
 namespace NEMEngine;
 
 using static NEMEngine.NativeAPI;
 
 // Rendererのマテリアルスロットと一時値を操作する
 internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, RendererMaterialTarget target) {
+
+	// TransferRendererPropertyBlockCallbackと共通。0と1は旧JSON形式。
+	private enum Operation { ReadBlock = 2, WriteBlock, ReadColorMode, WriteColorMode, ReadColor, WriteColor }
+
+	private void TransferColor(Operation operation, void* data, int size) {
+		if (target == RendererMaterialTarget.Skybox || TransferRendererPropertyBlock == null)
+			throw new NotSupportedException("このRendererは個別の色設定に対応していません");
+		if (TransferRendererPropertyBlock(entity, (int)target, -1, (int)operation, (byte*)data, size) <= 0)
+			throw new InvalidOperationException("Rendererの色設定を取得または変更できません");
+	}
+
+	internal RendererColorMode ReadColorMode() {
+		RendererColorMode mode = default;
+		TransferColor(Operation.ReadColorMode, &mode, sizeof(RendererColorMode));
+		return mode;
+	}
+
+	internal void WriteColorMode(RendererColorMode mode) {
+		if ((uint)RendererColorMode.Override < (uint)mode) throw new ArgumentOutOfRangeException(nameof(mode));
+		TransferColor(Operation.WriteColorMode, &mode, sizeof(RendererColorMode));
+	}
+
+	internal Color4 ReadColor() {
+		Color4 value = default;
+		TransferColor(Operation.ReadColor, &value, sizeof(Color4));
+		return value;
+	}
+
+	internal void WriteColor(Color4 value) {
+		if (!float.IsFinite(value.r) || !float.IsFinite(value.g) || !float.IsFinite(value.b) || !float.IsFinite(value.a))
+			throw new ArgumentOutOfRangeException(nameof(value));
+		TransferColor(Operation.WriteColor, &value, sizeof(Color4));
+	}
 
 	private int Count => ManageRendererMaterialAsset == null ? 0 :
 		ManageRendererMaterialAsset(entity, (int)target, 0, 3, null);
@@ -57,9 +92,9 @@ internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, Rend
 	internal void WriteBlock(MaterialPropertyBlock? block, int slot) {
 		if (slot < -1) throw new ArgumentOutOfRangeException(nameof(slot));
 		if (TransferRendererPropertyBlock == null) throw new NotSupportedException();
-		byte[] data = block?.Encode() ?? [];
+		ReadOnlySpan<byte> data = block == null ? default : block.Encoded;
 		fixed (byte* bytes = data) {
-			if (TransferRendererPropertyBlock(entity, (int)target, slot, 1, bytes, data.Length) <= 0)
+			if (TransferRendererPropertyBlock(entity, (int)target, slot, (int)Operation.WriteBlock, bytes, data.Length) <= 0)
 				throw new InvalidOperationException("マテリアルプロパティを変更できません");
 		}
 	}
@@ -71,17 +106,23 @@ internal readonly unsafe struct RendererMaterialAccess(NativeEntity entity, Rend
 		Span<byte> data = stackalloc byte[1024];
 		int size;
 		fixed (byte* bytes = data) {
-			size = TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, data.Length);
+			size = TransferRendererPropertyBlock(entity, (int)target, slot, (int)Operation.ReadBlock, bytes, data.Length);
 		}
 		if (size < 0 || 16 * 1024 * 1024 < size) throw new InvalidOperationException("マテリアルプロパティを読み込めません");
-		if (size > data.Length) {
-			data = new byte[size];
-			fixed (byte* bytes = data) {
-				if (TransferRendererPropertyBlock(entity, (int)target, slot, 0, bytes, size) != size)
+		if (size <= data.Length) {
+			block.Decode(data[..size]);
+			return;
+		}
+		var rented = ArrayPool<byte>.Shared.Rent(size);
+		try {
+			fixed (byte* bytes = rented) {
+				if (TransferRendererPropertyBlock(entity, (int)target, slot, (int)Operation.ReadBlock, bytes, size) != size)
 					throw new InvalidOperationException("マテリアルプロパティを転送できません");
 			}
+			block.Decode(rented.AsSpan(0, size));
+		} finally {
+			ArrayPool<byte>.Shared.Return(rented);
 		}
-		block.Decode(data[..size]);
 	}
 }
 

@@ -29,7 +29,7 @@ void Engine::PrimitiveRenderItemExtractor::Extract(ECSWorld& world, RenderSceneB
 		if (const auto* uvTransform = world.TryGetComponent<UVTransformComponent>(entity)) {
 			payload.uvMatrix = uvTransform->uvMatrix;
 		}
-		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance);
+		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance, renderer.materialOverrides);
 
 		// 描画アイテムの構築
 		RenderItem item{};
@@ -45,7 +45,8 @@ void Engine::PrimitiveRenderItemExtractor::Extract(ECSWorld& world, RenderSceneB
 		item.receiveShadows = HasMeshRenderFlag(renderer.renderFlags, MeshRenderFlags::ReceiveShadow);
 		// 同じ形状と上書き値で描画をまとめる
 		const uint64_t shapeHash = PrimitiveMeshGenerator::ComputeHash(renderer);
-		const uint64_t materialHash = payload.materialInstance->GetContentHash();
+		const uint64_t materialHash = isScreen2D ? payload.materialInstance->GetBatchHashWithoutBaseColor() :
+			payload.materialInstance->GetContentHash();
 		item.batchKey = Algorithm::MixHash(shapeHash, materialHash) & ~uint64_t{1};
 		if (IsClothPlane(&renderer) && world.HasComponent<ClothComponent>(entity)) {
 			// 個別頂点を持つ布は共有形状と別のキーで単独描画する

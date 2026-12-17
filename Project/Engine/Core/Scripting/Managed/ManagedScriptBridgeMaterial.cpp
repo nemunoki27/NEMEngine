@@ -5,6 +5,7 @@
 //============================================================================
 #include "ManagedScriptUtility.h"
 #include "ManagedMaterialConversion.h"
+#include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Rendering/Assets/RenderAssetLibrary.h>
 #include <Engine/Core/Rendering/Materials/MaterialResolver.h>
 #include <Engine/Core/World/ECS/Systems/Context/SystemContext.h>
@@ -24,6 +25,8 @@
 #include <Engine/Core/World/Components/Rendering/PrimitiveRendererComponent.h>
 
 // c++
+#include <array>
+#include <cmath>
 #include <cstring>
 #include <span>
 #include <string_view>
@@ -60,6 +63,7 @@ namespace Engine {
 			AssetID* material = nullptr;
 			MaterialParameterSet* instance = nullptr;
 			MaterialParameterSet* block = nullptr;
+			RendererMaterialOverrides* overrides = nullptr;
 			AssetID fallback{};
 		};
 
@@ -67,7 +71,7 @@ namespace Engine {
 
 			const auto slot = [](auto* renderer) -> RendererMaterialSlot {
 				if (!renderer) return {};
-				return {&renderer->material, &renderer->materialInstance, &renderer->propertyBlock.values};
+				return {&renderer->material, &renderer->materialInstance, &renderer->propertyBlock.values, &renderer->materialOverrides};
 			};
 			switch (target) {
 			case ManagedRendererMaterialTarget::Sprite: return slot(world.TryGetComponentForBinding<SpriteRendererComponent>(entity));
@@ -81,37 +85,26 @@ namespace Engine {
 				}
 				return result;
 			}
-			case ManagedRendererMaterialTarget::Skybox: return slot(world.TryGetComponentForBinding<SkyboxRendererComponent>(entity));
+			case ManagedRendererMaterialTarget::Skybox:
+				if (auto* renderer = world.TryGetComponentForBinding<SkyboxRendererComponent>(entity)) {
+					return {&renderer->material, &renderer->materialInstance, &renderer->propertyBlock.values};
+				}
+				break;
 			case ManagedRendererMaterialTarget::Decal: return slot(world.TryGetComponentForBinding<DecalProjectorComponent>(entity));
 			case ManagedRendererMaterialTarget::Line: return slot(world.TryGetComponentForBinding<LineRendererComponent>(entity));
 			case ManagedRendererMaterialTarget::Trail:
 				if (auto* record = TryGetTrailRenderer(world, entity)) {
-					return {&record->settings.material, &record->settings.materialInstance, &record->propertyBlock.values};
+					return {&record->settings.material, &record->settings.materialInstance, &record->propertyBlock.values, &record->settings.materialOverrides};
 				}
 				break;
 			case ManagedRendererMaterialTarget::Beam:
 				if (auto* record = TryGetBeamRenderer(world, entity)) {
-					return {&record->settings.material, &record->settings.materialInstance, &record->propertyBlock.values};
+					return {&record->settings.material, &record->settings.materialInstance, &record->propertyBlock.values, &record->settings.materialOverrides};
 				}
 				break;
 			default: break;
 			}
 			return {};
-		}
-
-		bool HasMaterialTextureDifference(const MaterialParameterSet& before, const MaterialParameterSet& after) {
-
-			const auto differs = [](const auto& first, const auto& second) {
-				for (const auto& entry : first.GetRecords()) {
-					const auto* asset = std::get_if<AssetID>(&entry.namedValue.second.value);
-					if (!asset) continue;
-					const auto* record = second.Find(entry.id);
-					const auto* other = record ? std::get_if<AssetID>(&record->value) : nullptr;
-					if (!other || *other != *asset) return true;
-				}
-				return false;
-			};
-			return differs(before, after) || differs(after, before);
 		}
 
 		void NotifyRendererMaterial(ECSWorld& world, const Entity& entity, ManagedRendererMaterialTarget target,
@@ -160,55 +153,212 @@ namespace Engine {
 			function(propertyBlock || shared ? subMesh.propertyBlock : subMesh.materialInstance, material);
 			return 1;
 		}
+
+		// RendererMaterialAccessと共通。0と1は旧JSON形式。
+		enum class RendererTransfer : int32_t {
+			ReadBlock = 2, WriteBlock, ReadColorMode, WriteColorMode, ReadColor, WriteColor
+		};
+
+		constexpr size_t MaxBlockBytes = 16u * 1024u * 1024u;
+
+		int32_t ReadPropertyBlock(const MaterialParameterSet& parameters, char* data, size_t capacity) {
+
+			size_t offset = 0;
+			for (const auto& [name, value] : parameters) {
+				ManagedMaterialParameterValue packed{};
+				if (name.empty() || name.size() > MaxBlockBytes - sizeof(packed) ||
+					!EncodeMaterialParameterValue(value, packed)) return -1;
+				packed.reserved = static_cast<int32_t>(name.size());
+				const auto end = offset + sizeof(packed) + name.size();
+				if (end > MaxBlockBytes) return -1;
+				if (end <= capacity) {
+					std::memcpy(data + offset, &packed, sizeof(packed));
+					std::memcpy(data + offset + sizeof(packed), name.data(), name.size());
+				}
+				offset = end;
+			}
+			return static_cast<int32_t>(offset);
+		}
+
+		bool WritePropertyBlock(MaterialParameterSet& parameters, const MaterialAsset* material,
+			const char* data, size_t capacity, bool& changed, bool& textureChanged) {
+
+			// 少数のパラメータは全項目の検証後に既存の格納先を更新する
+			struct Entry {
+				MaterialParameterID id;
+				std::string_view name;
+				MaterialParameterValue value;
+			};
+			constexpr size_t MaxPending = 8;
+			std::array<Entry, MaxPending> pending;
+			size_t count = 0;
+			MaterialParameterSet next;
+			auto flush = [&]() {
+				for (size_t i = 0; i < count; ++i) {
+					const auto& entry = pending[i];
+					next.Set(entry.id, entry.name, ResolveMaterialParameterSemantic(entry.name), entry.value);
+				}
+				count = 0;
+			};
+			size_t offset = 0;
+			while (offset < capacity) {
+				ManagedMaterialParameterValue packed{};
+				if (capacity - offset < sizeof(packed)) return false;
+				std::memcpy(&packed, data + offset, sizeof(packed));
+				offset += sizeof(packed);
+				if (packed.reserved <= 0 || static_cast<size_t>(packed.reserved) > capacity - offset) return false;
+				const std::string_view name(data + offset, static_cast<size_t>(packed.reserved));
+				offset += name.size();
+				MaterialParameterValue value{};
+				if (!DecodeMaterialParameterValue(packed, value)) return false;
+				const auto key = MaterialParameterID::FromName(name);
+				const auto id = material ? ResolveParameterID(material->parameters, key) : key;
+				if (material && !IsParameterTypeCompatible(material->parameters.Find(id), value)) continue;
+
+				if (count == pending.size()) flush();
+				pending[count++] = {id, name, value};
+			}
+
+			const auto records = parameters.GetRecords();
+			if (next.empty() && count == records.size()) {
+				uint32_t matched = 0;
+				std::array<size_t, MaxPending> indices{};
+				for (size_t i = 0; i < count; ++i) {
+					for (size_t j = 0; j < count; ++j) {
+						if (records[j].id != pending[i].id || records[j].namedValue.first != pending[i].name) continue;
+						indices[i] = j;
+						matched |= 1u << j;
+						break;
+					}
+				}
+				if (matched == (1u << count) - 1u) {
+					for (size_t i = 0; i < count; ++i) {
+						const auto& record = records[indices[i]];
+						const auto& previous = record.namedValue.second;
+						const auto& value = pending[i].value;
+						if (MaterialParameterHash::HashValue(previous) == MaterialParameterHash::HashValue(value)) continue;
+						textureChanged |= std::holds_alternative<AssetID>(previous.value) || std::holds_alternative<AssetID>(value.value);
+						parameters.Set(record.id, pending[i].name, record.semantic, value);
+						changed = true;
+					}
+					return true;
+				}
+			}
+			flush();
+			if (parameters.GetContentHash() != next.GetContentHash()) {
+				textureChanged = !MaterialParameterLookup::HasSameTextures(parameters, next);
+				parameters = std::move(next);
+				changed = true;
+			}
+			return true;
+		}
+
+		int32_t TransferRendererColor(ECSWorld& world, Entity entity, ManagedRendererMaterialTarget target,
+			RendererTransfer operation, char* data, int32_t capacity) {
+
+			const bool mode = operation == RendererTransfer::ReadColorMode || operation == RendererTransfer::WriteColorMode;
+			const bool write = operation == RendererTransfer::WriteColorMode || operation == RendererTransfer::WriteColor;
+			if (!data || capacity != static_cast<int32_t>(mode ? sizeof(int32_t) : sizeof(Color4))) return -1;
+
+			auto transfer = [&](const RendererMaterialOverrides& source, RendererMaterialOverrides* destination,
+				AssetID materialID, const MaterialParameterSet* instance, MeshRendererComponent* mesh) {
+				auto inherited = [&]() {
+					if (mesh && !mesh->HasSharedMaterial()) {
+						const auto subMeshes = GetMeshSubMeshesForBinding(world, entity, *mesh);
+						if (!subMeshes.empty()) {
+							const auto& first = subMeshes.front();
+							if (first.material) materialID = first.material;
+							instance = &first.materialInstance;
+						}
+					}
+					const auto* material = ResolveRendererMaterial(materialID, target);
+					const MaterialParameterSet empty;
+					return ResolveRendererBaseColor(material ? material->parameters : empty, instance ? *instance : empty);
+				};
+				auto colorMode = source.colorMode;
+				auto color = source.color;
+				if (!write) {
+					if (mode) {
+						const auto value = static_cast<int32_t>(colorMode);
+						std::memcpy(data, &value, sizeof(value));
+					} else {
+						if (colorMode == RendererColorMode::Inherit) color = inherited();
+						std::memcpy(data, &color, sizeof(color));
+					}
+					return 1;
+				}
+
+				if (mode) {
+					int32_t value = 0;
+					std::memcpy(&value, data, sizeof(value));
+					if (value < 0 || value > static_cast<int32_t>(RendererColorMode::Override)) return -1;
+					colorMode = static_cast<RendererColorMode>(value);
+					if (colorMode == source.colorMode) return 1;
+					color = colorMode == RendererColorMode::Override ? inherited() : Color4::White();
+				} else {
+					std::memcpy(&color, data, sizeof(color));
+					if (!std::isfinite(color.r) || !std::isfinite(color.g) ||
+						!std::isfinite(color.b) || !std::isfinite(color.a)) return -1;
+					if (colorMode == RendererColorMode::Inherit) colorMode = RendererColorMode::Override;
+					if (source.colorMode == colorMode && source.color == color) return 1;
+				}
+				destination->colorMode = colorMode;
+				destination->color = color;
+				destination->colorID = {};
+				NotifyRendererMaterial(world, entity, target, false);
+				return 1;
+			};
+
+			if (target == ManagedRendererMaterialTarget::Mesh) {
+				auto* mesh = world.TryGetComponentForBinding<MeshRendererComponent>(entity);
+				if (!mesh) return -1;
+				return transfer(mesh->materialOverrides, &mesh->materialOverrides,
+					mesh->HasSharedMaterial() ? mesh->sharedMaterial : mesh->material, nullptr, mesh);
+			}
+			if (target == ManagedRendererMaterialTarget::Particle) {
+				auto* runtime = TryGetParticleSystemRuntime(world, entity);
+				const auto settings = GetParticleSystemSettings(world, entity);
+				if (!runtime || !settings) return -1;
+				auto& overrides = runtime->materialOverrides;
+				if (write && !overrides) overrides.emplace(settings->materialOverrides);
+				return transfer(overrides ? *overrides : settings->materialOverrides,
+					overrides ? &*overrides : nullptr, settings->material, nullptr, nullptr);
+			}
+			const auto source = FindRendererMaterialSlot(world, entity, target);
+			if (!source.overrides) return -1;
+			return transfer(*source.overrides, source.overrides,
+				*source.material ? *source.material : source.fallback, source.instance, nullptr);
+		}
 	}
 
 	int32_t ManagedScriptRuntime::TransferRendererPropertyBlockCallback(ManagedNativeEntity entity, int32_t target,
 		int32_t slot, int32_t operation, char* data, int32_t capacity) {
 
 		try {
+			if (capacity < 0 || static_cast<size_t>(capacity) > MaxBlockBytes || (capacity && !data) || slot < -1) return -1;
 			auto* world = ResolveWorld(entity);
 			const auto resolved = ResolveEntity(entity);
 			if (!world || !world->IsAlive(resolved)) return -1;
 			const auto rendererTarget = static_cast<ManagedRendererMaterialTarget>(target);
-			if (operation == 0) {
-				nlohmann::json values;
-				const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot,
-					[&](const auto& parameters, AssetID) { values = WriteMaterialInstance(parameters); }, true);
-				if (count == 0) return -1;
-				const std::string encoded = values.dump();
-				if (data && capacity >= 0 && static_cast<size_t>(capacity) >= encoded.size()) {
-					std::memcpy(data, encoded.data(), encoded.size());
-				}
-				return static_cast<int32_t>(encoded.size());
-			}
-			if (operation != 1 || capacity < 0 || (capacity && !data)) return -1;
-			nlohmann::json values;
-			if (capacity > 0) {
-				values = nlohmann::json::parse(data, data + capacity);
-				if (!values.is_array()) return -1;
-			}
+			const auto request = static_cast<RendererTransfer>(operation);
+			if (request >= RendererTransfer::ReadColorMode && request <= RendererTransfer::WriteColor && slot == -1)
+				return TransferRendererColor(*world, resolved, rendererTarget, request, data, capacity);
+			if (request != RendererTransfer::ReadBlock && request != RendererTransfer::WriteBlock) return -1;
+
+			int32_t result = -1;
 			bool changed = false;
 			bool textureChanged = false;
-			const auto count = VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot,
+			VisitRendererMaterialInstances(*world, resolved, rendererTarget, slot,
 				[&](MaterialParameterSet& parameters, AssetID materialID) {
-					MaterialParameterSet resolvedValues;
-					const auto* material = values.empty() ? nullptr : ResolveRendererMaterial(materialID, rendererTarget);
-					for (const auto& entry : values) {
-						const auto& name = entry.at("name").get_ref<const std::string&>();
-						MaterialParameterValue value;
-						if (name.empty() || !ParseMaterialParameterValue(entry.at("value"), value)) continue;
-						const auto key = MaterialParameterID::FromName(name);
-						const auto id = material ? ResolveParameterID(material->parameters, key) : key;
-						if (material && !IsParameterTypeCompatible(material->parameters.Find(id), value)) continue;
-						resolvedValues.Set(id, name, ResolveMaterialParameterSemantic(name), value);
+					if (request == RendererTransfer::ReadBlock) {
+						result = ReadPropertyBlock(parameters, data, capacity);
+						return;
 					}
-					if (parameters.GetContentHash() == resolvedValues.GetContentHash()) return;
-					textureChanged |= HasMaterialTextureDifference(parameters, resolvedValues);
-					parameters = std::move(resolvedValues);
-					changed = true;
+					const auto* material = capacity ? ResolveRendererMaterial(materialID, rendererTarget) : nullptr;
+					if (WritePropertyBlock(parameters, material, data, capacity, changed, textureChanged)) result = 1;
 				}, true);
 			if (changed) NotifyRendererMaterial(*world, resolved, rendererTarget, textureChanged);
-			return count;
+			return result;
 		} catch (...) {
 			return -1;
 		}

@@ -113,14 +113,14 @@ namespace Engine::ParticleMaterialResolver {
 		return false;
 	}
 
-	std::vector<ShaderConstantBufferVariable> CollectMaterialParameters(const ShaderReflectionInfo& reflection) {
+	std::vector<ShaderConstantBufferVariable> CollectMaterialParameters(const ShaderReflectionInfo& reflection, bool perInstanceOnly) {
 
 		std::vector<ShaderConstantBufferVariable> variables{};
 		if (const ShaderStructuredBufferInfo* buffer =
 			FindStructuredBuffer(reflection, "gParticleCustomParameters")) {
 
 			for (const ShaderConstantBufferVariable& var : buffer->variables) {
-				if (IsParticleMaterialAnimatable(var)) {
+				if (IsParticleMaterialAnimatable(var) && (!perInstanceOnly || var.perInstance)) {
 					variables.emplace_back(var);
 				}
 			}
@@ -132,11 +132,11 @@ namespace Engine::ParticleMaterialResolver {
 		return variables;
 	}
 
-	std::vector<ShaderResourceBinding> CollectMaterialTextures(const ShaderReflectionInfo& reflection) {
+	std::vector<ShaderResourceBinding> CollectMaterialTextures(const ShaderReflectionInfo& reflection, bool perInstanceOnly) {
 
 		std::vector<ShaderResourceBinding> textures{};
 		for (const ShaderResourceBinding& resource : reflection.resources) {
-			if (MaterialParameterEditor::IsExposedTextureResource(resource, reflection) &&
+			if ((!perInstanceOnly || resource.perInstance) && MaterialParameterEditor::IsExposedTextureResource(resource, reflection) &&
 				resource.name != MaterialParameterNames::BaseColorTexture) {
 				textures.emplace_back(resource);
 			}

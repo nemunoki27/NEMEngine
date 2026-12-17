@@ -140,7 +140,9 @@ bool Engine::DecalCollector::ResolveMaterial(GraphicsCore& graphicsCore, RenderA
 	}
 	unsupportedMaterials.erase(materialID);
 	const auto& defaults = material->parameters;
-	const auto& instance = component.propertyBlock.Resolve(component.materialInstance);
+	MaterialParameterSet scratch;
+	const auto& instance = ResolveRendererParameters(*material,
+		component.propertyBlock.Resolve(component.materialInstance, component.materialOverrides), scratch);
 	auto& data = item.gpu;
 	data.worldToDecal = item.projection.worldToDecal;
 	const auto& matrix = item.projection.decalToWorld;

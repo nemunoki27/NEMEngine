@@ -45,6 +45,7 @@ namespace Engine::RaytracingSceneGeometryUtility {
 		const Engine::MaterialAsset& material,
 		Engine::MaterialSurfaceMode surfaceMode,
 		const Engine::GraphicsRuntimeFeatures& runtimeFeatures, bool maskedPass = false);
+	float ResolveMaterialAlphaClip(const MaterialAsset& material, const MaterialParameterSet& overrides);
 	// Materialが参照するCamera出力を収集する
 	void CollectRenderTextureParameters(const Engine::MaterialParameterSet& parameters, const Engine::AssetDatabase& database,
 		std::unordered_set<Engine::AssetID>& inputs);

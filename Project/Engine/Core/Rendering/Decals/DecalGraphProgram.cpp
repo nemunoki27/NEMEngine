@@ -105,7 +105,11 @@ static bool CompileSurfaceProgram(bool paint, const ShaderGraphAsset& graph, con
 			diagnostics.push_back({.message = "DecalではMaterialまたはInstanceのパラメータを使用してください"});
 			return false;
 		}
-		if (p.exposed) result.exposed.push_back(MaterialParameterID::FromUUID(p.id));
+		if (p.exposed) {
+			const auto id = MaterialParameterID::FromUUID(p.id);
+			result.exposed.push_back(id);
+			if (p.scope == ShaderGraphParameterScope::PerInstance) result.perInstance.push_back(id);
+		}
 	}
 	for (const auto& entry : ir.fragmentInstructions) {
 		const auto it = std::ranges::find(graph.nodes, entry.sourceNode, &ShaderGraphNode::id);
@@ -222,7 +226,10 @@ nlohmann::json Engine::WriteDecalGraph(const DecalGraphProgram& program) {
 			{"semantic", static_cast<uint32_t>(i.semantic)}});
 	}
 	for (const auto id : program.exposed) exposed.push_back(ToString(Engine::UUID{id.value}));
-	return {{"version", 1}, {"channels", program.channels}, {"instructions", instructions}, {"exposed", exposed}};
+	nlohmann::json perInstance = nlohmann::json::array();
+	for (const auto id : program.perInstance) perInstance.push_back(ToString(Engine::UUID{id.value}));
+	return {{"version", 1}, {"channels", program.channels}, {"instructions", instructions},
+		{"exposed", exposed}, {"perInstance", perInstance}};
 }
 
 bool Engine::ReadDecalGraph(const nlohmann::json& data, DecalGraphProgram& program) {
@@ -247,6 +254,14 @@ bool Engine::ReadDecalGraph(const nlohmann::json& data, DecalGraphProgram& progr
 			const auto uuid = TryParseUUID16Hex(id.get<std::string>());
 			if (!uuid || !*uuid) return false;
 			result.exposed.push_back(MaterialParameterID::FromUUID(*uuid));
+		}
+		if (data.contains("perInstance")) {
+			if (!data.at("perInstance").is_array()) return false;
+			for (const auto& id : data.at("perInstance")) {
+				const auto uuid = TryParseUUID16Hex(id.get<std::string>());
+				if (!uuid || !*uuid) return false;
+				result.perInstance.push_back(MaterialParameterID::FromUUID(*uuid));
+			}
 		}
 		program = std::move(result);
 		return true;

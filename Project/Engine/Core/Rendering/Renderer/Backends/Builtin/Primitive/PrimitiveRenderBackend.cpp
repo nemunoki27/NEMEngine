@@ -70,7 +70,8 @@ namespace {
 		uint32_t frameSerial = 0;
 		float materialPadding = 0.0f;
 		uint32_t unassignedMaterialTextureMask = 0;
-		float _viewPad[2]{};
+		uint32_t useInstanceColor = 0;
+		float _viewPad = 0.0f;
 		Engine::Vector4 geometryBounds{};
 		Engine::Vector4 planarUVBounds{};
 	};
@@ -189,7 +190,8 @@ void Engine::PrimitiveRenderBackend::BeginFrame(GraphicsCore& graphicsCore) {
 }
 
 void Engine::PrimitiveRenderBackend::CollectInstances(const RenderDrawContext& context,
-	std::span<const RenderItem* const> items, std::vector<PrimitiveInstanceData>& outInstances) const {
+	std::span<const RenderItem* const> items, std::vector<PrimitiveInstanceData>& outInstances,
+	const MaterialParameterSet* defaults) const {
 
 	outInstances.clear();
 	outInstances.reserve(items.size());
@@ -230,6 +232,10 @@ void Engine::PrimitiveRenderBackend::CollectInstances(const RenderDrawContext& c
 			instance.shine = ResolveShineHighlight(context, *item);
 		}
 		if (payload->renderer) ApplyPrimitiveShapeToInstance(*payload->renderer, instance);
+		if (defaults && payload->materialInstance) {
+			// 2DではCylinderの上面色を使わないので同じ領域に描画色を格納する
+			instance.topColor = ResolveRendererBaseColor(*defaults, *payload->materialInstance);
+		}
 		if (payload->renderer && payload->renderer->type == PrimitiveType::Plane &&
 			IsPrimitiveScreen2D(*payload->renderer)) {
 
@@ -283,6 +289,13 @@ void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
 	if (!pipelineState) {
 		return;
 	}
+	const auto* values = payload->materialInstance;
+	const bool useInstanceColor = is2D && bindingMaterial &&
+		BackendDrawCommon::SupportsInstanceColor(*pipelineState, items.size(), values);
+	if (is2D && !useInstanceColor && BackendDrawCommon::DrawSplitMaterialBatch<PrimitiveRenderPayload>(context, items,
+		[&](auto batch) { DrawBatch(context, batch); })) return;
+	MaterialParameterSet scratch;
+	const auto* parameters = BackendDrawCommon::ResolveBatchParameters(bindingMaterial, values, useInstanceColor, scratch);
 	const bool useMeshShader = variant && variant->kind == PipelineVariantKind::GraphicsMesh;
 
 	// 正規化した形状キーから共有ジオメトリを取得する
@@ -292,19 +305,19 @@ void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
 	}
 
 	// バッチのインスタンスデータを集めてアップロードする
-	std::vector<PrimitiveInstanceData> instances;
-	CollectInstances(context, items, instances);
+	CollectInstances(context, items, instanceScratch_, useInstanceColor ? &bindingMaterial->parameters : nullptr);
 	PrimitiveBatchResources& resources = resourcePool_.Acquire(graphicsCore,
 		[](PrimitiveBatchResources& resource, GraphicsCore& core) {
 			resource.Init(core);
 		});
-	resources.UploadInstances(instances);
+	resources.UploadInstances(instanceScratch_);
 	if (resources.GetInstanceCount() == 0) {
 		return;
 	}
 
 	// viewの定数バッファを確保する
 	PrimitiveViewConstants viewConstants{};
+	viewConstants.useInstanceColor = useInstanceColor ? 1u : 0u;
 	viewConstants.planarUVBounds = geometry->planarUVBounds;
 	viewConstants.geometryBounds = {geometry->boundsCenter.x, geometry->boundsCenter.y,
 		geometry->boundsCenter.z, geometry->boundsRadius};
@@ -318,7 +331,7 @@ void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
 			sampler->AddressV != D3D12_TEXTURE_ADDRESS_MODE_BORDER &&
 			sampler->AddressW != D3D12_TEXTURE_ADDRESS_MODE_BORDER) {
 			viewConstants.unassignedMaterialTextureMask = MaterialParameterBinder::GetUnassignedTextureMask(
-				materialParamBinder_.ResolveTextures(*pipelineState, *bindingMaterial, payload->materialInstance));
+				materialParamBinder_.ResolveTextures(*pipelineState, *bindingMaterial, parameters));
 		}
 	}
 	if (const ResolvedCameraView* camera = context.view->FindCamera(item->cameraDomain); camera && camera->valid) {
@@ -359,8 +372,7 @@ void Engine::PrimitiveRenderBackend::DrawBatch(const RenderDrawContext& context,
 	}
 	// reflection駆動のマテリアルパラメータとテクスチャ、宣言しないBuiltinは無回帰
 	if (bindingMaterial) {
-		BindMaterial(context, *pipelineState, *bindingMaterial,
-			payload->materialInstance, commandList);
+		BindMaterial(context, *pipelineState, *bindingMaterial, parameters, commandList);
 	}
 	// 選択アウトラインのマスク描画ではStyle IDを渡す、通常描画は宣言が無いので無回帰
 	if (perDrawBindCache_.Has(outlineMaskCBVSlot_)) {

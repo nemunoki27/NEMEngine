@@ -1,0 +1,65 @@
+{
+  "guid": "4b3429c25ffebb1f29437c466f12f447",
+  "importer": "ScriptImporter",
+  "importerVersion": 1,
+  "schemaVersion": 2,
+  "settings": {},
+  "type": "Script",
+  "scripts": [
+    {
+      "fullTypeName": "NeecSample.BoardResult",
+      "scriptTypeId": "8f98e231-12e1-4f2f-aeea-1944b3292e83",
+      "formerNames": [],
+      "fields": [
+        {
+          "fieldId": "0cdc6572-fcf4-41fb-b0c3-842d2dba28d3",
+          "name": "timeLabel",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "3b10617f-c7eb-4064-8ff5-c26498cfa89b",
+          "name": "slideDistance",
+          "type": "float",
+          "formerNames": []
+        },
+        {
+          "fieldId": "96bb281c-6cc3-4eea-a806-b8ff4df58aee",
+          "name": "heading",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "ccf89e58-c01d-4321-9a37-e31d82a51347",
+          "name": "highlight",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "d0e063ca-bb2e-4d63-af53-2ccbf11f7e1c",
+          "name": "rowInterval",
+          "type": "float",
+          "formerNames": []
+        },
+        {
+          "fieldId": "e10cf93c-bdf1-4bb6-afcb-9eacf923c355",
+          "name": "rankingRows",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "e9559245-9924-4678-9f76-10fd676f5e14",
+          "name": "panel",
+          "type": "NEMEngine.GameObject",
+          "formerNames": []
+        },
+        {
+          "fieldId": "efc6c7a3-ffa4-403a-9a0d-82810c038133",
+          "name": "slideSeconds",
+          "type": "float",
+          "formerNames": []
+        }
+      ]
+    }
+  ]
+}

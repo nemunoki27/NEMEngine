@@ -52,6 +52,26 @@ Engine::AssetID Engine::MaterialParameterLookup::ResolveTextureAsset(const Mater
 	return {};
 }
 
+bool Engine::MaterialParameterLookup::HasSameTextures(const MaterialParameterSet& a, const MaterialParameterSet& b) {
+
+	auto left = a.GetRecords();
+	auto right = b.GetRecords();
+	const auto skipValues = [](auto& records) {
+		while (!records.empty() && !std::holds_alternative<AssetID>(records.front().namedValue.second.value)) {
+			records = records.subspan(1);
+		}
+	};
+	for (;;) {
+		skipValues(left);
+		skipValues(right);
+		if (left.empty() || right.empty()) return left.empty() && right.empty();
+		if (left.front().id != right.front().id ||
+			std::get<AssetID>(left.front().namedValue.second.value) != std::get<AssetID>(right.front().namedValue.second.value)) return false;
+		left = left.subspan(1);
+		right = right.subspan(1);
+	}
+}
+
 bool Engine::MaterialParameterLookup::IsTextureSemantic(MaterialParameterSemantic semantic) {
 
 	switch (semantic) {

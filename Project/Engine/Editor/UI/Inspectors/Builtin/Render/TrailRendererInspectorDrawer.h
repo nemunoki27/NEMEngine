@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/World/Components/Rendering/TrailRendererComponent.h>
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 #include <Engine/Editor/Animation/Curves/CurveEditorState.h>
 
 namespace Engine {
@@ -13,6 +14,7 @@ namespace Engine {
 	public:
 		TrailRendererInspectorDrawer() : SerializedComponentInspectorDrawer("TrailRenderer", "TrailRenderer") {}
 	private:
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 		TrailRendererSettings settings_;
 		CurveEditorState widthState_, colorState_;
 		bool invalidMaterial_ = false;

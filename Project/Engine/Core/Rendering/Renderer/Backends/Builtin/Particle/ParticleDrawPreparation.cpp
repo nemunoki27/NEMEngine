@@ -24,6 +24,7 @@
 // c++
 #include <algorithm>
 #include <unordered_map>
+#include <utility>
 
 //============================================================================
 //	ParticleRenderBackend internal
@@ -53,8 +54,8 @@ namespace Engine::ParticleDrawPreparation {
 		return kDefault;
 	}
 
-	void BuildPhaseMaterialInstance(
-		const Engine::ParticlePhaseMaterialSettings& materialSettings,
+	void BuildPhaseMaterialInstance(const RenderItem& item, const ParticleRenderSettings& settings,
+		const ParticlePhaseMaterialSettings& materialSettings, const MaterialAsset& material,
 		Engine::MaterialParameterSet& outInstance) {
 
 		outInstance.clear();
@@ -91,6 +92,12 @@ namespace Engine::ParticleDrawPreparation {
 			}
 			outInstance.Set(name, value);
 		}
+
+		const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item.world), item.entity);
+		outInstance.Apply(runtime && runtime->materialOverrides ? *runtime->materialOverrides : settings.materialOverrides);
+		if (runtime) outInstance.MergeFrom(runtime->materialPropertyBlock);
+		MaterialParameterSet scratch;
+		if (&ResolveRendererParameters(material, outInstance, scratch) == &scratch) outInstance = std::move(scratch);
 	}
 
 	bool ResolveParticlePass(const Engine::RenderDrawContext& context, Engine::AssetID requestedMaterial,
@@ -136,15 +143,17 @@ namespace Engine::ParticleDrawPreparation {
 	}
 
 	AssetID ResolveNormalTexture(const ParticleRenderSettings& settings,
-		const ParticlePhaseMaterialSettings& phase, const MaterialAsset& material) {
+		const MaterialParameterSet& instance, const MaterialAsset& material) {
 
+		if (const auto* value = instance.FindByName("particleNormalTexture")) {
+			if (const auto* asset = std::get_if<AssetID>(&value->value)) return *asset;
+		}
 		AssetID texture = settings.surface.normalTexture;
 		if (!texture) {
 			const auto* parameter = material.parameters.FindByName("particleNormalTexture");
 			if (parameter) if (const auto* asset = std::get_if<AssetID>(&parameter->value)) texture = *asset;
 		}
-		const auto override = phase.textureOverrides.find("particleNormalTexture");
-		return override != phase.textureOverrides.end() ? override->second : texture;
+		return texture;
 	}
 
 	bool ResolveGPUParticlePass(const RenderDrawContext& context, AssetID requestedMaterial,
@@ -267,7 +276,7 @@ namespace Engine::ParticleDrawPreparation {
 				const ParticlePhaseMaterialSettings& materialSettings = GetPhaseMaterialSettings(settings, phaseIndex);
 				const float phaseT = particle.lifetime <= 0.0f ?
 					1.0f : (std::clamp)(particle.age / particle.lifetime, 0.0f, 1.0f);
-				instance.material.materialColor = Color4::White();
+				instance.material.materialColor = customLayouts[phaseIndex].materialColor;
 				instance.material.uvMatrix = BuildParticleUVMatrix(particle);
 				const auto velocity = particle.hasParent ? Vector3::Transform(particle.velocity, particle.parentMatrix) -
 					Vector3::Transform(Vector3::AnyInit(0.0f), particle.parentMatrix) : particle.velocity;

@@ -37,6 +37,7 @@ namespace Engine {
 		// DynamicBufferから分離した文字別変換のドラフト
 		std::vector<TextCharTransform> charTransformDraft_{};
 		bool textOnlyPreview_ = false;
+		bool materialOnlyPreview_ = false;
 		UUID textEditGroup_{};
 		bool charTransformChanged_ = false;
 

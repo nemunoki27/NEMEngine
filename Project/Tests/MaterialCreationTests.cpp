@@ -169,12 +169,20 @@ bool NEMTests::TestMaterialReflectionCache() {
 	if (!exposed || exposed->size() != 1 || exposed->front() != MaterialParameterID::FromUUID(parameter.id) ||
 		!rim || std::get<float>(rim->value) != 3.0f) return false;
 
+	if (!cache.GetMaterial().perInstanceParameters.empty()) return false;
+	graph.parameters.front().scope = ShaderGraphParameterScope::PerInstance;
+	if (!JsonFile::Save(graphPath, ToJson(graph))) return false;
+	replacement.NotifyContentChanged(mesh.shaderGraph);
+	cache.EnsureReflection(context, id, {});
+	exposed = cache.GetGraphParameters();
+	if (!exposed || exposed->size() != 1 || cache.GetMaterial().perInstanceParameters != *exposed) return false;
+
 	graph.parameters.front().exposed = false;
 	if (!JsonFile::Save(graphPath, ToJson(graph))) return false;
 	replacement.NotifyContentChanged(mesh.shaderGraph);
 	cache.EnsureReflection(context, id, {});
 	exposed = cache.GetGraphParameters();
-	return exposed && exposed->empty();
+	return exposed && exposed->empty() && cache.GetMaterial().perInstanceParameters.empty();
 }
 
 bool NEMTests::TestMaterialAssetHistory() {

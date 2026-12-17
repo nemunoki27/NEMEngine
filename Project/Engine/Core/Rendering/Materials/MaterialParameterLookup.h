@@ -21,6 +21,8 @@ namespace Engine::MaterialParameterLookup {
 		const ShaderResourceBinding& resource);
 	// パラメータが指定Assetを参照するか調べる
 	bool ReferencesAsset(const MaterialParameterSet& parameters, AssetID assetID);
+	// 明示的な空指定も含めてTextureの割り当てを比較する
+	bool HasSameTextures(const MaterialParameterSet& a, const MaterialParameterSet& b);
 	// 標準MaterialのTexture用途を判定する
 	bool IsTextureSemantic(MaterialParameterSemantic semantic);
 	// Material用のTexture参照を判定する

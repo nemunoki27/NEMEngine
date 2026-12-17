@@ -203,10 +203,65 @@ namespace NEMTests {
 			fixture.CompileRasterShaders("Primitive2DLit", ShaderGraphTarget::Primitive2D);
 	}
 
+	// 2Dの通常描画と輪郭描画で公開インスタンス色だけを差し替える
+	static bool TestPlanarInstanceColor(const ShaderGraphCompileFixture& fixture) {
+
+		using namespace Engine;
+		// 色の差は許容し、テクスチャと他のパラメータの差ではバッチを分ける
+		MaterialParameterSet values;
+		const auto inherited = values.GetBatchHashWithoutBaseColor();
+		values.Set(MaterialParameterNames::BaseColor, {.value = Color4::White()});
+		if (values.GetBatchHashWithoutBaseColor() != inherited) return false;
+		values.Set(MaterialParameterNames::BaseColorTexture, {.value = AssetID{11, 13}});
+		const auto textured = values.GetBatchHashWithoutBaseColor();
+		const auto full = values.GetContentHash();
+		values.Set(MaterialParameterNames::BaseColor, {.value = Color4{1.0f, 0.0f, 0.0f, 0.5f}});
+		if (textured == inherited || values.GetBatchHashWithoutBaseColor() != textured || values.GetContentHash() == full) return false;
+		values.Set(MaterialParameterNames::BaseColorTexture, {.value = AssetID{11, 17}});
+		if (values.GetBatchHashWithoutBaseColor() == textured) return false;
+
+		for (const auto target : {ShaderGraphTarget::Sprite, ShaderGraphTarget::Primitive2D, ShaderGraphTarget::Text}) {
+			auto graph = CreateDefaultSurfaceShaderGraph("PlanarColor", target);
+			const Engine::UUID id = Engine::UUID::New();
+			graph.parameters = {
+				{.id = id, .name = "PlanarTint", .type = ShaderGraphValueType::Color,
+					.semantic = MaterialParameterSemantic::BaseColor, .defaultValue = {.value = Color4::White()},
+					.scope = ShaderGraphParameterScope::PerInstance},
+				{.id = Engine::UUID::New(), .name = "SharedValue", .defaultValue = {.value = 1.0f}},
+				{.id = Engine::UUID::New(), .name = "HiddenValue", .defaultValue = {.value = 1.0f},
+					.scope = ShaderGraphParameterScope::PerInstance, .exposed = false},
+			};
+			auto base = std::ranges::find_if(graph.nodes, [](const ShaderGraphNode& node) {
+				return node.kind == ShaderGraphNodeKind::Constant && node.valueType == ShaderGraphValueType::Color;
+			});
+			if (base == graph.nodes.end()) return false;
+			base->kind = ShaderGraphNodeKind::Parameter;
+			base->parameterID = id;
+			if (IsShaderGraphSpriteTarget(target)) {
+				graph.vertexOutputNode = Engine::UUID::New();
+				graph.nodes.emplace_back(ShaderGraphNode{.id = graph.vertexOutputNode, .kind = ShaderGraphNodeKind::VertexOutput});
+			}
+			const auto material = ShaderGraphArtifactCache::CreateMaterial(graph, AssetID{79, 83});
+			if (!material.usesGraphParameters || material.perInstanceParameters.size() != 1 ||
+				material.perInstanceParameters.front() != MaterialParameterID::FromUUID(id)) return false;
+
+			const auto output = ShaderGraphCompiler::Compile(graph, "surface.hlsli");
+			if (!output.Succeeded() || output.opaquePixelHLSL.find("useInstanceColor") == std::string::npos ||
+				(IsShaderGraphSpriteTarget(target) && (output.outlinePixelHLSL.find("useInstanceColor") == std::string::npos ||
+					output.vertexHLSL.find("useInstanceColor") == std::string::npos))) return false;
+			const auto name = std::string("PlanarColor") + std::string(EnumAdapter<ShaderGraphTarget>::ToString(target));
+			if (!fixture.WriteGeneratedGraph(graph, name) || !fixture.CompileRasterShaders(name, target)) return false;
+			graph.parameters.front().exposed = false;
+			const auto hidden = ShaderGraphCompiler::Compile(graph, "surface.hlsli");
+			if (!hidden.Succeeded() || hidden.opaquePixelHLSL.find("useInstanceColor") != std::string::npos) return false;
+		}
+		return true;
+	}
+
 	// 描画対象ごとのShaderと保存値を確認する
 	bool TestShaderGraphRasterTargets(const ShaderGraphCompileFixture& fixture) {
 
-		if (!TestSpriteLightingTargets(fixture)) return false;
+		if (!TestSpriteLightingTargets(fixture) || !TestPlanarInstanceColor(fixture)) return false;
 
 		constexpr std::array targetIncludes{
 			std::pair{Engine::ShaderGraphTarget::Primitive3D, "Builtin/Primitive/primitive.hlsli"},

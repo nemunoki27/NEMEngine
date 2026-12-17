@@ -26,6 +26,7 @@
 // c++
 #include <cmath>
 #include <limits>
+#include <vector>
 
 namespace {
 
@@ -36,6 +37,12 @@ namespace {
 	bool CheckGraphMaterial() {
 
 		auto graph = CreateDefaultSurfaceShaderGraph("Decal", ShaderGraphTarget::Decal);
+		const auto texture = Engine::UUID::New();
+		graph.parameters.push_back({.id = texture, .name = "Pattern", .type = ShaderGraphValueType::Texture2D,
+			.defaultValue = {.value = AssetID{}}, .scope = ShaderGraphParameterScope::PerInstance});
+		graph.parameters.push_back({.id = Engine::UUID::New(), .name = "Shared"});
+		graph.parameters.push_back({.id = Engine::UUID::New(), .name = "Hidden",
+			.scope = ShaderGraphParameterScope::PerInstance, .exposed = false});
 		const auto graphID = AssetID::New();
 		ShaderGraphArtifact artifact;
 		if (!ShaderGraphArtifactCache::Compile(graph, graphID, artifact) || !artifact.compileOutput.decalGraph ||
@@ -48,6 +55,9 @@ namespace {
 		if (!FromJson(ToJson(material), restored) || restored.domain != MaterialDomain::Decal ||
 			!restored.decalGraph || restored.decalGraph->channels != 1 ||
 			restored.decalGraph->instructions.size() != 2) return false;
+		const std::vector<MaterialParameterID> allowed{MaterialParameterID::FromUUID(texture)};
+		if (!restored.usesGraphParameters || restored.perInstanceParameters != allowed ||
+			restored.decalGraph->perInstance != allowed || restored.decalGraph->exposed.size() != 2) return false;
 		auto encoded = WriteDecalGraph(*restored.decalGraph);
 		if (encoded != WriteDecalGraph(*artifact.compileOutput.decalGraph)) return false;
 		encoded["instructions"][1]["inputs"] = UINT32_MAX;

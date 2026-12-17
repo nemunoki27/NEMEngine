@@ -39,7 +39,6 @@
 #include <memory>
 #include <span>
 #include <unordered_set>
-#include <variant>
 
 //============================================================================
 //	RaytracingSceneBuilder internal
@@ -76,11 +75,13 @@ void Engine::RaytracingSceneBuilder::BuildPrimitiveInstances(
 		if (!material || !pipelineVariant) {
 			continue;
 		}
+		MaterialParameterSet scratch;
+		const auto& values = src.materialInstance ? *src.materialInstance :
+			renderer.propertyBlock.Resolve(renderer.materialInstance, renderer.materialOverrides);
+		const auto& overrides = ResolveRendererParameters(*material, values, scratch);
 		// 反射で参照するCamera出力を保持する
 		CollectRenderTextureParameters(material->parameters, work.assetDatabase, work.scene.renderTextureInputs);
-		if (src.materialInstance) {
-			CollectRenderTextureParameters(*src.materialInstance, work.assetDatabase, work.scene.renderTextureInputs);
-		}
+		CollectRenderTextureParameters(overrides, work.assetDatabase, work.scene.renderTextureInputs);
 		++work.blasGeometryCount;
 
 		PrimitiveGeometry* geometry = work.primitiveGeometryManager->Resolve(work.graphicsCore, renderer, src.world, src.entity);
@@ -112,10 +113,8 @@ void Engine::RaytracingSceneBuilder::BuildPrimitiveInstances(
 
 		MeshSubMeshShaderData subMeshData = work.scene.materialResolver.BuildSubMeshData(
 			work.graphicsCore, work.assetDatabase, *material,
-			src.materialInstance, src.uvMatrix);
-		const MaterialParameterValue* alphaClip = src.materialInstance ? src.materialInstance->Find(MaterialParameterIDs::AlphaClip) : nullptr;
-		if (!alphaClip) alphaClip = material->parameters.Find(MaterialParameterIDs::AlphaClip);
-		const float threshold = alphaClip && std::holds_alternative<float>(alphaClip->value) ? std::get<float>(alphaClip->value) : 0.5f;
+			&overrides, src.uvMatrix);
+		const float threshold = ResolveMaterialAlphaClip(*material, overrides);
 		if (src.world) subMeshData.hexTiling = ResolveHexTiling(*src.world, src.entity);
 		subMeshData._materialPad = (static_cast<uint32_t>(src.surfaceMode) << 16u) |
 			static_cast<uint32_t>(std::clamp(threshold, 0.0f, 1.0f) * 65535.0f);
@@ -169,14 +168,14 @@ void Engine::RaytracingSceneBuilder::BuildPrimitiveInstances(
 		RaytracingGeometryShaderData geometryData{};
 		geometryData.subMeshDataIndex = subMeshDataIndex;
 		const auto firstWord = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size());
-		AppendHitMaterial(work, material, src.materialInstance, geometryData);
+		AppendHitMaterial(work, material, &overrides, geometryData);
 		work.scene.cachedMeshMaterials.push_back({
 			.key = {src.world, src.entity}, .material = material->guid,
 			.geometry = static_cast<uint32_t>(work.scene.result.sceneGeometryScratch_.size()),
 			.indexCount = geometry->indexCount, .wordOffset = firstWord,
 			.wordCount = static_cast<uint32_t>(work.scene.result.materialParameterWords_.size()) - firstWord,
 			.previewRevision = work.assetLibrary.GetMaterialPreviewRevision(material->guid),
-			.primitive = true, .cachedOverrides = src.materialInstance ? *src.materialInstance : MaterialParameterSet{}
+			.primitive = true, .useMaterialAlphaClip = true, .cachedOverrides = values
 		});
 		geometryData.pickRecordIndex = pickRecordIndex;
 		geometryData.boundsSphere = {geometry->boundsCenter.x, geometry->boundsCenter.y,

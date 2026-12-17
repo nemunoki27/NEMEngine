@@ -78,6 +78,7 @@ namespace Engine {
 
 		// シェーダーごとのマテリアルパラメータ
 		MaterialInstanceParameters materialInstance{};
+		RendererMaterialOverrides materialOverrides{};
 		MaterialInstanceParameters propertyBlock{};
 
 		// UV
@@ -108,6 +109,7 @@ namespace Engine {
 		// 全サブメッシュの描画に使う共通マテリアル
 		bool enableSharedMaterial = false;
 		AssetID sharedMaterial{};
+		RendererMaterialOverrides materialOverrides{};
 		// Viewからサブメッシュを直接選択するか
 		bool enableSubMeshViewSelection = false;
 

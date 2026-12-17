@@ -37,7 +37,7 @@
 #include <functional>
 #include <limits>
 #include <span>
-#include <variant>
+#include <utility>
 
 //============================================================================
 //	RaytracingSceneBuilder internal
@@ -269,18 +269,18 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 			// 描画と同じMaterial既定値とサブメッシュ上書きを使用する
 			MaterialParameterSet filtered;
 			const bool usesSharedMaterial = src.renderer && src.renderer->HasSharedMaterial();
-			if (hasMesh) filtered = ResolveMeshMaterialParameters(src.renderer, subMeshes[subMeshIndex]);
-			else if (src.renderer) filtered = src.renderer->propertyBlock;
-			const auto* overrides = hasMesh || src.renderer ? &filtered : nullptr;
 			const bool usesFoliageMaterial = hasMesh && MeshDrawPathCommon::UsesFoliageMaterial(profile, src.renderer, subMeshes[subMeshIndex]);
-			if (usesFoliageMaterial) {
-				if (src.renderer) {
-					const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(work.assetDatabase, *meshResource);
-					filtered = MeshDrawPathCommon::ResolveFoliageOverrides(subMeshes[subMeshIndex],
-						subMeshIndex < imported.size() ? &imported[subMeshIndex] : nullptr);
-				}
-				overrides = &filtered;
+			if (usesFoliageMaterial && src.renderer) {
+				const auto imported = MeshSubMeshAuthoring::GetImportedMaterials(work.assetDatabase, *meshResource);
+				filtered = MeshDrawPathCommon::ResolveFoliageOverrides(subMeshes[subMeshIndex],
+					subMeshIndex < imported.size() ? &imported[subMeshIndex] : nullptr);
+			} else if (hasMesh) {
+				filtered = ResolveMeshMaterialParameters(src.renderer, subMeshes[subMeshIndex]);
+			} else if (src.renderer) {
+				filtered = ResolveMeshMaterialParameters(src.renderer, {});
 			}
+			MaterialParameterSet scratch;
+			const auto* overrides = material ? &ResolveRendererParameters(*material, filtered, scratch) : &filtered;
 			const auto uvMatrix = hasMesh ? MeshSubMeshRuntime::BuildUVMatrix(subMeshes[subMeshIndex]) : Matrix4x4::Identity();
 			MeshSubMeshShaderData subMeshData{};
 			if (material) {
@@ -288,7 +288,7 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				subMeshData = work.scene.materialResolver.BuildSubMeshData(work.graphicsCore, work.assetDatabase,
 					*material, overrides, uvMatrix);
 			}
-			if (overrides) CollectRenderTextureParameters(*overrides, work.assetDatabase, work.scene.renderTextureInputs);
+			CollectRenderTextureParameters(*overrides, work.assetDatabase, work.scene.renderTextureInputs);
 			if (src.world) subMeshData.hexTiling = ResolveHexTiling(*src.world, src.entity, static_cast<int32_t>(subMeshIndex));
 			subMeshData.localMatrix = localMatrix;
 			const MeshNormalMatrixResult localNormal = BuildSafeMeshNormalMatrix(localMatrix);
@@ -299,12 +299,10 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 				material->renderState.blendMode : (src.renderer ? src.renderer->blendMode : BlendMode::Normal));
 			subMeshData.useRasterHitMaterial = material && !FindPass(*material, MaterialPassKind::RayTracing) &&
 				!MaterialRenderPolicy::IsStandardSurface(*material) && renderState.surfaceMode != MaterialSurfaceMode::Transparent;
-			float alphaCutoff = hasMesh && !usesSharedMaterial ? subMeshes[subMeshIndex].alphaCutoff : 0.5f;
-			if ((usesFoliageMaterial || usesSharedMaterial) && material && !renderState.surfaceModeOverridden) {
-				const auto* cutoff = overrides->Find(MaterialParameterIDs::AlphaClip);
-				if (!cutoff) cutoff = material->parameters.Find(MaterialParameterIDs::AlphaClip);
-				if (cutoff && std::holds_alternative<float>(cutoff->value)) alphaCutoff = std::get<float>(cutoff->value);
-			}
+			const bool useMaterialAlphaClip = !hasMesh || usesSharedMaterial ||
+				(!renderState.surfaceModeOverridden && (usesFoliageMaterial || renderState.material));
+			const float alphaCutoff = useMaterialAlphaClip ?
+				(material ? ResolveMaterialAlphaClip(*material, *overrides) : 0.5f) : subMeshes[subMeshIndex].alphaCutoff;
 			subMeshData._materialPad = (static_cast<uint32_t>(renderState.surfaceMode) << 16u) |
 				static_cast<uint32_t>(std::clamp(alphaCutoff, 0.0f, 1.0f) * 65535.0f);
 			// 確実に不透明な標準MaterialだけをHWで確定する
@@ -337,7 +335,8 @@ void Engine::RaytracingSceneBuilder::BuildMeshInstances(
 					.revision = src.world->GetMeshMaterialRevision(src.entity),
 					.previewRevision = work.assetLibrary.GetMaterialPreviewRevision(material->guid),
 					.hasFoliageOverrides = usesFoliageMaterial,
-					.cachedOverrides = usesFoliageMaterial && overrides ? *overrides : MaterialParameterSet{}
+					.useMaterialAlphaClip = useMaterialAlphaClip,
+					.cachedOverrides = usesFoliageMaterial ? std::move(filtered) : MaterialParameterSet{}
 				});
 			}
 			geometryData.indexOffset = importedSubMesh.indexOffset;

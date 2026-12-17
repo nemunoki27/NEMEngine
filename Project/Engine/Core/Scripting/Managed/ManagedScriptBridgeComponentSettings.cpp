@@ -503,6 +503,7 @@ int32_t ManagedScriptRuntime::ApplyComponentSettingsCallback(ManagedNativeEntity
 			candidate.sourceSurfaceMode = subMeshes[index].sourceSurfaceMode;
 			candidate.sourcePivot = subMeshes[index].sourcePivot;
 			candidate.propertyBlock = subMeshes[index].propertyBlock;
+			candidate.materialOverrides = subMeshes[index].materialOverrides;
 			if (candidate.material == subMeshes[index].material) candidate.materialInstance = subMeshes[index].materialInstance;
 			else candidate.materialInstance.clear();
 			return SetMeshSubMesh(*world, target, index, candidate);

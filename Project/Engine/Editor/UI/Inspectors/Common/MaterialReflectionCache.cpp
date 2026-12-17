@@ -4,12 +4,15 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Panels/Core/EditorPanelContext.h>
-#include <Engine/Core/Rendering/Materials/MaterialParameterDefaults.h>
 #include <Engine/Core/Assets/Database/AssetDatabase.h>
+#include <Engine/Core/Assets/BuiltinAssetIDs.h>
 #include <Engine/Core/Rendering/Renderer/Pipeline/RenderPipelineRunner.h>
 #include <Engine/Core/Foundation/Serialization/Json/JsonFile.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphAssetReferences.h>
 #include <Engine/Core/Rendering/ShaderGraph/ShaderGraphParameterDefaults.h>
+
+// c++
+#include <algorithm>
 
 //============================================================================
 //	MaterialReflectionCache classMethods
@@ -63,6 +66,7 @@ const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureRefle
 			entry.hasGraphParameters = ShaderGraphAssetReferences::LoadSource(entry.material.shaderGraph, &database, graph);
 			if (entry.hasGraphParameters) {
 				entry.graphParameters = ShaderGraphParameterDefaults::CollectExposed(graph);
+				entry.material.perInstanceParameters = ShaderGraphParameterDefaults::CollectExposed(graph, true);
 				ShaderGraphParameterDefaults::ApplyMissing(ShaderGraphParameterDefaults::Build(graph), entry.material.parameters);
 			}
 		}
@@ -72,47 +76,13 @@ const Engine::ShaderReflectionInfo* Engine::MaterialReflectionCache::EnsureRefle
 	return context.renderPipeline->FindMaterialDrawReflection(entry.material);
 }
 
-const Engine::MaterialAsset& Engine::MaterialReflectionCache::GetMaterial() const {
-
-	static const MaterialAsset empty{};
-	return current_ ? current_->material : empty;
-}
-
 const std::vector<Engine::MaterialParameterID>* Engine::MaterialReflectionCache::GetGraphParameters() const {
 
 	return current_ && current_->hasGraphParameters ? &current_->graphParameters : nullptr;
 }
 
-Engine::MaterialParameterValue Engine::MaterialReflectionCache::ResolveValue(
-	const MaterialInstanceParameters& parameters, const ShaderConstantBufferVariable& var) const {
+const Engine::MaterialAsset& Engine::MaterialReflectionCache::GetMaterial() const {
 
-	// InstanceのIDと用途を優先する
-	if (const MaterialParameterValue* value =
-		parameters.Find(var.parameterID)) {
-
-		return *value;
-	}
-	if (var.semantic != MaterialParameterSemantic::None) {
-
-		if (const MaterialParameterValue* value =
-			parameters.Find(var.semantic)) {
-
-			return *value;
-		}
-	}
-	// Materialの既定値へ戻す
-	if (const MaterialParameterValue* value =
-		GetMaterial().parameters.Find(var.parameterID)) {
-
-		return *value;
-	}
-	if (var.semantic != MaterialParameterSemantic::None) {
-
-		if (const MaterialParameterValue* value =
-			GetMaterial().parameters.Find(var.semantic)) {
-
-			return *value;
-		}
-	}
-	return MaterialParameterDefaults::BuildValue(var);
+	static const MaterialAsset empty{};
+	return current_ ? current_->material : empty;
 }

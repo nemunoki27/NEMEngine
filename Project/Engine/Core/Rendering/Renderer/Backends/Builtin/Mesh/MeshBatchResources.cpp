@@ -151,7 +151,9 @@ bool Engine::MeshBatchResources::HasUnclippedDepth(const MaterialAsset& material
 	if (depthMaterialHash_ != materialHash || depthParameterGeneration_ != parameterGeneration_) {
 		hasUnclippedDepth_ = !hasAssignedDepthTexture_ && !subMeshParamScratch_.empty() &&
 			std::all_of(subMeshParamScratch_.begin(), subMeshParamScratch_.end(), [&](const auto& parameters) {
-				return MeshDrawPathCommon::HasUnclippedDepth(material.parameters, parameters);
+				MaterialParameterSet scratch;
+				return MeshDrawPathCommon::HasUnclippedDepth(material.parameters,
+					ResolveRendererParameters(material, parameters, scratch));
 			});
 		depthMaterialHash_ = materialHash;
 		depthParameterGeneration_ = parameterGeneration_;
@@ -315,7 +317,7 @@ void Engine::MeshBatchResources::UploadSubMeshMaterialParams(const MaterialAsset
 	const MaterialParameterLayout& layout, const RenderDrawContext& drawContext) {
 
 	materialBuffers_.UploadSubMeshMaterialParams(material, layout, drawContext, device_, srvDescriptor_,
-		subMeshParamScratch_, subMeshParamGenerations_, parameterGeneration_, usesFallbackTexture_);
+		subMeshParamScratch_, subMeshParamGenerations_, parameterGeneration_);
 }
 
 //============================================================================

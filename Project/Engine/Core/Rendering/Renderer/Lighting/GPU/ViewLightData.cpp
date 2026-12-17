@@ -219,11 +219,10 @@ void Engine::ViewLightData::Reset() {
 	spotScratch_.shrink_to_fit();
 	clusterHeaderScratch_.clear();
 	clusterLightIndexScratch_.clear();
-	clusterCountScratch_.clear();
-	clusterCursorScratch_.clear();
+	clusterStride_ = 0;
+	clusterPeaks_ = {};
 	clusterBoundsScratch_.clear();
-	clusterWorkerCursorScratch_.clear();
-	clusterWorkerIndicesScratch_.clear();
+	previousClusterBounds_.clear();
 	lightCountsScratch_ = {};
 	clusterConstantsScratch_ = {};
 	pending_ = {};
@@ -240,17 +239,18 @@ void Engine::ViewLightData::BuildClusters(
 	const PerViewLightSet& lightSet) {
 
 	constexpr uint32_t kTileSize = 32;
-	constexpr uint32_t kZSliceCount = 16;
 
 	LightClusterConstantsGPU constants{};
 	constants.tileSize = kTileSize;
 	constants.zSliceCount = kZSliceCount;
-	clusterHeaderScratch_.clear();
-	clusterLightIndexScratch_.clear();
 
 	if (!lightSet.view || !lightSet.camera ||
 		!lightSet.view->valid || !lightSet.camera->valid ||
 		lightSet.view->width == 0 || lightSet.view->height == 0) {
+		clusterHeaderScratch_.clear();
+		clusterLightIndexScratch_.clear();
+		clusterBoundsScratch_.clear();
+		clusterStride_ = 0;
 		clusterConstantsScratch_ = constants;
 		FrameProfiler::GetInstance().SetClusterStatistics(
 			0, lightSet.GetLocalLightCount(), 0, 0);
@@ -283,6 +283,7 @@ void Engine::ViewLightData::BuildClusters(
 	constants.clusterCount =
 		constants.tileCountX * constants.tileCountY * kZSliceCount;
 
+	previousClusterBounds_.swap(clusterBoundsScratch_);
 	clusterBoundsScratch_.clear();
 	clusterBoundsScratch_.reserve(lightSet.GetLocalLightCount());
 
@@ -364,161 +365,98 @@ void Engine::ViewLightData::BuildClusters(
 				lightSet.spotLights.size()) + index);
 	}
 
-	uint32_t overflowCount = 0;
-	auto visitClusters = [&](const ClusterBoundsScratch& bounds, auto&& visit) {
-		for (uint32_t z = bounds.minZ; z <= bounds.maxZ; ++z) {
-			for (uint32_t y = bounds.minY; y <= bounds.maxY; ++y) {
-				for (uint32_t x = bounds.minX; x <= bounds.maxX; ++x) {
-					const uint32_t clusterIndex =
-						(z * constants.tileCountY + y) *
-						constants.tileCountX + x;
-					visit(clusterIndex);
-				}
-			}
-		}
-		};
-	uint64_t clusterVisitCount = 0;
-	for (const ClusterBoundsScratch& bounds : clusterBoundsScratch_) {
-		const uint64_t xCount =
-			bounds.maxX - bounds.minX + 1;
-		const uint64_t yCount =
-			bounds.maxY - bounds.minY + 1;
-		const uint64_t zCount =
-			bounds.maxZ - bounds.minZ + 1;
-		clusterVisitCount += xCount * yCount * zCount;
+	// 以前と同じライト順で集計し、加算順とサンプリングを維持する
+	const uint32_t sliceSize = constants.tileCountX * constants.tileCountY;
+	const uint32_t lightCount = static_cast<uint32_t>(clusterBoundsScratch_.size());
+	std::array<uint32_t, kZSliceCount> sliceCounts{};
+	uint32_t totalIndexCount = 0;
+	for (const auto& bounds : clusterBoundsScratch_) {
+		const uint32_t area = (bounds.maxX - bounds.minX + 1) * (bounds.maxY - bounds.minY + 1);
+		for (uint32_t z = bounds.minZ; z <= bounds.maxZ; ++z) sliceCounts[z] += area;
+		totalIndexCount += area * (bounds.maxZ - bounds.minZ + 1);
 	}
+	const uint32_t workers = (std::min)({ (std::max)(std::thread::hardware_concurrency(), 1u), 16u, lightCount });
+	const bool parallel = workers > 1 && totalIndexCount > 8192;
+	const uint32_t stride = parallel ? workers : 1u;
 
-	const uint32_t hardwareThreads =
-		(std::max)(std::thread::hardware_concurrency(), 1u);
-	const uint32_t workerCount = (std::min)({
-		hardwareThreads, 16u,
-		static_cast<uint32_t>(clusterBoundsScratch_.size())
-		});
-	const bool useParallel =
-		1 < workerCount && 8192 < clusterVisitCount;
+	// 投影範囲が変わった最初のスライスから後ろは索引の開始位置も変わる
+	uint32_t firstSlice = 0;
+	if (clusterConstantsScratch_.tileCountX == constants.tileCountX &&
+		clusterConstantsScratch_.tileCountY == constants.tileCountY &&
+		clusterStride_ == stride) {
+		firstSlice = kZSliceCount;
+		const size_t common = (std::min)(previousClusterBounds_.size(), clusterBoundsScratch_.size());
+		for (size_t i = 0; i < common; ++i) {
+			const auto& before = previousClusterBounds_[i];
+			const auto& after = clusterBoundsScratch_[i];
+			if (before != after) firstSlice = (std::min)({ firstSlice, before.minZ, after.minZ });
+		}
+		for (size_t i = common; i < previousClusterBounds_.size(); ++i) {
+			firstSlice = (std::min)(firstSlice, previousClusterBounds_[i].minZ);
+		}
+		for (size_t i = common; i < lightCount; ++i) {
+			firstSlice = (std::min)(firstSlice, clusterBoundsScratch_[i].minZ);
+		}
+	}
+	clusterStride_ = stride;
+	if (firstSlice == kZSliceCount) {
+		constants.maxLightsPerCluster = clusterConstantsScratch_.maxLightsPerCluster;
+		clusterConstantsScratch_ = constants;
+		return;
+	}
 
 	clusterHeaderScratch_.resize(constants.clusterCount);
-	uint32_t totalIndexCount = 0;
-	uint32_t maxLightsPerCluster = 0;
-	if (useParallel) {
-
-		const size_t workerStride = constants.clusterCount;
-		clusterWorkerCursorScratch_.assign(
-			workerStride * workerCount, 0);
-		clusterWorkerIndicesScratch_.resize(workerCount);
-		for (uint32_t worker = 0;
-			worker < workerCount; ++worker) {
-			clusterWorkerIndicesScratch_[worker] = worker;
-		}
-
-		// ワーカーごとの領域へ数えることでatomic競合を避ける
-		std::for_each(std::execution::par,
-			clusterWorkerIndicesScratch_.begin(),
-			clusterWorkerIndicesScratch_.end(),
-			[&](uint32_t worker) {
-				uint32_t* counts =
-					clusterWorkerCursorScratch_.data() +
-					workerStride * worker;
-				for (size_t boundsIndex = worker;
-					boundsIndex < clusterBoundsScratch_.size();
-					boundsIndex += workerCount) {
-					visitClusters(
-						clusterBoundsScratch_[boundsIndex],
-						[&](uint32_t clusterIndex) {
-							++counts[clusterIndex];
-						});
-				}
-			});
-
-		for (uint32_t clusterIndex = 0;
-			clusterIndex < constants.clusterCount;
-			++clusterIndex) {
-			LightClusterHeaderGPU& header =
-				clusterHeaderScratch_[clusterIndex];
-			header.offset = totalIndexCount;
-			header.count = 0;
-			for (uint32_t worker = 0;
-				worker < workerCount; ++worker) {
-				const size_t cursorIndex =
-					workerStride * worker + clusterIndex;
-				const uint32_t count =
-					clusterWorkerCursorScratch_[cursorIndex];
-				clusterWorkerCursorScratch_[cursorIndex] =
-					header.offset + header.count;
-				header.count += count;
-			}
-			totalIndexCount += header.count;
-			maxLightsPerCluster = (std::max)(
-				maxLightsPerCluster, header.count);
-		}
-
-		clusterLightIndexScratch_.resize(totalIndexCount);
-		std::for_each(std::execution::par,
-			clusterWorkerIndicesScratch_.begin(),
-			clusterWorkerIndicesScratch_.end(),
-			[&](uint32_t worker) {
-				uint32_t* cursors =
-					clusterWorkerCursorScratch_.data() +
-					workerStride * worker;
-				for (size_t boundsIndex = worker;
-					boundsIndex < clusterBoundsScratch_.size();
-					boundsIndex += workerCount) {
-					const ClusterBoundsScratch& bounds =
-						clusterBoundsScratch_[boundsIndex];
-					visitClusters(bounds,
-						[&](uint32_t clusterIndex) {
-							clusterLightIndexScratch_[
-								cursors[clusterIndex]++] =
-								bounds.lightIndex;
-						});
-				}
-			});
-	} else {
-
-		clusterCountScratch_.assign(constants.clusterCount, 0);
-		for (const ClusterBoundsScratch& bounds :
-			clusterBoundsScratch_) {
-			visitClusters(bounds,
-				[&](uint32_t clusterIndex) {
-					++clusterCountScratch_[clusterIndex];
-				});
-		}
-		for (uint32_t clusterIndex = 0;
-			clusterIndex < constants.clusterCount;
-			++clusterIndex) {
-			LightClusterHeaderGPU& header =
-				clusterHeaderScratch_[clusterIndex];
-			header.offset = totalIndexCount;
-			header.count =
-				clusterCountScratch_[clusterIndex];
-			totalIndexCount += header.count;
-			maxLightsPerCluster = (std::max)(
-				maxLightsPerCluster, header.count);
-		}
-		clusterLightIndexScratch_.resize(totalIndexCount);
-		clusterCursorScratch_.assign(
-			constants.clusterCount, 0);
-		for (const ClusterBoundsScratch& bounds :
-			clusterBoundsScratch_) {
-			visitClusters(bounds,
-				[&](uint32_t clusterIndex) {
-					uint32_t& cursor =
-						clusterCursorScratch_[clusterIndex];
-					const LightClusterHeaderGPU& header =
-						clusterHeaderScratch_[clusterIndex];
-					if (cursor < header.count) {
-						clusterLightIndexScratch_[
-							header.offset + cursor] =
-							bounds.lightIndex;
-						++cursor;
-					}
-				});
-			}
+	clusterLightIndexScratch_.resize(totalIndexCount);
+	std::array<uint32_t, kZSliceCount> slices{}, offsets{}, maximum{};
+	uint32_t sliceCount = 0;
+	for (uint32_t z = 0; z < kZSliceCount; ++z) {
+		if (z != 0) offsets[z] = offsets[z - 1] + sliceCounts[z - 1];
+		if (z >= firstSlice) slices[sliceCount++] = z;
+	}
+	for (auto& frame : pending_) {
+		frame.firstHeader = (std::min)(frame.firstHeader, firstSlice * sliceSize);
+		frame.firstIndex = (std::min)(frame.firstIndex, offsets[firstSlice]);
 	}
 
-	constants.maxLightsPerCluster = maxLightsPerCluster;
+	// 各スライスで独立した書き込み領域を使い、ワーカーごとの全クラスタ配列を省く
+	const auto fillSlice = [&](uint32_t z) {
+		auto* headers = clusterHeaderScratch_.data() + z * sliceSize;
+		std::fill_n(headers, sliceSize, LightClusterHeaderGPU{ offsets[z], 0 });
+		if (!sliceCounts[z]) return;
+		const auto visit = [&](const ClusterBoundsScratch& bounds, auto&& process) {
+			if (z < bounds.minZ || bounds.maxZ < z) return;
+			for (uint32_t y = bounds.minY; y <= bounds.maxY; ++y) {
+				auto* row = headers + y * constants.tileCountX;
+				for (uint32_t x = bounds.minX; x <= bounds.maxX; ++x) process(row[x]);
+			}
+		};
+		for (const auto& bounds : clusterBoundsScratch_) {
+			visit(bounds, [](LightClusterHeaderGPU& header) { ++header.count; });
+		}
+		uint32_t offset = offsets[z], peak = 0;
+		for (uint32_t i = 0; i < sliceSize; ++i) {
+			auto& header = headers[i];
+			header.offset = offset;
+			offset += header.count;
+			peak = (std::max)(peak, header.count);
+			header.count = 0;
+		}
+		maximum[z] = peak;
+		for (uint32_t lane = 0; lane < stride; ++lane) {
+			for (uint32_t i = lane; i < lightCount; i += stride) {
+				const auto& bounds = clusterBoundsScratch_[i];
+				visit(bounds, [&](LightClusterHeaderGPU& header) {
+					clusterLightIndexScratch_[header.offset + header.count++] = bounds.lightIndex;
+				});
+			}
+		}
+	};
+	if (parallel) std::for_each(std::execution::par, slices.begin(), slices.begin() + sliceCount, fillSlice);
+	else std::for_each(slices.begin(), slices.begin() + sliceCount, fillSlice);
+
+	for (uint32_t z = firstSlice; z < kZSliceCount; ++z) clusterPeaks_[z] = maximum[z];
+	constants.maxLightsPerCluster = *std::max_element(clusterPeaks_.begin(), clusterPeaks_.end());
 	clusterConstantsScratch_ = constants;
-	FrameProfiler::GetInstance().SetClusterStatistics(
-		constants.clusterCount, lightSet.GetLocalLightCount(),
-		totalIndexCount, overflowCount);
+	FrameProfiler::GetInstance().SetClusterStatistics(constants.clusterCount, lightSet.GetLocalLightCount(),
+		totalIndexCount, 0);
 }

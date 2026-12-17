@@ -30,7 +30,8 @@ namespace Engine {
 
 		Matrix4x4 viewProjection = Matrix4x4::Identity();
 		Vector2 referenceToRenderScale = Vector2::AnyInit(1.0f);
-		Vector2 padding{};
+		uint32_t useInstanceColor = 0;
+		float padding = 0.0f;
 	};
 	static_assert(sizeof(TextViewConstants) == 80);
 	// 頂点シェーダインスタンスデータ
@@ -69,8 +70,9 @@ namespace Engine {
 		Color4 charColor{1, 1, 1, 1};
 		uint32_t entityIndex = UINT32_MAX;
 		uint32_t entityGeneration = UINT32_MAX;
+		Color4 instanceColor = Color4::White();
 	};
-	static_assert(sizeof(TextPSInstanceData) == 152);
+	static_assert(sizeof(TextPSInstanceData) == 168);
 
 	//============================================================================
 	//	TextBatchResources class
@@ -89,7 +91,7 @@ namespace Engine {
 		void Init(GraphicsCore& graphicsCore);
 
 		// 描画に使用するビューを更新する、2DはOrthographic 3DはPerspectiveのカメラを使う
-		void UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain);
+		void UpdateView(const ResolvedRenderView& view, RenderCameraDomain cameraDomain, bool useInstanceColor);
 		static TextViewConstants BuildViewConstants(const ResolvedRenderView& view, RenderCameraDomain cameraDomain);
 		void UploadGlyphs(const std::vector<TextVSInstanceData>& vsGlyphs, const std::vector<TextPSInstanceData>& psGlyphs);
 

@@ -32,6 +32,7 @@ namespace Engine {
 		TimeSourceSettings timeSource{};
 		AssetID material{};
 		MaterialInstanceParameters materialInstance{};
+		RendererMaterialOverrides materialOverrides{};
 		int32_t layer = 0, order = 0;
 		bool visible = true;
 		RendererRenderSettings renderSettings{.cullMode = RendererCullMode::NONE, .depthWrite = false};

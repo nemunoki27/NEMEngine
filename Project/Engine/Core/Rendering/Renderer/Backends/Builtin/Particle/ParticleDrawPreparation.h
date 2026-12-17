@@ -30,13 +30,13 @@ namespace Engine::ParticleDrawPreparation {
 		const Engine::ParticleRenderSettings& settings, size_t phaseIndex);
 
 	// Phaseの定数値をMaterialへ反映する
-	void BuildPhaseMaterialInstance(
-		const Engine::ParticlePhaseMaterialSettings& materialSettings,
+	void BuildPhaseMaterialInstance(const RenderItem& item, const ParticleRenderSettings& settings,
+		const ParticlePhaseMaterialSettings& materialSettings, const MaterialAsset& material,
 		Engine::MaterialParameterSet& outInstance);
 
 	// PhaseとSystemの法線Textureを解決する
 	AssetID ResolveNormalTexture(const ParticleRenderSettings& settings,
-		const ParticlePhaseMaterialSettings& phase, const MaterialAsset& material);
+		const MaterialParameterSet& instance, const MaterialAsset& material);
 
 	// 描画空間と互換性からMaterialを選択する
 	bool ResolveParticlePass(const Engine::RenderDrawContext& context, Engine::AssetID requestedMaterial,

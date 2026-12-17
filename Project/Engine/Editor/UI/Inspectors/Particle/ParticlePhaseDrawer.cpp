@@ -172,10 +172,10 @@ bool ParticlePhaseDrawer::DrawPhaseModules(const EditorPanelContext& context,
 				Engine::MyGUI::Text("This module requires GPU execution.");
 			} else if (auto* module = session_.ResolveModuleCache(cache[i], entry)) {
 				if (auto* drawer = dynamic_cast<ParticleCustomShaderParameterModuleDrawer*>(cache[i].drawer.get())) {
-					if (const auto material = LoadMaterialAsset(context, ResolvePhaseMaterialID(group, phase))) {
-						if (const auto* reflection = FindParticleMaterialReflection(context, *material))
-							drawer->SetReflectedParameters(CollectMaterialParameters(*reflection));
-					}
+					const auto material = LoadMaterialAsset(context, ResolvePhaseMaterialID(group, phase));
+					const auto* reflection = material ? FindParticleMaterialReflection(context, *material) : nullptr;
+					if (reflection) drawer->SetReflectedParameters(CollectMaterialParameters(*reflection, material->usesGraphParameters));
+					else drawer->SetReflectedParameters({});
 				}
 				if (ParticleEditorDescriptorRegistry::GetInstance().DrawModule(
 					cache[i].typeID, *module, cache[i].drawer.get(), context)) {

@@ -16,7 +16,7 @@ namespace {
 	// 同じMaterial Instance値を持つSpriteを同一バッチへまとめる
 	uint64_t ResolveBatchKey(const Engine::MaterialParameterSet& parameters) {
 
-		return parameters.GetContentHash();
+		return parameters.GetBatchHashWithoutBaseColor();
 	}
 }
 
@@ -45,7 +45,7 @@ void Engine::SpriteRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatc
 		payload.pivot = renderer.pivot;
 		payload.uvMatrix = uvMatrix;
 		// Renderer固有Material Instanceを描画時に既定値へ重ねる
-		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance);
+		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance, renderer.materialOverrides);
 		// 描画アイテムの構築
 		RenderItem item{};
 		const UIElementRuntime* uiRuntime = UIRuntimeService::GetInstance().Find(world, entity);

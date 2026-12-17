@@ -107,6 +107,15 @@ bool Engine::FromJson(const nlohmann::json& data, MaterialAsset& outAsset) {
 		if (data.contains("parameters")) {
 			ReadMaterialInstance(data["parameters"], loaded.parameters);
 		}
+		loaded.usesGraphParameters = loaded.shaderGraph || data.contains("perInstanceParameters");
+		if (data.contains("perInstanceParameters")) {
+			if (!data.at("perInstanceParameters").is_array()) return false;
+			for (const auto& entry : data.at("perInstanceParameters")) {
+				const auto id = TryParseUUID16Hex(entry.get<std::string>());
+				if (!id || !*id) return false;
+				loaded.perInstanceParameters.push_back(MaterialParameterID::FromUUID(*id));
+			}
+		}
 		if (loaded.shaderGraph && data.contains("graphOverrides")) {
 			for (const auto& entry : data["graphOverrides"]) {
 				if (!entry.is_string()) continue;
@@ -133,6 +142,10 @@ nlohmann::json Engine::ToJson(const MaterialAsset& asset) {
 		data["parent"] = ToAssetReferenceJson(asset.parent);
 		data["parameters"] = WriteMaterialInstance(asset.parameters);
 		return data;
+	}
+	if (asset.usesGraphParameters && !asset.shaderGraph && !asset.shader) {
+		auto& ids = data["perInstanceParameters"] = nlohmann::json::array();
+		for (const auto id : asset.perInstanceParameters) ids.push_back(ToString(UUID{ id.value }));
 	}
 	if (!asset.shader && !asset.shaderGraph && asset.paintGraph) data["paintGraph"] = WriteDecalGraph(*asset.paintGraph);
 	if (!asset.shader && !asset.shaderGraph && asset.decalGraph) data["decalGraph"] = WriteDecalGraph(*asset.decalGraph);

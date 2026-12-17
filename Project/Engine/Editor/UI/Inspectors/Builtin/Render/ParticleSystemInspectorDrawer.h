@@ -4,6 +4,7 @@
 //	include
 //============================================================================
 #include <Engine/Editor/UI/Inspectors/Common/SerializedComponentInspectorDrawer.h>
+#include <Engine/Editor/UI/Inspectors/Common/ReflectedMaterialParameterDrawer.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Editor/UI/Inspectors/Particle/ParticleSettingsEditSession.h>
 #include <Engine/Editor/UI/Common/TextSearchFilter.h>
@@ -29,8 +30,10 @@ namespace Engine {
 		//========================================================================
 
 		//--------- variables ----------------------------------------------------
+		ReflectedMaterialParameterDrawer materialParameterDrawer_{};
 
 		ParticleSettingsEditSession settingsEditor_;
+		bool materialPreview_ = false;
 		TimeSourceSettings timeSourceDraft_{};
 		TextSearchFilter moduleSearch_;
 		std::string status_;

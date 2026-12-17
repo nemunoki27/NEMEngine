@@ -27,6 +27,7 @@ namespace {
 			{ "isColor", variable.isColor },
 			{ "isTexture", variable.isTexture },
 			{ "exposed", variable.exposed },
+			{ "perInstance", variable.perInstance },
 		};
 	}
 
@@ -56,6 +57,7 @@ namespace {
 		outVariable.isColor = data.value("isColor", false);
 		outVariable.isTexture = data.value("isTexture", false);
 		outVariable.exposed = data.value("exposed", true);
+		outVariable.perInstance = data.value("perInstance", false);
 		return !outVariable.name.empty();
 	}
 }
@@ -88,6 +90,7 @@ namespace Engine::ShaderCookStorage {
 				{ "stageMask", static_cast<uint32_t>(resource.stageMask) },
 				{ "rawType", static_cast<uint32_t>(resource.rawType) },
 				{ "exposed", resource.exposed },
+				{ "perInstance", resource.perInstance },
 			});
 		}
 		for (const Engine::ShaderInputSemantic& input : reflection.inputs) {
@@ -159,6 +162,7 @@ namespace Engine::ShaderCookStorage {
 			resource.stageMask = static_cast<Engine::ShaderStage>(item.value("stageMask", 0u));
 			resource.rawType = static_cast<D3D_SHADER_INPUT_TYPE>(item.value("rawType", 0u));
 			resource.exposed = item.value("exposed", true);
+			resource.perInstance = item.value("perInstance", false);
 			outReflection.resources.emplace_back(std::move(resource));
 		}
 		for (const nlohmann::json& item : data.value("inputs", nlohmann::json::array())) {

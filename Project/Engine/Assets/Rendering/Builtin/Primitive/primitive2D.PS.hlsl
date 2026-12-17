@@ -36,7 +36,8 @@ PSOutput main(VSOutput input) {
 	}
 	const HexTilingData hex = BuildHexTiling(uv, input.hexTiling);
 	float4 baseColor = SamplePrimitiveMaterialTexture(baseColorTexture, gSampler, hex,
-		unassignedMaterialTextureMask, 0u) * color;
+		unassignedMaterialTextureMask, 0u) *
+		(useInstanceColor != 0u ? gInstances[input.instanceID].instanceColor : color);
 
 	PSOutput output;
 	output.color = baseColor;

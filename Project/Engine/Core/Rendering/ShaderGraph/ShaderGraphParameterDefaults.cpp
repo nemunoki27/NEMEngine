@@ -32,14 +32,17 @@ Engine::MaterialParameterSet Engine::ShaderGraphParameterDefaults::Build(const S
 	return parameters;
 }
 
-std::vector<Engine::MaterialParameterID> Engine::ShaderGraphParameterDefaults::CollectExposed(const ShaderGraphAsset& graph) {
+std::vector<Engine::MaterialParameterID> Engine::ShaderGraphParameterDefaults::CollectExposed(
+	const ShaderGraphAsset& graph, bool perInstanceOnly) {
 
 	std::vector<MaterialParameterID> result;
 	for (const auto& parameter : graph.parameters) {
-		if (parameter.exposed && parameter.scope != ShaderGraphParameterScope::Global) {
+		if (parameter.exposed && parameter.scope != ShaderGraphParameterScope::Global &&
+			(!perInstanceOnly || parameter.scope == ShaderGraphParameterScope::PerInstance)) {
 			result.push_back(MaterialParameterID::FromUUID(parameter.id));
 		}
 	}
+	if (perInstanceOnly) return result;
 	for (const auto& keyword : graph.keywords) {
 		if (keyword.runtimeToggle) result.push_back(MaterialParameterID::FromUUID(keyword.id));
 	}

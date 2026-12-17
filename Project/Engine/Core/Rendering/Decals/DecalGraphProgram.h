@@ -33,6 +33,7 @@ namespace Engine {
 		static constexpr size_t kMaxInstructions = 64;
 		std::vector<DecalGraphInstruction> instructions;
 		std::vector<MaterialParameterID> exposed;
+		std::vector<MaterialParameterID> perInstance;
 		uint32_t channels = 0;
 	};
 

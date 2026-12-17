@@ -164,6 +164,8 @@ bool Engine::RenderAssetLibrary::ApplyMaterialShader(MaterialAsset& asset) {
 
 void Engine::RenderAssetLibrary::ApplyMaterialDefinition(MaterialAsset& asset, const MaterialAsset& definition) {
 
+	asset.usesGraphParameters = definition.usesGraphParameters;
+	asset.perInstanceParameters = definition.perInstanceParameters;
 	asset.graphPreservesMeshPosition = definition.graphPreservesMeshPosition;
 	asset.graphSkipsSceneColor = definition.graphSkipsSceneColor;
 	asset.domain = definition.domain;

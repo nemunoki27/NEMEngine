@@ -100,7 +100,8 @@ namespace {
 			ParticlePhaseParentSettings parent;
 			const bool phaseParent = component->simulationSpace == ParticleSystemSimulationSpace::PhaseSettings;
 			parent.useEmitter = component->simulationSpace == ParticleSystemSimulationSpace::Local;
-			const auto settings = GetParticleSystemSettings(context.world, context.target);
+			const auto snapshot = GetParticleSimulationSettings(context.world, context.target);
+			const auto& settings = snapshot.settings;
 			if (!settings) return;
 			const auto sample = [&](double sourceTime, Matrix4x4& result) {
 				if (context.sampleTargetTransform) {
@@ -116,6 +117,7 @@ namespace {
 			replay_.Evaluate(context.world, runtime->instance, settings, component->simulationTarget,
 				parent, phaseParent, (std::max)(0.0, context.localTime), context.samplingRevision,
 				context.isScrubbing, sample);
+			snapshot.ApplyMaterial(runtime->instance.emitter.renderSettings);
 			const auto& gpu = runtime->instance.emitter.gpu;
 			if (context.output && context.output->diagnostic == kParticleSamplingDiagnostic) context.output->diagnostic.clear();
 			if (context.isScrubbing && gpu && context.output &&

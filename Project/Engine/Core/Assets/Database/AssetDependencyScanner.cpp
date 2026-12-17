@@ -32,6 +32,7 @@ namespace Engine::AssetDependencyScanner {
 			{ "model", Engine::AssetType::Mesh },
 			{ "foliage", Engine::AssetType::Foliage },
 			{ "material", Engine::AssetType::Material },
+			{ "sharedMaterial", Engine::AssetType::Material },
 			{ "materials", Engine::AssetType::Material },
 			{ "materialGuid", Engine::AssetType::Material },
 			{ "shaderGraph", Engine::AssetType::ShaderGraph },

@@ -27,6 +27,7 @@ Engine::ParticleRenderSettings Engine::MakeParticleRenderSettings(
 	settings.cube = group.cube;
 	settings.model = group.model;
 	settings.material = group.material;
+	settings.materialOverrides = group.materialOverrides;
 	settings.blendMode = group.blendMode;
 	settings.queue = group.queue;
 	settings.billboardAxes = group.billboardAxes;

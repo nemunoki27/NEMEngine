@@ -32,7 +32,7 @@ void Engine::LineRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 		payload.loop = renderer.loop;
 		payload.is2D = renderer.is2D;
 		payload.useWorldSpace = renderer.useWorldSpace;
-		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance);
+		payload.materialInstance = &renderer.propertyBlock.Resolve(renderer.materialInstance, renderer.materialOverrides);
 
 		// 親追従の行列を決める、useWorldSpaceなら描画時に使われないので単位でよい
 		Matrix4x4 worldMatrix = Matrix4x4::Identity();
@@ -89,7 +89,7 @@ void Engine::LineRenderItemExtractor::Extract(ECSWorld& world, RenderSceneBatch&
 		item.canRefreshTransform = false;
 		item.material = renderer.material;
 		// 同じMaterial Instance値を持つLineを同一バッチへまとめる
-		item.batchKey = payload.materialInstance->GetContentHash();
+		item.batchKey = payload.materialInstance->GetBatchHashWithoutBaseColor();
 		item.cameraDomain = renderer.is2D ? RenderCameraDomain::Orthographic : RenderCameraDomain::Perspective;
 		item.payload = batch.PushPayload(payload);
 		// 描画アイテムをバッチに追加

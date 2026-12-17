@@ -398,7 +398,8 @@ namespace Engine::MaterialParameterEditor {
 	}
 
 	ValueEditResult DrawGraphOverrides(MaterialParameterSet& instance, const MaterialParameterSet& defaults,
-		std::span<const MaterialParameterID> exposed, const AssetDatabase* database) {
+		std::span<const MaterialParameterID> exposed, const AssetDatabase* database,
+		const MaterialParameterSet* inherited, const MaterialParameterSet* parent) {
 
 		ValueEditResult result{};
 		const auto records = defaults.GetRecords();
@@ -409,9 +410,25 @@ namespace Engine::MaterialParameterEditor {
 
 			const auto& [name, defaultValue] = record->namedValue;
 			const auto* current = instance.Find(id);
-			auto value = current && current->value.index() == defaultValue.value.index() ? *current : defaultValue;
+			const bool matches = current && current->value.index() == defaultValue.value.index();
+			const auto* source = parent ? parent->Find(id) : nullptr;
+			if (!source && inherited) source = MaterialParameterLookup::Find(*inherited, id, record->semantic, name);
+			const auto& fallback = source && source->value.index() == defaultValue.value.index() ? *source : defaultValue;
+			auto value = matches ? *current : fallback;
 			const char* label = name.c_str();
 			ImGui::PushID(Engine::ToString(UUID{ id.value }).c_str());
+			bool enabled = matches;
+			if (inherited) {
+				if (ImGui::Checkbox("##Override", &enabled)) {
+					if (enabled) instance.Set(id, name, record->semantic, fallback);
+					else instance.erase(id);
+					value = fallback;
+					result.valueChanged = true;
+					result.editFinished = true;
+				}
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!enabled);
+			}
 			const auto labelContextMenu = MakeLabelContextMenu(id, name);
 			const ValueEditResult edit = std::visit([&](auto& item) -> ValueEditResult {
 				using T = std::decay_t<decltype(item)>;
@@ -433,9 +450,12 @@ namespace Engine::MaterialParameterEditor {
 					return integerEdit;
 				}
 				}, value.value);
+			if (inherited) ImGui::EndDisabled();
 			ImGui::PopID();
-			if (edit.valueChanged) instance.Set(id, name, record->semantic, value);
-			result.Merge(edit);
+			if (!inherited || enabled) {
+				if (edit.valueChanged) instance.Set(id, name, record->semantic, value);
+				result.Merge(edit);
+			}
 		}
 		return result;
 	}

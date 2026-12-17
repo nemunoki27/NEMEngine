@@ -55,12 +55,6 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 
 	GraphicsCore& graphicsCore = *context.graphicsCore;
 
-	// バッチ描画に使用するリソースを取得する
-	TextBatchResources& resources = resourcePool_.Acquire(graphicsCore,
-		[](TextBatchResources& resource, GraphicsCore& core) {
-			resource.Init(core);
-		});
-
 	// マテリアルパスを解決する
 	BackendDrawCommon::ResolvedMaterialPass resolvedPass{};
 	const bool picking = context.passKind == MaterialPassKind::EditorPicking;
@@ -69,6 +63,10 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 		DefaultMaterialSlot::Text, { picking ? MaterialPassKind::EditorPicking : MaterialPassKind::Draw }, resolvedPass)) {
 		return;
 	}
+	BackendDrawCommon::ResolvedMaterialPass sourcePass = resolvedPass;
+	if (picking && !BackendDrawCommon::ResolveMaterialPass(context, items.front()->material,
+		DefaultMaterialSlot::Text, { MaterialPassKind::Draw }, sourcePass)) return;
+	const MaterialAsset* bindingMaterial = sourcePass.material;
 	// 3Dテキストはメッシュと同じく前後遮蔽させたいので深度テスト+書き込みを有効にしたPSOを使う
 	const bool is3D = items.front()->cameraDomain == RenderCameraDomain::Perspective;
 	// パイプラインを解決する
@@ -77,6 +75,21 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 	if (!pipelineState) {
 		return;
 	}
+
+	const TextRenderPayload* firstPayload = context.batch->GetPayload<TextRenderPayload>(*items.front());
+	const auto* values = firstPayload ? firstPayload->materialInstance : nullptr;
+	const bool useInstanceColor = bindingMaterial &&
+		BackendDrawCommon::SupportsInstanceColor(*pipelineState, items.size(), values);
+	if (!useInstanceColor && BackendDrawCommon::DrawSplitMaterialBatch<TextRenderPayload>(context, items,
+		[&](auto batch) { DrawBatch(context, batch); })) return;
+	MaterialParameterSet scratch;
+	const auto* parameters = BackendDrawCommon::ResolveBatchParameters(bindingMaterial, values, useInstanceColor, scratch);
+
+	// バッチ描画に使用するリソースを取得する
+	TextBatchResources& resources = resourcePool_.Acquire(graphicsCore,
+		[](TextBatchResources& resource, GraphicsCore& core) {
+			resource.Init(core);
+		});
 
 	// 描画に使用するフォントを解決する
 	const auto generation = ResolveFont(context, *items.front());
@@ -87,7 +100,7 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 	}
 
 	// GPUリソースの更新、2D/3Dで参照するカメラが異なるのでアイテムのドメインに合わせる
-	resources.UpdateView(*context.view, items.front()->cameraDomain);
+	resources.UpdateView(*context.view, items.front()->cameraDomain, useInstanceColor);
 
 	// データクリア
 	vsGlyphScratch_.clear();
@@ -132,11 +145,13 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 			const float s = renderer->worldScale;
 			worldMatrix = Matrix4x4::MakeScaleMatrix(Vector3(s, -s, s)) * worldMatrix;
 		}
+		const Color4 color = useInstanceColor && payload->materialInstance ?
+			ResolveRendererBaseColor(bindingMaterial->parameters, *payload->materialInstance) : Color4::White();
 		AppendGlyphInstancesFromCache(item->entity, *renderer, *cache, glyphs,
 			GetTextCharTransforms(*item->world, item->entity),
 			GetTextCharAnimationPoses(*item->world, item->entity, *cache, glyphs.size()),
 			worldMatrix, payload->uvMatrix, ResolveShineHighlight(context, *item),
-			vsGlyphScratch_, psGlyphScratch_);
+			vsGlyphScratch_, psGlyphScratch_, color);
 	}
 	// 描画に使用するグリフがない場合は描画しない
 	if (vsGlyphScratch_.empty() || psGlyphScratch_.empty()) {
@@ -178,19 +193,8 @@ void Engine::TextRenderBackend::DrawBatch(const RenderDrawContext& context,
 			RootBindingCommand::SetGraphicsSRV(commandList, perDrawBindCache_.Get(atlasSRVSlot_),
 				0, atlasTexture->gpuHandle);
 		}
-		// overrides持ちはバッチ分割で単独描画になるので先頭の上書きを使う
-		if (resolvedPass.material) {
-			const TextRenderPayload* firstPayload = context.batch->GetPayload<TextRenderPayload>(*items.front());
-			BackendDrawCommon::BindReflectedMaterialParameters(context, materialParamBinder_, *pipelineState,
-				*resolvedPass.material, firstPayload ? firstPayload->materialInstance : nullptr,
-				perDrawBindCache_, materialParamsCBVSlot_, commandList);
-		}
-		// space2のマテリアルテクスチャをreflection駆動でバインドする、Builtinはspace2無で無回帰
-		if (resolvedPass.material) {
-			const TextRenderPayload* firstPayload = context.batch->GetPayload<TextRenderPayload>(*items.front());
-			BackendDrawCommon::BindMaterialTextures(context, *pipelineState, materialParamBinder_,
-				*resolvedPass.material, commandList,
-				firstPayload ? firstPayload->materialInstance : nullptr);
+		if (bindingMaterial) {
+			BindMaterial(context, *pipelineState, *bindingMaterial, parameters, commandList);
 		}
 	}
 

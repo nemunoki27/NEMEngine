@@ -21,6 +21,8 @@ void Engine::DecalProjectorInspectorDrawer::DrawFields(const EditorPanelContext&
 		return MyGUI::AssetReferenceField("Material", draft.material,
 			context.editorContext->assetDatabase, {AssetType::Material}, materialSetting);
 	});
+	PushEditResult(materialParameterDrawer_.DrawOverrides(context, draft.material,
+		defaultMaterial, draft.materialOverrides, draft.materialInstance), anyItemActive);
 	DrawField(anyItemActive, [&]() {
 		const auto id = InspectorFieldID::ReceiverLayer;
 		return DrawInspectorMask(context, GetInspectorLabel(id), draft.receiverRenderingLayerMask,

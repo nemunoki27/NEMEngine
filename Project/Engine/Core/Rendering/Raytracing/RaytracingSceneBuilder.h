@@ -155,6 +155,7 @@ namespace Engine {
 			uint64_t previewRevision = 0;
 			bool hasFoliageOverrides = false;
 			bool primitive = false;
+			bool useMaterialAlphaClip = false;
 			MaterialParameterSet cachedOverrides;
 		};
 		// TLASと転送結果の再利用条件を保持する

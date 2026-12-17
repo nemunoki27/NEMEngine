@@ -5,6 +5,7 @@
 //============================================================================
 #include <Engine/Core/Rendering/Materials/MaterialParameterBufferBuilder.h>
 #include <Engine/Core/Rendering/Materials/MaterialParameterLayout.h>
+#include <Engine/Core/Rendering/Materials/MaterialParameterLookup.h>
 #include <Engine/Core/Rendering/Renderer/Queues/RenderQueue.h>
 #include <Engine/Core/World/Components/Rendering/ParticleSystemComponent.h>
 #include <Engine/Core/World/ECS/World/ECSWorld.h>
@@ -18,10 +19,13 @@
 //	ParticleRenderDataUtility functions
 //============================================================================
 Engine::ParticleCustomParameterLayout Engine::BuildParticleCustomParameterLayout(
-	const ShaderReflectionInfo& reflection, const MaterialParameterSet* defaults,
+	const ShaderReflectionInfo& reflection, const MaterialAsset& material, const MaterialParameterSet& instance,
 	const MaterialParameterBufferBuilder::TextureResolver& resolveTexture) {
 
 	ParticleCustomParameterLayout layout{};
+	if (!material.usesGraphParameters && !material.shaderGraph) {
+		layout.materialColor = ResolveRendererBaseColor(material.parameters, instance);
+	}
 	const ShaderStructuredBufferInfo* buffer = FindStructuredBuffer(reflection, MaterialParameterCBuffer::kParticle);
 	if (!buffer || buffer->stride == 0) {
 		return layout;
@@ -31,12 +35,14 @@ Engine::ParticleCustomParameterLayout Engine::BuildParticleCustomParameterLayout
 		const bool supported = variable.valueType == D3D_SVT_FLOAT ||
 			variable.valueType == D3D_SVT_INT || variable.valueType == D3D_SVT_UINT ||
 			variable.valueType == D3D_SVT_BOOL;
-		if (supported && variable.offset < layout.stride) {
+		// 個別指定がある項目はPhaseの寿命曲線で上書きしない
+		if (supported && variable.offset < layout.stride && (instance.empty() || !MaterialParameterLookup::Find(
+			instance, variable.parameterID, variable.semantic, variable.name, &material.parameters))) {
 			layout.variables.emplace_back(variable);
 		}
 	}
 	layout.defaultData.resize((std::max)(layout.stride, 16u), 0);
-	if (defaults) {
+	if (!material.parameters.empty() || !instance.empty()) {
 		MaterialParameterLayout parameterLayout{};
 		const auto retainTexture = [&](MaterialParameterSemantic semantic, const AssetID& id) {
 
@@ -46,7 +52,7 @@ Engine::ParticleCustomParameterLayout Engine::BuildParticleCustomParameterLayout
 		};
 		parameterLayout.Build(reflection, MaterialParameterCBuffer::kParticle);
 		MaterialParameterBufferBuilder::BuildElementInto(
-			layout.defaultData, *defaults, {}, parameterLayout,
+			layout.defaultData, material.parameters, instance, parameterLayout,
 			retainTexture);
 	}
 	layout.defaultData.resize(layout.stride);

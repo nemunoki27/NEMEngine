@@ -214,3 +214,40 @@ nlohmann::json Engine::WriteMaterialInstance(const MaterialInstanceParameters& o
 	}
 	return out;
 }
+
+void Engine::ReadRendererOverrides(const nlohmann::json& in, RendererMaterialOverrides& overrides) {
+
+	overrides = {};
+	const auto it = in.find("materialOverrides");
+	if (it == in.end() || !it->is_object()) return;
+
+	const auto& data = *it;
+	if (data.contains("colorMode") && data["colorMode"].is_string()) {
+		overrides.colorMode = EnumAdapter<RendererColorMode>::FromString(
+			data.at("colorMode").get<std::string>()).value_or(RendererColorMode::Inherit);
+	}
+	if (data.contains("colorID") && data["colorID"].is_string()) {
+		overrides.colorID = MaterialParameterID::FromUUID(FromString16Hex(data.at("colorID").get<std::string>()));
+	}
+	MaterialParameterValue value{};
+	if (data.contains("color") && ParseMaterialParameterValue(data.at("color"), value)) {
+		if (const auto* color = std::get_if<Color4>(&value.value)) overrides.color = *color;
+	}
+	if (data.contains("parameters")) ReadMaterialInstance(data.at("parameters"), overrides.parameters);
+}
+
+void Engine::WriteRendererOverrides(nlohmann::json& out, const RendererMaterialOverrides& overrides) {
+
+	if (overrides.empty()) {
+		if (out.is_object()) out.erase("materialOverrides");
+		return;
+	}
+	auto& data = out["materialOverrides"];
+	data = nlohmann::json::object();
+	if (overrides.colorMode != RendererColorMode::Inherit) {
+		data["colorMode"] = EnumAdapter<RendererColorMode>::ToString(overrides.colorMode);
+		data["color"] = SerializeMaterialParameterValue({.value = overrides.color});
+		if (overrides.colorID) data["colorID"] = ToString(UUID{ overrides.colorID.value });
+	}
+	if (!overrides.parameters.empty()) data["parameters"] = WriteMaterialInstance(overrides.parameters);
+}

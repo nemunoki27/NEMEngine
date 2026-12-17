@@ -89,5 +89,6 @@ namespace Engine::MaterialParameterEditor {
 
 
 	ValueEditResult DrawGraphOverrides(MaterialParameterSet& instance, const MaterialParameterSet& defaults,
-		std::span<const MaterialParameterID> exposed, const AssetDatabase* database);
+		std::span<const MaterialParameterID> exposed, const AssetDatabase* database,
+		const MaterialParameterSet* inherited = nullptr, const MaterialParameterSet* parent = nullptr);
 } // namespace Engine::MaterialParameterEditor

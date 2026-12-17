@@ -53,6 +53,6 @@ namespace Engine {
 		//--------- functions ----------------------------------------------------
 
 		// ポリライン1本を線分リストへ展開してlineScratch_へ積む
-		void AppendPolyline(const RenderItem& item, const LineRenderPayload& payload);
+		void AppendPolyline(const RenderItem& item, const LineRenderPayload& payload, const Color4* color);
 	};
 } // Engine

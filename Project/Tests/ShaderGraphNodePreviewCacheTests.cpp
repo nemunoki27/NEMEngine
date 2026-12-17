@@ -106,6 +106,7 @@ namespace {
 			MetadataEdit{[](ShaderParameterMetadata& value) { value.isColor = true; }},
 			MetadataEdit{[](ShaderParameterMetadata& value) { value.isTexture = false; }},
 			MetadataEdit{[](ShaderParameterMetadata& value) { value.exposed = false; }},
+			MetadataEdit{[](ShaderParameterMetadata& value) { value.perInstance = !value.perInstance; }},
 		};
 		for (const auto edit : metadataEdits) {
 			auto changed = compiled;

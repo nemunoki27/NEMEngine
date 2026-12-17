@@ -137,16 +137,21 @@ void Engine::ViewLightBufferSet::UploadCachedBuffers() {
 	upload(pointLights_, data_.pointScratch_, pending.point);
 	upload(rectLights_, data_.rectScratch_, pending.rect);
 	upload(spotLights_, data_.spotScratch_, pending.spot);
-	pending = {};
 	if (uploadedClusters_[frameIndex] != data_.clusterSerial_) {
 		clusterConstants_.Upload(data_.clusterConstantsScratch_);
-		clusterHeaders_.Upload(data_.clusterHeaderScratch_);
-		clusterLightIndices_.Upload(data_.clusterLightIndexScratch_);
+		if (uploadedClusters_[frameIndex] == 0) {
+			clusterHeaders_.Upload(data_.clusterHeaderScratch_);
+			clusterLightIndices_.Upload(data_.clusterLightIndexScratch_);
+		} else {
+			clusterHeaders_.UploadChanges(data_.clusterHeaderScratch_, pending.firstHeader, data_.clusterHeaderScratch_.size());
+			clusterLightIndices_.UploadChanges(data_.clusterLightIndexScratch_, pending.firstIndex, data_.clusterLightIndexScratch_.size());
+		}
 		uploadedClusters_[frameIndex] = data_.clusterSerial_;
 	} else {
 		clusterHeaders_.RetainCurrentForFrame();
 		clusterLightIndices_.RetainCurrentForFrame();
 	}
+	pending = {};
 	shadowFilters_.Upload(shadowFilterData_);
 	uploadedSerials_[frameIndex] = data_.dataSerial_;
 }

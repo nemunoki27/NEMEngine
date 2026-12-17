@@ -38,6 +38,8 @@ namespace Engine {
 			uint32_t bindPoint = 3, std::string_view bufferName = "MaterialParameters") const;
 		// Material値の取得関数を生成する
 		std::string BuildMaterialParameterGetter() const;
+		// 2Dの描画色をパラメータへ代入する
+		std::string BuildPlanarParameterAssignment(std::string_view instance) const;
 		// 外部関数の宣言を生成する
 		std::string BuildCustomFunctionDeclarations() const;
 		// 生成時の診断を追加する

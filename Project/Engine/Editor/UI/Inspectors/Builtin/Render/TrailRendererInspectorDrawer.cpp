@@ -53,6 +53,8 @@ void TrailRendererInspectorDrawer::DrawFields(const EditorPanelContext& context,
 	field(DrawInspectorCommonFields(context, { .visible = &s.visible, .displayLayer = &s.renderingLayerMask }));
 	InspectorDrawerCommon::DrawCommonRenderFields([&](auto&& f) { field(f()); }, s.layer, s.order);
 	field(RibbonRendererFields::DrawMaterial(context, s.material, invalidMaterial_, BuiltinAssets::Materials::DefaultTrail));
+	field(materialParameterDrawer_.DrawOverrides(context, s.material, BuiltinAssets::Materials::DefaultTrail,
+		s.materialOverrides, s.materialInstance));
 
 	field(MyGUI::CheckboxField("2D Rendering", s.is2D));
 	field(MyGUI::EnumCombo("Generation Mode", s.mode));

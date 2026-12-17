@@ -21,6 +21,7 @@ namespace {
 
 		component.font = Engine::ParseAssetID(in, "font");
 		component.material = Engine::ParseAssetID(in, "material");
+		Engine::ReadRendererOverrides(in, component.materialOverrides);
 		Engine::ReadMaterialInstance(
 			in.value("materialInstance", nlohmann::json::object()),
 			component.materialInstance);
@@ -48,6 +49,7 @@ namespace {
 
 		out["font"] = Engine::ToAssetReferenceJson(component.font);
 		out["material"] = Engine::ToAssetReferenceJson(component.material);
+		Engine::WriteRendererOverrides(out, component.materialOverrides);
 		out["materialInstance"] =
 			Engine::WriteMaterialInstance(component.materialInstance);
 		out["text"] = component.text;

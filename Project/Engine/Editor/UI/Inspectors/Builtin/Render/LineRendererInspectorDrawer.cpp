@@ -47,6 +47,8 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 				return MyGUI::AssetReferenceField("Material", draft.material,
 					context.editorContext->assetDatabase, { AssetType::Material }, setting);
 			});
+		PushEditResult(materialParameterDrawer_.DrawOverrides(context, draft.material,
+			InspectorDrawerCommon::ResolveDefaultMaterial(context, DefaultMaterialSlot::Line), draft.materialOverrides, draft.materialInstance), anyItemActive);
 	}
 	//============================================================================
 	//	ライン描画パラメータ
@@ -79,10 +81,16 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 	//	点列
 	//============================================================================
 	{
+		pointsChanged_ = false;
+		const auto drawPoint = [&](auto&& draw) {
+			const auto result = draw();
+			pointsChanged_ |= result.valueChanged;
+			PushEditResult(result, anyItemActive);
+		};
 		MyGUI::TextUInt64("Point Count", pointDraft_.size());
 
 		// 末尾へ点を追加する、直前の点があればずらして置く
-		DrawField(anyItemActive, [&]() {
+		drawPoint([&]() {
 
 			ValueEditResult result{};
 			if (ImGui::Button("Add Point")) {
@@ -106,17 +114,17 @@ void Engine::LineRendererInspectorDrawer::DrawFields(const EditorPanelContext& c
 			ImGui::PushID(static_cast<int>(i));
 			LinePoint& point = pointDraft_[i];
 
-			DrawField(anyItemActive, [&]() {
+			drawPoint([&]() {
 				return MyGUI::DragVector3("Coordinates", point.position, { .dragSpeed = 0.05f });
 				});
-			DrawField(anyItemActive, [&]() {
+			drawPoint([&]() {
 				return MyGUI::ColorEdit("Color", point.color);
 				});
-			DrawField(anyItemActive, [&]() {
+			drawPoint([&]() {
 				return MyGUI::DragFloat("Thickness", point.thickness,
 					{ .dragSpeed = 0.05f, .minValue = 0.0f, .maxValue = 1000.0f });
 				});
-			DrawField(anyItemActive, [&]() {
+			drawPoint([&]() {
 
 				ValueEditResult result{};
 				if (ImGui::Button("Remove Point")) {
@@ -162,6 +170,6 @@ void Engine::LineRendererInspectorDrawer::ApplyPreview(
 		return;
 	}
 	world.GetComponent<LineRendererComponent>(entity) = previewComponent;
-	SetLinePoints(world, entity, pointDraft_);
+	if (pointsChanged_) SetLinePoints(world, entity, pointDraft_);
 	world.MarkComponentModified<LineRendererComponent>(entity);
 }

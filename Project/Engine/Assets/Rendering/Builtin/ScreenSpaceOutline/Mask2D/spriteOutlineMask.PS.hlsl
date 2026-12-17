@@ -35,7 +35,7 @@ uint main(VSOutput input) : SV_Target0 {
 	const float2 uv = mul(
 		float4(input.texcoord, 0.0f, 1.0f), instance.uvMatrix).xy;
 	const float4 textureColor = baseColorTexture.Sample(gSampler, uv);
-	const float4 outputColor = textureColor * color;
+	const float4 outputColor = textureColor * (useInstanceColor != 0u ? instance.instanceColor : color);
 	const float alpha = ResolveScreenSpaceOutlineAlpha(
 		textureColor, outputColor, gMaskConstants.alphaSource);
 	clip(alpha - gMaskConstants.alphaThreshold);

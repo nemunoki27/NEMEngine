@@ -58,16 +58,13 @@ void ParticleRenderBackend::DrawGPUTrails(const RenderDrawContext& context, cons
 	srv("gGPURibbonOrder", data.ribbonOrder);
 	srv("gGPUTrailSegments", data.trailSegments);
 	MaterialParameterSet overrides;
-	ParticleDrawPreparation::BuildPhaseMaterialInstance(trail.materialSettings, overrides);
-	if (const auto* runtime = TryGetParticleSystemRuntime(std::as_const(*item.world), item.entity)) {
-		if (!runtime->materialPropertyBlock.empty()) overrides.MergeFrom(runtime->materialPropertyBlock);
-	}
+	ParticleDrawPreparation::BuildPhaseMaterialInstance(item, emitter.renderSettings,
+		trail.materialSettings, *material.material, overrides);
 	BindMaterial(context, *pipeline, *material.material, overrides.empty() ? nullptr : &overrides, commands);
-	BindGPUSurface(context, item, emitter.renderSettings, *pipeline, false,
-		ParticleDrawPreparation::ResolveNormalTexture(emitter.renderSettings, trail.materialSettings, *material.material), commands);
+	BindGPUSurface(context, item, emitter.renderSettings, *pipeline, false, *material.material, overrides, commands);
 	try {
 		BindGPUMaterialCurves(context, emitter.renderSettings, material, *pipeline, UINT32_MAX,
-			trail.materialSettings, ParticleCustomDataSettings{}, commands);
+			overrides, trail.materialSettings, ParticleCustomDataSettings{}, commands);
 	} catch (const std::exception& error) {
 		emitter.gpu->Reject(error.what());
 		return;
